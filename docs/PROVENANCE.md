@@ -8,9 +8,9 @@ Mica 自有代码和文档采用 MIT 许可证。使用发行包时，可在本�
 
 ## Development history · 开发沿革
 
-Mica grew out of an earlier illustration compression project. Examples carried over byte for byte include `fitted.cpp`, `dict.cpp`, `pyramid.cpp`, `graph.cpp`, `learn.mm`, `jpeg_exact.cpp`, `tiles.cpp` and the stamp design in `assets/stamp.svg`. OpenAI Codex assisted with implementation, tests and documentation. A review of the source, build scripts and available development notes found no identified source code imported from the research implementations listed below. Those records cannot establish the origin of every line or identify all influences on generated code.
+Mica grew out of an earlier illustration compression project. The initial import included `fitted.cpp`, `dict.cpp`, `pyramid.cpp`, `graph.cpp`, `learn.mm`, `jpeg_exact.cpp`, `tiles.cpp` and the stamp design in `assets/stamp.svg`. Several modules have since changed. OpenAI Codex assisted with implementation, tests and documentation. A review of the source, build scripts and available development notes found no identified source code imported from the research implementations listed below. Those records cannot establish the origin of every line or identify all influences on generated code.
 
-Mica 源自早期插画压缩实验。逐字节比对确认，沿用的文件包括 `fitted.cpp`、`dict.cpp`、`pyramid.cpp`、`graph.cpp`、`learn.mm`、`jpeg_exact.cpp`、`tiles.cpp` 及印章图案 `assets/stamp.svg`。OpenAI Codex 参与了编程、测试和文档编写。核对源码、构建脚本和现存开发记录时，未找到从下列论文配套实现直接引入源码的记录。这些材料无法逐行证明代码出处，也无法追溯生成代码受过的全部影响。
+Mica 源自早期插画压缩实验。最初导入的文件包括 `fitted.cpp`、`dict.cpp`、`pyramid.cpp`、`graph.cpp`、`learn.mm`、`jpeg_exact.cpp`、`tiles.cpp` 及印章图案 `assets/stamp.svg`，部分模块此后已有修改。OpenAI Codex 参与了编程、测试和文档编写。核对源码、构建脚本和现存开发记录时，未找到从下列论文配套实现直接引入源码的记录。这些材料无法逐行证明代码出处，也无法追溯生成代码受过的全部影响。
 
 ## Model files · 模型文件
 
@@ -57,8 +57,12 @@ Earlier design notes cited the following ideas. The module names identify where 
 | [Practical Full Resolution Learned Lossless Image Compression](https://arxiv.org/abs/1811.12817) (L3C, CVPR 2019) and [Learned Lossless Image Compression with Interleaved Parallel Inference and Irregular Causal Reasoning](https://doi.org/10.1145/3770855.3817757) (KDD 2026) | Multiscale probability models and grouped inference, explored in `pyramid.cpp` and `lanes.inl`. 多尺度概率模型与分组推理，参见 PYM1、PYF1。 |
 | [PerLIC](https://arxiv.org/abs/2611.37389) (preprint · 预印本) | Related reading on small integer CPU decoders. 小型整数 CPU 解码器的相关读物。 |
 
-## Comparisons · 对照实验
+## JPEG XL and WebP in Mica 1.1.0 · JPEG XL 与 WebP 的来源
 
-Development benchmarks used [libjxl](https://github.com/libjxl/libjxl/blob/main/doc/encode_effort.md) for JPEG XL, plus PNG and WebP. The macOS build links libpng and WebP libraries. JPEG XL served as a benchmark only. The notes also mention [cuJPEGXL](https://github.com/m-pilia/cujpegxl) as a CUDA project for further reading. Neither JPEG XL implementation ships with Mica.
+Early comparisons used JPEG XL alongside PNG and WebP. Mica 1.1.0 now ships [libjxl 0.13.0](https://github.com/libjxl/libjxl/tree/v0.13.0) and [libwebp](https://github.com/webmproject/libwebp). Studio 1.5 and Archive 1.4 use them to read static images and encode RGB pixels losslessly. SHC decoder 1.3 includes the corresponding decoders. Mica defines the `JXL1` and `WBP1` headers, checksums and codec selection. The upstream libraries produce and decode the embedded JPEG XL and WebP data. These modes use no Mica model weights.
 
-早期基准用 libjxl 测 JPEG XL，也测了 PNG 和 WebP。macOS 构建实际链接 libpng 和 WebP 相关库。JPEG XL 仅用于对照，开发笔记还列出 CUDA 项目 cuJPEGXL 供延伸阅读。Mica 未打包这两套 JPEG XL 实现。
+早期基准将 JPEG XL 与 PNG、WebP 一同用于对照。Mica 1.1.0 已内置 libjxl 0.13.0 和 libwebp。Studio 1.5 和 Archive 1.4 用它们读取静态图片并无损编码 RGB 像素。SHC 解码库 1.3 内置相应解码器。Mica 定义 `JXL1`、`WBP1` 的头部、校验值和选优逻辑，内部 JPEG XL 和 WebP 数据由上游库编解码。这两种模式无需 Mica 的模型权重。
+
+The [JPEG XL build script](https://github.com/TianQijia/Mica/blob/main/scripts/build-jxl.sh) records the exact source revisions and SHA-256 digests for libjxl, Highway, Brotli and skcms. The build collects their notices and the installed WebP version in `THIRD-PARTY.txt`. The [library inventory](https://github.com/TianQijia/Mica/blob/main/THIRD-PARTY.md) links to their upstream licenses. The CUDA project [cuJPEGXL](https://github.com/m-pilia/cujpegxl) appears in earlier reading notes only.
+
+[JPEG XL 构建脚本](https://github.com/TianQijia/Mica/blob/main/scripts/build-jxl.sh)记录 libjxl、Highway、Brotli 和 skcms 的版本或提交及源码包 SHA-256。构建时会把这些项目的声明和实际使用的 WebP 版本写入 `THIRD-PARTY.txt`，各库上游许可链接见[依赖清单](https://github.com/TianQijia/Mica/blob/main/THIRD-PARTY.md)。CUDA 项目 cuJPEGXL 仅列在早期阅读笔记中。

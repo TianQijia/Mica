@@ -1,5 +1,5 @@
 #!/bin/bash
-# Only developers need the C++ toolchain and the three static image libraries.
+# Only developers need the C++ toolchain and static image libraries.
 set -eu
 cd "$(dirname "$0")"
 name='Mica Studio'
@@ -10,6 +10,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 webp=$(brew --prefix webp)
 png=$(brew --prefix libpng)
 jpg=$(brew --prefix jpeg-turbo)
+jxl=${MICA_JXL_DIR:-"$PWD/../../build/jxl"}
+[[ -f "$jxl/libmica-jxl.a" ]] || ../../scripts/build-jxl.sh "$jxl"
 ../../scripts/bundle-notices.sh "$app/Contents/Resources"
 cp native/AppInfo.plist "$app/Contents/Info.plist"
 icons="$scratch/Stamp.iconset"
@@ -29,14 +31,16 @@ iconutil -c icns "$icons" -o "$app/Contents/Resources/Stamp.icns"
 } > "$scratch/weights.inc"
 # Reuse the same compiled backend in AppKit and in the pre-install tests.
 flags=(-std=c++17 -O3 -ffp-contract=off -fobjc-arc -fblocks -DNDEBUG -DSH_METAL
+       -I"$jxl/include" -DJXL_STATIC_DEFINE -DJXL_THREADS_STATIC_DEFINE -DJXL_CMS_STATIC_DEFINE
        -mmacosx-version-min=26.0 -I"$scratch" -I"$webp/include" -I"$png/include" -I"$jpg/include")
-libs=("$webp/lib/libwebpdecoder.a" "$jpg/lib/libturbojpeg.a" "$png/lib/libpng.a" -lz
+libs=("$webp/lib/libwebp.a" "$webp/lib/libsharpyuv.a" "$jxl/libmica-jxl.a" "$jpg/lib/libturbojpeg.a" "$png/lib/libpng.a" -lz
       -framework Foundation -framework Cocoa -framework Metal -framework UniformTypeIdentifiers
       -framework ImageIO -framework CoreGraphics -Wl,-dead_strip)
 units=(../archive/convert.mm native/core.cpp native/metal.mm native/pyramid.cpp native/context.cpp
        native/dense.cpp native/chroma.cpp native/turbo.cpp native/fitted.cpp native/prism.cpp
        native/best.cpp native/fusion.cpp native/dict.cpp native/quickchroma.cpp native/archive.cpp
-       native/graph.cpp native/learn.mm native/vivid.cpp native/hue.cpp native/speed.cpp)
+       native/graph.cpp native/learn.mm native/vivid.cpp native/hue.cpp native/speed.cpp
+       native/jxl.cpp native/webp.cpp)
 pids=()
 finish_jobs() {
   local failed=0

@@ -9,6 +9,7 @@ static NSString *const Name = @"Mica Archive";
 static NSString *const StorageNote = @"存储大小不含共享索引开销。";
 static NSString *const ExtendedNote = @"IMG1 是包内记录。修正数据用于逐字节还原原文件。";
 static NSString *const PackTip = @"点「优化」可重新压缩并另存。";
+static NSString *const CodecVersion = @"JXL1 和 WBP1 需用 Archive 1.4 或更新版本解压。";
 static UTType *packageType() {
     return [UTType typeWithIdentifier:@"com.shihui.shpack.archive"] ?:
            [UTType typeWithFilenameExtension:@"shpack"];
@@ -56,7 +57,8 @@ static NSString *optimizationReport(NSNumber *oldSize, NSNumber *newSize) {
 }
 static NSString *method(NSString *kind) {
     static NSDictionary *names = @{@"dir":@"文件夹", @"store":@"原样存储", @"zstd":@"Zstandard",
-       @"alias":@"重复引用", @"layers":@"图层合成", @"tiles":@"跨图词典", @"SHC-JGR1":@"JPEG 九宫格"};
+       @"alias":@"重复引用", @"layers":@"图层合成", @"tiles":@"跨图词典", @"SHC-JGR1":@"JPEG 九宫格",
+       @"SHC-JXL1":@"JXL1 · JPEG XL", @"SHC-WBP1":@"WBP1 · WebP"};
     return names[kind] ?: kind;
 }
 static NSString *clean(NSString *s) {
@@ -193,7 +195,8 @@ static NSTextField *label(NSView *parent, NSString *value, NSFont *face, unsigne
 enum PackMode : NSInteger { Maximum, Smart, Fast };
 static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 之间的整数秒。";
 @interface PackOptions : NSView
-@property(nonatomic,strong) NSPopUpButton *menuButton;
+@property(nonatomic,strong) NSPopUpButton *menuButton, *codecButton;
+@property(nonatomic,strong) NSTextField *codecTitle;
 @property(nonatomic,strong) NSButton *gpu;
 @property(nonatomic,strong) NSTextField *formats, *notice, *original, *scope;
 @property(nonatomic,strong) NSTextField *budget, *budgetTitle, *unit, *limit;
@@ -209,13 +212,30 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     if (!self) return nil;
     _optimizing = optimizing;
     self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-    label(self,optimizing ? @"优化方式" : @"打包方式",[NSFont systemFontOfSize:13 weight:NSFontWeightSemibold],0x294e4d).frame = NSMakeRect(8,217,84,24);
-    _menuButton = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(91,213,367,33) pullsDown:NO];
+    NSFont *heading = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
+    NSString *title = optimizing ? @"优化方式" : @"打包方式";
+    label(self,title,heading,0x294e4d).frame = NSMakeRect(8,217,64,24);
+    _menuButton = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(72,213,119,33) pullsDown:NO];
+    _menuButton.accessibilityLabel = title;
     [_menuButton addItemsWithTitles:@[@"极致优化",@"智能均衡",@"极致快速"]];
     [_menuButton selectItemAtIndex:Smart];
     _menuButton.target = self;
     _menuButton.action = @selector(changed:);
     [self addSubview:_menuButton];
+    _codecTitle = label(self,@"像素编码",heading,0x294e4d);
+    _codecTitle.frame = NSMakeRect(207,217,62,24);
+    _codecButton = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(269,213,189,33) pullsDown:NO];
+    _codecButton.accessibilityLabel = _codecTitle.stringValue;
+    for (NSArray *choice in @[@[@"自动",@"auto"], @[@"FUS1 · 动态字典",@"fusion"],
+                              @[@"SPD1 · 轻量拟合",@"speed"], @[@"JPEG XL · 极速 e1",@"jxl1"],
+                              @[@"JPEG XL · 快速 e3",@"jxl"], @[@"JPEG XL · 高压缩 e7",@"jxl7"],
+                              @[@"WebP · 无损 z4",@"webp"]]) {
+        [_codecButton addItemWithTitle:choice[0]];
+        _codecButton.lastItem.representedObject = choice[1];
+    }
+    _codecButton.target = self;
+    _codecButton.action = @selector(changed:);
+    [self addSubview:_codecButton];
     _formats = label(self,@"",font(12),0x415958);
     _notice = label(self,@"",font(12),0x415958);
     _formats.frame = NSMakeRect(8,187,456,21);
@@ -237,20 +257,28 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     _gpu.state = NSControlStateValueOn;
     [self addSubview:_gpu];
     label(self,@"可用时通过 Metal 加速模型训练与跨图差值计算，普通文件使用 CPU。",font(12),0x526d68).frame = NSMakeRect(8,55,456,21);
-    _original = label(self,@"解压保留原文件名，文件内容逐字节还原。",font(12),0x526d68);
+    _original = label(self,[@"保留原文件名，逐字节还原内容。" stringByAppendingString:CodecVersion],font(12),0x526d68);
     _original.frame = NSMakeRect(8,34,456,21);
     _scope = label(self,optimizing ? @"保留原包及全部条目（含 .DS_Store）。无节省时另存等大副本。"
-                                   : @"默认忽略各级目录中的 .DS_Store，保留源目录中的所有文件。",font(12),0x526d68);
+                                   : @"默认忽略各级目录中的 .DS_Store，源文件保持不变。",font(12),0x526d68);
     _scope.frame = NSMakeRect(8,13,456,21);
     [self changed:nil];
     return self;
 }
 - (void)changed:(id)sender {
     NSInteger mode = _menuButton.indexOfSelectedItem;
-    _formats.stringValue = @[@"优先用 MGD1，按需试压 PNG、WebP 和普通文件，JPEG 无损处理。",
-        @"按 PNG、JPEG、WebP 等格式优先选择压缩和解压总耗时较短的方案。",
-        _optimizing ? @"仅处理存储后变大的条目和普通数据块，不额外重编码 PNG、JPEG、WebP 等。"
-                    : @"PNG、JPEG、WebP 等按普通文件压缩，跳过图片重编码。"][mode];
+    _codecButton.enabled = mode!=Fast;
+    _codecTitle.textColor = ink(_codecButton.enabled ? 0x294e4d : 0x72837e);
+    _codecButton.toolTip = mode==Fast ? @"「极致快速」跳过图片重编码。"
+        : @"手动选择仅影响适合重编码的图片。JPEG XL 三档均为无损编码。";
+    if (mode==Fast)
+        _formats.stringValue = _optimizing ? @"仅处理存储后变大的条目和普通数据块，不额外重编码 JPEG XL、WebP 等。"
+                                         : @"JPEG XL、WebP 等图片按普通文件压缩，跳过图片重编码。";
+    else if (_codecButton.indexOfSelectedItem>0)
+        _formats.stringValue = @"仅对适合重编码的图片尝试所选编码。JPEG 不会再次有损压缩。";
+    else
+        _formats.stringValue = mode==Maximum ? @"在预算内试压更多方案，支持静态 JPEG XL、WebP、PNG 等图片。"
+                                               : @"按文件选择存储方式，支持静态 JPEG XL、WebP、PNG 等图片。";
     _notice.stringValue = mode!=Fast ? @"计入还原数据后，若 SHC 无法节省空间，改用原文件或普通压缩。"
         : (_optimizing ? @"优先缩短优化时间，完成后仍会校验整个归档。" : @"优先缩短打包时间，归档可能比「智能均衡」更大。");
     _budget.enabled = mode==Maximum;
@@ -272,6 +300,8 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     NSInteger mode = _menuButton.indexOfSelectedItem;
     if (mode==Maximum) [args addObjectsFromArray:@[@"--max",@"--budget",@(_budget.integerValue).stringValue]];
     if (mode==Fast) [args addObject:@"--fast"];
+    else if (_codecButton.indexOfSelectedItem>0)
+        [args addObjectsFromArray:@[@"--codec",_codecButton.selectedItem.representedObject]];
     return args;
 }
 @end
@@ -531,10 +561,13 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
 - (void)codecHelp:(id)sender {
     NSAlert *help=[NSAlert new];
     help.messageText=@"归档里的图片如何保存";
-    help.informativeText=@"单图和归档共用的像素编码\nMGD1 用 Metal 逐图训练，SPD1 用 CPU 轻量拟合，FUS1 使用动态字典。\n\n"
+    help.informativeText=[NSString stringWithFormat:
+      @"新建或优化归档时，手动选择的像素编码只用于适合重编码的静态图片。「自动」按文件选择方案。如果原样存储或用 Zstandard 压缩更省空间，归档会采用更小的方案。\n\n"
+      @"JXL1 使用无损 JPEG XL。E1 优先速度，E3 平衡速度与体积，E7 花更多时间尝试缩小体积。WBP1 使用无损 WebP。%@\n\n"
+      @"MGD1 用 Metal 逐图训练，SPD1 用 CPU 轻量拟合，FUS1 使用动态字典。\n\n"
       @"归档专用记录\nIMG1 把像素码流、可选透明度和原文件修正数据装在一起。RGBA 表示透明 PNG 的还原配方。选中文件，可在详情查看内部编码。\n\n"
       @"JPG1 保存原 JPEG 系数，JGR1 引用九张 JPEG 母图。图层合成与跨图词典会复用其他图片。\n\n"
-      @"普通文件可用 Zstandard 压缩、原样存储或引用已有内容。解压都会核对原文件的 SHA-256。";
+      @"相同文件可以共用一份数据。解压时逐字节还原文件，核对原文件的 SHA-256。",CodecVersion];
     [help addButtonWithTitle:@"知道了"];
     [help beginSheetModalForWindow:_window completionHandler:nil];
 }
@@ -819,8 +852,9 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
         NSString *kind = method(e[@"kind"]);
         if ([e[@"width"] intValue]) kind = [NSString stringWithFormat:@"%@  ·  %@ × %@",kind,e[@"width"],e[@"height"]];
         line(kind,font(12),0x58706e,9);
-        if (e[@"codec"] && [e[@"kind"] isEqual:@"SHC-IMG1"]){
-            line([NSString stringWithFormat:@"像素编码  ·  %@",e[@"codec"]],font(12.5),0x225e57,4);
+        if (e[@"codec"] && ([e[@"kind"] isEqual:@"SHC-IMG1"] || e[@"jxlEffort"])){
+            NSString *codec = e[@"jxlEffort"] ? [NSString stringWithFormat:@"JPEG XL · e%@", e[@"jxlEffort"]] : e[@"codec"];
+            line([NSString stringWithFormat:@"像素编码  ·  %@",codec],font(12.5),0x225e57,4);
             if(e[@"colorBytes"] && e[@"repairBytes"]){
                 line([NSString stringWithFormat:@"颜色码流 %@  ·  透明度 %@",bytes(e[@"colorBytes"]),bytes(e[@"alphaBytes"])],font(12),0x546f70,4);
                 line([NSString stringWithFormat:@"原文件修正数据 %@",bytes(e[@"repairBytes"])],font(12),0x546f70,10);
@@ -830,6 +864,9 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
             line(@"JPG1 记录原 JPEG 的量化系数和码表，内部使用 JER1，无需再次有损压缩。",font(12),0x355858,8);
         if ([e[@"kind"] isEqual:@"SHC-JGR1"])
             line(@"JGR1 引用九张 JPEG 母图，重建原有系数与文件字节。",font(12),0x355858,8);
+        if ([e[@"codec"] isEqual:@"JXL1"] || [e[@"codec"] isEqual:@"WBP1"] ||
+            [e[@"kind"] isEqual:@"SHC-JXL1"] || [e[@"kind"] isEqual:@"SHC-WBP1"])
+            line(CodecVersion,font(12),0x355858,8);
         if (![e[@"kind"] isEqual:@"dir"]) {
             line(@"原始大小  →  存储大小",font(11.5),0x65827c,5);
             line([NSString stringWithFormat:@"%@  →  %@",bytes(e[@"size"]),bytes(e[@"stored"])],digits(13),0x284443,4);
@@ -1177,10 +1214,16 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     [self snapshot:@"empty.png"];
     for (NSString *kind in @[@"SHC-JPG1",@"SHC-IMG1",@"SHC-RGBA",@"SHC-FUS1",@"SHC-MGD1",@"SHC-SPD1",@"SHC-VIV1"])
         CHECK_OK([method(kind) isEqual:kind]);
+    CHECK_OK([method(@"SHC-JXL1") containsString:@"JPEG XL"] && [method(@"SHC-WBP1") containsString:@"WebP"]);
     PackOptions *options = [[PackOptions alloc] initForOptimization:NO];
     PackOptions *optimizer = [[PackOptions alloc] initForOptimization:YES];
+    NSArray *codecs = @[@"auto",@"fusion",@"speed",@"jxl1",@"jxl",@"jxl7",@"webp"];
     for (PackOptions *p in @[options,optimizer]) {
         CHECK_OK(p.menuButton.numberOfItems==3 && p.menuButton.indexOfSelectedItem==Smart);
+        CHECK_OK(p.codecButton.numberOfItems==(NSInteger)codecs.count && p.codecButton.indexOfSelectedItem==0);
+        CHECK_OK(p.codecButton.enabled && p.codecButton.action==@selector(changed:));
+        CHECK_OK(NSMaxX(p.menuButton.frame)<NSMinX(p.codecTitle.frame) && NSMaxX(p.codecTitle.frame)<=NSMinX(p.codecButton.frame));
+        CHECK_OK(NSContainsRect(p.bounds,p.codecButton.frame) && [p.original.stringValue containsString:CodecVersion]);
         CHECK_OK(p.gpu.state==NSControlStateValueOn && p.validBudget && p.budget.integerValue==60 && !p.flags.count);
         CHECK_OK([p.scope.stringValue containsString:@".DS_Store"]);
         CHECK_OK([p.scope.stringValue containsString:p.optimizing ? @"保留原包" : @"默认忽略"]);
@@ -1190,6 +1233,7 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
             for (NSView *v in p.subviews) if ([v isKindOfClass:NSTextField.class])
                 CHECK_OK(v.intrinsicContentSize.width <= v.frame.size.width);
             CHECK_OK([p.formats.stringValue containsString:@"JPEG"]);
+            CHECK_OK([p.formats.stringValue containsString:@"WebP"] && p.codecButton.enabled==(mode!=Fast));
             CHECK_OK([p.original.stringValue containsString:@"保留原文件名"] && [p.original.stringValue containsString:@"逐字节还原"]);
             CHECK_OK(p.budget.enabled==(mode==Maximum));
             if (mode!=Fast) CHECK_OK([p.notice.stringValue containsString:@"改用原文件或普通压缩"]);
@@ -1210,6 +1254,13 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
             p.layer.backgroundColor = NSColor.whiteColor.CGColor;
             [_page addSubview:p];
             [self snapshot:[(p.optimizing ? @"optimize-" : @"pack-") stringByAppendingString:@[@"max.png",@"smart.png",@"fast.png"][mode]]];
+            if (mode==Smart) {
+                [p.codecButton selectItemAtIndex:p.optimizing ? 6 : 4];
+                [p changed:nil];
+                [self snapshot:p.optimizing ? @"optimize-webp.png" : @"pack-jxl.png"];
+                [p.codecButton selectItemAtIndex:0];
+                [p changed:nil];
+            }
             [p removeFromSuperview];
         }
         NSArray *expected = @[@[@"--max",@"--budget",@"60"],@[],@[@"--fast"]];
@@ -1220,9 +1271,23 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
             NSMutableArray *wanted = [expected[i%3] mutableCopy];
             if (i>=3) [wanted insertObject:@"--cpu" atIndex:0];
             CHECK_OK([p.flags isEqual:wanted]);
+            for (NSUInteger k=1;k<codecs.count;k++) {
+                [p.codecButton selectItemAtIndex:k];
+                [p changed:nil];
+                CHECK_OK(p.codecButton.intrinsicContentSize.width<=NSWidth(p.codecButton.frame));
+                CHECK_OK(p.formats.intrinsicContentSize.width<=NSWidth(p.formats.frame));
+                if (i%3==Fast) {
+                    CHECK_OK(!p.codecButton.enabled && [p.flags isEqual:wanted]);
+                } else {
+                    CHECK_OK(p.codecButton.enabled && [p.formats.stringValue containsString:@"适合重编码"]);
+                    CHECK_OK(([p.flags isEqual:[wanted arrayByAddingObjectsFromArray:@[@"--codec",codecs[k]]]]));
+                }
+            }
+            [p.codecButton selectItemAtIndex:0];
+            [p changed:nil];
         }
     }
-    puts("OK  three modes, budget validation, default GPU, twelve command variants and image labels");
+    puts("OK  three modes, budget validation, seven codec choices, GPU options and 84 pack/optimize flag combinations");
     NSDictionary *demo = @{@"version":@1,@"original":@39851264,@"packed":@22305079,@"entries":@[
         @{@"id":@0,@"path":@"画册", @"size":@0,@"stored":@0,@"kind":@"dir",@"parents":@[]},
         @{@"id":@1,@"path":@"画册/06-山川.webp",@"size":@1645506,@"stored":@1430283,@"kind":@"SHC-FUS1",@"parents":@[],@"width":@1088,@"height":@1632},
@@ -1230,7 +1295,9 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
         @{@"id":@3,@"path":@"水彩/Garden.webp",@"size":@1208918,@"stored":@1077795,@"kind":@"SHC-MGD1",@"parents":@[]},
         @{@"id":@4,@"path":@"图集说明.md",@"size":@2904,@"stored":@1025,@"kind":@"zstd",@"parents":@[]},
         @{@"id":@5,@"path":@"示例/透明图.png",@"size":@102400,@"stored":@153600,@"kind":@"SHC-IMG1",@"codec":@"MGD1",@"colorBytes":@54272,@"alphaBytes":@0,@"repairBytes":@99292,@"parents":@[],@"width":@900,@"height":@600},
-        @{@"id":@6,@"path":@"示例/插画.png",@"size":@102400,@"stored":@90112,@"kind":@"SHC-IMG1",@"parents":@[],@"width":@900,@"height":@600}
+        @{@"id":@6,@"path":@"示例/插画.png",@"size":@102400,@"stored":@90112,@"kind":@"SHC-IMG1",@"parents":@[],@"width":@900,@"height":@600},
+        @{@"id":@7,@"path":@"示例/天空.bmp",@"size":@102400,@"stored":@65536,@"kind":@"SHC-JXL1",@"codec":@"JXL1",@"parents":@[]},
+        @{@"id":@8,@"path":@"示例/月亮.png",@"size":@102400,@"stored":@51200,@"kind":@"SHC-RGBA",@"codec":@"WBP1",@"parents":@[]}
     ]};
     NSDictionary *data = parseInfo([NSJSONSerialization dataWithJSONObject:demo options:0 error:nil]);
     CHECK_OK(data && !parseInfo([NSData data]));
@@ -1240,7 +1307,7 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     CHECK_OK([optimizationReport(@2048,@1024) containsString:@"节省 50.0%（1.00 KiB）"]);
     CHECK_OK([optimizationReport(@1024,@1024) containsString:@"大小相同"]);
     [_table selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
-    CHECK_OK([_detail.string containsString:@"山川"] && _one.enabled && _rows.count==7);
+    CHECK_OK([_detail.string containsString:@"山川"] && _one.enabled && _rows.count==9);
     [self snapshot:@"index.png"];
     [_table selectRowIndexes:[NSIndexSet indexSetWithIndex:6] byExtendingSelection:NO];
     CHECK_OK([_detail.string containsString:ExtendedNote] && ![_detail.string containsString:PackTip]);
@@ -1249,6 +1316,16 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     CHECK_OK([_detail.string containsString:@"多 50.00 KiB"] && [_detail.string containsString:@"增加 50.0%"]);
     CHECK_OK([_detail.string containsString:@"MGD1"] && [_detail.string containsString:@"原文件修正数据"]);
     [self snapshot:@"img1.png"];
+    for (NSString *codec in @[@"JXL1",@"WBP1"]) {
+        _search.stringValue = codec;
+        [self filter];
+        CHECK_OK(_rows.count==1 && [_detail.string containsString:CodecVersion]);
+        NSTableCellView *cell = (NSTableCellView *)[self tableView:_table viewForTableColumn:_table.tableColumns.lastObject row:0];
+        CHECK_OK([cell.textField.stringValue containsString:codec]);
+        CHECK_OK(cell.textField.intrinsicContentSize.width<=NSWidth(cell.textField.frame));
+    }
+    _search.stringValue = @"";
+    [self filter];
     [_table selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
     // A short protocol fixture exercises split multibyte UTF-8 and the error channel.
     NSPipe *pipe = [NSPipe pipe];

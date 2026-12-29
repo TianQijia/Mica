@@ -99,7 +99,8 @@ def main():
                 if (resources / filename).read_bytes() != original.read_bytes():
                     raise ValueError(f"Stale {filename} in {app.name}. Run make build.")
             notices = (resources / "THIRD-PARTY.txt").read_bytes()
-            required = [b"libjpeg-turbo ", b"libpng ", b"WebP ", b"Independent JPEG Group"]
+            required = [b"libjpeg-turbo ", b"libpng ", b"WebP ", b"Independent JPEG Group",
+                        b"libjxl ", b"Highway ", b"Brotli ", b"skcms "]
             if label == "Archive":
                 required.extend([b"Zstandard ", b"zlib-ng "])
             if not all(marker in notices for marker in required):

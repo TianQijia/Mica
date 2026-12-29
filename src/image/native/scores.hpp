@@ -1,5 +1,8 @@
 #pragma once
-// Generated from scores.js by scores.py. Mode indices are stable.
+#include <array>
+
+// Historical scores on 34 illustrations, normalized to FUS1 = 100. The
+// JXL and WebP rows are standalone codec references. Auto has no fixed score.
 namespace shscores {
 constexpr int points[][3]={
     {86,9,5}, // metal
@@ -23,7 +26,26 @@ constexpr int points[][3]={
     {101,137,113}, // vivid
     {102,135,111}, // hue
     {101,135,103}, // speed
+    {61,1852,418}, // JPEG XL e1
+    {82,128,136}, // JPEG XL e3
+    {94,5,77}, // JPEG XL e7
+    {84,10,221}, // WebP lossless z4
 };
 constexpr int count=sizeof(points)/sizeof(points[0]);
-constexpr bool front[]={false,false,true,false,false,false,false,true,false,false,false,false,false,true,true,true,true,true,true,true,false};
+// A tie in all three columns keeps both choices on the same footing.
+constexpr auto front=[]{
+    std::array<bool,count> result{};
+    for(int i=0;i<count;++i){
+        const auto& p=points[i];
+        result[i]=true;
+        for(const auto& q:points){
+            if(q[0]>=p[0] && q[1]>=p[1] && q[2]>=p[2] &&
+               (q[0]>p[0] || q[1]>p[1] || q[2]>p[2])){
+                result[i]=false;
+                break;
+            }
+        }
+    }
+    return result;
+}();
 }

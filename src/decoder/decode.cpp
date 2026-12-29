@@ -21,7 +21,8 @@ using Decode = int(int, const B*, size_t, int, int, B*);
 extern "C" {
     extern Decode pyr_decode, ctx_decode, fast_decode, chr_decode, den_decode,
                   tur_decode, fit_decode, pri_decode, pro_decode, dic_decode,
-                  fus_decode, qc_decode, mgd_decode, viv_decode, hue_decode, spd_decode;
+                  fus_decode, qc_decode, mgd_decode, viv_decode, hue_decode, spd_decode,
+                  jxl_decode, wbp_decode;
     int pyr_init(const B*, size_t, int);
     int ctx_init(const B*, size_t);
 }
@@ -39,7 +40,7 @@ constexpr Codec codecs[] = {
     {"QCH1", qc_decode}, {"TUR1", tur_decode}, {"FIT1", fit_decode},
     {"PRI1", pri_decode}, {"PRO1", pro_decode}, {"CHR1", chr_decode},
     {"DEN1", den_decode}, {"SHC1", ctx_decode}, {"PYM1", pyr_decode},
-    {"PYF1", fast_decode}
+    {"PYF1", fast_decode}, {"JXL1", jxl_decode}, {"WBP1", wbp_decode}
 };
 uint32_t little32(const B* p) {
     return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;

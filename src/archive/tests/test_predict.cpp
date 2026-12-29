@@ -1,6 +1,7 @@
 // Standalone layer and dynamic-dictionary regression tests (no images needed).
 #include "../layers.hpp"
 #include "../tiles.hpp"
+#include "../../image/native/choice.hpp"
 #include <algorithm>
 #include <cassert>
 #include <iostream>
@@ -24,6 +25,26 @@ template<class Fn> void rejects(Fn fn) {
 }
 
 int main() {
+    // The speed tie-break applies to the global minimum, with inclusive
+    // integer rounding. Consecutive near-ties must never drift past 2%.
+    assert(shchoice::best({{1000,8},{1020,4},{1040,1}})==1);
+    assert(shchoice::best({{1021,1},{1000,8}})==1);
+    assert(shchoice::best({{51,1},{50,2}})==0);
+    assert(shchoice::best({{50,1},{49,2}})==1);
+    assert(shchoice::best({{501,1},{500,1}})==1);
+    for(const auto& [w,h]:std::vector<std::pair<uint32_t,uint32_t>>{
+          {256,256},{257,256},{32768,3},{3,32768},{257,701},{499,223}}){
+        const auto source=randomPic(w,h);
+        const shchoice::Sample s(w,h,source.rgb.data());
+        assert(s.w*s.h<=65536 && s.w<=w && s.h<=h && s.whole()==(w*h<=65536));
+        if(s.whole()){assert(s.data==source.rgb.data());continue;}
+        for(uint32_t y=0;y<s.h;++y)for(uint32_t x=0;x<s.w;++x){
+            const auto sx=x+(w-s.w)*(x<s.w/2?1:3)/4;
+            const auto sy=y+(h-s.h)*(y<s.h/2?1:3)/4;
+            assert(sx<w&&sy<h);
+            assert(std::equal(s.data+3*(y*s.w+x),s.data+3*(y*s.w+x+1),source.rgb.data()+3*(sy*w+sx)));
+        }
+    }
     Picture p=randomPic(301,223),q=randomPic(145,148),a=randomPic(137,170),bad{};
     std::vector<const Picture*> refs{&p,nullptr,&q,&a};
     auto copy=compose(301,223,{{0,0,0,301,223}},refs);

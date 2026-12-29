@@ -6,7 +6,7 @@ if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
     echo "Mica requires macOS on Apple silicon." >&2
     exit 1
 fi
-for program in brew cmake clang++ xcrun xxd sips iconutil codesign; do
+for program in brew cmake clang++ xcrun xxd sips iconutil codesign curl tar shasum; do
     command -v "$program" >/dev/null || { echo "Missing $program" >&2; exit 1; }
 done
 for name in libpng jpeg-turbo webp zstd; do
@@ -16,6 +16,8 @@ done
 mkdir -p build/bin
 export MACOSX_DEPLOYMENT_TARGET=26.0
 export MICA_BINDIR="$PWD/build/bin"
+export MICA_JXL_DIR="${MICA_JXL_DIR:-$PWD/build/jxl}"
+./scripts/build-jxl.sh "$MICA_JXL_DIR"
 ./src/decoder/build-mac.sh
 ./src/image/build-mac.sh
 ./src/archive/package.sh

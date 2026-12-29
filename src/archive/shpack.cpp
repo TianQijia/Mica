@@ -1,6 +1,9 @@
 // SHPACK1: individually addressable files, independently checksummed blocks,
 // a topologically ordered picture graph and an index at the end of the file.
 #include "../image_limits.hpp"
+#include "../image/native/choice.hpp"
+#include "../image/native/jxl.hpp"
+#include <webp/decode.h>
 #include "layers.hpp"
 #include "tiles.hpp"
 #include "gpu.hpp"
@@ -46,6 +49,9 @@ extern "C" double mgd_metric(int);
 extern "C" int spd_encode(int,int,int,int,const uint8_t*,uint8_t**,size_t*);
 extern "C" int spd_decode(int,const uint8_t*,size_t,int,int,uint8_t*);
 extern "C" void spd_free(uint8_t*);
+extern "C" int wbp_encode(int,int,int,int,const uint8_t*,uint8_t**,size_t*);
+extern "C" int wbp_decode(int,const uint8_t*,size_t,int,int,uint8_t*);
+extern "C" void wbp_free(uint8_t*);
 
 namespace shp {
 namespace fs=std::filesystem;
@@ -179,13 +185,43 @@ void framePart(Bytes& data,const Bytes& part,size_t limit){
     put(data,u32(part.size()));append(data,part);
 }
 u32 crc(const uint8_t* p,size_t n){return uint32_t(crc32(0,p,uInt(n)));}
-enum Kind:u32{Dir,Plain,Alias,Image,Layers,Tiles,Trained,Jpeg,Extended,JpegGrid,Speed};
+// Values through Speed are part of existing SHPACK1 indexes. Append only.
+enum Kind:u32{Dir,Plain,Alias,Image,Layers,Tiles,Trained,Jpeg,Extended,JpegGrid,Speed,Jxl,Webp};
+struct PixelMode {
+    Kind kind=Plain; // Automatic when no specific codec was requested.
+    int effort=0;
+};
+struct Codec {
+    Kind kind;
+    const char* tag;
+    decltype(&fus_encode) encode;
+    decltype(&fus_decode) decode;
+    decltype(&fus_free) release;
+};
+constexpr Codec codecs[]={
+    {Image,"FUS1",fus_encode,fus_decode,fus_free},
+    {Speed,"SPD1",spd_encode,spd_decode,spd_free},
+    {Trained,"MGD1",mgd_encode,mgd_decode,mgd_free},
+    {Jxl,"JXL1",jxl_encode,jxl_decode,jxl_free},
+    {Webp,"WBP1",wbp_encode,wbp_decode,wbp_free}
+};
+const Codec& codecFor(Kind kind){
+    for(const auto& codec:codecs)if(codec.kind==kind)return codec;
+    fail("未知的 SHC 像素编码");
+}
+PixelMode pixelMode(const string& name){
+    if(name=="auto")return {};
+    if(name=="fusion")return {Image};
+    if(name=="speed")return {Speed};
+    if(name=="jxl1")return {Jxl,1};
+    if(name=="jxl"||name=="jxl3")return {Jxl,3};
+    if(name=="jxl7")return {Jxl,7};
+    if(name=="webp")return {Webp};
+    fail("未知的像素编码："+name+"。请用 shpack --codecs 查看");
+}
 Kind rootKind(const Bytes& b){
-    if(b.size()>=4){
-        if(!memcmp(b.data(),"FUS1",4))return Image;
-        if(!memcmp(b.data(),"MGD1",4))return Trained;
-        if(!memcmp(b.data(),"SPD1",4))return Speed;
-    }
+    if(b.size()>=4)for(const auto& codec:codecs)
+        if(!memcmp(b.data(),codec.tag,4))return codec.kind;
     return Plain;
 }
 bool readImage(const Bytes& b,Picture& p,u32 expectedW=0,u32 expectedH=0){
@@ -195,18 +231,17 @@ bool readImage(const Bytes& b,Picture& p,u32 expectedW=0,u32 expectedH=0){
     u32 w=le(&b[8]),h=le(&b[12]);if(!validPixels(w,h))return false;
     if(expectedW && (w!=expectedW||h!=expectedH))return false;
     p={w,h,Bytes(size_t(3)*w*h)};
-    const auto decode=kind==Trained?mgd_decode:kind==Speed?spd_decode:fus_decode;
+    const auto decode=codecFor(kind).decode;
     return !decode(8,b.data(),n-8,w,h,p.rgb.data())&&le(&b[n-8])==crc(p.rgb.data(),p.rgb.size());
 }
-Bytes encode(const Picture& p,Kind kind=Image){
+Bytes encode(const Picture& p,PixelMode mode={Image}){
     uint8_t* raw=nullptr;size_t n=0;
-    const auto putStream=kind==Trained?mgd_encode:kind==Speed?spd_encode:fus_encode;
-    const auto release=kind==Trained?mgd_free:kind==Speed?spd_free:fus_free;
-    int rc=putStream(0,8,p.w,p.h,p.rgb.data(),&raw,&n);
-    std::unique_ptr<uint8_t,decltype(&fus_free)> guard(raw,release);
-    if(kind!=Image&&(rc||n>imageCap-8))return {};
-    require(!rc&&raw&&n<=imageCap-8,"SHC 编码失败");
-    Bytes b(raw,raw+n);put(b,crc(p.rgb.data(),p.rgb.size()));put(b,crc(b.data(),b.size()));return b;
+    const auto& codec=codecFor(mode.kind);
+    int rc=codec.encode(mode.effort,8,p.w,p.h,p.rgb.data(),&raw,&n);
+    std::unique_ptr<uint8_t,decltype(&fus_free)> guard(raw,codec.release);
+    if(rc||!raw||!n||n>imageCap-8)return {};
+    Bytes b;b.reserve(n+8);b.insert(b.end(),raw,raw+n);
+    put(b,crc(p.rgb.data(),p.rgb.size()));put(b,crc(b.data(),b.size()));return b;
 }
 struct Block{
     u64 offset;u32 size,packed;
@@ -218,10 +253,10 @@ struct Entry{
     u32 mode=0644,w=0,h=0,link=0,depth=0;
     u64 size=0,stored=0;
     Hash hash{},pixels{};
-    Bytes recipe; // empty for native FUS1 archives
+    Bytes recipe; // empty for native SHC streams
     vector<Tile> layers;
     vector<u32> ids;
-    bool image()const{return (type>=Image&&type<=Trained)||type==Speed;}
+    bool image()const{return (type>=Image&&type<=Trained)||type==Speed||type==Jxl||type==Webp;}
     bool composite()const{return type==Layers||type==Tiles;}
 };
 struct Index{
@@ -268,7 +303,7 @@ struct Index{
         for(u32 i=0;i<files;i++){
             Entry e;
             auto name=r.bytes(4095);e.name.assign(name.begin(),name.end());checkPath(e.name);
-            u32 t=r.word();require(t<=Speed);e.type=Kind(t);e.mode=r.word();require(e.mode<=0777);
+            u32 t=r.word();require(t<=Webp);e.type=Kind(t);e.mode=r.word();require(e.mode<=0777);
             auto slash=e.name.rfind('/');
             if(slash!=string::npos){
                 auto it=known.find(e.name.substr(0,slash));
@@ -337,6 +372,7 @@ struct Index{
 struct Options{
     bool forceShc=false,fast=false,layers=true,dict=true,gpu=true,gpuZstd=false,maximum=false;
     unsigned seconds=60;
+    PixelMode codec;
     bool canTrain(u32 w,u32 h)const{return gpu&&u64(w)*h>=65536&&*gpuDevice();}
 };
 struct Input{
@@ -373,7 +409,9 @@ void scan(const fs::path& p,const string& name,vector<Input>& files,const Option
     require(fs::is_regular_file(s)&&!name.empty(),"只支持普通文件和目录："+p.string());
     f.row.size=fs::file_size(p);
     f.recognized=!opt.fast&&canConvert(name);
-    if(f.row.size>=25&&f.row.size<=imageCap){
+    // Fast packs are compatible with earlier readers even if one of the
+    // input files happens to be a newer JXL1 or WBP1 stream.
+    if(!opt.fast&&f.row.size>=25&&f.row.size<=imageCap){
         std::ifstream in(p,std::ios::binary);
         auto b=readN(in,std::min<u64>(f.row.size,40));
         if(rootKind(b)!=Plain){
@@ -396,11 +434,8 @@ void scan(const fs::path& p,const string& name,vector<Input>& files,const Option
         }else if(f.recognized&&!std::memcmp(b.data(),"\211PNG\r\n\032\n",8)){
             f.area=u64(__builtin_bswap32(le(&b[16])))*__builtin_bswap32(le(&b[20]));
         }else if(f.recognized&&!std::memcmp(b.data(),"RIFF",4)&&!std::memcmp(&b[8],"WEBP",4)){
-            if(!std::memcmp(&b[12],"VP8L",4)){
-                u32 wh=le(&b[21]);f.area=u64(1+(wh&16383))*(1+((wh>>14)&16383));
-            }else if(b.size()>=30&&!std::memcmp(&b[12],"VP8X",4)){
-                f.area=u64(1+(le(&b[24])&0xffffff))*(1+(le(&b[26])>>8));
-            }
+            int w=0,h=0;
+            if(WebPGetInfo(b.data(),b.size(),&w,&h)&&validPixels(w,h))f.area=u64(w)*h;
         }
         if(f.area>shlimit::maxPixels)f.area=0;
         f.knownArea=f.area!=0;
@@ -573,68 +608,65 @@ struct Writer:Index{
         spent+=std::chrono::duration<double>(Clock::now()-start).count();
         return result;
     }
-    // Calibrate once per recipe family and size class, not on every picture.
-    // Use an unscaled centre patch; the full-file guard has the final say.
-    std::map<unsigned,Kind> winners;
-    Kind fastest(const Picture& p,uint8_t family){
+    // Calibrate once per recipe family, size class and codec eligibility.
+    // Selection is only a hint. The final plan still compares the complete
+    // cost, including repair bytes, against ordinary archive storage.
+    std::map<unsigned,PixelMode> winners;
+    PixelMode balanced(const Picture& p,uint8_t family){
         const u64 area=u64(p.w)*p.h;
-        if(area<65536)return Image;
-        const unsigned key=family*4+(area>=1000000)+(area>=6000000);
+        const bool metal=opt.canTrain(p.w,p.h);
+        const bool webp=p.w<=16383&&p.h<=16383;
+        const unsigned key=family*16+8*metal+4*webp+(area>=65536)+(area>=1000000)+(area>=6000000);
         auto known=winners.find(key);
         if(known!=winners.end())return known->second;
-        Picture patch{std::min(p.w,768u),std::min(p.h,640u),{}};
-        patch.rgb.resize(3*patch.w*patch.h);
-        for(u32 y=0;y<patch.h;y++)
-            std::memcpy(patch.rgb.data()+3*y*patch.w,
-                p.rgb.data()+3*((y+(p.h-patch.h)/2)*p.w+(p.w-patch.w)/2),3*patch.w);
-        Kind winner=Speed;
-        double best=1e50;
-        size_t bestSize=0;
-        for(Kind k:{Speed,Image,Trained}){
-            if(k==Trained&&!opt.canTrain(patch.w,patch.h))continue;
-            double duration=1e50;
-            size_t bytes=0;
-            for(int pass=0;pass<2;++pass){
-                auto start=Clock::now();
-                auto candidate=encode(patch,k);
-                Picture check;
-                if(candidate.empty()||!readImage(candidate,check)||check.rgb!=patch.rgb)break;
-                duration=std::min(duration,std::chrono::duration<double>(Clock::now()-start).count());
-                bytes=candidate.size();
-            }
-            if(bytes&&(duration<best||(duration==best&&bytes<bestSize))){
-                best=duration;bestSize=bytes;winner=k;
-            }
+        const shchoice::Sample sample(p.w,p.h,p.rgb.data());
+        Picture patch{sample.w,sample.h,Bytes(sample.data,sample.data+3*size_t(sample.w)*sample.h)};
+        vector<PixelMode> modes;
+        vector<shchoice::Cost> scores;
+        for(PixelMode mode: {PixelMode{Image},PixelMode{Speed},PixelMode{Trained},
+                             PixelMode{Jxl,1},PixelMode{Jxl,3},PixelMode{Webp}}){
+            if(mode.kind==Trained&&(!metal||!opt.canTrain(patch.w,patch.h)))continue;
+            if(mode.kind==Webp&&!webp)continue;
+            const auto start=Clock::now();
+            auto candidate=encode(patch,mode);
+            const auto ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+            Picture check;
+            if(candidate.empty()||!readImage(candidate,check)||check.rgb!=patch.rgb)continue;
+            scores.push_back({candidate.size(),ms});
+            modes.push_back(mode);
         }
-        winners[key]=winner;
+        const auto winner=modes.empty()?PixelMode{Image}:modes[shchoice::best(scores)];
+        winners.emplace(key,winner);
         return winner;
     }
+    Bytes trial(const Picture& p,PixelMode mode){
+        auto result=encode(p,mode);
+        if(result.empty())return {};
+        if(mode.kind==Trained){gpuFits++;gpuTime+=mgd_metric(0);}
+        Picture decoded;
+        require(readImage(result,decoded)&&decoded.rgb==p.rgb,"SHC 像素回读失败");
+        return result;
+    }
     Bytes chooseShc(const Picture& p,size_t sourceSize,uint8_t family=0){
+        if(opt.codec.kind!=Plain)return trial(p,opt.codec);
         const bool metal=opt.canTrain(p.w,p.h);
-        auto trial=[&](Kind kind){
-            auto result=encode(p,kind);
-            if(kind==Trained&&!result.empty()){gpuFits++;gpuTime+=mgd_metric(0);}
-            if(!result.empty()){
-                Picture decoded;
-                require(readImage(result,decoded)&&decoded.rgb==p.rgb,"SHC 像素回读失败");
-            }
-            return result;
-        };
-        // Maximum mode always has a verified FUS1 baseline. Check the
-        // remaining time separately before each optional candidate.
-        const Kind first=opt.maximum?Image:opt.forceShc?(metal?Trained:Image):fastest(p,family);
-        Bytes shc=trial(first);
-        if(shc.empty())return trial(Image);
+        PixelMode first{Image};
+        if(opt.forceShc&&metal)first={Trained};
+        if(!opt.forceShc&&!opt.maximum)first=balanced(p,family);
+        auto shc=trial(p,first);
+        // Maximum mode keeps the smallest verified full stream. Check the
+        // time again before every optional encoder, including the slower e7.
         if(opt.maximum){
-            for(Kind alt:{Trained,Speed}){
+            for(PixelMode alt:{PixelMode{Trained},PixelMode{Speed},PixelMode{Jxl,3},
+                               PixelMode{Jxl,1},PixelMode{Webp},PixelMode{Jxl,7}}){
                 if(!canTry())break;
-                if(alt==Trained&&!metal)continue;
-                auto other=extra([&]{return trial(alt);});
-                if(!other.empty()&&other.size()<shc.size())shc.swap(other);
+                if(alt.kind==Trained&&!metal)continue;
+                auto other=extra([&]{return trial(p,alt);});
+                if(!other.empty()&&(shc.empty()||other.size()<shc.size()))shc.swap(other);
             }
-        }else if(first!=Image&&shc.size()>=sourceSize){
-            auto cpu=trial(Image);
-            if(cpu.size()<shc.size())shc.swap(cpu);
+        }else if(first.kind!=Image&&(shc.empty()||shc.size()>=sourceSize)){
+            auto cpu=trial(p,{Image});
+            if(!cpu.empty()&&(shc.empty()||cpu.size()<shc.size()))shc.swap(cpu);
         }
         return shc;
     }
@@ -832,7 +864,13 @@ struct Writer:Index{
             e.type=Extended;
             auto data=shcFrame("IMG1",e.w,e.h,a.file);
             progress.step(rows.size(),e.name,"编码 SHC 像素",.68);
-            framePart(data,chooseShc(p,e.size),imageCap);
+            auto stream=chooseShc(p,e.size);
+            if(stream.empty()){
+                plainInstead(e,a.file,plan(a.file,true,true));
+                return;
+            }
+            framePart(data,stream,imageCap);
+            Bytes().swap(stream);
             Bytes alpha=a.alpha.empty()?Bytes{}:compressBlock(a.alpha,6);
             framePart(data,alpha,alphaCap);
             if(!alpha.empty())append(a.p->rgb,a.alpha);
@@ -908,7 +946,13 @@ struct Writer:Index{
         // coding of a large composite. Avoid re-encoding that entire frame.
         const bool compact=best<2048&&best+e.recipe.size()+128<a.file.size()/4;
         progress.step(rows.size(),e.name,"编码 SHC",.72);
-        if(!native&&!compact)shc=chooseShc(p,a.file.size(),e.recipe[0]);
+        if(!native&&!compact){
+            shc=chooseShc(p,a.file.size(),e.recipe[0]);
+            if(shc.empty()){
+                plainInstead(e,a.file,plan(a.file,true,true));
+                return;
+            }
+        }
         progress.step(rows.size(),e.name,"校验重编码",.91);
         bool useLayer=compact||best<(native?a.file.size():shc.size());
         // A pre-existing SHC can be replaced by a recipe only if the exact SHC
@@ -1262,6 +1306,8 @@ struct Archive:Index{
         if(e.type==Image)return "SHC-FUS1";
         if(e.type==Trained)return "SHC-MGD1";
         if(e.type==Speed)return "SHC-SPD1";
+        if(e.type==Jxl)return "SHC-JXL1";
+        if(e.type==Webp)return "SHC-WBP1";
         if(e.type==Alias)return "alias";
         if(e.type==Layers)return "layers";
         if(e.type==Tiles)return "tiles";
@@ -1271,7 +1317,7 @@ struct Archive:Index{
     struct Details{
         string codec;
         u64 colors=0,alpha=0,repair=0;
-        u32 pngW=0,pngH=0;
+        u32 pngW=0,pngH=0,jxlEffort=0;
     };
     // Display-only header probes for legacy archives. Never read a whole
     // picture to populate the table. Decoding still verifies all hashes.
@@ -1290,7 +1336,7 @@ struct Archive:Index{
     }
     Details describe(const Entry& e){
         Details d;
-        if(e.image()&&!e.composite())d.codec=e.type==Trained?"MGD1":e.type==Speed?"SPD1":"FUS1";
+        if(e.image()&&!e.composite())d.codec=codecFor(e.type).tag;
         else if(e.type==Jpeg)d.codec="JER1";
         else if(e.type==Extended){
             auto prefix=peek(e,0,24);
@@ -1304,13 +1350,20 @@ struct Archive:Index{
             for(auto id:e.ids)total+=blocks[id].size;
             if(total<=u64(36)+n+a||a>alphaCap)return {};
             d.codec=string(prefix.begin()+20,prefix.end());
-            if(d.codec!="SPD1"&&d.codec!="FUS1"&&d.codec!="MGD1")return {};
+            if(std::none_of(std::begin(codecs),std::end(codecs),[&](const Codec& c){return d.codec==c.tag;}))return {};
             d.colors=n;d.alpha=a;d.repair=total-36-n-a;
         }else if(e.type==Plain&&e.size>=33&&canConvert(e.name)){
             auto sig=peek(e,0,24);
             if(sig.size()==24&&!memcmp(sig.data(),"\211PNG\r\n\032\n",8)&&!memcmp(&sig[12],"IHDR",4)){
                 auto w=__builtin_bswap32(le(&sig[16])),h=__builtin_bswap32(le(&sig[20]));
                 if(w&&h){d.pngW=w;d.pngH=h;}
+            }
+        }
+        if(d.codec=="JXL1"){
+            auto effort=peek(e,e.type==Extended?24:4,4);
+            if(effort.size()==4){
+                const auto value=le(effort.data());
+                if(value==1||value==3||value==7)d.jxlEffort=value;
             }
         }
         return d;
@@ -1327,6 +1380,7 @@ struct Archive:Index{
             if(!json){
                 o<<"#"<<i<<"  "<<kind(e);
                 if(!d.codec.empty()&&kind(e)!="SHC-"+d.codec)o<<" ("<<d.codec<<")";
+                if(d.jxlEffort)o<<" e"<<d.jxlEffort;
                 if(d.pngW)o<<" ("<<d.pngW<<"×"<<d.pngH<<")";
                 o<<"  "<<e.size<<" → "<<e.stored<<"  "<<e.name;
                 if(!parents.empty()){o<<"  ←";for(auto id:parents)o<<" #"<<id;}
@@ -1340,6 +1394,7 @@ struct Archive:Index{
             for(auto id:parents){if(comma)o<<',';o<<id;comma=true;}
             o<<"]";
             if(!d.codec.empty())o<<",\"codec\":"<<quoted(d.codec);
+            if(d.jxlEffort)o<<",\"jxlEffort\":"<<d.jxlEffort;
             if(d.colors)o<<",\"colorBytes\":"<<d.colors<<",\"alphaBytes\":"<<d.alpha<<",\"repairBytes\":"<<d.repair;
             if(d.pngW)o<<",\"pngWidth\":"<<d.pngW<<",\"pngHeight\":"<<d.pngH;
             o<<",\"layers\":[";
@@ -1398,7 +1453,7 @@ void pack(fs::path dest,vector<fs::path> sources,Options opts){
     if(!opts.fast) {
         std::map<string,int> counts;
         for(auto &entry:w.rows)if(entry.image()&&!entry.composite())
-            ++counts[entry.type==Trained?"MGD1":entry.type==Speed?"SPD1":"FUS1"];
+            ++counts[codecFor(entry.type).tag];
         for(auto& [name,n]:counts)std::cout<<name<<" · "<<n<<" 张\n";
     }
     if(opts.fast)std::cout<<"快速打包 · 已跳过普通图片重编码\n";
@@ -1456,20 +1511,15 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
         bool independent=!parent[i]&&std::all_of(e.ids.begin(),e.ids.end(),[&](u32 id){return use[id]==1;});
         const bool oversized=orig.stored>orig.size;
         const bool plainImage=orig.type==Plain&&orig.size>=25&&orig.size<=imageCap&&canConvert(e.name);
-        // Existing compact image streams do not need a replay of their PNG
-        // encoder just to be copied. In maximum mode, try MGD1 directly on
-        // their decoded pixels when the original container has a recipe.
-        if(independent&&w.canTry()&&!e.recipe.empty()&&opts.canTrain(e.w,e.h)
-            &&(e.type==Image||e.type==Speed)&&!oversized){
-            auto data=w.extra([&]{
-                auto p=old.pixels(i);
-                auto trial=encode(*p,Trained);
-                Picture check;
-                if(!trial.empty()&&(!readImage(trial,check)||check.rgb!=p->rgb))return Bytes{};
-                return trial;
-            });
+        // Only replace independent RGB streams with a byte-exact source
+        // recipe. Re-encoding a native .shc would change its original bytes.
+        const bool manual=opts.codec.kind!=Plain;
+        if(independent&&!e.recipe.empty()&&e.image()&&!e.composite()&&!oversized&&
+           (manual||w.canTry())){
+            auto p=old.pixels(i);
+            auto data=manual?w.trial(*p,opts.codec):w.chooseShc(*p,e.size,e.recipe[0]);
             if(!data.empty()&&data.size()<e.stored){
-                e.type=Trained;e.ids.clear();e.stored=0;w.payload(e,data,false);replaced=true;
+                e.type=rootKind(data);e.ids.clear();e.stored=0;w.payload(e,data,false);replaced=true;
             }
         }
         if(independent&&!replaced&&((orig.type==Extended&&(oversized||!opts.fast))||
@@ -1561,14 +1611,16 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
 }
 
 void usage(){
-    std::cout<<"Mica Archive 1.3 · .shpack\n"
+    std::cout<<"Mica Archive 1.4 · .shpack\n"
           "  shpack --formats | --codecs | --limits\n"
-          "  shpack pack [--progress] [--fast|--max [--budget SEC]|--force-shc] [--cpu|--gpu] [--gpu-zstd] [--independent|--no-dict|--dict-only] OUT.shpack PATH...\n"
-          "  shpack optimize IN.shpack OUT.shpack [--fast|--max [--budget SEC]] [--cpu|--gpu] [--progress]\n"
+          "  shpack pack [--codec MODE] [--progress] [--fast|--max [--budget SEC]|--force-shc] [--cpu|--gpu] [--gpu-zstd] [--independent|--no-dict|--dict-only] OUT.shpack PATH...\n"
+          "  shpack optimize IN.shpack OUT.shpack [--codec MODE] [--fast|--max [--budget SEC]] [--cpu|--gpu] [--progress]\n"
           "  shpack list FILE.shpack\n  shpack info FILE.shpack\n  shpack verify [--progress] FILE.shpack\n"
           "  shpack unpack [--progress] FILE.shpack NEWDIR [单个条目或目录]\n"
           "  图片上限按可用内存和预计峰值调整，支持 16K。内存不足时打包保留原文件。\n"
           "  默认智能均衡。--max 极致优化，额外试压预算 1–86400 秒，默认 60 秒。--fast 极致快速。\n"
+          "  --codec auto|fusion|speed|jxl1|jxl|jxl7|webp  仅用于可重编码图片。--fast 不进行试压。\n"
+          "  自动均衡按组试压，预计体积差在 2% 内选编码更快的。--max 优先最小体积。\n"
           "  --jobs N 分配 1–8 个并行图片任务。计时不含基础编码、校验，单次试压完成后再检查预算。\n"
           "  打包跳过各级 .DS_Store。--force-shc 强制重编码，可能增大。优化保留旧包全部条目并另存。\n";
 }
@@ -1584,6 +1636,9 @@ int main(int argc,char** argv){
                 "  MGD1  metalfit  Metal 逐图训练，CPU 解码\n"
                 "  SPD1  speed     CPU 轻量拟合\n"
                 "  FUS1  fusion    CPU 动态字典\n"
+                "  JXL1  jxl1 / jxl / jxl7  无损 JPEG XL，极速 e1、快速 e3 或高压缩 e7\n"
+                "  WBP1  webp  无损 WebP，单边最多 16383 像素\n"
+                "  采用 JXL1 或 WBP1 的包需要 Archive 1.4 或更高版本。\n"
                 "归档专用记录 · 解压时按原文件字节恢复\n"
                 "  SHC-IMG1  像素码流、可选透明度及原文件修正数据\n"
                 "  SHC-RGBA 像素码流及透明 PNG 的 A1 配方\n"
@@ -1598,7 +1653,7 @@ int main(int argc,char** argv){
             for(size_t i=0;i<names.size();i++)std::cout<<(i?" ":"")<<names[i];
             std::cout<<"\n";return 0;
         }
-        if(op=="--version"&&argc==2){std::cout<<"Mica Archive 1.3\n";return 0;}
+        if(op=="--version"&&argc==2){std::cout<<"Mica Archive 1.4\n";return 0;}
         if(op=="pack"||op=="optimize"){
             Options opts;
             bool flags=true,budgetSet=false;
@@ -1611,6 +1666,11 @@ int main(int argc,char** argv){
                     continue;
                 }
                 if(flag=="--"){flags=false;continue;}
+                if(flag=="--codec"){
+                    require(++i<argc,"缺少像素编码");
+                    opts.codec=pixelMode(argv[i]);
+                    continue;
+                }
                 if(flag=="--jobs"||flag=="--budget"){
                     require(++i<argc,"缺少数值："+flag);
                     if(flag=="--jobs")jobs=number(argv[i],8);
@@ -1636,6 +1696,7 @@ int main(int argc,char** argv){
                 else fail("未知选项："+flag);
             }
             require(int(opts.forceShc)+opts.fast+opts.maximum<=1,"仅可选择一种归档模式");
+            require(!opts.fast||opts.codec.kind==Plain,"--fast 不能指定像素编码");
             require(opts.maximum||!budgetSet,"--budget 需与 --max 同用");
             require(!opts.gpuZstd||(opts.gpu&&*gpuDevice()),"Metal Zstd 需要 GPU");
             if(op=="optimize"){

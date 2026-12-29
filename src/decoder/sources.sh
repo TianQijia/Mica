@@ -1,2 +1,2 @@
 # Shared by both build scripts, run from this directory with bash.
-sources=(decode.cpp ../image/native/{pyramid,context,dense,chroma,turbo,fitted,prism,best,fusion,dict,quickchroma,graph,vivid,hue,speed}.cpp)
+sources=(decode.cpp ../image/native/{pyramid,context,dense,chroma,turbo,fitted,prism,best,fusion,dict,quickchroma,graph,vivid,hue,speed,jxl,webp}.cpp)

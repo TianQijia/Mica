@@ -2,6 +2,33 @@
 
 [Build · 构建](BUILD.md) · [Architecture · 架构](ARCHITECTURE.md) · [中文](#中文)
 
+## QOI Benchmark Suite
+
+The default image corpus is the [QOI Benchmark Suite](https://qoiformat.org/benchmark/). The [public tar](https://qoiformat.org/benchmark/qoi_benchmark_suite.tar) is 1,147,070,464 bytes. It contains 2,848 PNGs in 13 groups, plus directories and other files. Keep one local copy for repeat runs. The scripts read regular PNG members directly and never execute files from the suite.
+
+默认使用 [QOI 官方基准集](https://qoiformat.org/benchmark/)，原始包 1,147,070,464 字节。包内 13 组共有 2,848 张 PNG，另有目录和说明等条目。第一次下载后可以保留一份原始包，换机时先核对 SHA-256。脚本只读取常规 PNG 文件，无需手动解压。
+
+~~~sh
+mkdir -p build/benchmarks
+tarball=build/benchmarks/qoi_benchmark_suite.tar
+test -f "$tarball" || curl --fail --location --retry 3 https://qoiformat.org/benchmark/qoi_benchmark_suite.tar -o "$tarball"
+echo "00166f555ca760e23647025e46d9b046e03cd2e22869d4ecb496edc527cd0d7d  $tarball" | shasum -a 256 -c -
+~~~
+
+After `make build`, start with the first eligible image by path in each group. For a complete pass, replace `--per-group 1` with `--all`. Use new output filenames for each run. Add `--warmup --runs 5` when comparing small differences.
+
+执行 `make build` 后，先测每组按路径排序的第一张合格图片。将 `--per-group 1` 换成 `--all` 可测全部合格图片。每次使用新的结果文件名。要比较细小差异，可追加 `--warmup --runs 5`。
+
+~~~sh
+python3 -B scripts/benchmark_qoi.py --per-group 1 --modes auto fusion jxl1 jxl jxl7 webp --csv build/benchmarks/cli.csv
+python3 -B scripts/benchmark-archive.py --per-group 1 --modes fast balanced max --budget 60 --json build/benchmarks/archive.json
+~~~
+
+- **Selection** · The single-image CLI skips one 16-bit file and three files with an invalid ending or checksum. Including WebP also skips one image over 16,383 pixels on a side. The archive comparison uses this same 2,843-image intersection. A manifest hashes one UTF-8 line per image, `path<TAB>byte_count<TAB>sha256<LF>`, sorted by path.
+- **Timing** · CLI times include process startup, I/O and PNG output. The separate archive script times one complete SHPACK per mode and checks each restored path and SHA-256 outside the timers. Size includes the index and footer. Bits per pixel (bpp) are eight times total output bytes divided by total source pixels. Zero-order byte entropy H₀ is `−Σ pᵢ log₂ pᵢ` in bits per byte and describes the output byte distribution.
+- **样本** · 单图命令行排除 1 张 16 位 PNG 和 3 张结尾或校验异常的 PNG。加入 WebP 后再排除 1 张单边超过 16,383 像素的图。归档也用这 2,843 张的交集。清单按路径排序，每行含路径、长度和 SHA-256，以制表符分隔，UTF-8 编码、LF 换行。
+- **计量** · 单图命令行计时包含进程启动、读写和 PNG 输出。归档按模式分别生成一个完整 SHPACK，包体计入索引和包尾。在计时外逐文件复核还原路径与 SHA-256。每像素位数 bpp 等于总输出字节数乘 8 再除以总像素数。零阶字节熵 H₀ 的单位是比特/字节，描述成品中字节的分布。
+
 ## English
 
 This is a suggested manual protocol for performance claims. [The test suite](../scripts/test.sh) checks correctness on generated files. A passing test or CI run gives no speed or size guarantee. Run `make build` and `make test` first. The shared [example](#example) checks the measurement setup. Its synthetic pattern is too simple to rank codecs.
