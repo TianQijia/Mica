@@ -7,6 +7,7 @@
 #undef ada_decode
 #undef ada_free
 #include <cmath>
+#include <memory>
 // Numerical model and bitstream require IEEE binary64 round-to-nearest.
 // Never enable relaxed floating-point optimizations on this translation unit.
 #if defined(__FAST_MATH__)
@@ -108,7 +109,7 @@ void process(IO& io,int width,int height,const uint8_t*src,uint8_t*dst) {
     for(int c=0;c<3;++c) {
         std::vector<Filter> experts(4*4*6*3), banks(36);
         double history[288][2]={};
-        Coder enc;
+        auto enc=std::make_unique<Coder>();
         std::fill(ch.begin(),ch.end(),0);
         std::fill(err.begin(),err.end(),0);
         for(int y=0;y<height;y++) for(int x=0;x<width;x++){
@@ -176,7 +177,7 @@ void process(IO& io,int width,int height,const uint8_t*src,uint8_t*dst) {
             activity+=spread+std::abs(base-(q+512)/1024)*4;
             int value=0;
             if constexpr(IO::writing)value=src[pos];
-            value=enc.transfer(io,value,q,base,eg,activity,l==t&&l==ul);
+            value=enc->transfer(io,value,q,base,eg,activity,l==t&&l==ul);
             if constexpr(!IO::writing)dst[pos]=value;
             ch[k]=value-g[0];
             err[k]=value-std::clamp((q+512)/1024,0,255);

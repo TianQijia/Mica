@@ -14,7 +14,7 @@
 #include <turbojpeg.h>
 #include <zlib.h>
 extern "C" int fit_encode(int,int,int,int,const uint8_t*,uint8_t**,size_t*);
-extern "C" int fit_decode(int,const uint8_t*,size_t,int,int,uint8_t*);
+extern "C" int fit_decode_untagged(int,const uint8_t*,size_t,int,int,uint8_t*);
 extern "C" void fit_free(uint8_t*);
 namespace {
 using B=uint8_t;
@@ -40,7 +40,9 @@ bool probe(const B* src,int w,int h){
     return count>=64 && err*10<count;
 }
 bool proxy(tjhandle enc,tjhandle dec,const B* src,int pitch,int w,int h,int q,Bytes& stream,Bytes& pixels){
-    stream.resize(tjBufSize(w,h,TJSAMP_444));B* p=stream.data();unsigned long n=stream.size();
+    const unsigned long bound=tjBufSize(w,h,TJSAMP_444);
+    if(bound==static_cast<unsigned long>(-1))return false;
+    stream.resize(bound);B* p=stream.data();unsigned long n=bound;
     if(tjCompress2(enc,src,w,pitch,h,TJPF_RGB,&p,&n,TJSAMP_444,q,TJFLAG_ACCURATEDCT|TJFLAG_NOREALLOC))return false;
     stream.resize(n);pixels.resize(size_t(w)*h*3);
     return !tjDecompress2(dec,p,n,pixels.data(),w,0,h,TJPF_RGB,TJFLAG_ACCURATEDCT|TJFLAG_STOPONWARNING);
@@ -101,10 +103,8 @@ extern "C" int lat_decode(int threads,const B* data,size_t n,int w,int h,B* rgb)
     if(!data||!rgb||!valid(w,h)||n<=20||threads<1||threads>8||std::memcmp(data,LAT_SIGNATURE,4)||
         get(data+8)!=unsigned(w)||get(data+12)!=unsigned(h))return 1;
     try{
-        if(get(data+4)==0){
-            Bytes b(data,data+n);std::memcpy(b.data(),LAT_BASE,4);
-            return fit_decode(threads,b.data(),n,w,h,rgb);
-        }
+        if(get(data+4)==0)
+            return fit_decode_untagged(threads,data,n,w,h,rgb);
         size_t bytes=get(data+16);
         if(get(data+4)!=1||bytes<4||bytes>=n-20)return 1;
         Handle dec(tjInitDecompress(),tjDestroy);

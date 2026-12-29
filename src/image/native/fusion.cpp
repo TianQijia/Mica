@@ -4,6 +4,7 @@
 #define LAT_BASE "DIC1"
 #define fit_encode dic_encode
 #define fit_decode dic_decode
+#define fit_decode_untagged dic_decode_untagged
 #define fit_free dic_free
 #define lat_encode fus_encode
 #define lat_decode fus_decode

@@ -168,7 +168,8 @@ bool train(Fits& table,int w,int h,int count,int threads,const uint8_t* src) {
 }
 template<int C,class IO>
 void fittedPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t* dst,int16_t* errors) {
-    FastModel m{};
+    auto model=std::make_unique<FastModel>();
+    FastModel& m=*model;
     const int d=img.d;
 
     for(int y=0;y<img.h;y++)for(int x=0;x<img.w;x++) {
@@ -210,6 +211,34 @@ void fittedBand(IO& io,const Fits& table,int w,int h,int i,int count,const uint8
     fittedPlane<0>(io,table,img,src,dst,errors.data());
     fittedPlane<1>(io,table,img,src,dst,errors.data());
     fittedPlane<2>(io,table,img,src,dst,errors.data());
+}
+int fit_decode_payload(int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {
+    if(!src || !rgb || !valid(w,h) || threads<1 || threads>8 || size<turHeader)return 1;
+    try {
+        if(src[16]<3)
+            return tur_decode_payload(threads,src,size,w,h,rgb);
+        const int count=src[17];
+        const size_t begin=turHeader+coeffBytes;
+        if(src[16]!=3 || src[18] || src[19] || count<1 || count>16 || count>h || size<begin+count*4)return 1;
+        Fits table{};
+        auto* p=src+turHeader;
+        for(auto& plane:table)for(auto& row:plane)for(auto& v:row.coef) {
+            v=int16_t(p[0]+256*p[1]);p+=2;
+            if(v< -3072 || v>3072)return 1;
+        }
+        size_t offset[17]={begin+count*4};
+        for(int j=0;j<count;++j){
+            const size_t bytes=get32(p+4*j);
+            if(bytes<5 || bytes>size-offset[j] || src[offset[j]])return 1;
+            offset[j+1]=offset[j]+bytes;
+        }
+        if(offset[count]!=size)return 1;
+        return parallel(threads,count,[&](int j) {
+            Decoder io(src+offset[j],offset[j+1]-offset[j]);
+            fittedBand(io,table,w,h,j,count,nullptr,rgb);
+            if(io.value!=0||io.p!=io.end)throw 1;
+        })?0:3;
+    } catch(...){return 3;}
 }
 }
 
@@ -256,37 +285,15 @@ extern "C" int fit_encode(int mode,int threads,int w,int h,const uint8_t* rgb,ui
         *out=data; *size=length;return 0;
     }catch(...){return 2;}
 }
+#ifndef fit_decode
+extern "C" int fit_decode_untagged(int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {
+    return fit_decode_payload(threads,src,size,w,h,rgb);
+}
+#endif
 extern "C" int fit_decode(int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {
     if(!src || !rgb || !valid(w,h) || threads<1 || threads>8 || size<turHeader ||
        std::memcmp(src,"FIT1",4) || get32(src+4)!=0 || get32(src+8)!=unsigned(w) ||
        get32(src+12)!=unsigned(h))return 1;
-    try {
-        if(src[16]<3) {
-            std::vector<uint8_t> inner(src,src+size);
-            std::memcpy(inner.data(),"TUR1",4);
-            return fit_tur_decode(threads,inner.data(),size,w,h,rgb);
-        }
-        const int count=src[17];
-        const size_t begin=turHeader+coeffBytes;
-        if(src[16]!=3 || src[18] || src[19] || count<1 || count>16 || count>h || size<begin+count*4)return 1;
-        Fits table{};
-        auto* p=src+turHeader;
-        for(auto& plane:table)for(auto& row:plane)for(auto& v:row.coef) {
-            v=int16_t(p[0]+256*p[1]);p+=2;
-            if(v< -3072 || v>3072)return 1;
-        }
-        size_t offset[17]={begin+count*4};
-        for(int j=0;j<count;++j){
-            const size_t bytes=get32(p+4*j);
-            if(bytes<5 || bytes>size-offset[j] || src[offset[j]])return 1;
-            offset[j+1]=offset[j]+bytes;
-        }
-        if(offset[count]!=size)return 1;
-        return parallel(threads,count,[&](int j) {
-            Decoder io(src+offset[j],offset[j+1]-offset[j]);
-            fittedBand(io,table,w,h,j,count,nullptr,rgb);
-            if(io.value!=0||io.p!=io.end)throw 1;
-        })?0:3;
-    } catch(...){return 3;}
+    return fit_decode_payload(threads,src,size,w,h,rgb);
 }
 extern "C" void fit_free(uint8_t* p){std::free(p);}
