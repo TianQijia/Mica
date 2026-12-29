@@ -45,6 +45,10 @@ int main(int argc,const char** argv){@autoreleasepool {
     }
     errors+=requireState(!errors && !supported([NSURL fileURLWithPath:@"/tmp/image.txt"]),
                          "file panel and folder share the archive image list");
+    errors+=requireState([inputTypes containsObject:[UTType typeWithIdentifier:@"public.jpeg-xl"]] &&
+                         [inputTypes containsObject:[UTType typeWithIdentifier:@"org.webmproject.webp"]] &&
+                         !supported([NSURL fileURLWithPath:@"/tmp/image.webm"]),
+                         "JPEG XL and static WebP are image inputs");
     unsigned char color[]={240,19,3,15,83,77,21,33,254};
     unsigned char alpha[]={0,64,255};
     PreviewFrame frame;
@@ -62,14 +66,33 @@ int main(int argc,const char** argv){@autoreleasepool {
     px=frame.bitmap.bitmapData;
     errors+=requireState(frame.bitmap.hasAlpha && px && px[3]==0 && px[7]==64 && px[11]==255,
                          "straight alpha thumbnail");
-    errors+=requireState(menu.selectedTag==11 && menu.numberOfItems==shscores::count+1,"FUS1 default, all modes and header");
-    for(NSInteger i=0;i<shscores::count;++i){
+    NSTextField *hint=[s valueForKey:@"hint"],*note=[s valueForKey:@"scoreNote"];
+    errors+=requireState(menu.selectedTag==autoMode && menu.numberOfItems==shscores::count+2 &&
+                         [menu.selectedItem.title componentsSeparatedByString:@"—"].count==4 &&
+                         [hint.stringValue containsString:@"2%"] && [hint.stringValue containsString:@"逐像素"],
+                         "automatic selection is the default and has no fixed scores");
+    errors+=requireState(!note.hidden && note.intrinsicContentSize.width<=NSWidth(note.frame) &&
+                         ![menu itemAtIndex:0].enabled && [[menu itemAtIndex:0].title containsString:@"打开速度"],
+                         "score legend and header fit");
+    for(NSInteger i=0;i<=autoMode;++i){
         NSMenuItem *item=[menu.menu itemWithTag:i];
-        if(!item || item.attributedTitle.size.width>menu.frame.size.width-22 || !item.toolTip.length){
-            fprintf(stderr,"Menu row %ld width %.0f in %.0f\n",long(i),item.attributedTitle.size.width,menu.frame.size.width);
+        [menu selectItemWithTag:i];[s modeChanged:nil];
+        CGFloat width=NSWidth([menu.cell titleRectForBounds:menu.bounds]);
+        if(!item || item.attributedTitle.size.width>width+.5 || !item.toolTip.length ||
+           [hint.cell cellSizeForBounds:NSMakeRect(0,0,NSWidth(hint.frame),CGFLOAT_MAX)].height>NSHeight(hint.frame)){
+            fprintf(stderr,"Menu row %ld width %.0f in %.0f\n",long(i),item.attributedTitle.size.width,width);
             errors++;
         }
+        if(i<shscores::count){
+            if([item.title hasPrefix:@"◆"]!=shscores::front[i])++errors;
+            for(int score:shscores::points[i])
+                if(![item.title containsString:[NSString stringWithFormat:@"%d",score]])++errors;
+        }
     }
+    errors+=requireState(menu.selectedTag==autoMode && [menu.menu itemWithTag:11] &&
+                         [[menu.menu itemWithTag:21].title containsString:@"JPEG XL"] &&
+                         [[menu.menu itemWithTag:24].title containsString:@"WebP"],
+                         "manual FUS1, JPEG XL and WebP choices available alongside automatic selection");
     auto load=^(int arg){
         [s loadFile:[NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[arg]]]];
     };
@@ -124,6 +147,27 @@ int main(int argc,const char** argv){@autoreleasepool {
                    [[rail valueForKey:@"images"] objectForKey:selected.path]!=nil;
         }),
                              "SRA1 thumbnail attached");
+        // Exercise the public preview report, including the SRA1 prefix, so
+        // e1, e3 and e7 do not collapse into the same JXL1 menu item.
+        for(int mode=21;mode<=autoMode;++mode){
+            NSString *name=[NSString stringWithFormat:@"preset-%d.shc",mode];
+            NSString *path=[folder stringByAppendingPathComponent:name];
+            if(sh_run(input.fileSystemRepresentation,path.fileSystemRepresentation,mode,0,message,sizeof(message))){
+                fprintf(stderr,"Preset %d failed: %s\n",mode,message);
+                ++errors;continue;
+            }
+            [s loadFile:[NSURL fileURLWithPath:path]];
+            BOOL loaded=until(idle);
+            NSBitmapImageRep *rep=(NSBitmapImageRep*)canvas.picture.representations.firstObject;
+            BOOL expected=mode==autoMode ? menu.selectedTag!=autoMode : menu.selectedTag==mode;
+            errors+=requireState(loaded && expected && !menu.enabled && menu.numberOfItems==1 &&
+                                 note.hidden && rep.hasAlpha && rep.pixelsWide==3 && rep.pixelsHigh==1 &&
+                                 rep.bitmapData && !memcmp(rep.bitmapData,rgba,sizeof(rgba)),
+                                 name.UTF8String);
+        }
+        [s loadFile:[NSURL fileURLWithPath:input]];
+        errors+=requireState(until(idle) && menu.enabled && !note.hidden && menu.selectedTag==autoMode,
+                             "viewing archives preserves the preferred compression mode");
         [canvas displayIfNeeded];
     } @finally {
         [NSFileManager.defaultManager removeItemAtPath:folder error:nil];

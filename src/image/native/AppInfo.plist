@@ -10,8 +10,8 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
     <key>CFBundleLocalizations</key><array><string>zh-Hans</string></array>
-    <key>CFBundleVersion</key><string>5</string>
-    <key>CFBundleShortVersionString</key><string>1.4</string>
+    <key>CFBundleVersion</key><string>6</string>
+    <key>CFBundleShortVersionString</key><string>1.5</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
@@ -27,7 +27,7 @@
             <key>CFBundleTypeName</key><string>静态图像</string>
             <key>CFBundleTypeRole</key><string>Viewer</string>
             <key>LSHandlerRank</key><string>Alternate</string>
-            <key>LSItemContentTypes</key><array><string>public.png</string><string>public.jpeg</string><string>org.webmproject.webp</string><string>public.tiff</string><string>com.microsoft.bmp</string><string>com.compuserve.gif</string><string>public.heic</string><string>public.heif</string><string>public.avif</string></array>
+            <key>LSItemContentTypes</key><array><string>public.png</string><string>public.jpeg</string><string>public.jpeg-xl</string><string>org.webmproject.webp</string><string>public.tiff</string><string>com.microsoft.bmp</string><string>com.compuserve.gif</string><string>public.heic</string><string>public.heif</string><string>public.avif</string></array>
         </dict>
     </array>
     <key>UTExportedTypeDeclarations</key>

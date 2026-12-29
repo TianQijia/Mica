@@ -1,5 +1,6 @@
 #include "convert.hpp"
 #include "../image_limits.hpp"
+#include "../image/native/jxl.hpp"
 #import <Foundation/Foundation.h>
 #import <ImageIO/ImageIO.h>
 #import <CoreGraphics/CoreGraphics.h>
@@ -306,7 +307,7 @@ void readSystem(const Bytes& f,const std::string& ext,Raster& im) {
 
 const std::vector<std::string>& imageExtensions() {
     static const std::vector<std::string> names={
-        "png","jpg","jpeg","jpe","jfif","webp","tif","tiff","bmp","gif","heic","heif","avif"
+        "png","jpg","jpeg","jpe","jfif","webp","jxl","tif","tiff","bmp","gif","heic","heif","avif"
     };
     return names;
 }
@@ -417,6 +418,9 @@ bool imagePixels(const Bytes& file,const std::string& path,RasterData& out,std::
                 if(!png_sig_cmp(file.data(),0,8)) readPng(file,im);
                 else if(file[0]==255 && file[1]==216) readJpeg(file,im);
                 else if(tag(file.data(),"RIFF") && tag(file.data()+8,"WEBP")) readWebp(file,im);
+                else if(shjxl::matches(file.data(),file.size())){
+                    if(!shjxl::decode(file.data(),file.size(),im.w,im.h,im.rgba,reason))return false;
+                }
                 else if(!bitmapPixels(file,im)) readSystem(file,extension(path),im);
                 out=std::move(im);
                 return true;

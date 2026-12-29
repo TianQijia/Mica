@@ -52,6 +52,20 @@ def sample(root):
             rgb.save(root/name,save_all=True,append_images=[Image.new('RGB',(w,h),'red')])
         elif name=='high.png':Image.new('I;16',(w,h)).save(root/name)
         else:(root/name).write_bytes(b'damaged jpeg')
+
+    # Exercise the bare codestream and the JPEG XL container using known pixels.
+    jxl=Path(os.environ.get('MICA_JXL_DIR',ROOT.parents[1]/'build/jxl'))
+    encoder=root.parent/'write-jxl'
+    call('clang++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-DJXL_STATIC_DEFINE',
+         '-DJXL_THREADS_STATIC_DEFINE','-DJXL_CMS_STATIC_DEFINE',f'-I{jxl}/include',
+         ROOT/'tests/jxl_fixture.cpp',jxl/'libmica-jxl.a','-o',encoder)
+    for mode,name,raw in [('rgb','opaque.jxl',rgb.tobytes()), ('rgba','hidden.JXL',buf),
+                          ('animated','animated.jxl',rgb.tobytes()+Image.new('RGB',(w,h),'red').tobytes()),
+                          ('gray16','high.jxl',b'\x34\x12'*(w*h))]:
+        (root/name).write_bytes(sp.check_output([encoder,str(w),str(h),mode],input=raw))
+    (root/'broken.jxl').write_bytes((root/'opaque.jxl').read_bytes()[:32])
+    (root/'broken.webp').write_bytes((root/'hidden.WEBP').read_bytes()[:32])
+    invalid.update({'animated.jxl','high.jxl','broken.jxl','broken.webp'})
     return invalid
 
 def digest(folder):
@@ -81,9 +95,11 @@ def run(tmp):
         with Image.open(target) as restored:
             assert restored.size==tuple(map(int,sizes.split())),p
             assert restored.convert('RGBA').tobytes()==rgba,p
-        if p.name=='hidden.png':
+        if p.name in ('hidden.png','hidden.WEBP','hidden.JXL'):
             assert archive.read_bytes()[:4]==b'SRA1'
-            assert Image.open(p).convert('RGBA').tobytes()==rgba
+            assert Image.open(before/'hidden.png').convert('RGBA').tobytes()==rgba,p
+        if p.name=='opaque.jxl':
+            assert Image.open(before/'photo.PNG').convert('RGBA').tobytes()==rgba,p
     assert exts==set(supported),(exts,supported)
     (before/'说明.md').write_text('![测试](./photo.PNG)\n')
     (before/'子目录').mkdir()

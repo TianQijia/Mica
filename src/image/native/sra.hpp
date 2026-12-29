@@ -31,7 +31,11 @@ struct Stream {
         if(innerSize<29 || innerSize>512u*1024*1024)return 3;
         w=get32(inner+8);h=get32(inner+12);
         if(!shlimit::dimensions(w,h))return 3;
-        return crc(inner,innerSize-4)==get32(inner+innerSize-4) ? 0 : 5;
+        if(crc(inner,innerSize-4)!=get32(inner+innerSize-4))return 5;
+        const auto preset=get32(inner+4);
+        if(!std::memcmp(inner,"JXL1",4)&&preset!=1&&preset!=3&&preset!=7)return 6;
+        if(!std::memcmp(inner,"WBP1",4)&&(preset||w>16383||h>16383))return 6;
+        return 0;
     }
 };
 inline int unwrap(const uint8_t* file,size_t n,Stream& stream) {

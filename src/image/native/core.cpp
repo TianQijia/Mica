@@ -4,6 +4,7 @@
 #include "../../archive/convert.hpp"
 #include "../../image_limits.hpp"
 #include "sra.hpp"
+#include "choice.hpp"
 #include <zlib.h>
 #include <algorithm>
 #include <chrono>
@@ -28,6 +29,7 @@ using namespace std::chrono;
     extern "C" int name##_decode(int,const Byte*,size_t,int,int,Byte*); \
     extern "C" void name##_free(Byte*);
 API(pyr) API(chr) API(den) API(ctx) API(fast) API(tur) API(fit) API(pri) API(pro) API(fus) API(dic) API(qc) API(arc) API(mgd) API(viv) API(hue) API(spd)
+API(jxl) API(wbp)
 extern "C" double mgd_metric(int);
 extern "C" double viv_metric(int);
 extern "C" double hue_metric(int);
@@ -62,9 +64,16 @@ constexpr Codec codecs[]={
     {"MGD1","MGD1 · 逐图拟合",mgd_encode,mgd_decode,mgd_free},
     {"VIV1","VIV1 · 轻量训练",viv_encode,viv_decode,viv_free},
     {"HUE1","HUE1 · 色彩拟合",hue_encode,hue_decode,hue_free},
-    {"SPD1","SPD1 · 轻量 CPU",spd_encode,spd_decode,spd_free}
+    {"SPD1","SPD1 · 轻量 CPU",spd_encode,spd_decode,spd_free},
+    {"JXL1","JPEG XL · e1",jxl_encode,jxl_decode,jxl_free},
+    {"JXL1","JPEG XL · e3",jxl_encode,jxl_decode,jxl_free},
+    {"JXL1","JPEG XL · e7",jxl_encode,jxl_decode,jxl_free},
+    {"WBP1","WebP · 无损 z4",wbp_encode,wbp_decode,wbp_free},
+    {"","自动选优",nullptr,nullptr,nullptr}
 };
 constexpr int modeCount=sizeof(codecs)/sizeof(Codec);
+constexpr int fusion=11,jxlFast=21,jxlDefault=22,jxlSmall=23,webp=24,automatic=25;
+static_assert(automatic+1==modeCount);
 int workers(int mode){return mode>=5?8:1;}
 std::mutex gate;
 using Error=std::runtime_error;
@@ -185,9 +194,13 @@ Header identify(const Buf& b,int pref){
     if(b.size()<4)return hd;
     if(shalpha::unwrap(b.data(),b.size(),hd))throw Error("透明档案头或校验异常。");
     for(int i=0;i<modeCount;++i)if(codecs[i].magic[0]&&!memcmp(hd.inner,codecs[i].magic,4)){
-        if(hd.check())throw Error("档案校验失败，数据可能损坏。");
+        if(hd.check())throw Error("档案头或校验值异常。");
         hd.mode=i;
         if(i==13 && read32(hd.inner+4)<=2)hd.mode+=int(read32(hd.inner+4));
+        if(i==jxlFast){
+            const auto effort=read32(hd.inner+4);
+            hd.mode=effort==1?jxlFast:effort==3?jxlDefault:jxlSmall;
+        }
         if((i==0||i==5) && pref!=0 && pref!=5)++hd.mode;
         return hd;
     }
@@ -216,6 +229,53 @@ Image decode(const Header& hd,size_t fileBytes){
     return im;
 }
 double elapsed(steady_clock::time_point t){return duration<double,std::milli>(steady_clock::now()-t).count();}
+
+Buf encodeRgb(int mode,int w,int h,const Byte* rgb){
+    const auto& c=codecs[mode];
+    const int preset=mode==jxlFast?1:mode==jxlDefault?3:mode==jxlSmall?7:
+                     mode>=13&&mode<=15?mode-13:0;
+    Byte* p=nullptr;size_t n=0;
+    const auto status=c.encode(preset,workers(mode),w,h,rgb,&p,&n);
+    std::unique_ptr<Byte,decltype(c.release)> owner(p,c.release);
+    if(status||!p||!n||n>shp::maxImageSourceBytes-8)return {};
+    Buf result;result.reserve(n+8);
+    result.insert(result.end(),p,p+n);
+    return result;
+}
+
+Buf automaticRgb(const Image& im,int& mode,std::string& report){
+    const shchoice::Sample s(im.w,im.h,im.rgb.data());
+    std::vector<int> modes;
+    std::vector<shchoice::Cost> scores;
+    std::vector<Buf> samples;
+    Buf check(size_t(s.w)*s.h*3);
+    for(int candidate:{fusion,jxlFast,jxlDefault,webp}){
+        if(candidate==webp && (im.w>16383||im.h>16383))continue;
+        const auto start=steady_clock::now();
+        auto b=encodeRgb(candidate,s.w,s.h,s.data);
+        const double ms=elapsed(start);
+        if(b.empty()||codecs[candidate].decode(workers(candidate),b.data(),b.size(),s.w,s.h,check.data())||
+           std::memcmp(s.data,check.data(),check.size()))continue;
+        modes.push_back(candidate);
+        scores.push_back({b.size()+8,ms});
+        if(s.whole())samples.push_back(std::move(b));
+    }
+    if(scores.empty())throw Error("没有通过像素验证的编码方案。");
+    const auto winner=shchoice::best(scores);
+    mode=modes[winner];
+    const auto smallest=std::min_element(scores.begin(),scores.end(),
+        [](const auto& a,const auto& b){return a.bytes<b.bytes;});
+    report=std::string(s.whole()?"整图":"局部")+" RGB 试压 "+std::to_string(s.w)+" × "+
+           std::to_string(s.h)+(scores[winner].bytes==smallest->bytes?" · 体积最小":" · 体积相差 2% 以内，编码更快");
+    if(s.whole())return std::move(samples[winner]);
+    auto data=encodeRgb(mode,im.w,im.h,im.rgb.data());
+    if(data.empty()&&mode!=fusion){
+        mode=fusion;
+        report="整图编码超限或未完成，已回退到 FUS1";
+        return encodeRgb(mode,im.w,im.h,im.rgb.data());
+    }
+    return data;
+}
 }
 extern "C" int sh_preview(const char* src,int mode,void (*accept)(int,int,const Byte*,const Byte*,void*),
                            void* context,char* msg,size_t cap){
@@ -255,14 +315,11 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
             Buf().swap(b);
             prepare(mode);
             auto t=steady_clock::now();
-            Byte* p=nullptr;size_t n=0;
+            if(mode==webp&&(im.w>16383||im.h>16383))throw Error("WebP 单边最多 16383 像素，请改用自动选优或 JPEG XL。");
+            std::string report;
+            auto result=mode==automatic?automaticRgb(im,mode,report):encodeRgb(mode,im.w,im.h,im.rgb.data());
             const auto& c=codecs[mode];
-            if(c.encode(mode>=13&&mode<=15?mode-13:0,workers(mode),im.w,im.h,im.rgb.data(),&p,&n)!=0||!p)throw Error(mode>=17&&mode<=19?"逐图训练或编码失败，请检查 Metal 可用性，或改用 FUS1。":"压缩未完成。");
-            std::unique_ptr<Byte,decltype(c.release)> owner(p,c.release);
-            if(n>shp::maxImageSourceBytes-8)throw Error("图像档案超过 512 MiB。");
-            Buf result;result.reserve(n+8);
-            result.insert(result.end(),p,p+n);
-            owner.reset();
+            if(result.empty())throw Error(mode>=17&&mode<=19?"逐图训练或编码失败，请检查 Metal 可用性，或改用 FUS1。":"压缩未完成，或档案超过 512 MiB。");
             append32(result,checksum(im.rgb.data(),im.rgb.size()));
             append32(result,checksum(result.data(),result.size()));
             result=addAlpha(std::move(result),im);
@@ -271,6 +328,10 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
             if(!(im==test))throw Error("像素未通过验证，已停止保存。");
             const auto dec=elapsed(t);writeNew(dest,result);
             snprintf(msg,cap,"%s%s · %d × %d\n%.3f MiB · %s 压缩倍率 %.2f×\n相对输入文件 %+.2f%%\n编码 %.0f ms · 复核 %.0f ms\n全部像素一致",im.alpha.empty()?"":"SRA1 · ",c.label,im.w,im.h,result.size()/1048576.,im.model(),double(im.rgb.size()+im.alpha.size())/result.size(),100.*result.size()/sourceSize-100,enc,dec);
+            if(!report.empty()&&cap>std::strlen(msg)+1){
+                const auto used=std::strlen(msg);
+                snprintf(msg+used,cap-used,"\n%s",report.c_str());
+            }
             if(mode>=17 && mode<=19 && cap>std::strlen(msg)+1){
                 auto metric=mode==17?mgd_metric:mode==18?viv_metric:hue_metric;
                 const size_t used=std::strlen(msg);
@@ -295,9 +356,9 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
     catch(...){if(msg&&cap)snprintf(msg,cap,"未能完成操作。");return 2;}
 }
 extern "C" int sh_cli(int argc,const char** argv){
-    const char* modes[]={"metal","cpu","chroma","dense","context","fastmetal","fastcpu","turbo","fitted","prism","pro","fusion","dict","quick","quality","light","archive","metalfit","vivid","hue","speed"};
+    const char* modes[]={"metal","cpu","chroma","dense","context","fastmetal","fastcpu","turbo","fitted","prism","pro","fusion","dict","quick","quality","light","archive","metalfit","vivid","hue","speed","jxl1","jxl","jxl7","webp","auto"};
     static_assert(sizeof(modes)/sizeof(modes[0])==modeCount);
-    const char* help=R"(Mica Studio 1.4
+    const char* help=R"(Mica Studio 1.5
   shc pack   [模式] 图片 输出.shc
   shc unpack [cpu|metal] 输入.shc 输出.png
   shc verify [cpu|metal] 输入.shc
@@ -306,8 +367,12 @@ extern "C" int sh_cli(int argc,const char** argv){
   shc --formats
   shc --limits
 
-默认压缩用 fusion，解码自动识别格式，神经网络默认用 cpu。
+默认压缩用 auto，解码自动识别格式，神经网络默认用 cpu。
 info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 verify。
+  auto              试压最多 65536 个像素，体积相差 2% 以内时优先选编码更快的
+  jxl1 / jxl / jxl7 JXL1  无损 JPEG XL，分别为极速 e1、快速 e3 和高压缩 e7
+  webp              WBP1  无损 WebP，单边最多 16383 像素
+以上模式可能生成 JXL1 或 WBP1 码流，需要 Studio 1.5 或解码库 1.3 以上。
   fusion            FUS1  动态字典，自动检测适合逐像素无损修正的图像
   vivid             VIV1  Metal 轻量逐图训练，CPU 整数解码
   hue               HUE1  Metal 加权色彩拟合，CPU 整数解码
@@ -342,15 +407,16 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
         }
         puts("");return 0;
     }
-    if(argc==2&&!strcmp(argv[1],"--version")){puts("Mica Studio 1.4 (SHC)");return 0;}
+    if(argc==2&&!strcmp(argv[1],"--version")){puts("Mica Studio 1.5 (SHC)");return 0;}
     if(argc==1||(argc==2&&(!strcmp(argv[1],"--help")||!strcmp(argv[1],"-h")))){fputs(help,stdout);return 0;}
     bool pack=!strcmp(argv[1],"pack"), unpack=!strcmp(argv[1],"unpack"), verify=!strcmp(argv[1],"verify"), inspect=!strcmp(argv[1],"info");
     int minArgs=verify||inspect?3:4;
     if(!(pack||unpack||verify||inspect)||argc<minArgs||argc>minArgs+1){fputs(help,stderr);return 2;}
-    int mode=pack?11:1;
+    int mode=pack?automatic:1;
     if(argc==minArgs+1) {
         mode=0;
         while(mode<modeCount&&strcmp(argv[2],modes[mode]))++mode;
+        if(!strcmp(argv[2],"jxl3"))mode=jxlDefault;
         if(mode==modeCount||(!pack&&mode>1)){fprintf(stderr,"无效模式。请运行 shc --help 查看用法。\n");return 2;}
     }
     if(inspect||verify){

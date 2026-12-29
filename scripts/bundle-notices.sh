@@ -8,6 +8,7 @@ cp "$root/docs/PROVENANCE.md" "$res/"
 jpeg=$(brew --prefix jpeg-turbo)
 png=$(brew --prefix libpng)
 webp=$(brew --prefix webp)
+jxl=${MICA_JXL_DIR:-"$root/build/jxl"}
 
 # Resolve each Homebrew opt symlink to the actual keg, including its revision.
 version() {
@@ -26,6 +27,7 @@ version() {
     fi
     echo
     cat "$jpeg/LICENSE.md" "$jpeg/share/doc/libjpeg-turbo/README.ijg" "$root/src/decoder/ZLIB-LICENSE.txt"
+    cat "$jxl/THIRD-PARTY.txt"
     if [[ $# -gt 1 ]]; then
         # Archive's build collected WebP, Zstandard, PNG and zlib-ng notices.
         test -s "$2"

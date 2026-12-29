@@ -54,6 +54,7 @@ weights.inc
 /src/archive/shpack
 /src/archive/THIRD-PARTY.txt
 /src/decoder/LICENSE-turbojpeg.md
+/src/decoder/LICENSE-jxl-webp.txt
 /src/decoder/README.ijg
 
 # Local inputs, preview and benchmark output. Only source assets are versioned.
@@ -65,6 +66,7 @@ weights.inc
 *.shpack
 *.shc
 *.webp
+*.jxl
 *.png
 *.jpg
 *.jpeg

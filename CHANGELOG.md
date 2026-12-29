@@ -1,5 +1,25 @@
 # Release history · 版本记录
 
+## v1.1.0
+
+**macOS 26+ · Apple silicon · Studio 1.5 · Archive 1.4 · libshc 1.3**
+
+- Open still JPEG XL and WebP images in both apps and command-line tools. Choose lossless JPEG XL e1, e3, e7 or WebP z4 inside SHC and SHPACK. Studio exports PNG and Archive restores the original files.
+- Studio now defaults to Auto. It samples up to 65,536 pixels and favors faster encoders within 2% of the smallest verified sample. Archive also offers a pixel codec selector when packing or optimizing.
+- Reduced decoding copies and stack use, corrected memory checks and archive processing, and fixed command-line installation and packaging. Thanks to [xinfzhang](https://github.com/xinfzhang) for [#4](https://github.com/TianQijia/Mica/pull/4), [#5](https://github.com/TianQijia/Mica/pull/5) and [#6](https://github.com/TianQijia/Mica/pull/6). [#7](https://github.com/TianQijia/Mica/pull/7) adds follow-up fixes and regression coverage.
+- Older files remain readable. New JXL1 and WBP1 streams require Studio 1.5 or libshc 1.3 for SHC and Archive 1.4 for SHPACK. To share with older installations, encode with `shc pack fusion` or repack the original files with `shpack pack --fast`.
+
+[Install and use Mica](https://github.com/TianQijia/Mica/blob/v1.1.0/README.md) · [Library credits](https://github.com/TianQijia/Mica/blob/v1.1.0/THIRD-PARTY.md)
+
+- 两个程序的图形界面和命令行都支持静态 JPEG XL、WebP 输入，可在 SHC 和 SHPACK 内使用无损 JPEG XL e1、e3、e7 或 WebP z4。Studio 还原为 PNG，Archive 逐字节还原原件。
+- Studio 默认自动选优，最多试压 65,536 个像素，在通过校验且体积与最小值相差 2% 以内的方案中优先选编码更快的。Archive 新建和优化归档时可指定像素编码。
+- 减少解码内存复制和栈占用，修复内存判断、归档并行与还原、命令行安装和打包问题。感谢 xinfzhang 提交三项修复。
+- 新版可读旧文件。含 JXL1 或 WBP1 码流的单图需要 Studio 1.5 或 libshc 1.3，归档需要 Archive 1.4。与旧版共享时可用 `shc pack fusion`，或用 `shpack pack --fast` 将原件重新打包。
+
+[中文安装与使用](https://github.com/TianQijia/Mica/blob/v1.1.0/README.zh-CN.md) · [第三方声明](https://github.com/TianQijia/Mica/blob/v1.1.0/THIRD-PARTY.md)
+
+Apps and executables use ad hoc signatures. The PKG is unsigned. This release has no Apple notarization. 应用和命令行程序采用本机临时签名，PKG 未签名，未经 Apple 公证。
+
 ## v1.0.1
 
 **macOS 26+ · Apple silicon · Studio 1.4 · Archive 1.3 · C ABI 1.2**

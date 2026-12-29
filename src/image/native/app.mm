@@ -52,6 +52,12 @@ static void copyPreview(int w, int h, const unsigned char *rgb, const unsigned c
 
 static NSString *const appName = @"Mica Studio";
 static constexpr CGFloat headH = 73, sideW = 364, footH = 56;
+static constexpr int autoMode = 25;
+static_assert(shscores::count==autoMode);
+static NSString *const scoreGuide =
+    @"34 幅彩稿的历史参考分，FUS1 各项为 100，分数越高越好。打开速度按内存解码计算。"
+    @"\nJPEG XL（8 线程）和 WebP（单线程）采用独立编解码器的测试结果，实际表现取决于图片和设备。"
+    @"\n◆ 表示没有其他可选模式在三项得分都不低于它的同时，至少有一项更高。";
 // The same measured columns are used by the pop-up, its menu and the legend.
 // Explicit figure spaces keep the native plain-text fallback readable, too.
 static NSAttributedString *scoreRow(NSString *name, NSInteger mode) {
@@ -65,7 +71,8 @@ static NSAttributedString *scoreRow(NSString *name, NSInteger mode) {
     for (int j=0;j<3;++j) {
         NSString *v=heading ? @[@"省空间",@"压缩速度",@"打开速度"][j] :
             (mode<shscores::count ? [NSString stringWithFormat:@"%d",shscores::points[mode][j]] : @"—");
-        CGFloat gap=std::max(4.,158+53*j-row.size.width-[v sizeWithAttributes:num].width);
+        // Right-align up to four digits while leaving room for the pop-up arrow.
+        CGFloat gap=std::max(4.,163+58*j-row.size.width-[v sizeWithAttributes:num].width);
         NSUInteger n=std::max(1.,floor(gap/unit));
         NSString *pad=[@"" stringByPaddingToLength:n withString:@"\u2007" startingAtIndex:0];
         [row appendAttributedString:[[NSAttributedString alloc] initWithString:pad attributes:num]];
@@ -354,13 +361,13 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     NSString *limits=[NSString stringWithUTF8String:shlimit::summary().c_str()];
     alert.informativeText=[limits stringByAppendingString:
         @"\n\n压缩和还原前会按当前可用内存及文件大小重新估算。内存充足时支持 16K，总计最多 268435456 像素。"
-        @"\n\nSHC 和还原的 PNG 每份最多 512 MiB。较早版本的阅读器可能无法打开大图。"];
+        @"\n\nWebP 无损模式的单边上限为 16383 像素。SHC 和还原的 PNG 每份最多 512 MiB。较早版本的阅读器可能无法打开大图。"];
     [alert addButtonWithTitle:@"知道了"];
     [alert beginSheetModalForWindow:_window completionHandler:nil];
 }
 - (void)applicationWillFinishLaunching:(NSNotification *)note {
     _worker=dispatch_queue_create("io.github.tianqijia.mica.studio.codec",DISPATCH_QUEUE_SERIAL);
-    _encodeMode=11; _networkMode=0; _forcedMode=-1; _scale=1; _fitting=YES;
+    _encodeMode=autoMode; _networkMode=1; _forcedMode=-1; _scale=1; _fitting=YES;
     [self buildMenu];
     NSRect screen=NSScreen.mainScreen.visibleFrame;
     NSRect frame=NSMakeRect(0,0,std::min(1180.,screen.size.width*.91),std::min(790.,screen.size.height*.88));
@@ -404,7 +411,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     _shelf.toolTip=@"点击定位，使用 ↑ ↓ 或 ← → 切换同目录文件";
     _shelf.documentView=_rail;[_page addSubview:_shelf];
     _placeholder=label(_page,@"将一张图片或档案拖到这里",21,0x365965); _placeholder.font=song(21);
-    _types=label(_page,@"单帧图像  ·  支持透明通道  ·  SHC",13,0x637571);
+    _types=label(_page,@"静态图像  ·  JPEG XL、WebP 等  ·  SHC",13,0x637571);
     _placeholder.alignment=_types.alignment=NSTextAlignmentCenter;
     _types.toolTip=[imageNames() stringByAppendingString:@"、SHC"];
     _less=button(_page,self,@"−",@selector(zoomOut:)); _more=button(_page,self,@"＋",@selector(zoomIn:));
@@ -422,7 +429,8 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     _mode=[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     _mode.autoenablesItems=NO;
     _mode.usesItemFromMenu=YES;
-    _scoreNote=label(_page,@"34 幅彩稿 · 基准 100 · 越高越好 · ◆ 帕累托前沿",11,0x52696c);
+    _scoreNote=label(_page,@"34 幅彩稿 · 历史参考分 · FUS1 = 100 · ◆ 帕累托前沿",11,0x52696c);
+    _scoreNote.toolTip=scoreGuide;
     _mode.target=self; _mode.action=@selector(modeChanged:); [_page addSubview:_mode];
     _hint=label(_page,@"",13,0x617171); _hint.maximumNumberOfLines=3;
     _hint.lineBreakMode=NSLineBreakByWordWrapping; _hint.cell.wraps=YES;
@@ -436,7 +444,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     _report.drawsBackground=NO; _report.editable=NO; _report.selectable=YES; _report.richText=NO;
     _report.textContainer.lineFragmentPadding=0; _report.textContainer.widthTracksTextView=YES;
     _report.font=[NSFont systemFontOfSize:13]; _report.textColor=ink(0x46585a);
-    _report.string=@"单帧 RGB 和 RGBA 图像均可压缩。透明图保留隐藏色。SHC 保存像素和尺寸，省略 EXIF、ICC 等元数据。\n\n按可用内存动态调整尺寸上限，支持 16K。在「帮助」中查看当前预算。";
+    _report.string=@"SHC 保留尺寸和每个像素，包括透明处的颜色。\nEXIF、ICC 等元数据不会写入 SHC。\n\n内存充足时支持 16K。在「帮助」中查看预算。";
     [_page addSubview:_reportBox];
     _execute=button(_page,self,@"压缩为 SHC…",@selector(save:)); _execute.primary=YES;
     _execute.font=[NSFont systemFontOfSize:15 weight:NSFontWeightMedium]; _execute.toolTip=@"⌘S";
@@ -525,16 +533,19 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
                      @"PYF1  ·  8 路神经网络（CPU）",@"TUR1  ·  极速（CPU 8 线程）",
                      @"FIT1  ·  快速拟合（CPU）",@"PRI1  ·  分区选优（CPU）",
                      @"PRO1  ·  扫描选优",
-                     @"FUS1  ·  智能无损（推荐）",@"DIC1  ·  动态字典",
+                     @"FUS1  ·  智能无损",@"DIC1  ·  动态字典",
                      @"QCH1  ·  均衡回归",@"QCH1  ·  精细回归",@"QCH1  ·  快速回归",@"归档  ·  双路选优（慢速解码）",
-                     @"MGD1  ·  Metal 逐图训练",@"VIV1  ·  轻量逐图训练",@"HUE1  ·  快速色彩拟合",@"SPD1  ·  CPU 轻量拟合"];
+                     @"MGD1  ·  Metal 逐图训练",@"VIV1  ·  轻量逐图训练",@"HUE1  ·  快速色彩拟合",@"SPD1  ·  CPU 轻量拟合",
+                     @"JXL1  ·  JPEG XL 极速（e1）",@"JXL1  ·  JPEG XL 快速（e3）",
+                     @"JXL1  ·  JPEG XL 高压缩（e7）",@"WBP1  ·  WebP 无损（z4）",@"自动选优（默认）"];
     [_mode removeAllItems];
     NSArray<NSString *> *shortNames=@[
         @"PYM1 · 网络 Metal",@"PYM1 · 网络 CPU",@"CHR1 · 高压彩稿",@"DEN1 · 快速线稿",
         @"CXM · 深度彩稿",@"PYF1 · 8 路 Metal",@"PYF1 · 8 路 CPU",@"TUR1 · 极速",
-        @"FIT1 · 快速拟合",@"PRI1 · 分区选优",@"PRO1 · 扫描选优",@"FUS1 · 默认",
+        @"FIT1 · 快速拟合",@"PRI1 · 分区选优",@"PRO1 · 扫描选优",@"FUS1 · 智能无损",
         @"DIC1 · 动态字典",@"QCH1 · 均衡回归",@"QCH1 · 精细回归",@"QCH1 · 快速回归",
-        @"归档 · 双路选优",@"MGD1 · 逐图训练",@"VIV1 · 轻量训练",@"HUE1 · 色彩拟合",@"SPD1 · 轻量 CPU"];
+        @"归档 · 双路选优",@"MGD1 · 逐图训练",@"VIV1 · 轻量训练",@"HUE1 · 色彩拟合",@"SPD1 · 轻量 CPU",
+        @"JPEG XL · 极速 e1",@"JPEG XL · 快速 e3",@"JPEG XL · 高压缩 e7",@"WebP · 无损 z4",@"自动选优 · 默认"];
     _scoreNote.hidden=_archive;
     if (!_archive) {
         NSAttributedString *head=scoreRow(@"FUS1 = 100 · 越高越好",-1);
@@ -544,7 +555,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         _mode.lastItem.enabled=NO;_mode.menu.autoenablesItems=NO;
     }
     // Menu order is independent of the stable sh_run mode numbers.
-    for (NSInteger i : {11,18,19,17,20,7,16,12,13,14,15,2,10,8,9,3,4,5,6,0,1}) {
+    for (NSInteger i : {autoMode,11,21,22,23,24,18,19,17,20,7,16,12,13,14,15,2,10,8,9,3,4,5,6,0,1}) {
         if (_archive && (_forcedMode>=0 ? i!=_forcedMode : i>1)) continue;
         // The stream selects PYM1 or PYF1. Its menu tags only select the device.
         NSInteger titleIndex=(_archive && _fastArchive && i<2) ? i+5 : i;
@@ -560,10 +571,14 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
             NSString *description=full;
             if (i<shscores::count) {
                 const int *s=shscores::points[i];
-                description=[NSString stringWithFormat:@"%@　省空间 %d，压缩速度 %d，打开速度 %d%@\n基准为 FUS1，打开按内存解码。",full,s[0],s[1],s[2],shscores::front[i]?@" · 前沿":@""];
+                description=[NSString stringWithFormat:@"%@　省空间 %d，压缩速度 %d，打开速度 %d%@",
+                             full,s[0],s[1],s[2],shscores::front[i]?@" · 前沿":@""];
+                item.toolTip=[description stringByAppendingFormat:@"\n%@",scoreGuide];
+            } else {
+                description=[full stringByAppendingString:@"　按当前图像试压选取，没有固定参考分。"];
+                item.toolTip=description;
             }
             item.accessibilityLabel=description;
-            item.toolTip=[description stringByAppendingFormat:@"\n%@",_scoreNote.stringValue];
         }
     }
     [_mode selectItemWithTag:_archive ? (_forcedMode>=0 ? _forcedMode : _networkMode) : _encodeMode];
@@ -573,7 +588,9 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     [self updateHint];
 }
 - (void)updateHint {
-    if (_archive && _forcedMode>=17 && _forcedMode<=19)
+    if (_archive && _forcedMode>=21 && _forcedMode<=24)
+        _hint.stringValue=@"此 SHC 档案需 Studio 1.5 或更高版本打开。还原为 PNG 时会核对全部像素和透明度。";
+    else if (_archive && _forcedMode>=17 && _forcedMode<=19)
         _hint.stringValue=@"图内已保存模型参数。使用 CPU 整数运算，读取时无需训练或调用 GPU。";
     else if (_archive && _forcedMode==11)
         _hint.stringValue=@"FUS1 智能无损。自动重建字典并校验像素，适合日常快速打开。";
@@ -603,7 +620,12 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         @"GPU 三轮拟合，CPU 整数解码。适合希望进一步缩小体积的彩稿。",
         @"Metal 两轮拟合，用四个邻近颜色预测笔触。CPU 整数解码，优先提高速度。",
         @"Metal 两轮拟合，对相近颜色加权。CPU 整数解码，兼顾体积与速度。",
-        @"仅使用 CPU。稀疏采样拟合，查表预测色彩，适合批量压缩。"
+        @"仅使用 CPU。稀疏采样拟合，查表预测色彩，适合批量压缩。",
+        @"JPEG XL 极速。优先缩短压缩时间，文件可能较大。生成的 SHC 需 Studio 1.5 或更高版本打开。",
+        @"JPEG XL 快速。兼顾压缩速度和文件大小。生成的 SHC 需 Studio 1.5 或更高版本打开。",
+        @"JPEG XL 高压缩。花更多时间尝试减小文件。生成的 SHC 需 Studio 1.5 或更高版本打开。",
+        @"WebP 无损。单边最多 16383 像素，保留透明处的颜色。生成的 SHC 需 Studio 1.5 或更高版本打开。",
+        @"局部试压后，预计体积相差不超过 2% 时选更快的方式。保存前逐像素复核。选用 JPEG XL 或 WebP 时需 Studio 1.5 或更高版本打开。"
     ][_mode.selectedTag];
     _mode.toolTip=_archive ? _hint.stringValue : [_mode.selectedItem.toolTip stringByAppendingFormat:@"\n%@",_hint.stringValue];
     _hint.toolTip=_mode.toolTip;
@@ -767,13 +789,17 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
                 // Reading it here avoids opening the source a second time.
                 NSDictionary *cpu=@{@"CHR1":@2, @"DEN1":@3, @"SHC1":@4, @"CXM1":@4,
                                     @"TUR1":@7, @"FIT1":@8, @"PRI1":@9, @"PRO1":@10,
-                                    @"FUS1":@11, @"DIC1":@12, @"QCH1":@13, @"MGD1":@17, @"VIV1":@18, @"HUE1":@19, @"SPD1":@20};
+                                    @"FUS1":@11, @"DIC1":@12, @"QCH1":@13, @"MGD1":@17, @"VIV1":@18, @"HUE1":@19, @"SPD1":@20,
+                                    @"JXL1":@21, @"WBP1":@24};
                 NSString *inner=[detail hasPrefix:@"SRA1 · "]?[detail substringFromIndex:@"SRA1 · ".length]:detail;
                 NSString *magic=inner.length>=4 ? [inner substringToIndex:4] : @"";
                 NSNumber *forced=cpu[magic];
                 if ([magic isEqualToString:@"QCH1"]) {
                     if ([detail containsString:@"精细回归"]) forced=@14;
                     if ([detail containsString:@"快速回归"]) forced=@15;
+                } else if ([magic isEqualToString:@"JXL1"]) {
+                    if ([detail containsString:@"JPEG XL · e3"]) forced=@22;
+                    if ([detail containsString:@"JPEG XL · e7"]) forced=@23;
                 }
                 self->_forcedMode=forced ? forced.integerValue : -1;
                 self->_fastArchive=[magic isEqualToString:@"PYF1"];

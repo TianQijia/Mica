@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reuse existing codec objects. Pull required FUS1, SPD1 and MGD1 members, no app runtime.
+# Pull the shared image codecs from the static decoder library.
 set -euo pipefail
 cd "$(dirname "$0")"
 tmp=$(mktemp -d -t shpack)

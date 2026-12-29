@@ -1,5 +1,6 @@
 """Exercise wrapper payloads, checksums and SHC inspection under a RAM cap."""
 import ctypes as c
+import json
 import os
 from pathlib import Path
 import struct
@@ -7,7 +8,7 @@ import subprocess
 import tempfile
 import zlib
 from PIL import Image
-from test_parity import call
+from test_parity import call, PACK
 
 ROOT = Path(__file__).resolve().parents[3]
 CLI = os.environ.get("SHC_CLI", ROOT / "build/bin/shc")
@@ -120,7 +121,97 @@ def limits(folder):
     print("PASS SHC metadata, file and pixel checksums, PNG verification under memory limits")
 
 
+def still_codecs(folder):
+    presets = {"jxl1": (b"JXL1", 1), "jxl": (b"JXL1", 3),
+               "jxl3": (b"JXL1", 3), "jxl7": (b"JXL1", 7), "webp": (b"WBP1", 0)}
+    w, h = 148, 129
+    rgba = Image.frombytes("RGBA", (w, h), bytes(
+        c & 255 for y in range(h) for x in range(w) for c in (x+1, y+3, x^y, x%4*85)))
+    rgb = rgba.convert("RGB")
+    for img in (rgb, rgba):
+        path = folder / f"pixels-{img.mode}.png"
+        img.save(path)
+        sizes = {}
+        for mode in ("fusion", *presets, "auto"):
+            dest = path.with_suffix(f".{mode}.shc")
+            call(CLI, "pack", mode, path, dest)
+            data = dest.read_bytes()
+            check(data, img)
+            call(CLI, "verify", dest)
+            info = call(CLI, "info", dest)
+            inner = data[16:16+struct.unpack_from("<I", data, 4)[0]] if img is rgba else data
+            if mode in presets:
+                tag, effort = presets[mode]
+                assert struct.unpack_from("<4sIII", inner) == (tag, effort, w, h)
+                assert tag in info and (not effort or f"e{effort}".encode() in info)
+                out = dest.with_suffix(".png")
+                call(CLI, "unpack", dest, out)
+                with Image.open(out) as restored:
+                    assert restored.convert("RGBA").tobytes() == img.convert("RGBA").tobytes()
+                if img is rgb:
+                    bad = path.with_suffix(".invalid.shc")
+                    # Invalid preset, but recomputed CRC. Inspection and both
+                    # decoders must agree before any pixels are returned.
+                    bad.write_bytes(sealed(inner[:4]+struct.pack("<I", 9)+inner[8:-4]))
+                    call(CLI, "info", bad, success=False)
+                    call(CLI, "verify", bad, success=False)
+                    iw, ih = c.c_uint(), c.c_uint()
+                    assert LIB.shc_info(bad.read_bytes(), len(inner), c.byref(iw), c.byref(ih)) == 6
+                    # Keep the area but swap the dimensions of the outer header.
+                    bad.write_bytes(sealed(inner[:8]+struct.pack("<II", h, w)+inner[16:-4]))
+                    call(CLI, "verify", bad, success=False)
+            if mode in ("fusion", "jxl1", "jxl", "webp"):
+                sizes[mode] = len(inner)
+            if mode == "auto":
+                assert inner[:4] in {b"FUS1", b"JXL1", b"WBP1"}
+                assert len(inner)*50 <= min(sizes.values())*51
+
+    # Test archive root and IMG1 records, including each JPEG XL effort.
+    bmp, tiff = folder/"source.bmp", folder/"alpha.tiff"
+    rgb.save(bmp)
+    rgba.save(tiff)
+    fast = folder/"original.shpack"
+    call(PACK, "pack", "--fast", fast, bmp)
+    for mode, (tag, effort) in presets.items():
+        packed, out = folder/f"{mode}.shpack", folder/f"out-{mode}"
+        call(PACK, "pack", "--cpu", "--independent", "--force-shc", "--codec", mode, packed, bmp, tiff)
+        entries = {e["path"]: e for e in json.loads(call(PACK, "info", packed))["entries"]}
+        assert entries[bmp.name]["kind"] == "SHC-"+tag.decode()
+        assert entries[tiff.name]["kind"] == "SHC-IMG1"
+        for row in entries.values():
+            assert row["codec"] == tag.decode() and row.get("jxlEffort", 0) == effort, row
+        call(PACK, "verify", packed)
+        call(PACK, "unpack", packed, out)
+        for f in (bmp, tiff):
+            assert (out/f.name).read_bytes() == f.read_bytes()
+        improved = folder/f"smaller-{mode}.shpack"
+        call(PACK, "optimize", "--codec", mode, fast, improved)
+        assert improved.stat().st_size <= fast.stat().st_size
+        call(PACK, "verify", improved)
+        call(PACK, "unpack", improved, out/"smaller")
+        assert (out/"smaller"/bmp.name).read_bytes() == bmp.read_bytes()
+
+    # Fast packs preserve the SHC as ordinary bytes for older Archive versions.
+    transfer = folder/"transfer.shpack"
+    files = (folder/"pixels-RGB.jxl.shc", folder/"pixels-RGB.webp.shc")
+    call(PACK, "pack", "--fast", transfer, *files)
+    assert all(row["kind"] in ("store", "zstd") for row in json.loads(call(PACK, "info", transfer))["entries"])
+    call(PACK, "unpack", transfer, folder/"transfer")
+    assert all((folder/"transfer"/f.name).read_bytes() == f.read_bytes() for f in files)
+    invalid = folder/"bad.shpack"
+    for flags in (("--codec", "webm"), ("--fast", "--codec", "jxl"), ("--codec", "jxl6")):
+        call(PACK, "pack", *flags, invalid, bmp, success=False)
+        assert not invalid.exists()
+    wide = folder / "wide.png"
+    Image.new("RGB", (16384, 1)).save(wide)
+    call(CLI, "pack", "webp", wide, folder/"wide.shc", success=False)
+    call(CLI, "pack", wide, folder/"auto-wide.shc")
+    assert (folder/"auto-wide.shc").read_bytes()[:4] != b"WBP1"
+    print("PASS JPEG XL, WebP, automatic selection, C ABI, SHPACK, IMG1 and optimization")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="shc-payload-") as folder:
         payloads(Path(folder))
         limits(Path(folder))
+        still_codecs(Path(folder))
