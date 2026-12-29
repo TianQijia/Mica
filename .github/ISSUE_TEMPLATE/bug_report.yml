@@ -1,0 +1,30 @@
+name: Bug report / 缺陷报告
+description: Report a reproducible problem in Mica. / 报告可复现的问题。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Chinese is welcome. Omit private data. Report vulnerabilities **privately** using [SECURITY.md](https://github.com/TianQijia/Mica/blob/main/SECURITY.md).
+
+        中英文均可，请移除私人信息。疑似漏洞请按 [SECURITY.md](https://github.com/TianQijia/Mica/blob/main/SECURITY.md) **仅私下报告**。
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment / 版本与环境
+      placeholder: Mica version or commit, Studio / Archive / shc / shpack, OS, chip / 版本或提交号、工具、系统、芯片
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Include the command or clicks, input type and mode. / 请写出命令或点击步骤、输入格式与模式。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results / 预期与实际结果
+      description: Include any relevant error text after removing private paths. / 如有报错，请移除私人路径后附上相关信息。
+    validations:
+      required: true

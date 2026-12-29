@@ -1,0 +1,48 @@
+name: Release Mica
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify
+    uses: ./.github/workflows/build.yml
+    with:
+      publish: true
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mica-release
+          path: dist
+      - name: Verify and publish a new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd "dist/${GITHUB_REF_NAME#v}"
+          sha256sum -c SHA256SUMS.txt
+          files=(*.zip *.pkg)
+          test "${#files[@]}" -eq 4
+          test "$(wc -l < SHA256SUMS.txt)" -eq 4
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::error::This version already has a release. Keep its downloads intact."
+            exit 1
+          fi
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Mica $GITHUB_REF_NAME" \
+            --notes-file NOTES.md "${flags[@]}" "${files[@]}" SHA256SUMS.txt

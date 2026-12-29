@@ -2,7 +2,7 @@
 """Build and validate local macOS release assets without running Installer."""
 from pathlib import Path
 import hashlib
-import os
+import re
 import plistlib
 import shutil
 import subprocess
@@ -11,7 +11,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text().strip()
+if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-(?:alpha|beta|rc)\.[1-9][0-9]*)?", VERSION):
+    raise ValueError("Expected X.Y.Z or X.Y.Z-{alpha,beta,rc}.N in VERSION")
 DIST = ROOT / "dist" / VERSION
+NOTICES = {"LICENSE.txt": ROOT / "LICENSE", "PROVENANCE.md": ROOT / "docs/PROVENANCE.md"}
 APPS = {
     "Studio": ROOT / "src/Mica Studio.app",
     "Archive": ROOT / "src/archive/Mica Archive.app",
@@ -91,6 +94,12 @@ def main():
         outputs.mkdir()
         for label, app in APPS.items():
             verify(app)
+            resources = app / "Contents/Resources"
+            for filename, original in NOTICES.items():
+                if (resources / filename).read_bytes() != original.read_bytes():
+                    raise ValueError(f"Stale {filename} in {app.name}. Run make build.")
+            if not (resources / "THIRD-PARTY.txt").read_bytes().strip():
+                raise ValueError(f"Empty third-party notices in {app.name}")
             meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
             version = meta["CFBundleShortVersionString"]
             name = f"Mica-{label}-{version}-{ARCH}.zip"
@@ -100,6 +109,8 @@ def main():
         cli.mkdir()
         for command in ("shc", "shpack"):
             shutil.copy2(ROOT / "build/bin" / command, cli)
+        for filename, original in NOTICES.items():
+            shutil.copyfile(original, cli / filename)
         notices = APPS["Archive"] / "Contents/Resources/THIRD-PARTY.txt"
         shutil.copyfile(notices, cli / "THIRD-PARTY.txt")
         (cli / "README.txt").write_text(

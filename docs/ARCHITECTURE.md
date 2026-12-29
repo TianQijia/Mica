@@ -1,0 +1,63 @@
+# Mica architecture · Mica 架构
+
+[Build · 构建](BUILD.md) · [Benchmarks · 基准测试](BENCHMARK.md) · [中文](#中文)
+
+## English
+
+**Studio preserves decoded pixels. Archive preserves files.** An SHC round trip produces a PNG with the same dimensions and straight RGBA8 samples, including RGB at zero alpha. It drops the source container, ICC profile and EXIF. An SHPACK round trip restores relative paths, empty directories, basic permissions and exact file bytes, including embedded metadata. Filesystem timestamps, extended attributes, ACLs and resource forks are outside this contract.
+
+### Where to make changes
+
+| Area | Entry points and responsibilities |
+|---|---|
+| Shared input | [convert.hpp](../src/archive/convert.hpp) and [convert.mm](../src/archive/convert.mm) define `imageExtensions()`, `canConvert()` and `imagePixels()`. An extension identifies a candidate. Decoding checks the actual image and preserves scanline order without applying EXIF rotation. |
+| Resource limits | [image_limits.hpp](../src/image_limits.hpp) separates structural `dimensions()` from the current allocation check `fits()`. Native bounds are 32,768 per side and 2²⁸ pixels total. The 512 MiB image input limit applies to image processing. Larger files can still take the ordinary archive path. |
+| Studio | [app.mm](../src/image/native/app.mm) and [gallery.inl](../src/image/native/gallery.inl) implement the AppKit window and viewer. [cli.mm](../src/image/native/cli.mm) calls `sh_cli`. Both use [core.cpp](../src/image/native/core.cpp) for dispatch. `sh_run` encodes, adds checksums, wraps nonopaque images in [SRA1](../src/image/native/sra.hpp), decodes and compares pixels before saving. |
+| Native decoder | [shc.h](../src/decoder/shc.h) and [decode.cpp](../src/decoder/decode.cpp) expose a C ABI. `shc_info` inspects structure and the file checksum. Call `shc_decode_rgba` for full validation and straight RGBA8 in a separate caller-owned buffer. `shc_decode` returns RGB8. Discard output on error. |
+| Archive | [gui.mm](../src/archive/gui.mm) runs the bundled `shpack`. [shpack.cpp](../src/archive/shpack.cpp) contains scanning, `Writer`, `Index`, `Archive` and staged publication. `shpack info` returns JSON with entry types, parents and byte counts. |
+| Reconstruction | [formats.cpp](../src/archive/formats.cpp) handles PNG and WebP recipes, `convert.mm` handles BMP, and [jpeg_exact.cpp](../src/archive/jpeg_exact.cpp) handles JPEG coefficients. [layers.cpp](../src/archive/layers.cpp) and [tiles.cpp](../src/archive/tiles.cpp) identify cross-image reuse. |
+
+### Reading the archive path
+
+SHPACK1 stores blocks of up to 2 MiB and a compressed index near the end. Ordinary files can use raw or Zstandard blocks. Identical files can share an earlier entry. Layer, tile and JPEG grid references also point to earlier entries, keeping dependencies acyclic. A nested `.shpack` is restored as a file. Extract each level separately.
+
+Archive shares SPD1, FUS1 and MGD1 pixel codecs with Studio. `IMG1` is an archive record containing a pixel stream, optional alpha and repair data for exact source reconstruction. Automatic selection accounts for recipe and reference costs and can keep ordinary storage even for a supported image. `--force-shc` can increase size. `--fast` skips ordinary image transcoding.
+
+New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all old entries. It checks paths, modes, sizes, file types and SHA-256, verifies reconstruction and publishes to a new path. If the candidate fails to shrink the complete archive, the output is a copy of the original.
+
+### Extension checklist
+
+1. **Input format** — Update shared recognition and decoding, both apps' GUI and CLI paths, help and [parity tests](../src/archive/tests/test_parity.py). Check both `--formats` outputs. Test alpha, hidden RGB and unsupported variants. Studio must explain a rejection. Archive must retain the original bytes when transcoding is unavailable. Never re-encode JPEG lossily.
+2. **Pixel codec** — Keep existing mode numbers and stream signatures stable. Give incompatible streams a new signature. Update Studio dispatch, the menu and [scores](../src/image/native/scores.hpp), CLI help, [decoder sources](../src/decoder/sources.sh), decoder dispatch and relevant builds. For archive use, also update its codec selection, reader and `--codecs`. Test previous releases' files with the new CLI and C decoder.
+3. **Archive record** — Preserve existing `Kind` values. Update index serialization, validation, extraction, inspection, GUI labels and optimization together. Version incompatible changes and document the minimum reader. Test older archives, individual extraction with dependencies, nested packs, malformed inputs and no-gain optimization.
+4. **Limits and acceleration** — Keep listing independent of available RAM. Compare `--limits` on both tools, allowing for live budget changes. Exercise low-memory fallback and 16K with `make test-large`. Validate a CPU decode of Metal-trained streams. See the [benchmark protocol](BENCHMARK.md) for measurement.
+
+## 中文
+
+**Studio 保留解码后的像素，Archive 保留原文件。** SHC 解码输出 PNG，尺寸与非预乘 RGBA8 数据逐像素一致，包括透明度为零处的 RGB。原容器、ICC 和 EXIF 会丢失。SHPACK 解包恢复相对路径、空目录、基本权限和完整文件字节，包括文件内元数据。文件系统时间戳、扩展属性、ACL 与资源分支不在保证范围内。
+
+### 修改入口
+
+| 模块 | 入口与职责 |
+|---|---|
+| 共用输入 | [convert.hpp](../src/archive/convert.hpp) 和 [convert.mm](../src/archive/convert.mm) 提供 `imageExtensions()`、`canConvert()` 和 `imagePixels()`。先按扩展名筛选，再按实际图片检查。解码保持扫描行顺序，不应用 EXIF 旋转。 |
+| 资源限制 | [image_limits.hpp](../src/image_limits.hpp) 用 `dimensions()` 检查结构，用 `fits()` 判断当前内存是否足够。原生端单边上限 32,768，总像素上限 2²⁸。图片处理的输入上限为 512 MiB，更大的文件仍可作为普通数据归档。 |
+| Studio | [app.mm](../src/image/native/app.mm) 和 [gallery.inl](../src/image/native/gallery.inl) 负责 AppKit 窗口及查看器。[cli.mm](../src/image/native/cli.mm) 调用 `sh_cli`。两端共用 [core.cpp](../src/image/native/core.cpp)。`sh_run` 编码、写入校验值，对含透明度的图像增加 [SRA1](../src/image/native/sra.hpp) 封装，回读并核对像素后才保存。 |
+| 原生解码库 | [shc.h](../src/decoder/shc.h) 和 [decode.cpp](../src/decoder/decode.cpp) 提供 C 接口。`shc_info` 检查结构和文件校验值。完整校验可调用 `shc_decode_rgba`，由调用者提供独立缓冲区接收非预乘 RGBA8。`shc_decode` 输出 RGB8。出错时丢弃结果。 |
+| Archive | [gui.mm](../src/archive/gui.mm) 启动应用内置的 `shpack`。[shpack.cpp](../src/archive/shpack.cpp) 包含目录扫描、`Writer`、`Index`、`Archive` 和临时文件发布逻辑。`shpack info` 按 JSON 输出条目类型、依赖和字节数。 |
+| 原文件重建 | [formats.cpp](../src/archive/formats.cpp) 处理 PNG 和 WebP 的还原参数，`convert.mm` 处理 BMP，[jpeg_exact.cpp](../src/archive/jpeg_exact.cpp) 处理 JPEG 系数。[layers.cpp](../src/archive/layers.cpp) 和 [tiles.cpp](../src/archive/tiles.cpp) 寻找可跨图复用的内容。 |
+
+### 归档流程
+
+SHPACK1 将数据分为最大 2 MiB 的块，在包尾附近保存压缩索引。普通文件可按块原样保存或用 Zstandard 压缩。重复文件可引用先前条目。图层、像素块和 JPEG 九宫格也只引用更早的条目，防止循环依赖。嵌套的 `.shpack` 会还原为文件，需要逐层解包。
+
+归档器与 Studio 共用 SPD1、FUS1 和 MGD1 像素编码。`IMG1` 是归档内的记录，包含像素流、可选的透明度和逐字节恢复所需的修正数据。自动选择会计算还原参数及引用开销，已支持的图片也可能以普通文件保存。`--force-shc` 可能增大体积。`--fast` 跳过普通图片重编码。
+
+新建归档时会跳过各层的 `.DS_Store` 文件。优化会保留旧包全部条目，核对路径、权限、大小、类型和 SHA-256，验证可还原后另存到新路径。若候选包的完整文件长度没有变小，则另存原包副本。
+
+### 扩展检查清单
+
+1. **输入格式** — 同步更新共用识别与读取逻辑、两个应用的 GUI 和 CLI、帮助及[一致性测试](../src/archive/tests/test_parity.py)。比对两端 `--formats`，覆盖透明度、透明处 RGB 和不支持的变体。Studio 需明确说明拒绝原因。无法重编码时 Archive 需保留原始字节。禁止对 JPEG 再做有损编码。
+2. **像素编码** — 保持现有模式编号和码流标识稳定。不兼容的码流使用新标识。同步更新 Studio 调度、菜单与[评分](../src/image/native/scores.hpp)、CLI 帮助、[解码库源文件清单](../src/decoder/sources.sh)、解码分派和相关构建脚本。若归档也要使用，还需更新其编码选择、读取逻辑与 `--codecs`。用新版 CLI 和 C 解码库读取旧版生成的文件。
+3. **归档记录** — 保留既有 `Kind` 数值，同步更新索引读写、校验、解包、信息展示、GUI 标签及优化逻辑。不兼容变更需区分版本并注明最低读取版本。测试旧包、带依赖的单项提取、嵌套、损坏输入和优化无收益的情况。
+4. **限制与加速** — 列目录时的结构判断应独立于可用内存。比较两端 `--limits` 时允许实时预算波动。用 `make test-large` 检查低内存回退与 16K，并用 CPU 验证 Metal 训练所得码流。性能测量见[基准测试规范](BENCHMARK.md)。

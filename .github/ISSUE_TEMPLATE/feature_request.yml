@@ -1,0 +1,27 @@
+name: Feature request / 功能建议
+description: Suggest a change to a Mica workflow. / 提出使用流程或功能改进。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Chinese is welcome. Omit private data. Report vulnerabilities **privately** using [SECURITY.md](https://github.com/TianQijia/Mica/blob/main/SECURITY.md).
+
+        中英文均可，请移除私人信息。疑似漏洞请按 [SECURITY.md](https://github.com/TianQijia/Mica/blob/main/SECURITY.md) **仅私下报告**。
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do? / 想完成什么任务？
+      description: Which tool do you use and what gets in the way? / 使用哪个工具，遇到什么困难？
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Desired outcome / 希望实现的效果
+      description: A concrete example helps. / 可以举个例子。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives tried / 尝试过的替代方案

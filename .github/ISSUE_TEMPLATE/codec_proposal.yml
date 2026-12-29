@@ -1,0 +1,30 @@
+name: Codec proposal / 编解码提案
+description: Discuss a codec, file format or optimization. / 讨论编解码器、文件格式或优化方案。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Chinese is welcome. Omit private data. Report vulnerabilities **privately** using [SECURITY.md](https://github.com/TianQijia/Mica/blob/main/SECURITY.md).
+
+        中英文均可，请移除私人信息。疑似漏洞请按 [SECURITY.md](https://github.com/TianQijia/Mica/blob/main/SECURITY.md) **仅私下报告**。
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal and trade-offs / 方案与取舍
+      description: Which inputs benefit? Consider bytes, encode and decode times, memory and hardware. / 适合哪些输入？请考虑大小、编解码耗时、内存和硬件需求。
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and validation / 兼容性与验证
+      description: Consider older readers and files, exact RGBA for SHC and byte equality for SHPACK. Note any unknowns. / 考虑新旧版本互读、SHC 全部 RGBA 值与 SHPACK 逐字节还原。可注明待验证项。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sources and measurements / 参考来源与实测
+      description: |
+        Link papers, code and licenses if available. For measurements, follow the [benchmark guide](https://github.com/TianQijia/Mica/blob/main/docs/BENCHMARK.md).
+        如有论文、代码及许可证，请附链接。实测可参考[基准测试指南](https://github.com/TianQijia/Mica/blob/main/docs/BENCHMARK.md)。

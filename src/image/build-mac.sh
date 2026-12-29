@@ -10,6 +10,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 webp=$(brew --prefix webp)
 png=$(brew --prefix libpng)
 jpg=$(brew --prefix jpeg-turbo)
+cp ../../LICENSE "$app/Contents/Resources/LICENSE.txt"
+cp ../../docs/PROVENANCE.md ../decoder/THIRD-PARTY.txt "$app/Contents/Resources/"
 cp native/AppInfo.plist "$app/Contents/Info.plist"
 icons="$scratch/Stamp.iconset"
 mkdir -p "$icons"

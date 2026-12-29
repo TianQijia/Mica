@@ -9,6 +9,8 @@ app="$scratch/$name.app"
 mac="$app/Contents/MacOS"
 res="$app/Contents/Resources"
 mkdir -p "$mac" "$res"
+cp ../../LICENSE "$res/LICENSE.txt"
+cp ../../docs/PROVENANCE.md "$res/"
 cp gui.plist "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 cli=${SHPACK_CLI:-./shpack}

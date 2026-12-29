@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Private security report / 私密安全报告
+    url: https://github.com/TianQijia/Mica/blob/main/SECURITY.md
+    about: Report suspected vulnerabilities privately only. / 疑似漏洞仅通过私密渠道报告。

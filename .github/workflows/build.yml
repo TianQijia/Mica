@@ -1,0 +1,73 @@
+name: Build Mica
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Validate a release tag and stage its downloads
+        type: boolean
+        default: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS arm64
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the release source
+        if: inputs.publish
+        run: |
+          test "$GITHUB_REF_TYPE" = tag
+          test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install build and test dependencies
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          xcrun --sdk macosx --show-sdk-version
+          clang++ --version
+          brew install cmake jpeg-turbo libpng webp zstd
+          brew list --versions cmake jpeg-turbo libpng webp zstd
+          python3 -m pip install --only-binary=:all: 'Pillow==11.3.0'
+      - name: Build both apps, CLIs and decoder
+        run: make build
+      - name: Test image and archive round trips
+        run: make test
+      - name: Package, expand and check downloads
+        run: |
+          make package
+          cd "dist/$(cat VERSION)"
+          shasum -a 256 -c SHA256SUMS.txt
+      - name: Extract bilingual notes for this version
+        if: inputs.publish
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          version = Path("VERSION").read_text().strip()
+          headings = Path("CHANGELOG.md").read_text().split("\n## ")[1:]
+          notes = [h.partition("\n")[2].strip() for h in headings if h.partition("\n")[0] == f"v{version}"]
+          if len(notes) != 1 or not notes[0]:
+              raise SystemExit("Expected one nonempty CHANGELOG entry for this version")
+          Path("dist", version, "NOTES.md").write_text(notes[0] + "\n")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.publish
+        with:
+          name: mica-release
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
