@@ -133,9 +133,6 @@ Image input(const Buf& b,const char* path){
     return im;
 }
 Buf pngBytes(const Image& im){
-    png_image png{};png.version=PNG_IMAGE_VERSION;png.width=im.w;png.height=im.h;
-    png.format=im.alpha.empty()?PNG_FORMAT_RGB:PNG_FORMAT_RGBA;
-    png.flags=PNG_IMAGE_FLAG_FAST;
     Buf rgba;
     if(!im.alpha.empty()){
         rgba.resize(im.alpha.size()*4);
@@ -144,13 +141,39 @@ Buf pngBytes(const Image& im){
             rgba[4*i+3]=im.alpha[i];
         }
     }
-    size_t n=std::min<size_t>(PNG_IMAGE_PNG_SIZE_MAX(png),shp::maxImageSourceBytes);
-    Buf result(n);
-    if(!png_image_write_to_memory(&png,result.data(),&n,0,
-              rgba.empty()?im.rgb.data():rgba.data(),0,nullptr))
+    const Byte* pixels=rgba.empty()?im.rgb.data():rgba.data();
+    const png_uint_32 format=im.alpha.empty()?PNG_FORMAT_RGB:PNG_FORMAT_RGBA;
+    for(png_uint_32 flags : {png_uint_32(PNG_IMAGE_FLAG_FAST), png_uint_32(0)}){
+        png_image png{};png.version=PNG_IMAGE_VERSION;png.width=im.w;png.height=im.h;
+        png.format=format;png.flags=flags;
+        size_t n=std::min<size_t>(PNG_IMAGE_PNG_SIZE_MAX(png),shp::maxImageSourceBytes);
+        Buf result(n);
+        if(png_image_write_to_memory(&png,result.data(),&n,0,pixels,0,nullptr)){
+            result.resize(n);
+            return result;
+        }
+        if(flags==PNG_IMAGE_FLAG_FAST && n>shp::maxImageSourceBytes)continue;
         throw Error(n>shp::maxImageSourceBytes?"还原的 PNG 超过 512 MiB。":"无法生成 PNG。");
-    result.resize(n);
-    return result;
+    }
+    throw Error("无法生成 PNG。");
+}
+bool verifyPngPixels(const Buf& data,const Image& expected){
+    png_image png{};png.version=PNG_IMAGE_VERSION;
+    if(!png_image_begin_read_from_memory(&png,data.data(),data.size()))return false;
+    if(png.width!=unsigned(expected.w)||png.height!=unsigned(expected.h)){
+        png_image_free(&png);return false;
+    }
+    const bool hasAlpha=!expected.alpha.empty();
+    png.format=hasAlpha?PNG_FORMAT_RGBA:PNG_FORMAT_RGB;
+    const size_t pixels=size_t(expected.w)*expected.h;
+    Buf decoded(pixels*(hasAlpha?4:3));
+    if(!png_image_finish_read(&png,nullptr,decoded.data(),0,nullptr))return false;
+    if(!hasAlpha)return decoded==expected.rgb;
+    for(size_t i=0;i<pixels;++i){
+        if(memcmp(decoded.data()+4*i,expected.rgb.data()+3*i,3)!=0||decoded[4*i+3]!=expected.alpha[i])
+            return false;
+    }
+    return true;
 }
 Buf addAlpha(Buf inner,const Image& im){
     if(im.alpha.empty())return inner;
@@ -180,8 +203,8 @@ int identify(const Buf& b,int pref){
     }
     for(int i=0;i<modeCount;++i)if(codecs[i].magic[0]&&!memcmp(p,codecs[i].magic,4)){
         if(i==13 && n>=8 && read32(p+4)<=2) return 13+int(read32(p+4));
-        const bool cpu=(pref==1||pref==6);
-        return cpu&&(i==0||i==5)?i+1:i;
+        const bool metal=(pref==0||pref==5);
+        return !metal&&(i==0||i==5)?i+1:i;
     }
     if(alpha)throw Error("无法识别透明档案中的 RGB 码流。");
     return -1;
@@ -279,7 +302,7 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
             double ms=elapsed(t);
             Buf().swap(b);
             const auto png=pngBytes(im);
-            if(!(input(png,"check.png")==im))throw Error("PNG 回读校验失败。");
+            if(!verifyPngPixels(png,im))throw Error("PNG 回读校验失败。");
             writeNew(dest,png);
             snprintf(msg,cap,"%d × %d · %s 8 位\n%s · %.0f ms\n%.3f MiB · 像素校验通过",im.w,im.h,im.model(),codecs[found].label,ms,sourceSize/1048576.);
         }
@@ -347,6 +370,27 @@ extern "C" int sh_cli(int argc,const char** argv){
     }
     if(inspect){
         char msg[1024]={};
+        try{
+            const auto b=read(argv[argc-1]);
+            const int found=identify(b,mode);
+            if(found>=0){
+                const Byte* data=b.data();size_t n=b.size();
+                const bool hasAlpha=shalpha::matches(data,n);
+                uint32_t w=0,h=0;
+                if(hasAlpha && shalpha::unwrap(b.data(),b.size(),data,n,w,h))
+                    throw Error("透明档案头或校验异常。");
+                if(n<29||read32(data+n-4)!=checksum(data,n-4))
+                    throw Error("档案校验失败，数据可能损坏。");
+                w=read32(data+8);h=read32(data+12);
+                if(!shlimit::dimensions(w,h))throw Error(shlimit::reason(w,h,b.size()));
+                snprintf(msg,sizeof msg,"%s%s · %u × %u · %s 8 位\n%s\n%.3f MiB · 档案头校验通过",
+                         hasAlpha?"SRA1 · ":"",codecs[found].magic,w,h,hasAlpha?"RGBA":"RGB",
+                         codecs[found].label,b.size()/1048576.);
+                fprintf(stdout,"%s\n",msg);
+                return 0;
+            }
+        }catch(const std::exception& e){fprintf(stderr,"%s\n",e.what());return 1;}
+        catch(...){fprintf(stderr,"预览未完成。\n");return 2;}
         int rc=sh_preview(argv[argc-1],mode,[](int,int,const Byte*,const Byte*,void*){},nullptr,msg,sizeof msg);
         fprintf(rc?stderr:stdout,"%s\n",msg);return rc;
     }

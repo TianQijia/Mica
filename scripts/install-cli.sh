@@ -49,7 +49,7 @@ done
 
 unset CDPATH
 here=$(cd -P -- "$(dirname "$0")" && pwd -P)
-dirs=(/Applications "$HOME/Applications" "$here" "$here/..")
+dirs=(/Applications "$HOME/Applications" "$here" "$here/.." "$here/../src" "$here/../src/archive")
 if [ -n "$apps" ]; then dirs=("$apps"); fi
 
 find_binary() {
