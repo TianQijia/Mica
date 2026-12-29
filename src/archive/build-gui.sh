@@ -9,14 +9,10 @@ app="$scratch/$name.app"
 mac="$app/Contents/MacOS"
 res="$app/Contents/Resources"
 mkdir -p "$mac" "$res"
-cp ../../LICENSE "$res/LICENSE.txt"
-cp ../../docs/PROVENANCE.md "$res/"
+../../scripts/bundle-notices.sh "$res" THIRD-PARTY.txt
 cp gui.plist "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 cli=${SHPACK_CLI:-./shpack}
-for notice in ../decoder/THIRD-PARTY.txt THIRD-PARTY.txt LICENSE*; do
-    if [[ -f "$notice" ]]; then cat "$notice" >> "$res/THIRD-PARTY.txt"; printf '\n' >> "$res/THIRD-PARTY.txt"; fi
-done
 flags=(-O2)
 if [[ "${1:-}" == --test ]]; then
     flags+=(-DSHPACK_UI_TEST=1)

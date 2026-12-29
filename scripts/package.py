@@ -98,8 +98,12 @@ def main():
             for filename, original in NOTICES.items():
                 if (resources / filename).read_bytes() != original.read_bytes():
                     raise ValueError(f"Stale {filename} in {app.name}. Run make build.")
-            if not (resources / "THIRD-PARTY.txt").read_bytes().strip():
-                raise ValueError(f"Empty third-party notices in {app.name}")
+            notices = (resources / "THIRD-PARTY.txt").read_bytes()
+            required = [b"libjpeg-turbo ", b"libpng ", b"WebP ", b"Independent JPEG Group"]
+            if label == "Archive":
+                required.extend([b"Zstandard ", b"zlib-ng "])
+            if not all(marker in notices for marker in required):
+                raise ValueError(f"Incomplete third-party notices in {app.name}. Run make build.")
             meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
             version = meta["CFBundleShortVersionString"]
             name = f"Mica-{label}-{version}-{ARCH}.zip"

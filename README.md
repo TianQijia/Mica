@@ -100,7 +100,7 @@ cmp drawing.png "$out/level2/drawing.png"
 
 **Languages by source bytes · v1.0.1**
 
-C++ 60.74% · Objective-C++ 29.64% · Python 6.02% · Shell 3.02% · C 0.52% · Makefile 0.05%
+C++ 60.66% · Objective-C++ 29.60% · Python 6.06% · Shell 3.11% · C 0.52% · Makefile 0.05%
 
 The codecs are primarily C++. AppKit, Image I/O and Metal integration use Objective-C++. Python and Shell support tests and packaging. [Current language byte counts](https://api.github.com/repos/TianQijia/Mica/languages)
 

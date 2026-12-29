@@ -102,7 +102,7 @@ cmp drawing.png "$out/level2/drawing.png"
 
 **代码语言占比 · v1.0.1 · 按源码字节统计**
 
-C++ 60.74% · Objective-C++ 29.64% · Python 6.02% · Shell 3.02% · C 0.52% · Makefile 0.05%
+C++ 60.66% · Objective-C++ 29.60% · Python 6.06% · Shell 3.11% · C 0.52% · Makefile 0.05%
 
 编解码核心主要使用 C++。AppKit 界面、Image I/O 与 Metal 调用使用 Objective-C++。Python 和 Shell 用于测试与打包。[查看当前语言字节数](https://api.github.com/repos/TianQijia/Mica/languages)
 

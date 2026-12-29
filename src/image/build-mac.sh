@@ -10,8 +10,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 webp=$(brew --prefix webp)
 png=$(brew --prefix libpng)
 jpg=$(brew --prefix jpeg-turbo)
-cp ../../LICENSE "$app/Contents/Resources/LICENSE.txt"
-cp ../../docs/PROVENANCE.md ../decoder/THIRD-PARTY.txt "$app/Contents/Resources/"
+../../scripts/bundle-notices.sh "$app/Contents/Resources"
 cp native/AppInfo.plist "$app/Contents/Info.plist"
 icons="$scratch/Stamp.iconset"
 mkdir -p "$icons"
@@ -20,10 +19,6 @@ for n in 16 32 128 256 512; do
   sips -s format png -z "$((n*2))" "$((n*2))" ../../assets/stamp.svg --out "$icons/icon_${n}x${n}@2x.png" >/dev/null
 done
 iconutil -c icns "$icons" -o "$app/Contents/Resources/Stamp.icns"
-cp "$webp/COPYING" "$app/Contents/Resources/LIBWEBP-LICENSE.txt"
-cp "$png/LICENSE" "$app/Contents/Resources/LIBPNG-LICENSE.txt"
-cp "$jpg/LICENSE.md" "$app/Contents/Resources/JPEG-TURBO-LICENSE.md"
-cp "$jpg/share/doc/libjpeg-turbo/README.ijg" "$app/Contents/Resources/README.ijg"
 {
   echo "static const unsigned char pyramidWeights[]={"
   xxd -i < models/pyramid.bin
