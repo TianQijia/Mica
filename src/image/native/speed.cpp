@@ -126,10 +126,16 @@ struct Entry {
     }
 };
 
-template<int C,class IO>
-void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t* dst,int16_t* errors) {
+struct PlaneState {
     FastModel m{};
     Frequency prob[4][12][27];
+};
+
+template<int C,class IO>
+void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t* dst,int16_t* errors) {
+    auto state=std::make_unique<PlaneState>();
+    auto& m=state->m;
+    auto& prob=state->prob;
     const int d=img.d;
     auto* g=img.rgb.data();
     auto* r=g+img.area;
@@ -254,11 +260,8 @@ extern "C" int spd_decode(int threads,const uint8_t* src,size_t size,int w,int h
        std::memcmp(src,"SPD1",4) || get32(src+4)!=0 || get32(src+8)!=unsigned(w) ||
        get32(src+12)!=unsigned(h))return 1;
     try {
-        if(src[16]<3) {
-            std::vector<uint8_t> inner(src,src+size);
-            std::memcpy(inner.data(),"TUR1",4);
-            return spd_tur_decode(threads,inner.data(),size,w,h,rgb);
-        }
+        if(src[16]<3)
+            return tur_decode_payload(threads,src,size,w,h,rgb);
         const int count=src[17];
         const size_t begin=turHeader+coeffBytes;
         if(src[16]!=3 || src[18] || src[19] || count<1 || count>16 || count>h || size<begin+count*4)return 1;

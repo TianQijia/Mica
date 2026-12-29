@@ -31,7 +31,8 @@ struct PrismModel {
 template<int C,class IO>
 void guided(IO& io,int w,int h,const uint8_t* src,uint8_t* dst,int16_t* green,
            int16_t* red,int16_t* values,int16_t* errors,int variant) {
-    PrismModel m{};
+    auto model=std::make_unique<PrismModel>();
+    PrismModel& m=*model;
     const int order[]={variant==3?0:1,variant==3?1:0,2};
     const int d=w+4;
     for(int y=0;y<h;++y) {

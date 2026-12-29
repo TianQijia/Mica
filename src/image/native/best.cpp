@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 extern "C" int fit_encode(int,int,int,int,const uint8_t*,uint8_t**,size_t*);
-extern "C" int fit_decode(int,const uint8_t*,size_t,int,int,uint8_t*);
+extern "C" int fit_decode_untagged(int,const uint8_t*,size_t,int,int,uint8_t*);
 extern "C" void fit_free(uint8_t*);
 namespace {
 using Bytes=std::vector<uint8_t>;
@@ -57,10 +57,8 @@ extern "C" int pro_decode(int threads,const uint8_t* src,size_t n,int w,int h,ui
         uint8_t sz[8];put(sz,w);put(sz+4,h);
         if(std::memcmp(sz,src+8,8))return 1;
         int v=src[4],a=v==2?h:w,b=v==2?w:h;
-        Bytes coded(src,src+n),tmp(v?size_t(w)*h*3:0);
-        auto* p=coded.data();
-        std::memcpy(p,"FIT1",4);put(p+4,0);put(p+8,a);put(p+12,b);
-        if(fit_decode(threads,p,n,a,b,v?tmp.data():rgb))return 2;
+        Bytes tmp(v?size_t(w)*h*3:0);
+        if(fit_decode_untagged(threads,src,n,a,b,v?tmp.data():rgb))return 2;
         if(v)rearrange(v,a,b,tmp.data(),rgb);
         return 0;
     }catch(...){return 2;}

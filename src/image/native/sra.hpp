@@ -36,13 +36,10 @@ inline int unwrap(const uint8_t* file,size_t n,const uint8_t*& inner,size_t& siz
     h=height;
     return 0;
 }
-inline int decode(const uint8_t* file,size_t n,uint8_t* alpha,size_t capacity) {
-    if(!alpha) return 1;
-    const uint8_t* inner;
-    size_t length;
-    uint32_t w,h;
-    int status=unwrap(file,n,inner,length,w,h);
-    if(status) return status;
+inline int decode_unwrapped(const uint8_t* file,size_t n,const uint8_t* inner,size_t length,
+                            uint32_t w,uint32_t h,uint8_t* alpha,size_t capacity) {
+    if(!file || !inner || !alpha) return 1;
+    if(n<16+29+8+8 || length>n-32) return 3;
     const size_t pixels=size_t(w)*h, packed=n-24-length;
     if(capacity<pixels) return 4;
     uLongf output=pixels;
@@ -50,5 +47,14 @@ inline int decode(const uint8_t* file,size_t n,uint8_t* alpha,size_t capacity) {
     if(uncompress2(alpha,&output,inner+length,&input)!=Z_OK ||
        output!=pixels || input!=packed) return 6;
     return crc(alpha,pixels)==get32(file+n-8) ? 0 : 7;
+}
+inline int decode(const uint8_t* file,size_t n,uint8_t* alpha,size_t capacity) {
+    if(!alpha) return 1;
+    const uint8_t* inner;
+    size_t length;
+    uint32_t w,h;
+    int status=unwrap(file,n,inner,length,w,h);
+    if(status) return status;
+    return decode_unwrapped(file,n,inner,length,w,h,alpha,capacity);
 }
 }
