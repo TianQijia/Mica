@@ -3,6 +3,7 @@
 #include "../tiles.hpp"
 #include <algorithm>
 #include <cassert>
+#include <cstring>
 #include <iostream>
 #include <random>
 #include <stdexcept>
@@ -90,5 +91,18 @@ int main() {
     rejects([&]{mosaic(100,100,{{4,2,7,0,0,2,2}},refs);});
     rejects([&]{mosaic(100,100,std::vector<Tile>(32769),refs);});
     rejects([&]{mosaic(65535,65535,{},refs);});
+    // Regression: discover() must never return a scaled strip layout whose
+    // resize coefficient work exceeds compose()'s 2,000,000 budget.
+    {
+        Picture tallSrc=randomPic(1,10000);
+        auto scaledStrip=compose(2,16384,{{0,0,0,2,16384}},{&tallSrc});
+        Picture tallTarget{246,16384,Bytes(246u*16384u*3u)};
+        for (uint32_t y=0;y<16384;++y)
+            for (uint32_t rep=0;rep<123;++rep)
+                std::memcpy(tallTarget.rgb.data()+(size_t(y)*246+rep*2)*3,
+                            scaledStrip.rgb.data()+size_t(y)*2*3,6);
+        auto discovered=discover(tallTarget,{&tallSrc});
+        assert(discovered.empty());
+    }
     std::cout<<"Layer and tile checks passed.\n";
 }
