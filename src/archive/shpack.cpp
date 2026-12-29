@@ -130,7 +130,8 @@ struct FD{
 // Staging is private, on the target volume. Publish only after every check.
 struct Stage {
     fs::path dest,dir;
-    explicit Stage(const fs::path &to):dest(to){
+    explicit Stage(const fs::path &to):dest(to.lexically_normal()){
+        if(dest.filename().empty()&&dest!=dest.root_path())dest=dest.parent_path();
         require(!dest.empty()&&!fs::exists(fs::symlink_status(dest)),"输出路径已存在，请选新位置");
         string name=(dest.parent_path()/".shpack.XXXXXXXX").string();
         require(::mkdtemp(name.data())!=nullptr,"无法创建暂存目录，检查上级目录");dir=name;
@@ -353,6 +354,45 @@ struct Input{
         return std::max(double(row.size),perPixel*area);
     }
 };
+bool jpegHeaderArea(std::istream& in,u64 size,u64& area){
+    if(size<16)return false;
+    in.clear();
+    in.seekg(2);
+    u64 pos=2;
+    const u64 limit=std::min<u64>(size,4u<<20);
+    while(pos+4<=limit){
+        uint8_t c=0;
+        while(pos<limit){
+            if(!in.read(reinterpret_cast<char*>(&c),1))return false;
+            ++pos;
+            if(c==255)break;
+        }
+        while(pos<limit&&c==255){
+            if(!in.read(reinterpret_cast<char*>(&c),1))return false;
+            ++pos;
+        }
+        if(c==0||c==0x01||(c>=0xd0&&c<=0xd8))continue;
+        if(c==0xd9||c==0xda)return false;
+        uint8_t seg[2]{};
+        if(pos+2>limit||!in.read(reinterpret_cast<char*>(seg),2))return false;
+        pos+=2;
+        const u32 len=(u32(seg[0])<<8)|seg[1];
+        if(len<2||pos+len-2>limit)return false;
+        if(c>=0xc0&&c<=0xc3){
+            if(len<7)return false;
+            uint8_t sof[5]{};
+            if(!in.read(reinterpret_cast<char*>(sof),5))return false;
+            const u32 h=(u32(sof[1])<<8)|sof[2];
+            const u32 w=(u32(sof[3])<<8)|sof[4];
+            if(!shlimit::dimensions(w,h))return false;
+            area=u64(w)*h;
+            return true;
+        }
+        pos+=len-2;
+        in.seekg(std::streamoff(pos));
+    }
+    return false;
+}
 void scan(const fs::path& p,const string& name,vector<Input>& files,const Options& opt){
     // Finder creates these lazily. Never delete them or filter old archives.
     auto leaf=p.filename().string();
@@ -375,22 +415,40 @@ void scan(const fs::path& p,const string& name,vector<Input>& files,const Option
     if(f.row.size>=25&&f.row.size<=imageCap){
         std::ifstream in(p,std::ios::binary);
         auto b=readN(in,std::min<u64>(f.row.size,40));
+        bool exactArea=false;
         if(rootKind(b)!=Plain){
-            f.native=true;f.area=u64(le(&b[8]))*le(&b[12]);
+            f.native=true;f.area=u64(le(&b[8]))*le(&b[12]);exactArea=true;
         }else if(f.recognized&&b[0]==255&&b[1]==216&&b[2]==255){
             f.jpeg=true;
-            f.area=std::min<u64>(shlimit::maxPixels,f.row.size*4);
+            if(jpegHeaderArea(in,f.row.size,f.area))exactArea=true;
+            else f.area=std::min<u64>(shlimit::maxPixels,f.row.size*4);
         }else if(f.recognized&&!std::memcmp(b.data(),"\211PNG\r\n\032\n",8)){
             f.area=u64(__builtin_bswap32(le(&b[16])))*__builtin_bswap32(le(&b[20]));
+            exactArea=true;
+        }else if(f.recognized&&b.size()>=26&&b[0]=='B'&&b[1]=='M'){
+            const u32 dib=le(&b[14]);
+            u64 bw=0,bh=0;
+            if(dib>=40){
+                const int32_t sw=int32_t(le(&b[18])),sh=int32_t(le(&b[22]));
+                if(sw>0&&sh!=0&&sh!=std::numeric_limits<int32_t>::min()){
+                    bw=u64(sw);bh=u64(sh<0?-int64_t(sh):int64_t(sh));
+                }
+            }else if(dib==12){
+                bw=u64(b[18])|(u64(b[19])<<8);
+                bh=u64(b[20])|(u64(b[21])<<8);
+            }
+            if(shlimit::dimensions(bw,bh)){f.area=bw*bh;exactArea=true;}
         }else if(f.recognized&&!std::memcmp(b.data(),"RIFF",4)&&!std::memcmp(&b[8],"WEBP",4)){
             if(!std::memcmp(&b[12],"VP8L",4)){
                 u32 wh=le(&b[21]);f.area=u64(1+(wh&16383))*(1+((wh>>14)&16383));
+                exactArea=true;
             }else if(b.size()>=30&&!std::memcmp(&b[12],"VP8X",4)){
                 f.area=u64(1+(le(&b[24])&0xffffff))*(1+(le(&b[26])>>8));
+                exactArea=true;
             }
         }
-        if(f.area>shlimit::maxPixels)f.area=0;
-        f.knownArea=f.area&&!f.jpeg;
+        if(f.area>shlimit::maxPixels){f.area=0;exactArea=false;}
+        f.knownArea=f.area&&exactArea;
     }
     if(f.recognized&&!f.area&&f.row.size&&f.row.size<=imageCap)
         f.area=std::min<u64>(shlimit::maxPixels,f.row.size*4);
@@ -610,7 +668,7 @@ struct Writer:Index{
         // MGD1 is the primary extra candidate. Do not exhaustively run slow
         // research encoders. A failed device can never lose a valid baseline.
         if(canTry()){
-            const Kind alt=first==Trained||first==Image?Speed:Image;
+            const Kind alt=first==Image?Speed:Image;
             auto other=extra([&]{return trial(alt);});
             if(!other.empty()&&other.size()<shc.size())shc.swap(other);
         }else if(first!=Image&&shc.size()>=sourceSize){
@@ -990,8 +1048,17 @@ struct Archive:Index{
         Bytes r;r.reserve(n);for(u32 id:e.ids)append(r,block(id));return r;
     }
     std::shared_ptr<Picture> pixels(u32 id){
+        u64 budgetPixels=std::max<u64>(shlimit::maxPixels*4,cacheCap*4);
+        return pixels(id,budgetPixels,0);
+    }
+    std::shared_ptr<Picture> pixels(u32 id,u64& budgetPixels,u64 stackBytes){
         auto it=cache.images.find(id);if(it!=cache.images.end())return it->second;
         const Entry& e=rows.at(id);
+        const u64 area=u64(e.w)*e.h;
+        require(area<=budgetPixels,"图层依赖计算超出限制");
+        budgetPixels-=area;
+        const u64 rgbBytes=area*3;
+        require(stackBytes+rgbBytes<=shlimit::budgetBytes(),"图层依赖超出可用内存预算");
         checkMemory(e.w,e.h,e.size);
         auto p=std::make_shared<Picture>();
         if(!e.composite()){
@@ -1003,13 +1070,16 @@ struct Archive:Index{
             vector<const Picture*> refs;
             vector<Tile> parts=e.layers;
             vector<Layer> layers;
-            u64 parentPixels=0;
+            u64 parentPixels=0,heldBytes=0;
             for(auto& l:parts){
                 auto [slot,added]=map.emplace(l.parent,u32(refs.size()));
                 if(added){
                     const auto& dep=rows[l.parent];
                     parentPixels+=u64(dep.w)*dep.h;require(parentPixels<=cacheCap/3,"图层工作集太大");
-                    hold.push_back(pixels(l.parent));refs.push_back(hold.back().get());
+                    auto child=pixels(l.parent,budgetPixels,stackBytes+heldBytes);
+                    heldBytes+=child->rgb.size();
+                    require(stackBytes+heldBytes+rgbBytes<=shlimit::budgetBytes(),"图层依赖超出可用内存预算");
+                    hold.push_back(std::move(child));refs.push_back(hold.back().get());
                 }
                 l.parent=slot->second;
                 if(e.type==Layers)layers.push_back({l.parent,l.x,l.y,l.w,l.h});
@@ -1062,8 +1132,10 @@ struct Archive:Index{
     }
     void unpack(const fs::path& destination,const string& selection,bool nested=false){
         bool verify=destination.empty();
+        string filter=selection;
+        while(!filter.empty()&&filter.back()=='/')filter.pop_back();
         auto selected=[&](const Entry& e){
-            return selection.empty()||e.name==selection||e.name.rfind(selection+"/",0)==0;
+            return filter.empty()||e.name==filter||e.name.rfind(filter+"/",0)==0;
         };
         progress.reserve(rows.size(),98);
         for(size_t i=0;i<rows.size();++i){
@@ -1107,6 +1179,7 @@ struct Archive:Index{
         // Every child follows its directory. For a partial extraction build
         // only its directory ancestors, never output image dependencies.
         std::set<string> made;
+        vector<std::pair<fs::path,mode_t>> dirModes;
         size_t count=0;
         for(u32 i=0;i<rows.size();i++){
             const auto& e=rows[i];
@@ -1124,6 +1197,7 @@ struct Archive:Index{
                     if(end==string::npos)break;
                     start=end+1;
                 }
+                if(e.type==Dir)dirModes.emplace_back(staging->dir/e.name,mode_t(e.mode&0777));
             }
             if(e.type==Dir)continue;
             ++count;
@@ -1151,7 +1225,11 @@ struct Archive:Index{
             }else write(e,nullptr,i);
         }
         while(!tasks.empty())drain();
-        require(found||selection.empty(),"找不到指定条目");
+        require(found||filter.empty(),"找不到指定条目");
+        if(!verify){
+            for(auto it=dirModes.rbegin();it!=dirModes.rend();++it)
+                require(::chmod(it->first.c_str(),it->second)==0,"目录权限写入失败");
+        }
         progress.phase(99,verify?"完成校验":"保存文件");
         if(staging)staging->commit(staging->dir);
         if(nested)return;
@@ -1326,6 +1404,7 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
     for(u32 i=0;i<old.rows.size();++i){
         const auto& e=old.rows[i];
         for(auto id:e.ids)++use[id];
+        if(e.type==Alias)parent.at(e.link)=true;
         for(auto& layer:e.layers)parent.at(layer.parent)=true;
         if(e.type!=Dir)progress.add(i,double(e.size)*(e.type==Extended?8.:1.));
     }
@@ -1364,7 +1443,7 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
         // encoder just to be copied. In maximum mode, try MGD1 directly on
         // their decoded pixels when the original container has a recipe.
         if(independent&&w.canTry()&&opts.gpu&&*gpuDevice()&&!e.recipe.empty()
-            &&(e.type==Image||e.type==Speed)&&!oversized){
+            &&(e.type==Image||e.type==Speed)&&u64(e.w)*e.h>=65536&&!oversized){
             auto data=w.extra([&]{
                 auto p=old.pixels(i);
                 auto trial=encode(*p,Trained);

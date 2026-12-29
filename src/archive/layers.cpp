@@ -195,6 +195,23 @@ Cost error(const Picture& t, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 }
 
 struct Match { Cost cost=noMatch; uint32_t id=0; };
+
+bool withinBudget(uint32_t w, uint32_t h, const std::vector<Layer>& layers,
+                  const std::vector<const Picture*>& parents) {
+    if (layers.size()>maxLayers) return false;
+    const uint64_t workCap=std::max<uint64_t>(128000000, uint64_t(w)*h);
+    uint64_t work=0, coefficients=0;
+    for (const auto& l : layers) {
+        if (l.parent>=parents.size() || !parents[l.parent]) return false;
+        const auto& src=*parents[l.parent];
+        if (l.w<src.w || l.h<src.h || l.w>2*src.w || l.h>2*src.h) return false;
+        work+=uint64_t(l.w)*l.h;
+        if (l.w!=src.w) coefficients+=l.w;
+        if (l.h!=src.h) coefficients+=l.h;
+        if (work>workCap || coefficients>2000000) return false;
+    }
+    return true;
+}
 } // namespace
 
 std::vector<Layer> discover(const Picture& t,const std::vector<const Picture*>& parents) {
@@ -242,7 +259,7 @@ std::vector<Layer> discover(const Picture& t,const std::vector<const Picture*>& 
             sum+=m.cost;
             grid.push_back({m.id,x,y,w,h});
         }
-        if (grid.size()==n && sum/n<best) {
+        if (grid.size()==n && sum/n<best && withinBudget(t.w,t.h,grid,parents)) {
             result=std::move(grid);
             best=sum/n;
             if (!best) return result;
@@ -303,10 +320,12 @@ std::vector<Layer> discover(const Picture& t,const std::vector<const Picture*>& 
         }
         auto goal=dp.find(t.w);
         if (goal==dp.end()) continue;
+        std::vector<Layer> candidate;
+        for (uint32_t i=t.w; i; i=dp.at(i).prev) candidate.push_back(dp.at(i).tile);
+        std::reverse(candidate.begin(),candidate.end());
+        if (!withinBudget(t.w,t.h,candidate,parents)) continue;
         best=goal->second.sum/t.w;
-        result.clear();
-        for (uint32_t i=t.w; i; i=dp.at(i).prev) result.push_back(dp.at(i).tile);
-        std::reverse(result.begin(),result.end());
+        result=std::move(candidate);
         if (!best) break;
     }
     return result;
