@@ -134,7 +134,7 @@ static int pixels(const B* src, size_t n, B* rgb, size_t capacity, int threads, 
         std::unique_ptr<B[]> alpha;
         if (hd.inner != src) {
             alpha.reset(new B[count]);
-            int rc = shalpha::decode(src, n, alpha.get(), count);
+            int rc = shalpha::decode_unwrapped(src, n, hd.inner, hd.innerSize, hd.w, hd.h, alpha.get(), count);
             if (rc) return rc;
         }
         if (prepare(hd.run, threads) != 0 ||

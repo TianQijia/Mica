@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <memory>
 
 // DEN1. Reuse ADA2's fixed arithmetic primitives and dense-image predictor.
 #define ada_encode dense_internal_ada_encode
@@ -25,7 +26,8 @@ struct InkModel {
 // provide four estimates of the amount of each other pigment at that coverage.
 template<class IO>
 void ink(IO& io,int w,int h,const uint8_t* src,uint8_t* dst) {
-    InkModel m{};
+    auto model=std::make_unique<InkModel>();
+    InkModel& m=*model;
     std::vector<InkPoint> buf((w+4)*3);
     for(int y=0;y<h;++y) {
         InkPoint *row=buf.data()+(y%3)*(w+4)+2;
@@ -138,7 +140,7 @@ struct Pool {
 template<class IO>
 void process(IO& io,bool sparse,int w,int h,const uint8_t* src,uint8_t* dst) {
     if(sparse) ink(io,w,h,src,dst);
-    else {Pool<IO> pool(io); run(pool,w,h,src,dst);}
+    else {auto pool=std::make_unique<Pool<IO>>(io); run(*pool,w,h,src,dst);}
 }
 } // namespace
 
