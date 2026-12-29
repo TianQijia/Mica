@@ -2,7 +2,7 @@
 
 # Mica
 
-[中文安装与使用](README.zh-CN.md) · [Download v1.0.1](https://github.com/TianQijia/Mica/releases/tag/v1.0.1) · [Build from source](docs/BUILD.md)
+[中文安装与使用](README.zh-CN.md) · [Download latest release](https://github.com/TianQijia/Mica/releases/latest) · [Build from source](docs/BUILD.md)
 
 Mica is a pair of offline Mac tools for lossless images and archives. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Each app runs independently. There is also a standalone command-line download.
 
@@ -18,13 +18,15 @@ Mica is a pair of offline Mac tools for lossless images and archives. Open a sin
 
 **Apple silicon · macOS 26 or later.** The GUI labels, built-in help and most runtime messages are in Simplified Chinese. This guide includes the labels to look for. Prebuilt tools require no Homebrew, Python or network connection at runtime.
 
+Open the [latest release](https://github.com/TianQijia/Mica/releases/latest) and choose a file under **Assets**. The asterisk stands for the version and platform.
+
 | Download | Contents |
 |---|---|
-| [Mica Studio](https://github.com/TianQijia/Mica/releases/download/v1.0.1/Mica-Studio-1.4-macOS-arm64.zip) | Image viewer, encoder and decoder |
-| [Mica Archive](https://github.com/TianQijia/Mica/releases/download/v1.0.1/Mica-Archive-1.3-macOS-arm64.zip) | Create, inspect, optimize and extract .shpack files |
-| [Both apps in one PKG](https://github.com/TianQijia/Mica/releases/download/v1.0.1/Mica-1.0.1-macOS-arm64.pkg) | Installs the two GUI apps in /Applications. Leaves your shell settings unchanged |
-| [Standalone CLI](https://github.com/TianQijia/Mica/releases/download/v1.0.1/Mica-CLI-1.0.1-macOS-arm64.zip) | Native shc and shpack executables with third-party notices |
-| [SHA256SUMS.txt](https://github.com/TianQijia/Mica/releases/download/v1.0.1/SHA256SUMS.txt) | SHA-256 hashes for the four downloads |
+| `Mica-Studio-*.zip` | Image viewer, encoder and decoder |
+| `Mica-Archive-*.zip` | Create, inspect, optimize and extract .shpack files |
+| `Mica-*.pkg` | Installs the two GUI apps in /Applications. Leaves your shell settings unchanged |
+| `Mica-CLI-*.zip` | Native shc and shpack executables with third-party notices |
+| `SHA256SUMS.txt` | SHA-256 hashes for the four downloads |
 
 **Signing status.** The apps and executables are ad hoc signed. The PKG is unsigned. This release has no Developer ID signature or Apple notarization. Gatekeeper may block downloaded software. Check the [Apple guidance](https://support.apple.com/en-us/102445) and use a local [source build](docs/BUILD.md) if needed. Use the checksum to check file integrity. Publisher identity requires a trusted signature.
 
@@ -40,17 +42,20 @@ Download the CLI ZIP and SHA256SUMS.txt to Downloads. From Terminal, verify the 
 
 ~~~sh
 cd "$HOME/Downloads"
-grep '  Mica-CLI-1.0.1-macOS-arm64.zip$' SHA256SUMS.txt | shasum -a 256 -c -
+cli="$(awk '$2 ~ /^Mica-CLI-[0-9][A-Za-z0-9.-]*-macOS-arm64[.]zip$/ {print $2; exit}' SHA256SUMS.txt)"
+test -n "$cli" && grep -F "  $cli" SHA256SUMS.txt | shasum -a 256 -c -
 ~~~
 
 Continue only if the check prints OK.
 
 ~~~sh
 stage="$(mktemp -d)"
-ditto -x -k Mica-CLI-1.0.1-macOS-arm64.zip "$stage"
+ditto -x -k "$cli" "$stage"
 mkdir -p "$HOME/.local/mica/bin"
 install -m 755 "$stage/Mica-CLI/shc" "$stage/Mica-CLI/shpack" "$HOME/.local/mica/bin/"
-cp "$stage/Mica-CLI/"{LICENSE.txt,THIRD-PARTY.txt,PROVENANCE.md} "$HOME/.local/mica/"
+for doc in LICENSE.txt THIRD-PARTY.txt PROVENANCE.md; do
+  if [ -f "$stage/Mica-CLI/$doc" ]; then cp "$stage/Mica-CLI/$doc" "$HOME/.local/mica/"; fi
+done
 export PATH="$HOME/.local/mica/bin:$PATH"
 shc --version
 shpack --version
@@ -97,12 +102,6 @@ cmp drawing.png "$out/level2/drawing.png"
 ~~~
 
 ## Development and notices
-
-**Languages by source bytes · v1.0.1**
-
-C++ 60.66% · Objective-C++ 29.60% · Python 6.06% · Shell 3.11% · C 0.52% · Makefile 0.05%
-
-The codecs are primarily C++. AppKit, Image I/O and Metal integration use Objective-C++. Python and Shell support tests and packaging. [Current language byte counts](https://api.github.com/repos/TianQijia/Mica/languages)
 
 Anyone with a GitHub account can [fork Mica](https://github.com/TianQijia/Mica/fork) and propose changes through a pull request. No invitation is needed. See the [contribution guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [private security reporting instructions](SECURITY.md).
 

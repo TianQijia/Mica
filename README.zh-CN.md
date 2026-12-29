@@ -2,7 +2,7 @@
 
 # Mica · 云母
 
-[English](README.md) · [下载 v1.0.1](https://github.com/TianQijia/Mica/releases/tag/v1.0.1) · [从源码构建](docs/BUILD.md)
+[English](README.md) · [下载最新稳定版](https://github.com/TianQijia/Mica/releases/latest) · [从源码构建](docs/BUILD.md)
 
 Mica 是一组离线 Mac 工具。**Mica Studio** 用于压缩和浏览单张图片，**Mica Archive** 用于打包文件夹并逐字节恢复原件。两个程序可以单独安装，也可以只下载命令行工具。
 
@@ -18,13 +18,15 @@ Mica 是一组离线 Mac 工具。**Mica Studio** 用于压缩和浏览单张图
 
 适用于 **Apple 芯片 Mac，macOS 26 或更高版本**。界面、内置帮助及大部分运行提示使用简体中文。预编译程序运行时无需 Homebrew、Python 或网络连接。
 
+打开[最新稳定版](https://github.com/TianQijia/Mica/releases/latest)，在 **Assets** 中选择文件。星号代表版本号和平台。
+
 | 下载 | 包内内容 |
 |---|---|
-| [Mica Studio](https://github.com/TianQijia/Mica/releases/download/v1.0.1/Mica-Studio-1.4-macOS-arm64.zip) | 单图压缩、还原、同文件夹浏览 |
-| [Mica Archive](https://github.com/TianQijia/Mica/releases/download/v1.0.1/Mica-Archive-1.3-macOS-arm64.zip) | 新建、查看、校验、优化和解压 .shpack |
-| [双应用 PKG 安装包](https://github.com/TianQijia/Mica/releases/download/v1.0.1/Mica-1.0.1-macOS-arm64.pkg) | 将两个图形应用装到 /Applications，保留原终端配置 |
-| [独立命令行 ZIP](https://github.com/TianQijia/Mica/releases/download/v1.0.1/Mica-CLI-1.0.1-macOS-arm64.zip) | 包含 shc、shpack 和第三方声明，可脱离图形应用运行 |
-| [SHA256SUMS.txt](https://github.com/TianQijia/Mica/releases/download/v1.0.1/SHA256SUMS.txt) | 以上四份文件的 SHA-256 摘要 |
+| `Mica-Studio-*.zip` | 单图压缩、还原、同文件夹浏览 |
+| `Mica-Archive-*.zip` | 新建、查看、校验、优化和解压 .shpack |
+| `Mica-*.pkg` | 将两个图形应用装到 /Applications，保留原终端配置 |
+| `Mica-CLI-*.zip` | 包含 shc、shpack 和第三方声明，可脱离图形应用运行 |
+| `SHA256SUMS.txt` | 以上四份文件的 SHA-256 摘要 |
 
 **签名说明。** 应用和可执行文件仅用本机临时签名，PKG 未签名。此版本没有 Developer ID 签名或 Apple 公证，macOS 可能拦截下载的应用或安装包。请参阅 [Apple 官方说明](https://support.apple.com/zh-cn/102445)，也可以[自行从源码构建](docs/BUILD.md)。摘要可用于核验文件完整性，开发者身份需通过可信签名核验。
 
@@ -40,17 +42,20 @@ Mica 是一组离线 Mac 工具。**Mica Studio** 用于压缩和浏览单张图
 
 ~~~sh
 cd "$HOME/Downloads"
-grep '  Mica-CLI-1.0.1-macOS-arm64.zip$' SHA256SUMS.txt | shasum -a 256 -c -
+cli="$(awk '$2 ~ /^Mica-CLI-[0-9][A-Za-z0-9.-]*-macOS-arm64[.]zip$/ {print $2; exit}' SHA256SUMS.txt)"
+test -n "$cli" && grep -F "  $cli" SHA256SUMS.txt | shasum -a 256 -c -
 ~~~
 
 确认输出 OK 后，再解压并安装到当前用户目录。无需管理员权限。
 
 ~~~sh
 stage="$(mktemp -d)"
-ditto -x -k Mica-CLI-1.0.1-macOS-arm64.zip "$stage"
+ditto -x -k "$cli" "$stage"
 mkdir -p "$HOME/.local/mica/bin"
 install -m 755 "$stage/Mica-CLI/shc" "$stage/Mica-CLI/shpack" "$HOME/.local/mica/bin/"
-cp "$stage/Mica-CLI/"{LICENSE.txt,THIRD-PARTY.txt,PROVENANCE.md} "$HOME/.local/mica/"
+for doc in LICENSE.txt THIRD-PARTY.txt PROVENANCE.md; do
+  if [ -f "$stage/Mica-CLI/$doc" ]; then cp "$stage/Mica-CLI/$doc" "$HOME/.local/mica/"; fi
+done
 export PATH="$HOME/.local/mica/bin:$PATH"
 shc --version
 shpack --version
@@ -99,12 +104,6 @@ cmp drawing.png "$out/level2/drawing.png"
 ~~~
 
 ## 开发与声明
-
-**代码语言占比 · v1.0.1 · 按源码字节统计**
-
-C++ 60.66% · Objective-C++ 29.60% · Python 6.06% · Shell 3.11% · C 0.52% · Makefile 0.05%
-
-编解码核心主要使用 C++。AppKit 界面、Image I/O 与 Metal 调用使用 Objective-C++。Python 和 Shell 用于测试与打包。[查看当前语言字节数](https://api.github.com/repos/TianQijia/Mica/languages)
 
 有 GitHub 账号即可 [Fork Mica](https://github.com/TianQijia/Mica/fork) 并提交 PR，无需邀请。参与前请阅读[贡献指南](CONTRIBUTING.zh-CN.md)、[行为准则](CODE_OF_CONDUCT.md)和[安全问题私密报告方式](SECURITY.md)。
 

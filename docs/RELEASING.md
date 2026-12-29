@@ -7,7 +7,7 @@
 ### Prepare a release
 
 1. Choose a new suite version in [VERSION](../VERSION). Use `MAJOR.MINOR.PATCH` for incompatible changes, compatible features and compatible fixes respectively. Optional prereleases use `-alpha.1`, `-beta.1` or `-rc.1` with a positive sequence number. Document any file format change, minimum reader and migration. Component versions are independent. Update the affected app’s Info.plist, CLI version or decoder ABI only when that component changes.
-2. Add one `## vX.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md) with English and Chinese notes and versioned links. Include compatibility and signing status. Update both READMEs, download links, install examples, [notices](../THIRD-PARTY.md) and [provenance](PROVENANCE.md) as needed. Check the rights and origin of new dependencies and weights.
+2. Add one `## vX.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md) with English and Chinese notes and versioned links. Include compatibility and signing status. Keep both READMEs pointed at `releases/latest` while a release is pending. Update install examples, [notices](../THIRD-PARTY.md) and [provenance](PROVENANCE.md) as needed. Check the rights and origin of new dependencies and weights.
 3. In a clean working tree run `make release`. This builds and tests locally. It refuses to replace an existing `dist/<version>`. Exercise changed GUI, GPU and memory paths on suitable hardware. For format changes, use files written by previous releases and check SHC pixels and SHPACK bytes independently. See [architecture](ARCHITECTURE.md).
 4. Review the diff and generated files. Keep binaries, credentials, private material and local paths out of Git. Merge into `main` and wait for **Test Mica** on the exact commit. Contributors use a PR updated against `main`. Repository admins retain direct push access.
 
@@ -50,7 +50,7 @@ For a temporary runner or network failure, inspect the log and retry the failed 
 ### 准备版本
 
 1. 在 [VERSION](../VERSION) 中选一个未发布的套件版本。主版本、次版本、修订号分别用于不兼容变化、兼容新功能和兼容修复。预发布可追加 `-alpha.1`、`-beta.1` 或 `-rc.1`，序号从正整数开始。格式变化要写明最低读取版本和迁移方式。子工具独立编号，按实际变化更新对应应用的 Info.plist、命令行版本或解码库 ABI。
-2. 在 [CHANGELOG.md](../CHANGELOG.md) 新增唯一的 `## vX.Y.Z` 章节，写中英文发布说明、兼容性、签名状态和固定版本链接。同步两份 README 的下载地址与安装示例。检查新增依赖及权重的来源与授权，更新[第三方声明](../THIRD-PARTY.md)和[来源记录](PROVENANCE.md)。
+2. 在 [CHANGELOG.md](../CHANGELOG.md) 新增唯一的 `## vX.Y.Z` 章节，写中英文发布说明、兼容性、签名状态和固定版本链接。发布前让两份 README 的下载入口始终指向 `releases/latest`，同步核对安装示例。检查新增依赖及权重的来源与授权，更新[第三方声明](../THIRD-PARTY.md)和[来源记录](PROVENANCE.md)。
 3. 在干净的工作区运行 `make release`，完成本机构建、测试和打包。已有的 `dist/<版本号>` 会保留。界面、GPU 和内存相关改动应在合适的真机上补测。涉及格式改动时要读取旧版文件，独立核对 SHC 像素和 SHPACK 字节。参阅[架构](ARCHITECTURE.md)。
 4. 检查变更和生成文件，避免将二进制产物、密钥、私人素材和本机路径加入 Git。协作者通过与最新 `main` 同步的 PR 合并，管理员保留直推权限。确认待发布提交在 `main` 上通过 **Test Mica**。
 
