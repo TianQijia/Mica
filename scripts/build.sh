@@ -19,7 +19,7 @@ export MICA_BINDIR="$PWD/build/bin"
 ./src/decoder/build-mac.sh
 ./src/image/build-mac.sh
 ./src/archive/package.sh
-cp -L src/archive/shpack "$MICA_BINDIR/shpack"
+cp "src/archive/Mica Archive.app/Contents/MacOS/shpack" "$MICA_BINDIR/shpack"
 for product in 'src/Mica Studio.app' 'src/archive/Mica Archive.app' build/bin/shc build/bin/shpack; do
     codesign --verify --strict --deep "$product"
 done
