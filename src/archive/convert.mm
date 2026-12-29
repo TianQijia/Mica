@@ -366,6 +366,44 @@ uint32_t checksum(const Bytes& b) {
 }
 } // namespace
 
+bool verifyPng(const Bytes& file,uint32_t w,uint32_t h,const Bytes& rgb,const Bytes& alpha) {
+    // The SHC decode already reserved the image working set. Read back one
+    // row at a time, without re-budgeting the live image and PNG as new input.
+    if(!shlimit::dimensions(w,h) || file.empty() || file.size()>maxBytes ||
+       rgb.size()!=size_t(w)*h*3 || (!alpha.empty() && alpha.size()!=size_t(w)*h))return false;
+    const int format=alpha.empty()?PNG_COLOR_TYPE_RGB:PNG_COLOR_TYPE_RGBA;
+    Bytes row(size_t(w)*(alpha.empty()?3:4));
+    PngCursor input{file.data(),file.size()};
+    auto png=png_create_read_struct(PNG_LIBPNG_VER_STRING,nullptr,pngFail,pngWarn);
+    if(!png)return false;
+    auto info=png_create_info_struct(png);
+    if(!info){png_destroy_read_struct(&png,nullptr,nullptr);return false;}
+    if(setjmp(png_jmpbuf(png))){
+        png_destroy_read_struct(&png,&info,nullptr);
+        return false;
+    }
+    png_set_read_fn(png,&input,pngRead);
+    png_set_crc_action(png,PNG_CRC_ERROR_QUIT,PNG_CRC_ERROR_QUIT);
+    png_read_info(png,info);
+    if(png_get_image_width(png,info)!=w || png_get_image_height(png,info)!=h ||
+       png_get_bit_depth(png,info)!=8 || png_get_color_type(png,info)!=format ||
+       png_get_interlace_type(png,info)!=PNG_INTERLACE_NONE || png_get_rowbytes(png,info)!=row.size())
+        png_error(png,"layout");
+    for(uint32_t y=0;y<h;++y){
+        png_read_row(png,row.data(),nullptr);
+        const size_t start=size_t(y)*w;
+        if(alpha.empty()){
+            if(std::memcmp(row.data(),rgb.data()+3*start,row.size()))png_error(png,"RGB");
+        }else for(uint32_t x=0;x<w;++x){
+            if(std::memcmp(row.data()+4*x,rgb.data()+3*(start+x),3) || row[4*x+3]!=alpha[start+x])
+                png_error(png,"RGBA");
+        }
+    }
+    png_read_end(png,nullptr);
+    png_destroy_read_struct(&png,&info,nullptr);
+    return input.n==0;
+}
+
 bool imagePixels(const Bytes& file,const std::string& path,RasterData& out,std::string& reason) {
     if(&file==&out.rgba) { reason="缓冲区重叠"; return false; }
     out={};

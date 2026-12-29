@@ -5,6 +5,7 @@
 #include <zlib.h>
 #include <algorithm>
 #include <cstring>
+#include <istream>
 #include <stdexcept>
 
 namespace shp {
@@ -352,6 +353,40 @@ void transcode(const Header& hdr,const Bytes& src,Bytes& out,size_t limit) {
     }
 }
 } // namespace
+
+uint64_t jpegFrameArea(std::istream& input,size_t bytes) {
+    // Skip complete marker segments, including embedded EXIF thumbnails.
+    // A missing, malformed or unusually late SOF keeps loading serial.
+    const auto end=std::min(bytes,headerCap);
+    input.seekg(0);
+    if (end<4 || input.get()!=0xff || input.get()!=0xd8) return 0;
+    size_t pos=2;
+    while (pos+4<=end) {
+        if (input.get()!=0xff) return 0;
+        ++pos;
+        int marker;
+        do {
+            if (pos+3>end) return 0;
+            marker=input.get();
+            ++pos;
+        } while (marker==0xff);
+        if (marker<=0 || (marker>=0xd0 && marker<=0xda)) return 0;
+        uint8_t segment[8];
+        if (!input.read(reinterpret_cast<char*>(segment),2)) return 0;
+        const size_t length=be(segment);
+        if (length<2 || length>end-pos) return 0;
+        if (marker>=0xc0 && marker<=0xc3) {
+            if (length<11 || !input.read(reinterpret_cast<char*>(segment+2),6)) return 0;
+            const U h=be(segment+3),w=be(segment+5);
+            if (segment[2]!=8 || !segment[7] || length!=8u+3u*segment[7] ||
+                !shlimit::dimensions(w,h)) return 0;
+            return uint64_t(w)*h;
+        }
+        input.ignore(length-2);
+        pos+=length;
+    }
+    return 0;
+}
 
 bool jpegDimensions(const Bytes& file,uint32_t& w,uint32_t& h) {
     w=h=0;

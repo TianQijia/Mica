@@ -27,7 +27,7 @@ struct InkModel {
 template<class IO>
 void ink(IO& io,int w,int h,const uint8_t* src,uint8_t* dst) {
     auto model=std::make_unique<InkModel>();
-    InkModel& m=*model;
+    auto& m=*model;
     std::vector<InkPoint> buf((w+4)*3);
     for(int y=0;y<h;++y) {
         InkPoint *row=buf.data()+(y%3)*(w+4)+2;

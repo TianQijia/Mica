@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <sstream>
 #include <stdexcept>
 using namespace shp;
 
@@ -143,6 +144,14 @@ int main(int argc,char** argv) {
     auto jpeg=fixture(32,33,3,2,2,87,0,false);
     Bytes out;
     auto progressive=fixture(32,33,3,2,2,87,0,false,true);
+    // Scheduling only needs the SOF. Progressive scans still take the
+    // ordinary archive path when exact coefficient replay is unavailable.
+    auto area=[](const Bytes& file){
+        std::istringstream stream(std::string(file.begin(),file.end()));
+        return jpegFrameArea(stream,file.size());
+    };
+    check(area(jpeg)==32*33 && area(progressive)==32*33,"JPEG scheduling dimensions");
+    check(!area({0xff,0xd8,0xff,0xe1,0xff,0xff}),"Truncated JPEG segment");
     check(!packJpeg(progressive,out,true),"Progressive JPEG should fall back");
     uint32_t w=1,h=2;
     check(!jpegDimensions(progressive,w,h) && !w && !h,"SOF2 rejected");
@@ -156,8 +165,10 @@ int main(int argc,char** argv) {
     frame[pos+5]=frame[pos+7]=0x80;
     frame[pos+6]=frame[pos+8]=0;
     check(!jpegDimensions(frame,w,h),"Excessive pixel count");
+    check(!area(frame),"Excessive scheduling dimensions");
     frame[pos+5]=frame[pos+6]=0;
     check(!jpegDimensions(frame,w,h),"Zero height");
+    check(!area(frame),"Unknown scheduling dimensions");
     for (size_t i=0;i<jpeg.size();i+=7) {
         Bytes truncated(jpeg.begin(),jpeg.begin()+i);
         check(!packJpeg(truncated,out,true),"Truncation should fall back");

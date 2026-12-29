@@ -61,7 +61,7 @@ shc --version
 shpack --version
 ~~~
 
-For future zsh sessions, add the export line above once to ~/.zshrc. If you already installed the GUI apps, a second option is to run [scripts/install-cli.sh](scripts/install-cli.sh) from a checkout. It creates launchers in ~/.local/bin that use the installed apps. Keep those apps in place and add ~/.local/bin to your PATH. Choose either the standalone binaries or the launchers.
+For future zsh sessions, add the export line above once to ~/.zshrc. If you installed the GUI apps or ran `make build`, a second option is to run [scripts/install-cli.sh](scripts/install-cli.sh) from a checkout. It creates launchers in ~/.local/bin, looking for installed apps before local builds. Keep those apps in place and add ~/.local/bin to your PATH. Choose either the standalone binaries or the launchers.
 
 ## First round trip
 
@@ -70,6 +70,7 @@ Run from a directory containing a file named drawing.png. These commands create 
 ~~~sh
 out="$(mktemp -d)"
 shc pack fusion drawing.png "$out/drawing.shc"
+shc info "$out/drawing.shc"
 shc verify "$out/drawing.shc"
 shc unpack "$out/drawing.shc" "$out/preview.png"
 
@@ -82,7 +83,8 @@ cmp drawing.png "$out/restored/drawing.png"
 ~~~
 
 - The last command succeeds silently when the two files are byte-identical. For a folder, supply its path in place of drawing.png to shpack pack. A single input folder contributes its contents as the archive root.
-- Existing output paths are refused. New archives skip Finder's .DS_Store files. Optimization retains all existing entries. Archive preserves basic file permissions, empty directories and relative names. Symlinks, file timestamps, ACLs, extended attributes and resource forks are outside its scope.
+- **shc info** checks the SHC structure and file checksums without decoding pixels. **shc verify** also decodes and checks every color and alpha sample.
+- Existing output paths are refused. New archives skip Finder's .DS_Store files. Optimization retains all existing entries. Archive preserves basic file and directory permissions, empty directories and relative names. Symlinks, file timestamps, ACLs, extended attributes and resource forks are outside its scope.
 - Default packing balances size and time. Use **--fast** to skip ordinary image transcoding, or **--max --budget 60** to spend up to 60 seconds on additional trials. A running trial may finish after this budget. Normal processing and verification take additional time.
 - Run **shc --formats** or **shpack --formats** to list the shared still-image formats. **--limits** reports the current memory budget. With enough memory, both tools handle 16K UHD and 16,384 × 16,384 images. Bounds are 32,768 per side, 268,435,456 total pixels and 512 MiB per input image. Archive can keep larger files as ordinary data. Use a current reader for large images.
 

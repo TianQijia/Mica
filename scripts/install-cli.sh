@@ -18,8 +18,10 @@ Keep the apps in their final location. Re-run this script if they move.
 
 Default / 默认
   Install all available tools from /Applications, ~/Applications, the script
-  directory or its parent. No sudo required. Your shell profile is unchanged.
-  依次查找以上两个应用目录、脚本所在目录及其上一级。找到哪个就装哪个。
+  directory, its parent, then local builds in src/ and src/archive/.
+  No sudo required. Your shell profile is unchanged.
+  依次查找以上两个应用目录、脚本所在目录及其上一级，最后查找本地构建的
+  src/ 和 src/archive/。找到哪个就装哪个。
   无需管理员权限，不会修改终端配置。
 HELP
 }

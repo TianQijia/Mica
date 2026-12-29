@@ -13,7 +13,6 @@
 #undef dense_internal_ada_decode
 #undef dense_internal_ada_free
 #include <atomic>
-#include <memory>
 #include <thread>
 
 namespace {
@@ -76,7 +75,7 @@ template<int C,class IO>
 void plane(IO& io,int w,int h,const uint8_t* src,uint8_t* dst,int16_t* green,
            int16_t* red,int16_t* values,int16_t* errors) {
     auto model=std::make_unique<FastModel>();
-    FastModel& m=*model;
+    auto& m=*model;
     constexpr int order[]={1,0,2};
     const int d=w+4;
     for(int y=0;y<h;++y) {
@@ -219,31 +218,6 @@ int choose(const uint8_t* data,size_t n) {
         clean+=((data[i*3]&data[i*3+1]&data[i*3+2])==255);
     return clean*34>n;
 }
-int tur_decode_payload(int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {
-    if(!src || !rgb || !valid(w,h) || threads<1 || threads>8 || size<turHeader || src[16]>2) return 1;
-    const int bands=src[17];
-    if(bands<1 || bands>maxBands || bands>h || size<turHeader+4*bands) return 1;
-    std::array<size_t,maxBands+1> offsets{};
-    Palette palette;
-    palette.count=int(src[18])+256*src[19];
-    offsets[0]=turHeader+4*bands+3*palette.count;
-    if(offsets[0]>size || palette.count>256 || (palette.count>0)!=(src[16]==2)) return 1;
-    for(int i=0;i<palette.count;++i)
-        palette.rgb[i]=Palette::get(src+turHeader+4*bands+3*i);
-    for(int i=0;i<bands;++i) {
-        const size_t bytes=get32(src+turHeader+i*4);
-        if(bytes<5 || bytes>size-offsets[i] || src[offsets[i]]!=0) return 1;
-        offsets[i+1]=offsets[i]+bytes;
-    }
-    if(offsets[bands]!=size) return 1;
-    try {
-        return parallel(threads,bands,[&](int i) {
-            Decoder io(src+offsets[i],offsets[i+1]-offsets[i]);
-            band(io,palette,src[16],w,h,i,bands,nullptr,rgb);
-            if(io.p!=io.end || io.value!=0) throw 1;
-        }) ? 0 : 3;
-    } catch(...) { return 3; }
-}
 }
 extern "C" int tur_encode(int mode,int threads,int w,int h,const uint8_t* rgb,uint8_t** out,size_t* size) {
     if(!out || !size) return 1;
@@ -288,10 +262,39 @@ extern "C" int tur_encode(int mode,int threads,int w,int h,const uint8_t* rgb,ui
         return 0;
     } catch(...) { return 2; }
 }
+namespace {
+bool validHeader(const char* tag,int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {
+    return src && rgb && valid(w,h) && threads>=1 && threads<=8 && size>=turHeader &&
+        !std::memcmp(src,tag,4) && !get32(src+4) && get32(src+8)==unsigned(w) && get32(src+12)==unsigned(h);
+}
+// The caller validated the common 16-byte prefix, which may belong to
+// another codec. Offsets below are relative to the original stream.
+int turboPayload(int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {
+    if(size<turHeader || src[16]>2) return 1;
+    const int bands=src[17];
+    if(bands<1 || bands>maxBands || bands>h || size<turHeader+4*bands) return 1;
+    std::array<size_t,maxBands+1> offsets{};
+    Palette palette;
+    palette.count=int(src[18])+256*src[19];
+    offsets[0]=turHeader+4*bands+3*palette.count;
+    if(offsets[0]>size || palette.count>256 || (palette.count>0)!=(src[16]==2)) return 1;
+    for(int i=0;i<palette.count;++i)
+        palette.rgb[i]=Palette::get(src+turHeader+4*bands+3*i);
+    for(int i=0;i<bands;++i) {
+        const size_t bytes=get32(src+turHeader+i*4);
+        if(bytes<5 || bytes>size-offsets[i] || src[offsets[i]]!=0) return 1;
+        offsets[i+1]=offsets[i]+bytes;
+    }
+    if(offsets[bands]!=size) return 1;
+    return parallel(threads,bands,[&](int i) {
+        Decoder io(src+offsets[i],offsets[i+1]-offsets[i]);
+        band(io,palette,src[16],w,h,i,bands,nullptr,rgb);
+        if(io.p!=io.end || io.value!=0) throw 1;
+    }) ? 0 : 3;
+}
+}
 extern "C" int tur_decode(int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {
-    if(!src || !rgb || !valid(w,h) || threads<1 || threads>8 || size<turHeader ||
-        std::memcmp(src,"TUR1",4) || get32(src+4)!=0 || get32(src+8)!=unsigned(w) ||
-        get32(src+12)!=unsigned(h)) return 1;
-    return tur_decode_payload(threads,src,size,w,h,rgb);
+    if(!validHeader("TUR1",threads,src,size,w,h,rgb))return 1;
+    return turboPayload(threads,src,size,w,h,rgb);
 }
 extern "C" void tur_free(uint8_t* p){std::free(p);}

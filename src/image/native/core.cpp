@@ -133,6 +133,8 @@ Image input(const Buf& b,const char* path){
     return im;
 }
 Buf pngBytes(const Image& im){
+    png_image png{};png.version=PNG_IMAGE_VERSION;png.width=im.w;png.height=im.h;
+    png.format=im.alpha.empty()?PNG_FORMAT_RGB:PNG_FORMAT_RGBA;
     Buf rgba;
     if(!im.alpha.empty()){
         rgba.resize(im.alpha.size()*4);
@@ -141,39 +143,21 @@ Buf pngBytes(const Image& im){
             rgba[4*i+3]=im.alpha[i];
         }
     }
-    const Byte* pixels=rgba.empty()?im.rgb.data():rgba.data();
-    const png_uint_32 format=im.alpha.empty()?PNG_FORMAT_RGB:PNG_FORMAT_RGBA;
-    for(png_uint_32 flags : {png_uint_32(PNG_IMAGE_FLAG_FAST), png_uint_32(0)}){
-        png_image png{};png.version=PNG_IMAGE_VERSION;png.width=im.w;png.height=im.h;
-        png.format=format;png.flags=flags;
-        size_t n=std::min<size_t>(PNG_IMAGE_PNG_SIZE_MAX(png),shp::maxImageSourceBytes);
-        Buf result(n);
-        if(png_image_write_to_memory(&png,result.data(),&n,0,pixels,0,nullptr)){
+    Buf result(std::min<size_t>(PNG_IMAGE_PNG_SIZE_MAX(png),shp::maxImageSourceBytes));
+    for(unsigned flags:{unsigned(PNG_IMAGE_FLAG_FAST),0u}){
+        auto attempt=png;
+        attempt.flags=flags;
+        size_t n=result.size();
+        if(png_image_write_to_memory(&attempt,result.data(),&n,0,
+                 rgba.empty()?im.rgb.data():rgba.data(),0,nullptr)){
             result.resize(n);
             return result;
         }
-        if(flags==PNG_IMAGE_FLAG_FAST && n>shp::maxImageSourceBytes)continue;
-        throw Error(n>shp::maxImageSourceBytes?"还原的 PNG 超过 512 MiB。":"无法生成 PNG。");
+        // libpng reports the required size only for a short output buffer.
+        // Retry standard compression once, reusing the same bounded buffer.
+        if(n<=result.size())throw Error("无法生成 PNG。");
     }
-    throw Error("无法生成 PNG。");
-}
-bool verifyPngPixels(const Buf& data,const Image& expected){
-    png_image png{};png.version=PNG_IMAGE_VERSION;
-    if(!png_image_begin_read_from_memory(&png,data.data(),data.size()))return false;
-    if(png.width!=unsigned(expected.w)||png.height!=unsigned(expected.h)){
-        png_image_free(&png);return false;
-    }
-    const bool hasAlpha=!expected.alpha.empty();
-    png.format=hasAlpha?PNG_FORMAT_RGBA:PNG_FORMAT_RGB;
-    const size_t pixels=size_t(expected.w)*expected.h;
-    Buf decoded(pixels*(hasAlpha?4:3));
-    if(!png_image_finish_read(&png,nullptr,decoded.data(),0,nullptr))return false;
-    if(!hasAlpha)return decoded==expected.rgb;
-    for(size_t i=0;i<pixels;++i){
-        if(memcmp(decoded.data()+4*i,expected.rgb.data()+3*i,3)!=0||decoded[4*i+3]!=expected.alpha[i])
-            return false;
-    }
-    return true;
+    throw Error("还原的 PNG 超过 512 MiB。");
 }
 Buf addAlpha(Buf inner,const Image& im){
     if(im.alpha.empty())return inner;
@@ -193,41 +177,38 @@ Buf addAlpha(Buf inner,const Image& im){
     if(out.size()>shp::maxImageSourceBytes)throw Error("图像档案超过 512 MiB。");
     return out;
 }
-int identify(const Buf& b,int pref){
-    if(b.size()<4)return -1;
-    const Byte* p=b.data();size_t n=b.size();
-    bool alpha=shalpha::matches(p,n);
-    if(alpha){
-        uint32_t w,h;
-        if(shalpha::unwrap(b.data(),b.size(),p,n,w,h))throw Error("透明档案头或校验异常。");
+struct Header : shalpha::Stream {
+    int mode=-1;
+};
+Header identify(const Buf& b,int pref){
+    Header hd;
+    if(b.size()<4)return hd;
+    if(shalpha::unwrap(b.data(),b.size(),hd))throw Error("透明档案头或校验异常。");
+    for(int i=0;i<modeCount;++i)if(codecs[i].magic[0]&&!memcmp(hd.inner,codecs[i].magic,4)){
+        if(hd.check())throw Error("档案校验失败，数据可能损坏。");
+        hd.mode=i;
+        if(i==13 && read32(hd.inner+4)<=2)hd.mode+=int(read32(hd.inner+4));
+        if((i==0||i==5) && pref!=0 && pref!=5)++hd.mode;
+        return hd;
     }
-    for(int i=0;i<modeCount;++i)if(codecs[i].magic[0]&&!memcmp(p,codecs[i].magic,4)){
-        if(i==13 && n>=8 && read32(p+4)<=2) return 13+int(read32(p+4));
-        const bool metal=(pref==0||pref==5);
-        return !metal&&(i==0||i==5)?i+1:i;
-    }
-    if(alpha)throw Error("无法识别透明档案中的 RGB 码流。");
-    return -1;
+    if(hd.alpha)throw Error("无法识别透明档案中的 RGB 码流。");
+    return hd;
 }
-Image decode(const Buf& b,int mode){
-    const Byte* data=b.data();
-    size_t n=b.size();
-    const bool hasAlpha=shalpha::matches(data,n);
-    uint32_t w=0,h=0;
-    if(hasAlpha && shalpha::unwrap(b.data(),b.size(),data,n,w,h))
-        throw Error("透明档案头或校验异常。");
-    if(n<29||mode<0||mode>=modeCount||read32(data+n-4)!=checksum(data,n-4))
-        throw Error("档案校验失败，数据可能损坏。");
-    w=read32(data+8);h=read32(data+12);
-    validate(w,h,b.size());
+Image decode(const Header& hd,size_t fileBytes){
+    const Byte* data=hd.inner;
+    const size_t n=hd.innerSize;
+    const int mode=hd.mode;
+    if(mode<0)throw Error("无法识别 SHC 档案。");
+    const auto w=hd.w,h=hd.h;
+    validate(w,h,fileBytes);
     Image im;im.w=int(w);im.h=int(h);
     im.rgb.resize(size_t(im.w)*im.h*3);
     if(codecs[mode].decode(workers(mode),data,n-8,im.w,im.h,im.rgb.data())!=0||
        checksum(im.rgb.data(),im.rgb.size())!=read32(data+n-8))
         throw Error("解码结果与原始像素不一致，或模型版本不匹配。");
-    if(hasAlpha){
+    if(hd.alpha){
         im.alpha.resize(size_t(w)*h);
-        if(shalpha::decode(b.data(),b.size(),im.alpha.data(),im.alpha.size()))
+        if(shalpha::decode_unwrapped(hd,im.alpha.data(),im.alpha.size()))
             throw Error("透明通道校验失败。");
         // Normalize an all-opaque third-party wrapper just like PNG input.
         if(std::all_of(im.alpha.begin(),im.alpha.end(),[](Byte a){return a==255;}))im.alpha.clear();
@@ -240,18 +221,20 @@ extern "C" int sh_preview(const char* src,int mode,void (*accept)(int,int,const 
                            void* context,char* msg,size_t cap){
     try{
         if(!src||!accept||!msg||!cap)throw Error("预览参数无效。");
-        const auto b=read(src);const int found=identify(b,mode);
+        const auto b=read(src);
+        const auto hd=identify(b,mode);
+        const int found=hd.mode;
         // Only the older neural backends mutate shared model/device state.
         // Independent thumbnails must not hold a lock that stalls the viewer.
         std::unique_lock<std::mutex> lock(gate,std::defer_lock);
         if(found==0 || found==1 || found==4 || found==5 || found==6)lock.lock();
         if(found>=0)prepare(found);
         auto t=steady_clock::now();
-        auto image=found>=0?decode(b,found):input(b,src);
+        auto image=found>=0?decode(hd,b.size()):input(b,src);
         double ms=elapsed(t);
         accept(image.w,image.h,image.rgb.data(),image.alpha.empty()?nullptr:image.alpha.data(),context);
         snprintf(msg,cap,"%s%s · %d × %d · %s 8 位\n%s · %.1f ms\n%.3f MiB%s",
-                 shalpha::matches(b.data(),b.size())?"SRA1 · ":"",found>=0?codecs[found].magic:"原图",image.w,image.h,image.model(),
+                 hd.alpha?"SRA1 · ":"",found>=0?codecs[found].magic:"原图",image.w,image.h,image.model(),
                  found>=0?codecs[found].label:"读取原图",ms,b.size()/1048576.,
                  found>=0?" · 像素校验通过":"");
         return 0;
@@ -264,7 +247,8 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
         if(!src||!dest||!msg||!cap||action<0||action>1)throw Error("参数无效。");
         auto b=read(src);
         const size_t sourceSize=b.size();
-        const int found=identify(b,mode);
+        const auto hd=identify(b,mode);
+        const int found=hd.mode;
         if(action==0){
             if(found>=0)throw Error("这是 SHC 档案，请选择解压。");
             auto im=input(b,src);
@@ -283,7 +267,7 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
             append32(result,checksum(result.data(),result.size()));
             result=addAlpha(std::move(result),im);
             const auto enc=elapsed(t);t=steady_clock::now();
-            auto test=decode(result,mode);
+            auto test=decode(identify(result,mode),result.size());
             if(!(im==test))throw Error("像素未通过验证，已停止保存。");
             const auto dec=elapsed(t);writeNew(dest,result);
             snprintf(msg,cap,"%s%s · %d × %d\n%.3f MiB · %s 压缩倍率 %.2f×\n相对输入文件 %+.2f%%\n编码 %.0f ms · 复核 %.0f ms\n全部像素一致",im.alpha.empty()?"":"SRA1 · ",c.label,im.w,im.h,result.size()/1048576.,im.model(),double(im.rgb.size()+im.alpha.size())/result.size(),100.*result.size()/sourceSize-100,enc,dec);
@@ -295,14 +279,14 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
                 else snprintf(msg+used,cap-used,"\n小图走整数预测，未训练模型。");
             }
         }else{
-            if(action==1&&found<0)throw Error("此文件并非可解码的 SHC 档案。");
-            if(found>=0)prepare(found);
+            if(found<0)throw Error("此文件并非可解码的 SHC 档案。");
+            prepare(found);
             auto t=steady_clock::now();
-            auto im=decode(b,found);
+            auto im=decode(hd,sourceSize);
             double ms=elapsed(t);
             Buf().swap(b);
             const auto png=pngBytes(im);
-            if(!verifyPngPixels(png,im))throw Error("PNG 回读校验失败。");
+            if(!shp::verifyPng(png,im.w,im.h,im.rgb,im.alpha))throw Error("PNG 回读校验失败。");
             writeNew(dest,png);
             snprintf(msg,cap,"%d × %d · %s 8 位\n%s · %.0f ms\n%.3f MiB · 像素校验通过",im.w,im.h,im.model(),codecs[found].label,ms,sourceSize/1048576.);
         }
@@ -323,6 +307,7 @@ extern "C" int sh_cli(int argc,const char** argv){
   shc --limits
 
 默认压缩用 fusion，解码自动识别格式，神经网络默认用 cpu。
+info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 verify。
   fusion            FUS1  动态字典，自动检测适合逐像素无损修正的图像
   vivid             VIV1  Metal 轻量逐图训练，CPU 整数解码
   hue               HUE1  Metal 加权色彩拟合，CPU 整数解码
@@ -368,40 +353,28 @@ extern "C" int sh_cli(int argc,const char** argv){
         while(mode<modeCount&&strcmp(argv[2],modes[mode]))++mode;
         if(mode==modeCount||(!pack&&mode>1)){fprintf(stderr,"无效模式。请运行 shc --help 查看用法。\n");return 2;}
     }
-    if(inspect){
-        char msg[1024]={};
+    if(inspect||verify){
         try{
-            const auto b=read(argv[argc-1]);
-            const int found=identify(b,mode);
-            if(found>=0){
-                const Byte* data=b.data();size_t n=b.size();
-                const bool hasAlpha=shalpha::matches(data,n);
-                uint32_t w=0,h=0;
-                if(hasAlpha && shalpha::unwrap(b.data(),b.size(),data,n,w,h))
-                    throw Error("透明档案头或校验异常。");
-                if(n<29||read32(data+n-4)!=checksum(data,n-4))
-                    throw Error("档案校验失败，数据可能损坏。");
-                w=read32(data+8);h=read32(data+12);
-                if(!shlimit::dimensions(w,h))throw Error(shlimit::reason(w,h,b.size()));
-                snprintf(msg,sizeof msg,"%s%s · %u × %u · %s 8 位\n%s\n%.3f MiB · 档案头校验通过",
-                         hasAlpha?"SRA1 · ":"",codecs[found].magic,w,h,hasAlpha?"RGBA":"RGB",
-                         codecs[found].label,b.size()/1048576.);
-                fprintf(stdout,"%s\n",msg);
+            const auto path=argv[argc-1];
+            const auto b=read(path);
+            const auto hd=identify(b,mode);
+            if(inspect&&hd.mode<0){
+                auto image=input(b,path);
+                printf("原图 · %d × %d · %s 8 位 · %zu B\n",image.w,image.h,image.model(),b.size());
                 return 0;
             }
-        }catch(const std::exception& e){fprintf(stderr,"%s\n",e.what());return 1;}
-        catch(...){fprintf(stderr,"预览未完成。\n");return 2;}
-        int rc=sh_preview(argv[argc-1],mode,[](int,int,const Byte*,const Byte*,void*){},nullptr,msg,sizeof msg);
-        fprintf(rc?stderr:stdout,"%s\n",msg);return rc;
-    }
-    if(verify){
-        try{
-            auto b=read(argv[argc-1]);
-            const int found=identify(b,mode);
-            if(found<0)throw Error("无法识别 SHC 档案。");
-            prepare(found);
-            auto image=decode(b,found);
-            printf("%s%s · %d × %d · %zu B · 码流及像素校验通过\n",shalpha::matches(b.data(),b.size())?"SRA1 · ":"",codecs[found].label,image.w,image.h,b.size());
+            if(hd.mode<0)throw Error("无法识别 SHC 档案。");
+            const auto prefix=hd.alpha?"SRA1 · ":"";
+            if(inspect){
+                printf("%s%s · %u × %u · %s 8 位\n%s\n%zu B · 文件校验通过\n",
+                       prefix,codecs[hd.mode].magic,hd.w,hd.h,hd.alpha?"RGBA":"RGB",
+                       codecs[hd.mode].label,b.size());
+                return 0;
+            }
+            prepare(hd.mode);
+            decode(hd,b.size());
+            printf("%s%s · %u × %u · %zu B · 码流及像素校验通过\n",
+                   prefix,codecs[hd.mode].label,hd.w,hd.h,b.size());
             return 0;
         }catch(const std::exception& e){fprintf(stderr,"%s\n",e.what());return 1;}
         catch(...){fprintf(stderr,"校验未完成。\n");return 1;}
