@@ -6,17 +6,23 @@ export SHC_CLI="$PWD/build/bin/shc"
 export SHPACK_CLI="$PWD/build/bin/shpack"
 export PYTHONDONTWRITEBYTECODE=1
 cmp <("$SHC_CLI" --formats) <("$SHPACK_CLI" --formats)
-for t in test_convert test_parity test_optimize test_nested; do
+cmp "$SHPACK_CLI" "src/archive/Mica Archive.app/Contents/MacOS/shpack"
+for t in test_convert test_parity test_shc test_optimize test_nested test_archive_edges; do
     python3 "src/archive/tests/$t.py"
 done
 for t in test_predict test_formats test_jpeg_exact test_gpu; do
     "./src/archive/tests/$t.sh"
 done
 if [[ "$*" == *--large* ]]; then python3 src/archive/tests/test_large_images.py; fi
-if [[ "$*" != *--gui* ]]; then exit 0; fi
 
 work=$(mktemp -d -t mica-tests)
 trap 'rm -r "$work"' EXIT
+HOME="$work" ./scripts/install-cli.sh --bin-dir "$work/cli" >/dev/null
+[[ -x "$work/cli/shc" && -x "$work/cli/shpack" ]]
+HOME="$work" ./scripts/install-cli.sh --apps-dir "$PWD/src" --bin-dir "$work/studio" >/dev/null
+[[ -x "$work/studio/shc" && ! -e "$work/studio/shpack" ]]
+if [[ "$*" != *--gui* ]]; then exit 0; fi
+
 mkdir -p "$work/first" "$work/second"
 python3 - "$work/input.png" <<'PY'
 import sys

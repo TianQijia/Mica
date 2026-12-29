@@ -3,12 +3,12 @@
 #include <algorithm>
 #include <cstdint>
 #include "../../image_limits.hpp"
+#include "payload.hpp"
 #include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <vector>
 extern "C" int fit_encode(int,int,int,int,const uint8_t*,uint8_t**,size_t*);
-extern "C" int fit_decode_untagged(int,const uint8_t*,size_t,int,int,uint8_t*);
 extern "C" void fit_free(uint8_t*);
 namespace {
 using Bytes=std::vector<uint8_t>;
@@ -58,7 +58,7 @@ extern "C" int pro_decode(int threads,const uint8_t* src,size_t n,int w,int h,ui
         if(std::memcmp(sz,src+8,8))return 1;
         int v=src[4],a=v==2?h:w,b=v==2?w:h;
         Bytes tmp(v?size_t(w)*h*3:0);
-        if(fit_decode_untagged(threads,src,n,a,b,v?tmp.data():rgb))return 2;
+        if(shcodec::fittedPayload(threads,src,n,a,b,v?tmp.data():rgb))return 2;
         if(v)rearrange(v,a,b,tmp.data(),rgb);
         return 0;
     }catch(...){return 2;}

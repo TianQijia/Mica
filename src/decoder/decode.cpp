@@ -47,44 +47,28 @@ uint32_t little32(const B* p) {
 uint32_t crc(const B* p, size_t n) {
     return static_cast<uint32_t>(crc32(0, p, static_cast<uInt>(n)));
 }
-struct Header {
+struct Header : shalpha::Stream {
     Decode* run = nullptr;
-    unsigned w = 0, h = 0;
-    const B* inner = nullptr;
-    size_t innerSize = 0;
 };
 
 int inspect(const B* src, size_t n, Header& hd) {
     if (!src) return SHC_INVALID_ARGUMENT;
     if (n < 29 || n > 512u * 1024 * 1024) return SHC_INVALID_SIZE;
     // Unwrap exactly once. Only a complete legacy RGB stream is legal inside.
-    if (shalpha::matches(src, n)) {
-        uint32_t w, h;
-        const B* inner;
-        size_t span;
-        int status = shalpha::unwrap(src, n, inner, span, w, h);
-        if (status) return status;
-        src = inner;
-        n = span;
-    }
-    hd.inner = src;
-    hd.innerSize = n;
+    if (int status = shalpha::unwrap(src, n, hd)) return status;
     for (const Codec& codec : codecs) {
-        if (std::memcmp(src, codec.tag, 4) == 0) {
+        if (std::memcmp(hd.inner, codec.tag, 4) == 0) {
             hd.run = codec.run;
             break;
         }
     }
     if (!hd.run) return SHC_UNSUPPORTED;
-    hd.w = little32(src + 8);
-    hd.h = little32(src + 12);
     // Metadata inspection never depends on fluctuating system memory.
-    if (!shlimit::dimensions(hd.w, hd.h)) return SHC_INVALID_SIZE;
+    if (int status = hd.check()) return status;
 #ifdef __EMSCRIPTEN__
     // Keep this WebAssembly build within the existing 1 GiB linear heap.
     if (uint64_t(hd.w) * hd.h > 32000000) return SHC_INVALID_SIZE;
 #endif
-    if (crc(src, n - 4) != little32(src + n - 4)) return SHC_FILE_CHECKSUM;
     return SHC_OK;
 }
 
@@ -132,9 +116,9 @@ static int pixels(const B* src, size_t n, B* rgb, size_t capacity, int threads, 
 #endif
         // Even RGB consumers reject an invalid alpha stream.
         std::unique_ptr<B[]> alpha;
-        if (hd.inner != src) {
+        if (hd.alpha) {
             alpha.reset(new B[count]);
-            int rc = shalpha::decode_unwrapped(src, n, hd.inner, hd.innerSize, hd.w, hd.h, alpha.get(), count);
+            int rc = shalpha::decode_unwrapped(hd, alpha.get(), count);
             if (rc) return rc;
         }
         if (prepare(hd.run, threads) != 0 ||

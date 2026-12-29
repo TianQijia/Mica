@@ -63,7 +63,7 @@ shpack --version
 
 若希望新开的 zsh 终端也能直接运行命令，把上面 export 开头的一行加入 ~/.zshrc 一次即可。
 
-如果已经安装图形应用，可以改用源码目录中的 [scripts/install-cli.sh](scripts/install-cli.sh)。运行后，它会在 ~/.local/bin 创建调用应用内程序的启动脚本。将该目录加入 PATH，保留对应应用。移动应用后重新运行脚本。独立命令和启动脚本任选一种即可。
+如果已经安装图形应用或运行过 `make build`，可以改用源码目录中的 [scripts/install-cli.sh](scripts/install-cli.sh)。脚本优先查找已安装的应用，再查找本地构建的版本，并在 ~/.local/bin 创建调用应用内程序的启动脚本。将该目录加入 PATH，保留对应应用。移动应用后重新运行脚本。独立命令和启动脚本任选一种即可。
 
 ## 第一次压缩与还原
 
@@ -72,6 +72,7 @@ shpack --version
 ~~~sh
 out="$(mktemp -d)"
 shc pack fusion drawing.png "$out/drawing.shc"
+shc info "$out/drawing.shc"
 shc verify "$out/drawing.shc"
 shc unpack "$out/drawing.shc" "$out/preview.png"
 
@@ -84,7 +85,8 @@ cmp drawing.png "$out/restored/drawing.png"
 ~~~
 
 - 最后的 cmp 在文件字节一致时静默成功。打包文件夹时，把 shpack pack 的输入换成文件夹路径即可。单选一个目录时，其内部条目位于归档根目录。
-- 目标文件和输出目录必须尚不存在。新建归档自动忽略各级 .DS_Store 文件，优化已有包时保留全部条目。支持空目录及文件基础权限位。符号链接、文件系统时间、ACL、扩展属性及资源分支不随归档保存。
+- **shc info** 检查 SHC 档案结构和文件校验值，无需解码像素。**shc verify** 还会解码并校验颜色和透明通道。
+- 目标文件和输出目录必须尚不存在。新建归档自动忽略各级 .DS_Store 文件，优化已有包时保留全部条目。支持空目录及文件和目录的基础权限位。符号链接、文件系统时间、ACL、扩展属性及资源分支不随归档保存。
 - 默认使用「智能均衡」。**--fast** 跳过普通图片重编码。**--max --budget 60** 选择「极致优化」，给额外试压 60 秒。已经开始的单次试压会跑完，基础处理和校验也会占用时间。
 - 用 **shc --formats** 或 **shpack --formats** 查看支持的静态图片格式。用 **--limits** 查询实时内存预算。内存充足时，两个工具均支持 16K UHD 及 16,384 × 16,384 方图。单边最多 32,768 像素，总计最多 268,435,456 像素，单张输入图片最多 512 MiB。更大的文件可按普通文件归档。大图建议使用新版阅读器。
 

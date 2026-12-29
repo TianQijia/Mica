@@ -4,7 +4,6 @@
 #ifdef __APPLE__
 #include <dispatch/dispatch.h>
 #endif
-#include <array>
 #include <thread>
 #include <memory>
 namespace {
@@ -17,14 +16,12 @@ template<class Fn>void for_lanes(Fn fn){
 #elif defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
     for(int j=0;j<Lanes;j++)fn(j);
 #else
-    std::array<std::thread,Lanes> workers;
-    try {
-        for(int j=0;j<Lanes;j++)workers[j]=std::thread(fn,j);
-    } catch(...) {
-        for(auto& worker:workers)if(worker.joinable())worker.join();
-        throw;
-    }
-    for(auto& worker:workers)worker.join();
+    // Join the lanes already started even if a later thread creation fails.
+    struct Workers {
+        std::thread lanes[Lanes];
+        ~Workers(){for(auto& t:lanes)if(t.joinable())t.join();}
+    } workers;
+    for(int j=0;j<Lanes;j++)workers.lanes[j]=std::thread(fn,j);
 #endif
 }
 struct alignas(64) Calibrate{

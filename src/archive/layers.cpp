@@ -12,6 +12,10 @@
 namespace shp {
 namespace {
 constexpr uint32_t maxLayers = 256;
+constexpr uint64_t maxCoefficients = 2000000;
+uint64_t resizeCost(uint32_t w, uint32_t h, const Picture& src) {
+    return (w!=src.w ? w : 0) + (h!=src.h ? h : 0);
+}
 constexpr uint8_t paper[] = {247,251,255};
 constexpr int64_t Q = 1 << 22;
 
@@ -140,9 +144,8 @@ Picture compose(uint32_t w, uint32_t h, const std::vector<Layer>& layers,
         if (l.w<src.w || l.h<src.h || l.w>2*src.w || l.h>2*src.h)
             throw std::runtime_error("Layer scale outside 1x to 2x");
         work+=uint64_t(l.w)*l.h;
-        if (l.w!=src.w) coefficients+=l.w;
-        if (l.h!=src.h) coefficients+=l.h;
-        if (work>std::max<uint64_t>(128000000,pixels) || coefficients>2000000) throw std::runtime_error("Layer work budget exceeded");
+        coefficients+=resizeCost(l.w,l.h,src);
+        if (work>std::max<uint64_t>(128000000,pixels) || coefficients>maxCoefficients) throw std::runtime_error("Layer work budget exceeded");
     }
     Picture out{w,h,Bytes(pixels*3)};
     for (size_t i=0; i<pixels; ++i) std::memcpy(out.rgb.data()+3*i,paper,3);
@@ -195,23 +198,6 @@ Cost error(const Picture& t, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 }
 
 struct Match { Cost cost=noMatch; uint32_t id=0; };
-
-bool withinBudget(uint32_t w, uint32_t h, const std::vector<Layer>& layers,
-                  const std::vector<const Picture*>& parents) {
-    if (layers.size()>maxLayers) return false;
-    const uint64_t workCap=std::max<uint64_t>(128000000, uint64_t(w)*h);
-    uint64_t work=0, coefficients=0;
-    for (const auto& l : layers) {
-        if (l.parent>=parents.size() || !parents[l.parent]) return false;
-        const auto& src=*parents[l.parent];
-        if (l.w<src.w || l.h<src.h || l.w>2*src.w || l.h>2*src.h) return false;
-        work+=uint64_t(l.w)*l.h;
-        if (l.w!=src.w) coefficients+=l.w;
-        if (l.h!=src.h) coefficients+=l.h;
-        if (work>workCap || coefficients>2000000) return false;
-    }
-    return true;
-}
 } // namespace
 
 std::vector<Layer> discover(const Picture& t,const std::vector<const Picture*>& parents) {
@@ -259,7 +245,7 @@ std::vector<Layer> discover(const Picture& t,const std::vector<const Picture*>& 
             sum+=m.cost;
             grid.push_back({m.id,x,y,w,h});
         }
-        if (grid.size()==n && sum/n<best && withinBudget(t.w,t.h,grid,parents)) {
+        if (grid.size()==n && sum/n<best) {
             result=std::move(grid);
             best=sum/n;
             if (!best) return result;
@@ -291,7 +277,7 @@ std::vector<Layer> discover(const Picture& t,const std::vector<const Picture*>& 
 
     // For each uniform gap, dynamic programming over the occupied prefix.
     // A state stores only the previous boundary, never a copy of the path.
-    struct Node { Cost sum=0; uint32_t prev=0, count=0; Layer tile{}; };
+    struct Node { Cost sum=0; uint32_t prev=0, count=0; uint64_t coefficients=0; Layer tile{}; };
     std::map<std::pair<uint32_t,uint32_t>,Match> memo;
     size_t steps=0;
     for (uint32_t gap:gaps) {
@@ -311,21 +297,21 @@ std::vector<Layer> discover(const Picture& t,const std::vector<const Picture*>& 
                 if (fresh) entry->second=match(ids,x,0,w,t.h);
                 const Match m=entry->second;
                 if (m.cost==noMatch) continue;
+                const auto coefficients=cur.coefficients+resizeCost(w,t.h,*parents[m.id]);
+                if (coefficients>maxCoefficients) continue;
                 const Cost sum=partial+w*m.cost;
                 if (sum>=best*t.w) continue;
                 auto found=dp.find(next);
                 if (found==dp.end() || sum<found->second.sum)
-                    dp[next]={sum,end,cur.count+1,{m.id,x,0,w,t.h}};
+                    dp[next]={sum,end,cur.count+1,coefficients,{m.id,x,0,w,t.h}};
             }
         }
         auto goal=dp.find(t.w);
         if (goal==dp.end()) continue;
-        std::vector<Layer> candidate;
-        for (uint32_t i=t.w; i; i=dp.at(i).prev) candidate.push_back(dp.at(i).tile);
-        std::reverse(candidate.begin(),candidate.end());
-        if (!withinBudget(t.w,t.h,candidate,parents)) continue;
         best=goal->second.sum/t.w;
-        result=std::move(candidate);
+        result.clear();
+        for (uint32_t i=t.w; i; i=dp.at(i).prev) result.push_back(dp.at(i).tile);
+        std::reverse(result.begin(),result.end());
         if (!best) break;
     }
     return result;

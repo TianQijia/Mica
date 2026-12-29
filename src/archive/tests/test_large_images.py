@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import random
 import struct
 import subprocess
 import tempfile
@@ -81,7 +82,7 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def check_rgba(path, size):
+def check_rgba(path, size, expected=None):
     from PIL import Image
 
     # Raise Pillow's warning threshold only to the test's known dimensions.
@@ -92,13 +93,38 @@ def check_rgba(path, size):
         Image.MAX_IMAGE_PIXELS = w * h
         with Image.open(path) as image:
             assert (image.size, image.mode, image.format) == (size, "RGBA", "PNG")
-            expected = pixels(w, h)
+            if expected is None:
+                expected = pixels(w, h)
             for top in range(0, h, 32):
                 end = min(top + 32, h)
                 strip = image.crop((0, top, w, end)).tobytes()
                 assert strip == b"".join(next(expected) for _ in range(top, end)), top
     finally:
         Image.MAX_IMAGE_PIXELS = previous
+
+
+def check_png_retry(directory):
+    # A repeated random row is larger than the DEFLATE history window.
+    # Without PNG filters the stream exceeds 512 MiB. The Up filter turns
+    # every row after the first into zeros, making the retry inexpensive.
+    w, h = 16384, 8300
+    row = random.Random(78).randbytes(4*w)
+    png, archive, out = (directory / name for name in ("up.png", "up.shc", "retry.png"))
+    compressor = zlib.compressobj(4)
+    payload = bytearray(compressor.compress(b"\0"+row))
+    repeat = b"\2"+bytes(4*w)
+    for _ in range(h-1):
+        payload.extend(compressor.compress(repeat))
+    payload.extend(compressor.flush())
+    with png.open("xb") as stream:
+        stream.write(b"\x89PNG\r\n\x1a\n")
+        chunk(stream, b"IHDR", struct.pack(">II5B", w, h, 8, 6, 0, 0, 0))
+        chunk(stream, b"IDAT", payload)
+        chunk(stream, b"IEND", b"")
+    call(SHC, "pack", png, archive)
+    call(SHC, "unpack", archive, out)
+    check_rgba(out, (w, h), iter([row]*h))
+    print("PASS PNG size limit and standard compression retry", out.stat().st_size, flush=True)
 
 
 def archive_entry(archive, png, digest, size, *, fallback=False):
@@ -145,6 +171,8 @@ def run_case(directory, size):
     call(SHC, "pack", *(['metalfit'] if size==SQUARE else []), png, shc)
     with shc.open("rb") as stream:
         assert stream.read(4) == b"SRA1"
+    meta = call(SHC, "info", shc, low_memory=True)
+    assert "SRA1" in meta and "RGBA" in meta and f"{w} × {h}" in meta
     msg = call(SHC, "unpack", shc, back, low_memory=True, failure=True)
     assert "内存" in msg and not back.exists(), msg
     call(SHC, "unpack", shc, back)
@@ -184,3 +212,4 @@ if __name__ == "__main__":
         run_case(Path(folder) / "16k", SIZE)
         if options.square:
             run_case(Path(folder) / "square", SQUARE)
+            check_png_retry(Path(folder))

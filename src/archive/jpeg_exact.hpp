@@ -1,8 +1,11 @@
 #pragma once
 #include "formats.hpp"
 #include <cstddef>
+#include <iosfwd>
 
 namespace shp {
+// Scheduling hint only. Stop at the frame header, including progressive JPEGs.
+uint64_t jpegFrameArea(std::istream& input,size_t bytes);
 // Read a bounded 8-bit SOF0 frame header only, without decoding the scan.
 bool jpegDimensions(const Bytes& file, uint32_t& w, uint32_t& h);
 
