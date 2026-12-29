@@ -1,0 +1,148 @@
+"""Standalone temporary format fixtures. Requires macOS, Pillow and C++ tools."""
+import struct
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from PIL import Image, features
+import subprocess as sp
+
+here = Path(__file__).resolve().parent
+lib = here.parent
+
+
+def build(exe):
+    webp, png, jpg = (Path(sp.check_output(["brew", "--prefix", p], text=True).strip())
+                      for p in ("webp", "libpng", "jpeg-turbo"))
+    sp.run(["clang++", "-std=c++17", "-Os", "-Wall", "-Wextra", "-Werror", "-fobjc-arc",
+            f"-I{webp}/include", f"-I{png}/include", f"-I{jpg}/include",
+            lib/"convert.mm", here/"test_convert.cpp", lib.parent/"decoder/libshc.a",
+            webp/"lib/libwebp.a", webp/"lib/libsharpyuv.a", png/"lib/libpng.a",
+            "-lz", "-framework", "Foundation", "-framework", "ImageIO", "-framework",
+            "CoreGraphics", "-Wl,-dead_strip", "-o", exe], check=True)
+
+
+def exercise(tmp):
+    exe = tmp/"check"
+    build(exe)
+    checks = 0
+
+    def run(src, mode, ok=True):
+        nonlocal checks
+        proc = sp.run([exe, mode, src], capture_output=True)
+        checks += 1
+        if proc.returncode != (0 if ok else 1):
+            raise RuntimeError((src.name, mode, proc.returncode, proc.stderr.decode(errors="replace")))
+        if not ok:
+            assert proc.stderr
+            return
+        dimensions, buf = proc.stdout.split(b"\n", 1)
+        size = tuple(map(int, dimensions.split()))
+        return Image.frombytes("RGBA", size, buf)
+
+
+    def verify(path, rgba=None, compare=True):
+        if rgba is None:
+            with Image.open(path) as im:
+                rgba = im.convert("RGBA")
+        got = run(path, "pixels")
+        assert got.size == rgba.size, (path.name, got.size, rgba.size)
+        if compare:
+            assert got.tobytes() == rgba.tobytes(), (path.name, "pixel mismatch")
+        print(path.name, "OK" if compare else "verified dimensions", flush=True)
+
+    def reject(path):
+        run(path, "pixels", False)
+        print(path.name, "preserved", flush=True)
+
+    w, h = 79, 43
+    raw = bytes(c & 255 for y in range(h) for x in range(w)
+                for c in (x*17+37, y*7+19, (x^y)*5, (x%4)*85))
+    rgba = Image.frombytes("RGBA", (w,h), raw)
+    rgb = rgba.convert("RGB")
+    pal = rgb.quantize(colors=64)
+    for source, name in [(rgb, "sample.PNG"), (rgba, "alpha.png"), (rgb.convert("L"), "gray.png"),
+                         (rgba.convert("LA"), "gray-alpha.png"), (rgb.convert("1"), "bit.png"),
+                         (pal,"index.png"), (rgb, "sample.bmp"), (rgb,"sample.tif"),
+                         (pal,"sample.gif"), (rgb, "sample.webp")]:
+        src = tmp/name
+        source.save(src)
+        verify(src)
+    src=tmp/"trns.png"
+    pal.save(src, transparency=0)
+    verify(src)
+    src=tmp/"hidden-rgb.webp"
+    rgba.save(src, exact=True, lossless=True)
+    verify(src, rgba=rgba)
+    src=tmp/"hidden-rgb.tiff"
+    rgba.save(src)
+    verify(src, rgba=rgba)
+    src=tmp/"hidden-rgb.gif"
+    pal.save(src, transparency=0, optimize=False)
+    verify(src)
+    for orientation in range(1,9):
+        exif=Image.Exif()
+        exif[274]=orientation
+        for ext in (["JpEg", "png", "webp", "tiff"] if orientation==6 else ["JpEg"]):
+            src=tmp/f"orientation-{orientation}.{ext}"
+            rgb.save(src, exif=exif, quality=92, progressive=True)
+            verify(src, rgb.convert("RGBA") if ext=="tiff" else None)
+    for mode, name in [("I;16","16.png"),("I;16","16.tif"),("CMYK","cmyk.jpeg")]:
+        src=tmp/name
+        Image.new(mode,(w,h)).save(src)
+        reject(src)
+    for ext in ["png","gif","webp","tiff"]:
+        src=tmp/("animation."+ext)
+        rgb.save(src,save_all=True,append_images=[Image.new("RGB",(w,h),"red")],duration=40)
+        reject(src)
+    src=tmp/"bad.jpg"
+    src.write_bytes((tmp/"orientation-1.JpEg").read_bytes()[:-20])
+    reject(src)
+    src=tmp/"unknown.txt"
+    src.write_bytes((tmp/"sample.PNG").read_bytes())
+    reject(src)
+    for fmt in ("heic", "avif"):
+        src=tmp/f"sample.{fmt}"
+        sp.run(["sips","-s","format",fmt,tmp/"sample.PNG","--out",src],check=True,stdout=sp.DEVNULL)
+        verify(src, rgba=rgba, compare=False)
+    if features.check("avif"):
+        src=tmp/"animation.avif"
+        rgb.save(src,save_all=True,append_images=[Image.new("RGB",(w,h),"red")],duration=40)
+        reject(src)
+    for n in [77, 78, 79, 80]:
+        # All four row padding lengths, both DIB scanline directions and
+        # nonzero padding / trailers must survive byte for byte.
+        src=tmp/f"row-{n}.bmp"
+        img=Image.frombytes("RGB",(n,h),bytes(i%255 for i in range(n*h*3)))
+        img.save(src)
+        assert sp.check_output([exe,"bmp",src]).strip()==b"62"
+        checks+=1
+        b=bytearray(src.read_bytes())
+        stride=(3*n+3)&~3
+        for y in range(h):
+            start=54+y*stride+3*n
+            b[start:start+stride-3*n]=bytes([y+1])*(stride-3*n)
+        b[54:]=b"".join(b[54+y*stride:54+(y+1)*stride] for y in reversed(range(h)))
+        struct.pack_into("<i",b,22,-h)
+        b.extend(b"trailer")
+        struct.pack_into("<I",b,2,len(b))
+        src.write_bytes(b)
+        verify(src,img.convert("RGBA"))
+        sp.check_output([exe,"bmp",src])
+        checks+=1
+    for spare in [0, 255]:
+        src=tmp/f"spare-{spare}.bmp"
+        data=bytearray(raw)
+        data[3::4]=bytes([spare])*(w*h)
+        Image.frombytes("RGBA",(w,h),bytes(data)).save(src)
+        verify(src,rgb.convert("RGBA"))
+        sp.check_output([exe,"bmp",src])
+        checks+=1
+    src=tmp/"variable.bmp"
+    rgba.save(src)
+    sp.check_output([exe,"skip-bmp",src])
+    checks+=1
+    print(checks, "checks passed")
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="shp-convert-") as folder:
+        exercise(Path(folder))

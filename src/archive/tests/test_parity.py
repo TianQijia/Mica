@@ -1,0 +1,149 @@
+"""Cross-tool acceptance, RGBA round trips, exact restoration and progress."""
+import hashlib, json, os, subprocess as sp, tempfile
+from pathlib import Path
+from PIL import Image
+from test_convert import build
+
+ROOT=Path(__file__).resolve().parents[1]
+PACK=Path(os.environ.get("SHPACK_CLI", ROOT/"shpack")).resolve()
+SHC=Path(os.environ.get("SHC_CLI", ROOT.parent/"shc")).resolve()
+
+def call(*args,success=True,meter=False):
+    p=sp.run(args,capture_output=True,env={**os.environ,'SHPACK_PROGRESS':str(int(meter))})
+    assert (p.returncode==0)==success and p.returncode>=0, (args,p.returncode,p.stderr.decode()[-800:])
+    if meter:
+        events=[line.split('\t') for line in p.stderr.decode().splitlines() if line.startswith("SHP_PROGRESS\t")]
+        assert events and all(len(v)==6 for v in events), events
+        values=[int(e[1]) for e in events]
+        assert values[0]==0 and values==sorted(values)
+        assert all(0<=int(e[2])<=int(e[3]) for e in events)
+        if success:
+            assert values[-1]==100 and events[-1][2]==events[-1][3]
+        else:
+            assert 100 not in values
+    return p.stdout
+
+def sample(root):
+    w,h=97,67
+    buf=bytes(c&255 for y in range(h) for x in range(w) for c in (x*11+17,y*3+1,7*(y^x),x%4*85))
+    a=Image.frombytes("RGBA",(w,h),buf)
+    rgb=a.convert('RGB')
+    rgb.save(root/'photo.PNG')
+    a.save(root/'hidden.png')
+    rgb.convert('L').save(root/'gray.png')
+    pal=rgb.quantize(colors=64)
+    pal.save(root/'indexed.png',transparency=0)
+    rgb.save(root/'photo.bmp')
+    rgb.save(root/'photo.tif')
+    a.save(root/'alpha.TIFF',compression='tiff_lzw')
+    pal.save(root/'photo.gif')
+    rgb.save(root/'ordinary.webp',quality=81)
+    a.save(root/'hidden.WEBP',lossless=True,exact=True)
+    for n,ext in enumerate(['jpg','jpeg','jpe','jfif']):
+        exif=Image.Exif();exif[274]=6
+        rgb.save(root/f'photo.{ext}',format='JPEG',quality=80+n,exif=exif)
+    rgb.save(root/'progressive.JPEG',format='JPEG',quality=95,progressive=True)
+    for ext in ('heic','avif'):
+        call('sips','-s','format',ext,root/'photo.PNG','--out',root/('photo.'+ext))
+    (root/'alias.heif').write_bytes((root/'photo.heic').read_bytes())
+    invalid={'animated.gif','animated.webp','animated.png','multi.tiff','high.png','not-a-photo.jpg'}
+    for name in sorted(invalid):
+        if name.startswith('animated') or name.startswith('multi'):
+            rgb.save(root/name,save_all=True,append_images=[Image.new('RGB',(w,h),'red')])
+        elif name=='high.png':Image.new('I;16',(w,h)).save(root/name)
+        else:(root/name).write_bytes(b'damaged jpeg')
+    return invalid
+
+def digest(folder):
+    return {str(f.relative_to(folder)):hashlib.sha256(f.read_bytes()).hexdigest() for f in folder.rglob('*') if f.is_file()}
+
+def run(tmp):
+    before=tmp/'原图';before.mkdir()
+    invalid=sample(before)
+    lookup=tmp/'read-image'
+    build(lookup)
+    supported=call(PACK,'--formats').split()
+    assert supported==call(SHC,'--formats').split()
+    exts=set()
+    images=sorted(before.iterdir())
+    for n,p in enumerate(images):
+        archive=tmp/(str(n)+'.shc')
+        if p.name in invalid:
+            call(SHC,'pack',p,archive,success=False)
+            assert not archive.exists()
+            continue
+        exts.add(p.suffix[1:].lower().encode())
+        call(SHC,'pack',p,archive)
+        call(SHC,'verify',archive)
+        target=tmp/(str(n)+'.png')
+        call(SHC,'unpack',archive,target)
+        sizes,rgba=call(lookup,'pixels',p).split(b'\n',1)
+        with Image.open(target) as restored:
+            assert restored.size==tuple(map(int,sizes.split())),p
+            assert restored.convert('RGBA').tobytes()==rgba,p
+        if p.name=='hidden.png':
+            assert archive.read_bytes()[:4]==b'SRA1'
+            assert Image.open(p).convert('RGBA').tobytes()==rgba
+    assert exts==set(supported),(exts,supported)
+    (before/'说明.md').write_text('![测试](./photo.PNG)\n')
+    (before/'子目录').mkdir()
+    (before/'子目录/empty.dat').touch()
+    (before/'子目录/深层').mkdir()
+    (before/'.hidden').write_bytes(b'keep hidden files')
+    (before/'子目录/深层/.DS_Store.backup').write_bytes(b'keep similar names')
+    (before/'其他').mkdir()
+    (before/'文件夹/.DS_Store').mkdir(parents=True)
+    (before/'文件夹/.DS_Store/data').write_bytes(b'keep actual directories')
+    ref=digest(before)
+    for parent in (before,before/'子目录',before/'子目录/深层'):
+        (parent/'.DS_Store').write_bytes(parent.name.encode())
+    (before/'其他/.Ds_StOrE').write_bytes(b'case insensitive')
+    untouched=digest(before)
+    assert len(untouched)==len(ref)+4
+    conflict=tmp/'conflict.shpack'
+    for flags in (('--fast','--force-shc'),('--fast','--max'),('--max','--force-shc'),
+                  ('--jobs','0'),('--jobs','9'),('--budget','60'),
+                  ('--max','--budget','0'),('--max','--budget','86401'),
+                  ('--max','--budget','2s')):
+        call(PACK,'pack',*flags,conflict,before,success=False)
+        assert not conflict.exists()
+    modes={'default':[], 'cpu':['--cpu','--jobs','1'], 'force':['--force-shc'],
+           'fast':['--fast'], 'max':['--max','--budget','60','--jobs','8']}
+    for mode,flags in modes.items():
+        archive=tmp/(mode+'.shpack')
+        call(PACK,'pack',*flags,archive,before,meter=True)
+        info=json.loads(call(PACK,'info',archive))
+        rows={e['path']:e for e in info['entries']}
+        assert {f:e['sha256'] for f,e in rows.items() if e['kind']!='dir'}==ref
+        assert info['original']==sum((before/name).stat().st_size for name in ref)
+        if mode!='force':
+            assert all(e['stored']<=e['size'] for e in rows.values()),mode
+        if mode in ('default','cpu'):
+            for name in ('ordinary.webp','hidden.WEBP'):
+                assert rows[name]['kind'] in ('store','zstd'),rows[name]
+        for p in images:
+            kind=rows[p.name]['kind']
+            if mode=='fast' or p.name in invalid:
+                assert kind in ('zstd','store','alias'), (p,kind)
+            elif mode=='force':
+                assert kind.startswith('SHC-') or kind in ('layers','tiles','alias'), (p,kind)
+            assert rows[p.name]['sha256']==ref[p.name]
+        if mode=='default':
+            for f,e in rows.items():print(f,e['kind'])
+        jobs=['--jobs','8'] if mode=='max' else []
+        call(PACK,'verify',*jobs,archive,meter=True)
+        out=tmp/(mode+'-out')
+        call(PACK,'unpack',*jobs,archive,out,meter=True)
+        assert digest(out)==ref and digest(before)==untouched
+        one=tmp/(mode+'-only')
+        call(PACK,'unpack',archive,one,'photo.jpg',meter=True)
+        assert digest(one)=={'photo.jpg':ref['photo.jpg']}
+        call(PACK,'unpack',archive,one,success=False,meter=True)
+        call(PACK,'unpack',archive,tmp/'missing','absent',success=False,meter=True)
+        broken=bytearray(archive.read_bytes());broken[10]^=1
+        archive.write_bytes(broken)
+        call(PACK,'verify',archive,meter=True,success=False)
+    print('PASS',len(exts),'extensions,',len(images)-len(invalid),'static images,',len(invalid),'exceptions,',len(modes),'configurations; hidden files, size guard, SHA-256, RGBA, progress and cleanup OK')
+
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory(prefix='shp-parity-') as wd:run(Path(wd))

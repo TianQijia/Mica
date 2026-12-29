@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Build and validate local macOS release assets without running Installer."""
+from pathlib import Path
+import hashlib
+import os
+import plistlib
+import shutil
+import subprocess
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = (ROOT / "VERSION").read_text().strip()
+DIST = ROOT / "dist" / VERSION
+APPS = {
+    "Studio": ROOT / "src/Mica Studio.app",
+    "Archive": ROOT / "src/archive/Mica Archive.app",
+}
+ARCH = "macOS-arm64"
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def verify(binary):
+    run("codesign", "--verify", "--deep", "--strict", binary)
+
+
+def zip_tree(folder, output, target):
+    paths = [folder] + sorted(folder.rglob("*"))
+    with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for path in paths:
+            name = path.relative_to(folder.parent)
+            if path.is_symlink() or not str(name).isascii() or path.name.startswith("."):
+                raise ValueError(f"Unexpected package entry {name}")
+            archive.write(path, name)
+    run("ditto", "-x", "-k", output, target)
+    recovered = target / folder.name
+    run("diff", "-rq", folder, recovered)
+    return recovered
+
+
+def installer(scratch, output):
+    """Use a component package so Installer copies just the two complete apps."""
+    root = scratch / "applications"
+    root.mkdir()
+    for app in APPS.values():
+        shutil.copytree(app, root / app.name)
+    components = scratch / "components.plist"
+    run("pkgbuild", "--analyze", "--root", root, components)
+    items = plistlib.loads(components.read_bytes())
+    if len(items) != 2:
+        raise RuntimeError("Expected exactly two app bundles")
+    for item in items:
+        item["BundleIsRelocatable"] = False
+    components.write_bytes(plistlib.dumps(items))
+    run("pkgbuild", "--root", root, "--install-location", "/Applications",
+        "--component-plist", components, "--identifier", "io.github.tianqijia.mica.apps",
+        "--ownership", "recommended", "--version", VERSION, scratch / "Apps.pkg")
+    distribution = scratch / "Distribution.xml"
+    distribution.write_text('''<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Mica</title>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <volume-check><allowed-os-versions><os-version min="26.0"/></allowed-os-versions></volume-check>
+  <choices-outline><line choice="apps"/></choices-outline>
+  <choice id="apps" visible="false" title="Mica Studio and Mica Archive">
+    <pkg-ref id="io.github.tianqijia.mica.apps"/>
+  </choice>
+  <pkg-ref id="io.github.tianqijia.mica.apps">Apps.pkg</pkg-ref>
+</installer-gui-script>
+''')
+    run("productbuild", "--distribution", distribution, "--package-path", scratch, output)
+    expanded = scratch / "expanded"
+    run("pkgutil", "--expand-full", output, expanded)
+    for app in APPS.values():
+        copy, = expanded.rglob(app.name)
+        verify(copy)
+        run("diff", "-rq", app, copy)
+
+
+def main():
+    DIST.parent.mkdir(exist_ok=True)
+    if DIST.exists():
+        raise FileExistsError(f"Archive or move the previous release directory first: {DIST}")
+    with tempfile.TemporaryDirectory(prefix="mica-", dir=DIST.parent) as d:
+        scratch = Path(d)
+        outputs = scratch / "uploads"
+        outputs.mkdir()
+        for label, app in APPS.items():
+            verify(app)
+            meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            version = meta["CFBundleShortVersionString"]
+            name = f"Mica-{label}-{version}-{ARCH}.zip"
+            recovered = zip_tree(app, outputs / name, scratch / "unpacked")
+            verify(recovered)
+        cli = scratch / "Mica-CLI"
+        cli.mkdir()
+        for command in ("shc", "shpack"):
+            shutil.copy2(ROOT / "build/bin" / command, cli)
+        notices = APPS["Archive"] / "Contents/Resources/THIRD-PARTY.txt"
+        shutil.copyfile(notices, cli / "THIRD-PARTY.txt")
+        (cli / "README.txt").write_text(
+            "Mica CLI for macOS 26+ on Apple silicon. Run ./shc --help or ./shpack --help.\n"
+            "适用于配备 Apple 芯片的 macOS 26 或更高版本。运行 ./shc --help 或 ./shpack --help。\n"
+            "English / 中文  https://github.com/TianQijia/Mica\n"
+            "This software is based in part on the work of the Independent JPEG Group.\n")
+        recovered = zip_tree(cli, outputs / f"Mica-CLI-{VERSION}-{ARCH}.zip", scratch / "unpacked")
+        for command in ("shc", "shpack"):
+            verify(recovered / command)
+            run(recovered / command, "--version")
+        installer(scratch, outputs / f"Mica-{VERSION}-{ARCH}.pkg")
+        checksums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
+                            for p in sorted(outputs.iterdir()))
+        (outputs / "SHA256SUMS.txt").write_text(checksums)
+        outputs.rename(DIST)
+        print(checksums, end="")
+
+
+if __name__ == "__main__":
+    main()

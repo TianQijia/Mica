@@ -1,0 +1,1576 @@
+// SHPACK1: individually addressable files, independently checksummed blocks,
+// a topologically ordered picture graph and an index at the end of the file.
+#include "../image_limits.hpp"
+#include "layers.hpp"
+#include "tiles.hpp"
+#include "gpu.hpp"
+#include "convert.hpp"
+#include "codec_progress.hpp"
+#include "progress.hpp"
+#include "jpeg_exact.hpp"
+#include <deque>
+#include <charconv>
+#include <thread>
+#include <chrono>
+#ifdef SHP_ZSTD_METAL
+#include "metal/zstd_metal.hpp"
+#endif
+#include <CommonCrypto/CommonDigest.h>
+#include <zstd.h>
+#include <zlib.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <future>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <set>
+#include <stdexcept>
+#include <vector>
+
+extern "C" int fus_encode(int,int,int,int,const uint8_t*,uint8_t**,size_t*);
+extern "C" int fus_decode(int,const uint8_t*,size_t,int,int,uint8_t*);
+extern "C" void fus_free(uint8_t*);
+
+extern "C" int mgd_encode(int,int,int,int,const uint8_t*,uint8_t**,size_t*);
+extern "C" int mgd_decode(int,const uint8_t*,size_t,int,int,uint8_t*);
+extern "C" void mgd_free(uint8_t*);
+extern "C" double mgd_metric(int);
+extern "C" int spd_encode(int,int,int,int,const uint8_t*,uint8_t**,size_t*);
+extern "C" int spd_decode(int,const uint8_t*,size_t,int,int,uint8_t*);
+extern "C" void spd_free(uint8_t*);
+
+namespace shp {
+namespace fs=std::filesystem;
+Progress progress;
+using std::string;
+using std::vector;
+using u32=uint32_t;
+using u64=uint64_t;
+using Clock=std::chrono::steady_clock;
+unsigned jobs=std::clamp(std::thread::hardware_concurrency()/2,1u,6u);
+unsigned number(const string& arg,unsigned limit){
+    unsigned v=0;
+    const char* end=arg.data()+arg.size();
+    auto r=std::from_chars(arg.data(),end,v);
+    if(r.ec!=std::errc()||r.ptr!=end||!v||v>limit)
+        throw std::runtime_error("请输入 1 到 "+std::to_string(limit)+" 的整数");
+    return v;
+}
+using Hash=std::array<uint8_t,32>;
+constexpr size_t MiB=1u<<20, blockCap=2*MiB, indexCap=96*MiB, imageCap=maxImageSourceBytes;
+constexpr size_t entryCap=250000, maxDepth=24, maxLayers=256, cacheCap=256*MiB;
+constexpr char magic[]="SHPACK1\n", tail[]="SHEND1\r\n";
+constexpr u64 footer=8+8+32+8;
+[[noreturn]] void fail(const string &s){throw std::runtime_error(s);}
+void require(bool ok,const string &s="索引或数据不完整"){if(!ok)fail(s);}
+struct SHA {
+    CC_SHA256_CTX ctx;
+    SHA(){CC_SHA256_Init(&ctx);}
+    void add(const Bytes& b){if(!b.empty())CC_SHA256_Update(&ctx,b.data(),(CC_LONG)b.size());}
+    Hash end(){Hash h;CC_SHA256_Final(h.data(),&ctx);return h;}
+};
+Hash sha(const Bytes &v){SHA h;h.add(v);return h.end();}
+string hex(const Hash& h){
+    string r;for(auto b:h){const char* t="0123456789abcdef";r+=t[b>>4];r+=t[b&15];}return r;
+}
+u32 le(const uint8_t*p){
+    return p[0]|u32(p[1])<<8|u32(p[2])<<16|u32(p[3])<<24;
+}
+void put(Bytes& b,u32 n){for(int i=0;i<4;i++)b.push_back(uint8_t(n>>(8*i)));}
+void wide(Bytes& b,u64 n){put(b,n);put(b,n>>32);}
+template<class Seq> void append(Bytes& b,const Seq &s){b.insert(b.end(),s.begin(),s.end());}
+template<class Seq> void blob(Bytes& b,const Seq &s){require(s.size()<=indexCap);put(b,s.size());append(b,s);}
+struct Reader{
+    const Bytes& b;size_t pos=0;
+    const uint8_t* take(size_t n){
+        require(n<=b.size()-pos);auto p=b.data()+pos;pos+=n;return p;
+    }
+    u32 word(){return le(take(4));}
+    u64 big(){u64 a=word();return a|(u64(word())<<32);}
+    Hash digest(){Hash h;std::memcpy(h.data(),take(32),32);return h;}
+    Bytes bytes(size_t limit){size_t n=word();require(n<=limit);auto p=take(n);return Bytes(p,p+n);}
+};
+Bytes compressBlock(const Bytes& in,int level){
+    Bytes out(ZSTD_compressBound(in.size()));
+    auto n=ZSTD_compress(out.data(),out.size(),in.data(),in.size(),level);
+    require(!ZSTD_isError(n),"Zstd 编码失败");out.resize(n);return out;
+}
+Bytes inflateBlock(const Bytes& src,size_t size){
+    require(ZSTD_getFrameContentSize(src.data(),src.size())==size,"Zstd 长度不符");
+    Bytes b(size);size_t got=ZSTD_decompress(b.data(),size,src.data(),src.size());
+    require(!ZSTD_isError(got)&&got==size,"Zstd 解码失败");return b;
+}
+Bytes readN(std::istream& in,size_t n){
+    Bytes b(n);if(n)require(bool(in.read((char*)b.data(),n)),"文件被截断");return b;
+}
+void writeAll(int fd,const uint8_t* p,size_t n){
+    while(n){
+        ssize_t done=::write(fd,p,n);
+        if(done<0&&errno==EINTR)continue;
+        if(done<=0)fail("写入失败，检查磁盘可用空间和权限");
+        p+=done;n-=done;
+    }
+}
+struct FD{
+    int value;
+    explicit FD(int i):value(i){require(value>=0,"无法打开文件或目标已存在");}
+    FD(const FD&)=delete;
+    ~FD(){if(value>=0)::close(value);}
+    void finish(){int old=value;value=-1;require(::close(old)==0,"保存失败");}
+    void write(const Bytes &b){writeAll(value,b.data(),b.size());}
+};
+// Staging is private, on the target volume. Publish only after every check.
+struct Stage {
+    fs::path dest,dir;
+    explicit Stage(const fs::path &to):dest(to){
+        require(!dest.empty()&&!fs::exists(fs::symlink_status(dest)),"输出路径已存在，请选新位置");
+        string name=(dest.parent_path()/".shpack.XXXXXXXX").string();
+        require(::mkdtemp(name.data())!=nullptr,"无法创建暂存目录，检查上级目录");dir=name;
+    }
+    void commit(const fs::path &source){
+        require(::renamex_np(source.c_str(),dest.c_str(),RENAME_EXCL)==0,"发布失败，目标已存在或权限不足");
+        if(source==dir)dir.clear();
+    }
+    ~Stage(){if(!dir.empty()){std::error_code ec;fs::remove_all(dir,ec);}}
+};
+string quoted(const string &s){
+    string r="\"";
+    for(unsigned char c:s){
+        if(c=='"'||c=='\\')r+='\\';
+        require(c>=32);r+=char(c);
+    }
+    return r+'"';
+}
+void checkPath(const string& s){
+    require(!s.empty()&&s.size()<=4095,"条目名长度异常");
+    size_t start=0;
+    for(size_t i=0;i<=s.size();i++){
+        if(i==s.size()||s[i]=='/'){
+            auto part=s.substr(start,i-start);
+            require(!part.empty()&&part!="."&&part!=".."&&part.size()<=255,"无效路径分量");
+            start=i+1;
+        }else{
+            unsigned c=(uint8_t)s[i];require(c>=32&&c!=127&&c!=':'&&c!='\\',"文件名含不可移植字符");
+            if(c>=128){
+                unsigned len=c<0xc2?0:c<0xe0?2:c<0xf0?3:c<=0xf4?4:0;
+                require(len&&i+len<=s.size(),"文件名需要 UTF-8");
+                u32 cp=c&((1u<<(7-len))-1);
+                for(unsigned j=1;j<len;j++){unsigned k=(uint8_t)s[++i];require((k&192)==128);cp=(cp<<6)|(k&63);}
+                require(cp<=0x10ffff&&!(cp>=0xd800&&cp<=0xdfff)&&(len!=3||cp>=2048)&&(len!=4||cp>=65536));
+            }
+        }
+    }
+}
+bool validPixels(u32 w,u32 h){return shlimit::dimensions(w,h);}
+void checkMemory(u32 w,u32 h,u64 bytes){
+    if(!shlimit::fits(w,h,bytes))fail(shlimit::reason(w,h,bytes));
+}
+constexpr u64 alphaCap=shlimit::maxPixels+2*MiB;
+void framePart(Bytes& data,const Bytes& part,size_t limit){
+    require(part.size()<=limit,"SHC 图片数据过大");
+    put(data,u32(part.size()));append(data,part);
+}
+u32 crc(const uint8_t* p,size_t n){return uint32_t(crc32(0,p,uInt(n)));}
+enum Kind:u32{Dir,Plain,Alias,Image,Layers,Tiles,Trained,Jpeg,Extended,JpegGrid,Speed};
+Kind rootKind(const Bytes& b){
+    if(b.size()>=4){
+        if(!memcmp(b.data(),"FUS1",4))return Image;
+        if(!memcmp(b.data(),"MGD1",4))return Trained;
+        if(!memcmp(b.data(),"SPD1",4))return Speed;
+    }
+    return Plain;
+}
+bool readImage(const Bytes& b,Picture& p,u32 expectedW=0,u32 expectedH=0){
+    const auto kind=rootKind(b);
+    const size_t n=b.size();
+    if(n<29||kind==Plain||le(&b[n-4])!=crc(b.data(),n-4))return false;
+    u32 w=le(&b[8]),h=le(&b[12]);if(!validPixels(w,h))return false;
+    if(expectedW && (w!=expectedW||h!=expectedH))return false;
+    p={w,h,Bytes(size_t(3)*w*h)};
+    const auto decode=kind==Trained?mgd_decode:kind==Speed?spd_decode:fus_decode;
+    return !decode(8,b.data(),n-8,w,h,p.rgb.data())&&le(&b[n-8])==crc(p.rgb.data(),p.rgb.size());
+}
+Bytes encode(const Picture& p,Kind kind=Image){
+    uint8_t* raw=nullptr;size_t n=0;
+    const auto putStream=kind==Trained?mgd_encode:kind==Speed?spd_encode:fus_encode;
+    const auto release=kind==Trained?mgd_free:kind==Speed?spd_free:fus_free;
+    int rc=putStream(0,8,p.w,p.h,p.rgb.data(),&raw,&n);
+    std::unique_ptr<uint8_t,decltype(&fus_free)> guard(raw,release);
+    if(kind!=Image&&(rc||n>imageCap-8))return {};
+    require(!rc&&raw&&n<=imageCap-8,"SHC 编码失败");
+    Bytes b(raw,raw+n);put(b,crc(p.rgb.data(),p.rgb.size()));put(b,crc(b.data(),b.size()));return b;
+}
+struct Block{
+    u64 offset;u32 size,packed;
+    Hash hash;
+};
+struct Entry{
+    string name;
+    Kind type=Plain;
+    u32 mode=0644,w=0,h=0,link=0,depth=0;
+    u64 size=0,stored=0;
+    Hash hash{},pixels{};
+    Bytes recipe; // empty for native FUS1 archives
+    vector<Tile> layers;
+    vector<u32> ids;
+    bool image()const{return (type>=Image&&type<=Trained)||type==Speed;}
+    bool composite()const{return type==Layers||type==Tiles;}
+};
+struct Index{
+    vector<Block> blocks;
+    vector<Entry> rows;
+    u64 original=0,packed=0;
+    Bytes serialize()const{
+        Bytes b;put(b,blocks.size());
+        for(auto &c:blocks){put(b,c.size);put(b,c.packed);append(b,c.hash);}
+        put(b,rows.size());
+        for(const auto &e:rows){
+            blob(b,e.name);put(b,e.type);put(b,e.mode);wide(b,e.size);append(b,e.hash);
+            if(e.type==Alias)put(b,e.link);
+            if(e.type==Jpeg||e.type==Extended||e.type==JpegGrid){put(b,e.w);put(b,e.h);}
+            if(e.type==JpegGrid){
+                require(e.layers.size()==9);
+                for(const auto &layer:e.layers)put(b,layer.parent);
+            }
+            if(e.image()){
+                put(b,e.w);put(b,e.h);append(b,e.pixels);blob(b,e.recipe);
+                put(b,e.layers.size());
+                for(const auto &l:e.layers){
+                    put(b,l.parent);if(e.type==Tiles){put(b,l.sx);put(b,l.sy);}put(b,l.x);put(b,l.y);put(b,l.w);put(b,l.h);
+                }
+            }
+            put(b,e.ids.size());for(auto id:e.ids)put(b,id);
+            require(b.size()<=indexCap,"索引超出上限");
+        }
+        return b;
+    }
+    void parse(const Bytes &b,u64 end){
+        Reader r{b};
+        const u32 count=r.word();require(count<=indexCap/40&&count<=b.size()/40);
+        u64 pos=8;
+        for(u32 i=0;i<count;i++){
+            u32 size=r.word(),stored=r.word();
+            require(size&&size<=blockCap&&stored&&stored<=size&&pos<=end&&stored<=end-pos);
+            blocks.push_back({pos,size,stored,r.digest()});pos+=stored;
+        }
+        require(pos==end,"数据区长度不符");
+        u32 files=r.word();require(files<=entryCap);
+        std::map<string,Kind> known;
+        vector<bool> seen(count);
+        for(u32 i=0;i<files;i++){
+            Entry e;
+            auto name=r.bytes(4095);e.name.assign(name.begin(),name.end());checkPath(e.name);
+            u32 t=r.word();require(t<=Speed);e.type=Kind(t);e.mode=r.word();require(e.mode<=0777);
+            auto slash=e.name.rfind('/');
+            if(slash!=string::npos){
+                auto it=known.find(e.name.substr(0,slash));
+                require(it!=known.end()&&it->second==Dir,"父目录不存在");
+            }
+            require(known.emplace(e.name,e.type).second,"文件名重复");
+            e.size=r.big();e.hash=r.digest();
+            require(e.size<=u64(INT64_MAX)-original,"文件大小溢出");original+=e.size;
+            if(e.type==Dir)require(e.size==0&&e.hash==Hash{});
+            if(e.type==Alias){
+                e.link=r.word();require(e.link<i&&rows[e.link].type!=Alias&&rows[e.link].type!=Dir);
+                require(rows[e.link].hash==e.hash&&rows[e.link].size==e.size);
+            }
+            if(e.type==Jpeg||e.type==Extended||e.type==JpegGrid){
+                e.w=r.word();e.h=r.word();
+                require(validPixels(e.w,e.h)&&e.size<=imageCap&&e.size>0);
+            }
+            if(e.type==JpegGrid){
+                require(e.w%3==0&&e.h%3==0);
+                u64 bytes=0;
+                for(u32 j=0;j<9;j++){
+                    const auto id=r.word();
+                    require(id<i&&rows[id].type==Jpeg&&rows[id].w==e.w/3&&rows[id].h==e.h/3,
+                            "JPEG 九宫格母图不匹配");
+                    bytes+=rows[id].size;
+                    e.layers.push_back({id,0,0,(j%3)*(e.w/3),(j/3)*(e.h/3),e.w/3,e.h/3});
+                }
+                require(bytes<=192*MiB);e.depth=1;
+            }
+            if(e.image()){
+                e.w=r.word();e.h=r.word();e.pixels=r.digest();e.recipe=r.bytes(5*MiB);
+                require(validPixels(e.w,e.h)&&e.size<=imageCap&&e.size>0);
+                u32 n=r.word();require(n<=(e.type==Tiles?32768:maxLayers)&&(e.composite()==(n!=0)));
+                u64 work=0;
+                for(u32 j=0;j<n;j++){
+                    u32 parent=r.word(),sx=0,sy=0;
+                    if(t==Tiles){sx=r.word();sy=r.word();}
+                    Tile l{parent,sx,sy,r.word(),r.word(),r.word(),r.word()};
+                    require(l.parent<i&&rows[l.parent].image()&&l.w&&l.h&&l.w<=e.w&&l.h<=e.h&&
+                        l.x<=e.w-l.w&&l.y<=e.h-l.h,"图层依赖或绘制范围异常");
+                    e.depth=std::max(e.depth,rows[l.parent].depth+1);require(e.depth<=maxDepth);
+                    work+=u64(l.w)*l.h;require(work<=std::max<u64>(128000000,u64(e.w)*e.h));
+                    e.layers.push_back(l);
+                }
+            }
+            u32 nb=r.word();require(nb<=(b.size()-r.pos)/4);
+            u64 len=0;
+            for(u32 j=0;j<nb;j++){
+                u32 id=r.word();require(id<count);
+                e.ids.push_back(id);len+=blocks[id].size;
+                if(!seen[id]){seen[id]=true;e.stored+=blocks[id].packed;}
+            }
+            if(e.type==Plain)require(len==e.size);
+            else if(e.type==Jpeg)require(len>=49&&len<=imageCap+24);
+            else if(e.type==JpegGrid)require(len>=20&&len<=4*MiB+16);
+            else if(e.type==Extended)require(len>=48&&len<=2*imageCap+alphaCap+8*MiB);
+            else if(e.image()&&!e.composite())require(len>=29&&len<=imageCap);
+            else if(e.composite())require(len==0||len==u64(3)*e.w*e.h);
+            else require(!len);
+            rows.push_back(std::move(e));
+        }
+        require(r.pos==b.size()&&std::find(seen.begin(),seen.end(),false)==seen.end());
+    }
+};
+
+struct Options{
+    bool forceShc=false,fast=false,layers=true,dict=true,gpu=true,gpuZstd=false,maximum=false;
+    unsigned seconds=60;
+};
+struct Input{
+    fs::path file;
+    Entry row;
+    u64 area=0;
+    bool native=false,jpeg=false,recognized=false,knownArea=false;
+    u64 reservation()const{
+        // Do not infer decoded size from JPEG/HEIF or TIFF file length.
+        // Process uncertain dimensions one at a time until parsed.
+        return shlimit::estimate(knownArea?area:shlimit::maxPixels,row.size);
+    }
+    double weight()const{
+        const double perPixel=native?3.0:jpeg?4.0:20.0;
+        return std::max(double(row.size),perPixel*area);
+    }
+};
+void scan(const fs::path& p,const string& name,vector<Input>& files,const Options& opt){
+    // Finder creates these lazily. Never delete them or filter old archives.
+    auto leaf=p.filename().string();
+    for(char& c:leaf)if(c>='A'&&c<='Z')c+=32;
+    if(leaf==".ds_store"&&!fs::is_directory(fs::symlink_status(p)))return;
+    const auto s=fs::symlink_status(p);
+    require(!fs::is_symlink(s),"不跟随符号链接："+p.string());
+    require(files.size()<entryCap,"文件数超出上限");
+    Input f;f.file=p;f.row.name=name;f.row.mode=u32(s.permissions())&0777;
+    if(!name.empty())checkPath(name);
+    if(fs::is_directory(s)){
+        if(!name.empty()){f.row.type=Dir;files.push_back(f);}
+        for(const auto& sub:fs::directory_iterator(p))
+            scan(sub.path(),(name.empty()?name:name+"/")+sub.path().filename().string(),files,opt);
+        return;
+    }
+    require(fs::is_regular_file(s)&&!name.empty(),"只支持普通文件和目录："+p.string());
+    f.row.size=fs::file_size(p);
+    f.recognized=!opt.fast&&canConvert(name);
+    if(f.row.size>=25&&f.row.size<=imageCap){
+        std::ifstream in(p,std::ios::binary);
+        auto b=readN(in,std::min<u64>(f.row.size,40));
+        if(rootKind(b)!=Plain){
+            f.native=true;f.area=u64(le(&b[8]))*le(&b[12]);
+        }else if(f.recognized&&b[0]==255&&b[1]==216&&b[2]==255){
+            f.jpeg=true;
+            f.area=std::min<u64>(shlimit::maxPixels,f.row.size*4);
+        }else if(f.recognized&&!std::memcmp(b.data(),"\211PNG\r\n\032\n",8)){
+            f.area=u64(__builtin_bswap32(le(&b[16])))*__builtin_bswap32(le(&b[20]));
+        }else if(f.recognized&&!std::memcmp(b.data(),"RIFF",4)&&!std::memcmp(&b[8],"WEBP",4)){
+            if(!std::memcmp(&b[12],"VP8L",4)){
+                u32 wh=le(&b[21]);f.area=u64(1+(wh&16383))*(1+((wh>>14)&16383));
+            }else if(b.size()>=30&&!std::memcmp(&b[12],"VP8X",4)){
+                f.area=u64(1+(le(&b[24])&0xffffff))*(1+(le(&b[26])>>8));
+            }
+        }
+        if(f.area>shlimit::maxPixels)f.area=0;
+        f.knownArea=f.area&&!f.jpeg;
+    }
+    if(f.recognized&&!f.area&&f.row.size&&f.row.size<=imageCap)
+        f.area=std::min<u64>(shlimit::maxPixels,f.row.size*4);
+    files.push_back(std::move(f));
+}
+struct Cache{
+    std::map<u32,std::shared_ptr<Picture>> images;
+    std::deque<u32> fifo;
+    size_t used=0;
+    void drop(u32 i){
+        auto it=images.find(i);
+        if(it==images.end())return;
+        used-=it->second->rgb.size();images.erase(it);
+        fifo.erase(std::remove(fifo.begin(),fifo.end(),i),fifo.end());
+    }
+    void keep(u32 i,std::shared_ptr<Picture> p){
+        if(p->rgb.size()>cacheCap)return;
+        if(!images.emplace(i,p).second)return;
+        fifo.push_back(i);used+=p->rgb.size();
+        while(used>cacheCap||fifo.size()>256){
+            u32 drop=fifo.front();fifo.pop_front();used-=images.at(drop)->rgb.size();images.erase(drop);
+        }
+    }
+};
+// Archive-local SHC frames: JPG1 codes the original quantized coefficients.
+// IMG1 carries a verified pixel SHC, optional alpha and a reconstruction stream
+// for source encoders that cannot be replayed by a short parameter recipe.
+Bytes shcFrame(const char* magic,u32 w,u32 h,const Bytes& source){
+    Bytes bytes(magic,magic+4);put(bytes,source.size());put(bytes,w);put(bytes,h);return bytes;
+}
+void sealFrame(Bytes& b,const Bytes& src){
+    put(b,crc(src.data(),src.size()));put(b,crc(b.data(),b.size()));
+}
+void checkFrame(const Bytes& b,const Entry& e,const char* magic){
+    require(b.size()>=24&&!std::memcmp(b.data(),magic,4)&&le(&b[4])==e.size&&le(&b[8])==e.w&&
+            le(&b[12])==e.h&&le(&b[b.size()-4])==crc(b.data(),b.size()-4),"SHC 容器校验失败");
+}
+Bytes readJpg(const Bytes& b,const Entry& e){
+    checkFrame(b,e,"JPG1");
+    auto out=unpackJpeg(Bytes(b.begin()+16,b.end()-8),e.size);
+    u32 w,h;
+    require(crc(out.data(),out.size())==le(&b[b.size()-8])&&jpegDimensions(out,w,h)&&w==e.w&&h==e.h,
+            "JPEG 复原校验失败");
+    return out;
+}
+Bytes readExtended(const Bytes& b,const Entry& e){
+    checkFrame(b,e,"IMG1");
+    Reader r{b,16};
+    auto encoded=r.bytes(imageCap);Picture p;
+    require(readImage(encoded,p,e.w,e.h),"SHC 像素校验失败");
+    auto alpha=r.bytes(alphaCap);
+    if(!alpha.empty())append(p.rgb,inflateBlock(alpha,size_t(e.w)*e.h));
+    require(r.word()==crc(p.rgb.data(),p.rgb.size()),"颜色与透明度校验失败");
+    require(r.pos+8<b.size());
+    auto n=b.size()-r.pos-8;
+    const auto *frame=b.data()+r.pos;
+    require(ZSTD_getFrameContentSize(frame,n)==e.size,"图片修正数据长度错误");
+    Bytes out(e.size);
+    std::unique_ptr<ZSTD_DCtx,decltype(&ZSTD_freeDCtx)> ctx(ZSTD_createDCtx(),ZSTD_freeDCtx);
+    require(bool(ctx),"无法创建还原缓冲区");
+    size_t got=ZSTD_decompress_usingDict(ctx.get(),out.data(),out.size(),frame,n,p.rgb.data(),p.rgb.size());
+    require(!ZSTD_isError(got)&&got==out.size()&&crc(out.data(),out.size())==le(&b[b.size()-8]),"图片修正校验失败");
+    return out;
+}
+
+// Small samples only nominate an arrangement. The original JPEG coefficients,
+// tables and image headers must reproduce the complete target before reuse.
+using Swatch=std::array<uint8_t,3*12*12>;
+Swatch sample(const RasterData& im,u32 cols,u32 index){
+    Swatch s{};
+    const u32 w=im.w/cols,h=im.h/cols;
+    for(u32 y=0;y<12;y++)for(u32 x=0;x<12;x++){
+        u32 a=index%cols*w+(2*x+1)*w/24,b=index/cols*h+(2*y+1)*h/24;
+        std::memcpy(s.data()+3*(12*y+x),im.rgba.data()+4*(b*im.w+a),3);
+    }
+    return s;
+}
+
+struct Loaded {
+    Bytes file,recipe,alpha,packedJpeg;
+    Swatch thumbnail{};vector<Swatch> panels;
+    std::shared_ptr<Picture> p;
+    bool extended=false,retain=false;
+    u32 w=0,h=0;
+    string reason;
+};
+
+Loaded loadPic(const Input& f,size_t id,bool force,Bytes source={},
+               Clock::time_point until=Clock::time_point::min()){
+    const auto& name=f.row.name;
+    progress.step(id,name,"读取图片",.015);
+    Loaded a;
+    if(!source.empty())a.file=std::move(source);
+    else{
+        std::ifstream input(f.file,std::ios::binary);
+        a.file=readN(input,f.row.size);require(input.peek()==EOF,"打包时源文件大小改变");
+    }
+    // Rebuilding VP8L means running an expensive encoder on every extraction.
+    // Keep these container bytes directly in speed-aware modes.
+    if(!force&&until==Clock::time_point::min()&&a.file.size()>=12&&!memcmp(a.file.data(),"RIFF",4)&&!memcmp(a.file.data()+8,"WEBP",4)){
+        a.retain=true;return a;
+    }
+    a.p=std::make_shared<Picture>();
+    progress.step(id,name,"分析图片",.04);
+    CodecProgress hook([&](int pct){
+        progress.step(id,name,"核对 WebP 原编码",.06+.53*pct/100);
+    });
+    if(f.native){
+        const auto width=le(&a.file[8]),height=le(&a.file[12]);
+        if(!shlimit::fits(width,height,a.file.size())){
+            a.p.reset();a.reason=shlimit::reason(width,height,a.file.size());
+        }else if(!readImage(a.file,*a.p)){a.p.reset();a.reason="非受支持的 SHC 码流";}
+    }else{
+        // Use the exact same acceptance and pixel interpretation as shc pack.
+        // A file-specific byte recipe may only be selected after this check.
+        RasterData raw;
+        if(!imagePixels(a.file,name,raw,a.reason)){
+            a.p.reset();
+        }else if(f.jpeg&&jpegDimensions(a.file,a.w,a.h)&&packJpeg(a.file,a.packedJpeg,true)){
+            require(a.w==raw.w&&a.h==raw.h,"JPEG 画布不一致");
+            a.thumbnail=sample(raw,1,0);
+            if(a.w%3==0&&a.h%3==0)for(u32 i=0;i<9;i++)a.panels.push_back(sample(raw,3,i));
+            a.p.reset();
+        }else if(identify(a.file,*a.p,a.recipe,force?Clock::time_point::max():until)||bmpRecipe(a.file,*a.p,a.recipe)){
+            require(raw.w==a.p->w&&raw.h==a.p->h,"图片配方尺寸不一致");
+            for(size_t k=0,j=0;k<raw.rgba.size();k+=4,j+=3)
+                if(std::memcmp(a.p->rgb.data()+j,raw.rgba.data()+k,3))fail("配方像素与单图程序不一致");
+        }else{
+            if(!force){a.p.reset();a.retain=true;return a;}
+            // Some formats, such as progressive JPEG and palette PNG, need
+            // exact container data in addition to the reconstructed RGB.
+            require(validPixels(raw.w,raw.h)&&raw.rgba.size()==u64(raw.w)*raw.h*4);
+            a.extended=true;
+            a.p->w=raw.w;a.p->h=raw.h;a.p->rgb.resize(size_t(raw.w)*raw.h*3);
+            bool transparent=false;
+            for(size_t k=0,j=0;k<raw.rgba.size();k+=4,j+=3){
+                std::memcpy(a.p->rgb.data()+j,raw.rgba.data()+k,3);
+                transparent|=raw.rgba[k+3]!=255;
+            }
+            if(transparent){
+                a.alpha.resize(size_t(raw.w)*raw.h);
+                for(size_t k=0;k<a.alpha.size();k++)a.alpha[k]=raw.rgba[k*4+3];
+            }
+        }
+    }
+    progress.step(id,name,"准备写入",.60);
+    return a;
+}
+struct Writer:Index{
+    FD out;
+    Options opt;
+    Cache cache;
+    std::map<Hash,u32> chunks,whole;
+    u64 offset=8;
+    size_t encodedImages=0,kept=0,extended=0,smallerPlain=0;
+    vector<string> notes;
+    // Only optional trials consume this cumulative wall-time allowance.
+    // No ticking during I/O, normal coding, validation or UI interaction.
+    double spent=0;
+    bool canTry()const{return opt.maximum&&spent<opt.seconds;}
+    template<typename Trial> Bytes extra(Trial trial){
+        auto start=Clock::now();
+        auto result=trial();
+        spent+=std::chrono::duration<double>(Clock::now()-start).count();
+        return result;
+    }
+    // Calibrate once per recipe family and size class, not on every picture.
+    // Use an unscaled centre patch; the full-file guard has the final say.
+    std::map<unsigned,Kind> winners;
+    Kind fastest(const Picture& p,uint8_t family){
+        const u64 area=u64(p.w)*p.h;
+        if(area<65536)return Image;
+        const unsigned key=family*4+(area>=1000000)+(area>=6000000);
+        auto known=winners.find(key);
+        if(known!=winners.end())return known->second;
+        Picture patch{std::min(p.w,768u),std::min(p.h,640u),{}};
+        patch.rgb.resize(3*patch.w*patch.h);
+        for(u32 y=0;y<patch.h;y++)
+            std::memcpy(patch.rgb.data()+3*y*patch.w,
+                p.rgb.data()+3*((y+(p.h-patch.h)/2)*p.w+(p.w-patch.w)/2),3*patch.w);
+        Kind winner=Speed;
+        double best=1e50;
+        size_t bestSize=0;
+        for(Kind k:{Speed,Image,Trained}){
+            if(k==Trained&&(!opt.gpu||!*gpuDevice()))continue;
+            double duration=1e50;
+            size_t bytes=0;
+            for(int pass=0;pass<2;++pass){
+                auto start=Clock::now();
+                auto candidate=encode(patch,k);
+                Picture check;
+                if(candidate.empty()||!readImage(candidate,check)||check.rgb!=patch.rgb)break;
+                duration=std::min(duration,std::chrono::duration<double>(Clock::now()-start).count());
+                bytes=candidate.size();
+            }
+            if(bytes&&(duration<best||(duration==best&&bytes<bestSize))){
+                best=duration;bestSize=bytes;winner=k;
+            }
+        }
+        winners[key]=winner;
+        return winner;
+    }
+    Bytes chooseShc(const Picture& p,size_t sourceSize,uint8_t family=0){
+        bool metal=opt.gpu&&p.rgb.size()>=65536*3&&*gpuDevice();
+        auto trial=[&](Kind kind){
+            auto result=encode(p,kind);
+            if(kind==Trained&&!result.empty()){gpuFits++;gpuTime+=mgd_metric(0);}
+            if(!result.empty()){
+                Picture decoded;
+                require(readImage(result,decoded)&&decoded.rgb==p.rgb,"SHC 像素回读失败");
+            }
+            return result;
+        };
+        const Kind first=(opt.forceShc||opt.maximum)?(metal?Trained:Image):fastest(p,family);
+        Bytes shc=trial(first);
+        if(shc.empty())shc=trial(Image);
+        // MGD1 is the primary extra candidate. Do not exhaustively run slow
+        // research encoders. A failed device can never lose a valid baseline.
+        if(canTry()){
+            const Kind alt=first==Trained||first==Image?Speed:Image;
+            auto other=extra([&]{return trial(alt);});
+            if(!other.empty()&&other.size()<shc.size())shc.swap(other);
+        }else if(first!=Image&&shc.size()>=sourceSize){
+            auto cpu=trial(Image);
+            if(cpu.size()<shc.size())shc.swap(cpu);
+        }
+        return shc;
+    }
+    u32 gpuDiffs=0,gpuFits=0,zstdTrials=0,zstdWins=0;double gpuTime=0;
+    explicit Writer(const fs::path& path,Options opts):
+        out(::open(path.c_str(),O_CREAT|O_EXCL|O_WRONLY,0600)),opt(opts){
+        writeAll(out.value,(const uint8_t*)magic,8);
+    }
+    Bytes compressed(const Bytes& in,bool ordinary,bool tryCompress){
+        Bytes z;
+        if(tryCompress&&in.size()>=24){
+            bool attempt=true;
+            if(ordinary&&in.size()>=256*1024){
+                // Sample three regions to avoid recompressing large media.
+                Bytes probe;
+                for(size_t p:{size_t(0),in.size()/2-4096,in.size()-8192})
+                    probe.insert(probe.end(),in.begin()+p,in.begin()+p+8192);
+                attempt=compressBlock(probe,1).size()+64<probe.size();
+            }
+            if(attempt){
+                const int level=opt.fast?1:6;
+                z=compressBlock(in,level);
+                if(canTry()&&in.size()>=4096&&z.size()<in.size()){
+                    auto other=extra([&]{return compressBlock(in,15);});
+                    if(other.size()<z.size())z.swap(other);
+                }
+#ifdef SHP_ZSTD_METAL
+                // Opt-in comparison only. Keep ordinary blocks compatible with
+                // every CPU reader and do not pay for a second pass by default.
+                if(ordinary&&opt.gpuZstd&&in.size()>=256*1024){
+                    Bytes gpu;
+                    if(metalZstd(in,gpu,level)){
+                        ++zstdTrials;
+                        if(gpu.size()<z.size()&&gpu.size()<in.size()){
+                            z.swap(gpu);++zstdWins;
+                        }
+                    }
+                }
+#endif
+            }
+        }
+        if(z.size()>=in.size())return {};
+        return z;
+    }
+    void commitChunk(Entry& e,const Hash& h,const uint8_t* p,size_t len,const Bytes& z){
+        auto [it,fresh]=chunks.emplace(h,u32(blocks.size()));e.ids.push_back(it->second);
+        if(!fresh)return;
+        require(blocks.size()<indexCap/40,"块表太大");
+        const size_t stored=z.empty()?len:z.size();
+        blocks.push_back({offset,u32(len),u32(stored),z.empty()?h:sha(z)});
+        writeAll(out.value,z.empty()?p:z.data(),stored);
+        offset+=stored;e.stored+=stored;
+    }
+    void chunk(Entry& e,const Bytes& in,bool compress=true){
+        Hash h=sha(in);
+        auto it=chunks.find(h);
+        if(it!=chunks.end()){e.ids.push_back(it->second);return;}
+        commitChunk(e,h,in.data(),in.size(),compressed(in,e.type==Plain,compress));
+    }
+    void payload(Entry& e,const Bytes& data,bool compress){
+        for(size_t i=0;i<data.size();i+=blockCap)
+            chunk(e,Bytes(data.begin()+i,data.begin()+std::min(data.size(),i+blockCap)),compress);
+    }
+    // Nothing is written while a candidate is being evaluated. The accounting
+    // includes shared-block hits and the candidate's uncompressed index fields.
+    // Paths, file digests and other common per-file fields cancel in comparisons.
+    struct Part{Hash key;size_t start,length;Bytes z;};
+    struct Plan{vector<Part> parts;u64 cost=0,body=0;};
+    Plan plan(const Bytes& data,bool ordinary,bool compress){
+        Plan result;
+        std::set<Hash> fresh;
+        for(size_t i=0;i<data.size();i+=blockCap){
+            const size_t n=std::min(data.size()-i,blockCap);
+            Bytes raw(data.data()+i,data.data()+i+n);
+            auto key=sha(raw);
+            Bytes z;
+            result.cost+=4;
+            if(!chunks.count(key)&&fresh.insert(key).second){
+                z=compressed(raw,ordinary,compress);
+                size_t size=z.empty()?n:z.size();
+                result.body+=size;
+                result.cost+=size+40;
+            }
+            result.parts.push_back({key,i,n,std::move(z)});
+        }
+        return result;
+    }
+    void commitPlan(Entry& e,const Bytes& data,const Plan& chosen){
+        for(const auto& part:chosen.parts)
+            commitChunk(e,part.key,data.data()+part.start,part.length,part.z);
+    }
+    void plainInstead(Entry& e,const Bytes& orig,const Plan& base){
+        e.type=Plain;e.w=e.h=e.depth=0;e.layers.clear();e.recipe.clear();e.pixels={};
+        ++smallerPlain;
+        commitPlan(e,orig,base);
+    }
+    bool selectPayload(Entry& e,const Bytes& data,bool compress,const Bytes& orig){
+        if(opt.forceShc||&data==&orig){payload(e,data,compress);return true;}
+        auto base=plan(orig,true,true);
+        // Bound the effective storage, even for precompressed data whose
+        // correction frame is effectively another copy of the source.
+        if(!compress&&data.size()>orig.size()){
+            plainInstead(e,orig,base);return false;
+        }
+        auto image=plan(data,false,compress);
+        u64 extra=e.image()?48+e.recipe.size()+e.layers.size()*(e.type==Tiles?28:20)
+                            :e.type==JpegGrid?44:8;
+        if(image.body>e.size||image.cost+extra>=base.cost){
+            plainInstead(e,orig,base);return false;
+        }
+        commitPlan(e,data,image);return true;
+    }
+    bool duplicate(Entry &e){
+        auto pair=whole.emplace(e.hash,u32(rows.size()));
+        if(pair.second)return false;
+        require(rows[pair.first->second].size==e.size,"文件摘要异常");
+        e.type=Alias;e.link=pair.first->second;e.ids.clear();return true;
+    }
+    void plain(Entry& e,const fs::path& p){
+        std::ifstream input(p,std::ios::binary);require(bool(input),"文件无法读取："+p.string());SHA h;
+        for(u64 pos=0;pos<e.size;){
+            Bytes b=readN(input,std::min<u64>(blockCap,e.size-pos));h.add(b);chunk(e,b);pos+=b.size();
+            progress.step(rows.size(),e.name,"压缩数据块",.96*double(pos)/double(e.size));
+        }
+        require(input.peek()==EOF&&!input.bad(),"打包时源文件大小改变");e.hash=h.end();
+        duplicate(e);
+    }
+    struct JpegParent {u32 id;Swatch pixels;Bytes file;};
+    std::deque<JpegParent> jpegCache;
+    size_t jpegBytes=0;
+    bool jpegGrid(Entry& e,const Loaded& a){
+        if(!opt.layers||a.panels.size()!=9||jpegCache.empty())return false;
+        vector<const Bytes*> refs;
+        vector<Tile> mapping;
+        size_t total=0;
+        for(u32 i=0;i<9;++i){
+            const JpegParent* best=nullptr;
+            unsigned distance=0xffffffffu;
+            auto& t=a.panels[i];
+            for(auto &item:jpegCache){
+                const auto& parent=rows.at(item.id);
+                if(parent.w*3!=a.w||parent.h*3!=a.h)continue;
+                unsigned sum=0;
+                for(size_t k=0;k<t.size();k++)sum+=std::abs(int(t[k])-int(item.pixels[k]));
+                if(sum<distance){best=&item;distance=sum;}
+            }
+            if(!best||distance>t.size()*8)return false;
+            total+=best->file.size();if(total>192*MiB)return false;
+            refs.push_back(&best->file);
+            mapping.push_back({best->id,0,0,(i%3)*(a.w/3),(i/3)*(a.h/3),a.w/3,a.h/3});
+        }
+        progress.step(rows.size(),e.name,"复核 JPEG 九宫格",.74);
+        Bytes recipe;
+        if(!jpegGridRecipe(a.file,refs,recipe)||recipe.size()+36>=a.packedJpeg.size()+24)return false;
+        e.type=JpegGrid;e.layers=std::move(mapping);e.depth=1;selectPayload(e,recipe,false,a.file);
+        return true;
+    }
+    void picture(Entry& e,Loaded& a){
+        e.hash=sha(a.file);
+        if(duplicate(e))return;
+        if(canTry()&&a.retain&&a.file.size()>=12&&!memcmp(a.file.data(),"RIFF",4)&&
+           !memcmp(&a.file[8],"WEBP",4)){
+            // Only maximum mode spends optional time replaying VP8L. The
+            // main thread owns the budget. Workers never race to consume it.
+            Input f;f.row=e;
+            const auto start=Clock::now();
+            const auto until=start+std::chrono::duration_cast<Clock::duration>(
+                std::chrono::duration<double>(opt.seconds-spent));
+            a=loadPic(f,rows.size(),false,std::move(a.file),until);
+            spent+=std::chrono::duration<double>(Clock::now()-start).count();
+        }
+        if(!a.p){
+            if(a.retain)++smallerPlain;
+            if(!a.packedJpeg.empty()){
+                e.type=Jpeg;e.w=a.w;e.h=a.h;
+                if(jpegGrid(e,a))return;
+                auto jpg=shcFrame("JPG1",e.w,e.h,a.file);
+                append(jpg,a.packedJpeg);sealFrame(jpg,a.file);
+                if(!selectPayload(e,jpg,false,a.file))return;
+                if(opt.layers&&a.file.size()<=64*MiB){
+                    jpegBytes+=a.file.size();
+                    jpegCache.push_back({u32(rows.size()),a.thumbnail,std::move(a.file)});
+                    while(jpegBytes>64*MiB||jpegCache.size()>128){
+                        jpegBytes-=jpegCache.front().file.size();jpegCache.pop_front();
+                    }
+                }
+            }else payload(e,a.file,true);
+            return;
+        }
+        const Picture& p=*a.p;
+        require(validPixels(p.w,p.h)&&p.rgb.size()==u64(p.w)*p.h*3);
+        progress.step(rows.size(),e.name,"查找跨图依赖",.63);
+        e.pixels=sha(p.rgb);e.w=p.w;e.h=p.h;
+        if(a.extended){
+            e.type=Extended;
+            auto data=shcFrame("IMG1",e.w,e.h,a.file);
+            progress.step(rows.size(),e.name,"编码 SHC 像素",.68);
+            framePart(data,chooseShc(p,e.size),imageCap);
+            Bytes alpha=a.alpha.empty()?Bytes{}:compressBlock(a.alpha,6);
+            framePart(data,alpha,alphaCap);
+            if(!alpha.empty())append(a.p->rgb,a.alpha);
+            put(data,crc(p.rgb.data(),p.rgb.size()));
+            progress.step(rows.size(),e.name,"保存格式修正数据",.78);
+            std::unique_ptr<ZSTD_CCtx,decltype(&ZSTD_freeCCtx)> ctx(ZSTD_createCCtx(),ZSTD_freeCCtx);
+            require(bool(ctx),"无法创建编码缓冲区");
+            Bytes residual(ZSTD_compressBound(e.size));
+            size_t bytes=ZSTD_compress_usingDict(ctx.get(),residual.data(),residual.size(),a.file.data(),
+                                                 e.size,p.rgb.data(),p.rgb.size(),5);
+            require(!ZSTD_isError(bytes),"图片修正数据编码失败");
+            residual.resize(bytes);append(data,residual);sealFrame(data,a.file);
+            Bytes().swap(residual);a.p.reset();
+            progress.step(rows.size(),e.name,"校验原始图片",.9);
+            require(readExtended(data,e)==a.file,"原图回读不一致");
+            if(selectPayload(e,data,false,a.file))++extended;
+            return;
+        }
+        e.recipe=std::move(a.recipe);
+        const bool native=e.recipe.empty();
+        // Candidate slots are compact. Only the final records use archive IDs.
+        vector<const Picture*> refs;vector<u32> originals;
+        // Oversized canvases get independent streams. This also avoids
+        // reserving a second full canvas just to test a possible predictor.
+        for(const auto& [id,im]:cache.images)if(p.rgb.size()<=cacheCap&&rows[id].depth<maxDepth){
+            refs.push_back(im.get());originals.push_back(id);
+        }
+        Bytes delta;
+        size_t best=std::numeric_limits<size_t>::max();
+        auto consider=[&](Kind kind,Picture pred,vector<Tile> nodes){
+            if(nodes.empty())return;
+            auto& d=pred.rgb;require(d.size()==p.rgb.size());
+            bool changed=false;
+            const bool metal=opt.gpu&&d.size()>=256*1024&&gpuDelta(p.rgb,d,changed);
+            if(metal)++gpuDiffs;
+            else for(size_t i=0;i<d.size();i++){
+                d[i]=uint8_t(p.rgb[i]-d[i]);changed|=d[i]!=0;
+            }
+            if(!changed)d.clear();
+            size_t cost=nodes.size()*(kind==Tiles?28:20)+8;
+            for(size_t i=0;i<d.size()&&cost<best;i+=blockCap){
+                Bytes part(d.begin()+i,d.begin()+std::min(d.size(),i+blockCap));
+                cost+=std::min(part.size(),compressBlock(part,opt.fast?1:6).size())+44;
+            }
+            if(cost>=best)return;
+            u32 depth=0;
+            for(auto &l:nodes){
+                l.parent=originals.at(l.parent);depth=std::max(depth,rows[l.parent].depth+1);
+            }
+            e.type=kind;e.layers=std::move(nodes);e.depth=depth;best=cost;delta=std::move(d);
+        };
+        if(opt.layers&&!refs.empty()){
+            auto layers=discover(p,refs);
+            if(!layers.empty()){
+                vector<Tile> parts;
+                for(auto l:layers)parts.push_back({l.parent,0,0,l.x,l.y,l.w,l.h});
+                consider(Layers,compose(p.w,p.h,layers,refs),std::move(parts));
+            }
+        }
+        if(opt.dict&&!refs.empty()&&best>2048){
+            auto tiles=lookup(p,refs);
+            if(!tiles.empty()){
+                u64 area=0;
+                for(auto t:tiles)area+=u64(t.w)*t.h;
+                if(area*8>=u64(p.w)*p.h){
+                    auto pred=mosaic(p.w,p.h,tiles,refs);
+                    consider(Tiles,std::move(pred),std::move(tiles));
+                }
+            }
+        }
+        Bytes shc;
+        // Layer residuals of a few KiB already beat any plausible independent
+        // coding of a large composite. Avoid re-encoding that entire frame.
+        const bool compact=best<2048&&best+e.recipe.size()+128<a.file.size()/4;
+        progress.step(rows.size(),e.name,"编码 SHC",.72);
+        if(!native&&!compact)shc=chooseShc(p,a.file.size(),e.recipe[0]);
+        progress.step(rows.size(),e.name,"校验重编码",.91);
+        bool useLayer=compact||best<(native?a.file.size():shc.size());
+        // A pre-existing SHC can be replaced by a recipe only if the exact SHC
+        // bitstream is reproducible, not just the decoded pixels.
+        if(native&&useLayer&&(std::memcmp(a.file.data(),"FUS1",4)||encode(p)!=a.file))useLayer=false;
+        if(useLayer){
+            // Check only the chosen predictor, with its actual saved order.
+            vector<const Picture*> parents;
+            vector<Tile> local=e.layers;
+            vector<Layer> resized;
+            std::map<u32,u32> table;
+            for(auto &l:local){
+                auto [it,fresh]=table.emplace(l.parent,u32(parents.size()));
+                if(fresh)parents.push_back(cache.images.at(l.parent).get());
+                l.parent=it->second;
+                if(e.type==Layers)resized.push_back({l.parent,l.x,l.y,l.w,l.h});
+            }
+            auto predicted=e.type==Tiles?mosaic(e.w,e.h,local,parents):compose(e.w,e.h,resized,parents);
+            for(size_t k=0;k<delta.size();k++)predicted.rgb[k]+=delta[k];
+            require(predicted.rgb==p.rgb,"跨图预测回读失败");
+            if(!selectPayload(e,delta,true,a.file))return;
+        }else{
+            const auto &src=native?a.file:shc;
+            e.type=rootKind(src);require(e.type!=Plain);e.layers.clear();e.depth=0;
+            if(!selectPayload(e,src,false,a.file))return;
+        }
+        cache.keep(u32(rows.size()),a.p);
+    }
+    void run(const vector<Input>& files){
+        // Preserve topology and deterministic commit order. Only image
+        // preparation runs ahead, bounded by both count and estimated bytes.
+        std::map<size_t,std::future<Loaded>> tasks;
+        u64 inflight=0;size_t next=0;
+        for(size_t i=0;i<files.size();i++){
+            const auto& f=files[i];Entry e=f.row;
+            if(e.type!=Dir)progress.step(i,e.name,"准备打包",.001);
+            if(f.area){
+                next=std::max(next,i);
+                while(next<files.size()&&tasks.size()<jobs){
+                    auto j=next;auto& more=files[j];
+                    if(!more.area){++next;continue;}
+                    u64 work=more.reservation();
+                    if(!tasks.empty()&&(!more.knownArea||!files[i].knownArea||
+                       inflight+work>shlimit::budgetBytes()||
+                       (opt.forceShc&&tasks.size()>=3)))break;
+                    inflight+=work;
+                    tasks.emplace(j,std::async(std::launch::async,[&files,j,this]{return loadPic(files[j],j,opt.forceShc);}));next++;
+                }
+                auto a=tasks.at(i).get();tasks.erase(i);
+                inflight-=f.reservation();
+                if(!a.p&&!a.retain&&a.packedJpeg.empty()){
+                    ++kept;
+                    if(notes.size()<8)notes.push_back(e.name+" · "+a.reason);
+                }
+                picture(e,a);
+                if(e.image()||e.type==Jpeg||e.type==JpegGrid||e.type==Extended)++encodedImages;
+            }else if(e.type!=Dir){
+                if(f.recognized)++kept;
+                plain(e,f.file);
+            }
+            if(e.type!=Dir)progress.step(i,e.name,"已打包",1.0);
+            original+=e.size;rows.push_back(std::move(e));
+        }
+        finish();
+    }
+    void finish(){
+        progress.phase(94,"写入目录索引");
+        auto b=serialize();auto z=compressBlock(b,9);require(z.size()<=indexCap);
+        Index validation;validation.parse(b,offset);
+        out.write(z);Bytes last;wide(last,z.size());wide(last,b.size());append(last,sha(z));
+        out.write(last);writeAll(out.value,(const uint8_t*)tail,8);out.finish();packed=offset+z.size()+footer;
+    }
+};
+
+struct Archive:Index{
+    std::ifstream in;
+    Cache cache;
+    explicit Archive(const fs::path &p):in(p,std::ios::binary|std::ios::ate){
+        auto n=in.tellg();require(n>=std::streamoff(8+footer),"归档过短或无法读取");
+        packed=u64(n);
+        in.seekg(0);auto header=readN(in,8);require(!memcmp(header.data(),magic,8),"非 SHPACK1 文件");
+        in.seekg(n-std::streamoff(footer));
+        auto f=readN(in,footer);Reader r{f};
+        u64 packedSize=r.big(),indexSize=r.big();auto hash=r.digest();
+        require(!memcmp(r.take(8),tail,8)&&packedSize<=indexCap&&indexSize<=indexCap&&packedSize<=packed-8-footer);
+        auto offset=packed-footer-packedSize;
+        in.seekg(offset);auto z=readN(in,packedSize);require(sha(z)==hash,"目录校验失败");
+        auto b=inflateBlock(z,indexSize);parse(b,offset);
+    }
+    Bytes block(u32 id){
+        const Block& b=blocks.at(id);
+        in.seekg(b.offset);Bytes raw=readN(in,b.packed);require(sha(raw)==b.hash,"数据块校验失败");
+        if(b.packed==b.size)return raw;
+        return inflateBlock(raw,b.size);
+    }
+    Bytes payload(const Entry& e){
+        size_t n=0;for(u32 id:e.ids)n+=blocks[id].size;
+        Bytes r;r.reserve(n);for(u32 id:e.ids)append(r,block(id));return r;
+    }
+    std::shared_ptr<Picture> pixels(u32 id){
+        auto it=cache.images.find(id);if(it!=cache.images.end())return it->second;
+        const Entry& e=rows.at(id);
+        checkMemory(e.w,e.h,e.size);
+        auto p=std::make_shared<Picture>();
+        if(!e.composite()){
+            auto bytes=payload(e);
+            require(rootKind(bytes)==e.type&&readImage(bytes,*p,e.w,e.h),"SHC 数据损坏");
+        }else{
+            std::map<u32,u32> map;
+            vector<std::shared_ptr<Picture>> hold;
+            vector<const Picture*> refs;
+            vector<Tile> parts=e.layers;
+            vector<Layer> layers;
+            u64 parentPixels=0;
+            for(auto& l:parts){
+                auto [slot,added]=map.emplace(l.parent,u32(refs.size()));
+                if(added){
+                    const auto& dep=rows[l.parent];
+                    parentPixels+=u64(dep.w)*dep.h;require(parentPixels<=cacheCap/3,"图层工作集太大");
+                    hold.push_back(pixels(l.parent));refs.push_back(hold.back().get());
+                }
+                l.parent=slot->second;
+                if(e.type==Layers)layers.push_back({l.parent,l.x,l.y,l.w,l.h});
+            }
+            *p=e.type==Tiles?mosaic(e.w,e.h,parts,refs):compose(e.w,e.h,layers,refs);
+            size_t at=0;
+            for(u32 k:e.ids){
+                auto d=block(k);require(d.size()<=p->rgb.size()-at);
+                for(auto x:d)p->rgb[at++]+=x;
+            }
+            require(!at||at==p->rgb.size());
+        }
+        require(p->w==e.w&&p->h==e.h&&sha(p->rgb)==e.pixels,"像素校验失败："+e.name);
+        cache.keep(id,p);return p;
+    }
+    void extract(u32 id,FD* output){
+        const Entry& e=rows[id];
+        if(e.type==Alias){extract(e.link,output);return;}
+        if(e.type==Dir)return;
+        if(e.type==Extended)checkMemory(e.w,e.h,e.size);
+        SHA sum;u64 len=0;
+        auto emit=[&](const Bytes& b){sum.add(b);len+=b.size();if(output)output->write(b);};
+        if(e.image()){
+            auto p=pixels(id);
+            if(e.recipe.empty())emit(!e.composite()?payload(e):encode(*p));
+            else if(e.recipe[0]=='B')emit(bmpRestore(*p,e.recipe));
+            else emit(restore(*p,e.recipe));
+        }else{
+            if(e.type==JpegGrid){
+                std::map<u32,Bytes> originals;
+                vector<const Bytes*> parents;
+                for(auto& l:e.layers){
+                    auto [it,fresh]=originals.try_emplace(l.parent);
+                    if(fresh){
+                        const Entry& parent=rows.at(l.parent);
+                        it->second=readJpg(payload(parent),parent);
+                        require(sha(it->second)==parent.hash,"JPEG 母图校验失败");
+                    }
+                    parents.push_back(&it->second);
+                }
+                emit(jpegGridRestore(payload(e),parents,e.size));
+            }else if(e.type==Jpeg)emit(readJpg(payload(e),e));
+            else if(e.type==Extended)emit(readExtended(payload(e),e));
+            else for(u32 blockId:e.ids){
+                emit(block(blockId));
+                progress.step(id,e.name,output?"写入文件":"校验数据块",.95*double(len)/double(e.size));
+            }
+        }
+        require(len==e.size&&sum.end()==e.hash,"原文件字节校验失败："+e.name);
+    }
+    void unpack(const fs::path& destination,const string& selection,bool nested=false){
+        bool verify=destination.empty();
+        auto selected=[&](const Entry& e){
+            return selection.empty()||e.name==selection||e.name.rfind(selection+"/",0)==0;
+        };
+        progress.reserve(rows.size(),98);
+        for(size_t i=0;i<rows.size();++i){
+            const auto& item=rows[i];
+            if(item.type!=Dir&&selected(item)){
+                double weight=double(item.w)*item.h*(!item.recipe.empty()&&item.recipe[0]=='W'?20.:3.);
+                progress.add(i,std::max(double(item.size),weight));
+            }
+        }
+        progress.phase(1,verify?"准备校验":"准备解压");
+        std::unique_ptr<Stage> staging;
+        if(!verify)staging=std::make_unique<Stage>(destination);
+        bool found=false;
+        // Recover PNG and WebP in parallel. Keep the index, cache and file
+        // handles on this thread. Only immutable pixels go to the encoders.
+        struct Job{u32 id;std::future<Bytes> output;};
+        std::deque<Job> tasks;size_t outstanding=0;
+        auto write=[&](const Entry &e,const Bytes *ready,u32 id){
+            auto finish=[&](FD* fd){
+                if(!ready){extract(id,fd);return;}
+                require(ready->size()==e.size&&sha(*ready)==e.hash,"重建文件校验失败："+e.name);
+                if(fd)fd->write(*ready);
+            };
+            if(verify)finish(nullptr);
+            else{
+                FD out(::open((staging->dir/e.name).c_str(),O_CREAT|O_EXCL|O_NOFOLLOW|O_WRONLY,0600));
+                finish(&out);
+                require(::fchmod(out.value,mode_t(e.mode&0777))==0,"文件权限写入失败");
+                out.finish();
+            }
+            progress.step(id,e.name,verify?"校验通过":"文件已还原",1);
+        };
+        auto drain=[&]{
+            auto id=tasks.front().id;
+            auto result=tasks.front().output.get();
+            tasks.pop_front();
+            const auto& r=rows[id];
+            outstanding-=shlimit::estimate(u64(r.w)*r.h,r.size);
+            write(r,&result,id);
+        };
+        // Every child follows its directory. For a partial extraction build
+        // only its directory ancestors, never output image dependencies.
+        std::set<string> made;
+        size_t count=0;
+        for(u32 i=0;i<rows.size();i++){
+            const auto& e=rows[i];
+            if(!selected(e))continue;
+            found=true;
+            if(!verify){
+                string prefix;
+                size_t start=0;
+                while(start<e.name.size()){
+                    auto end=e.name.find('/',start);
+                    if(end==string::npos&&e.type!=Dir)break;
+                    prefix=e.name.substr(0,end);
+                    if(made.insert(prefix).second)
+                        require(::mkdir((staging->dir/prefix).c_str(),0700)==0,"目录冲突："+prefix);
+                    if(end==string::npos)break;
+                    start=end+1;
+                }
+            }
+            if(e.type==Dir)continue;
+            ++count;
+            progress.step(i,e.name,verify?"校验文件":e.composite()?"重建图层":"还原文件",.02);
+            const auto& target=e.type==Alias?rows[e.link]:e;
+            if(target.image()||target.type==Extended){
+                const u64 reserve=shlimit::estimate(u64(target.w)*target.h,target.size);
+                while(!tasks.empty()&&outstanding+reserve>shlimit::budgetBytes())drain();
+                checkMemory(target.w,target.h,target.size);
+            }
+            if(e.image()&&!e.recipe.empty()&&e.recipe[0]!='B'){
+                u64 work=shlimit::estimate(u64(e.w)*e.h,e.size);
+                const bool webp=e.recipe[0]=='W';
+                const unsigned parallel=webp?std::min(jobs,3u):jobs;
+                while(tasks.size()>=parallel)drain();
+                auto image=pixels(i);
+                progress.step(i,e.name,webp?"还原 WebP":"并行还原 PNG",.07);
+                tasks.push_back({i,std::async(std::launch::async,[this,i,image]{
+                    CodecProgress hook([&](int pct){
+                        progress.step(i,rows[i].name,"还原 WebP",.07+.88*pct/100);
+                    });
+                    return restore(*image,rows[i].recipe);
+                })});
+                outstanding+=work;
+            }else write(e,nullptr,i);
+        }
+        while(!tasks.empty())drain();
+        require(found||selection.empty(),"找不到指定条目");
+        progress.phase(99,verify?"完成校验":"保存文件");
+        if(staging)staging->commit(staging->dir);
+        if(nested)return;
+        progress.phase(100,verify?"校验通过":"解压完成");
+        std::cout<<(verify?"全部内容校验通过":"解压并校验通过")<<" · "<<count<<" 个文件\n";
+    }
+    string kind(const Entry& e)const{
+        if(e.type==Dir)return "dir";
+        if(e.type==Jpeg)return "SHC-JPG1";
+        if(e.type==JpegGrid)return "SHC-JGR1";
+        if(e.type==Extended)return "SHC-IMG1";
+        if(e.image()&&!e.composite()&&!e.recipe.empty()&&e.recipe[0]=='A')return "SHC-RGBA";
+        if(e.type==Image)return "SHC-FUS1";
+        if(e.type==Trained)return "SHC-MGD1";
+        if(e.type==Speed)return "SHC-SPD1";
+        if(e.type==Alias)return "alias";
+        if(e.type==Layers)return "layers";
+        if(e.type==Tiles)return "tiles";
+        for(u32 id:e.ids)if(blocks[id].packed<blocks[id].size)return "zstd";
+        return "store";
+    }
+    struct Details{
+        string codec;
+        u64 colors=0,alpha=0,repair=0;
+        u32 pngW=0,pngH=0;
+    };
+    // Display-only header probes for legacy archives. Never read a whole
+    // picture to populate the table. Decoding still verifies all hashes.
+    Bytes peek(const Entry& e,u64 pos,size_t want){
+        Bytes out;
+        for(auto id:e.ids){
+            const auto& b=blocks[id];
+            if(pos>=b.size){pos-=b.size;continue;}
+            if(b.size!=b.packed)return {}; // no probe for compressed blocks
+            const auto length=std::min<size_t>(b.size-pos,want-out.size());
+            in.seekg(b.offset+pos);
+            append(out,readN(in,length));pos=0;
+            if(out.size()==want)break;
+        }
+        return out;
+    }
+    Details describe(const Entry& e){
+        Details d;
+        if(e.image()&&!e.composite())d.codec=e.type==Trained?"MGD1":e.type==Speed?"SPD1":"FUS1";
+        else if(e.type==Jpeg)d.codec="JER1";
+        else if(e.type==Extended){
+            auto prefix=peek(e,0,24);
+            if(prefix.size()!=24||memcmp(prefix.data(),"IMG1",4))return {};
+            auto n=le(&prefix[16]);
+            if(n<29||n>imageCap)return {};
+            auto next=peek(e,u64(20)+n,4);
+            if(next.size()!=4)return {};
+            auto a=le(next.data());
+            u64 total=0;
+            for(auto id:e.ids)total+=blocks[id].size;
+            if(total<=u64(36)+n+a||a>alphaCap)return {};
+            d.codec=string(prefix.begin()+20,prefix.end());
+            if(d.codec!="SPD1"&&d.codec!="FUS1"&&d.codec!="MGD1")return {};
+            d.colors=n;d.alpha=a;d.repair=total-36-n-a;
+        }else if(e.type==Plain&&e.size>=33&&canConvert(e.name)){
+            auto sig=peek(e,0,24);
+            if(sig.size()==24&&!memcmp(sig.data(),"\211PNG\r\n\032\n",8)&&!memcmp(&sig[12],"IHDR",4)){
+                auto w=__builtin_bswap32(le(&sig[16])),h=__builtin_bswap32(le(&sig[20]));
+                if(w&&h){d.pngW=w;d.pngH=h;}
+            }
+        }
+        return d;
+    }
+    void list(bool json){
+
+        auto& o=std::cout;
+        if(json)o<<"{\"version\":1,\"original\":"<<original<<",\"packed\":"<<packed<<",\"blocks\":"<<blocks.size()<<",\"entries\":[";
+        for(u32 i=0;i<rows.size();i++){
+            const auto& e=rows[i];std::set<u32> parents;
+            if(e.type==Alias)parents.insert(e.link);
+            for(auto l:e.layers)parents.insert(l.parent);
+            auto d=describe(e);
+            if(!json){
+                o<<"#"<<i<<"  "<<kind(e);
+                if(!d.codec.empty()&&kind(e)!="SHC-"+d.codec)o<<" ("<<d.codec<<")";
+                if(d.pngW)o<<" ("<<d.pngW<<"×"<<d.pngH<<")";
+                o<<"  "<<e.size<<" → "<<e.stored<<"  "<<e.name;
+                if(!parents.empty()){o<<"  ←";for(auto id:parents)o<<" #"<<id;}
+                o<<'\n';continue;
+            }
+            if(i)o<<',';
+            o<<"{\"id\":"<<i<<",\"path\":"<<quoted(e.name)<<",\"size\":"<<e.size<<",\"stored\":"<<e.stored
+             <<",\"kind\":"<<quoted(kind(e))<<",\"width\":"<<e.w<<",\"height\":"<<e.h
+             <<",\"sha256\":"<<quoted(hex(e.hash))<<",\"depth\":"<<e.depth<<",\"parents\":[";
+            bool comma=false;
+            for(auto id:parents){if(comma)o<<',';o<<id;comma=true;}
+            o<<"]";
+            if(!d.codec.empty())o<<",\"codec\":"<<quoted(d.codec);
+            if(d.colors)o<<",\"colorBytes\":"<<d.colors<<",\"alphaBytes\":"<<d.alpha<<",\"repairBytes\":"<<d.repair;
+            if(d.pngW)o<<",\"pngWidth\":"<<d.pngW<<",\"pngHeight\":"<<d.pngH;
+            o<<",\"layers\":[";
+            for(size_t j=0;j<e.layers.size();j++){
+                const auto& l=e.layers[j];if(j)o<<',';
+                o<<'['<<l.parent<<','<<l.sx<<','<<l.sy<<','<<l.x<<','<<l.y<<','<<l.w<<','<<l.h<<']';
+            }
+            o<<"]}";
+        }
+        if(json)o<<"]}\n";
+        else o<<"共 "<<rows.size()<<" 项 · "<<original<<" → "<<packed<<" B\n";
+    }
+};
+void pack(fs::path dest,vector<fs::path> sources,Options opts){
+    require(!sources.empty(),"未指定来源");
+    progress.phase(0,"扫描目录");
+    vector<Input> files;
+    for(auto& p:sources){
+        p=fs::absolute(p).lexically_normal();
+        if(p.filename().empty()&&p!=p.root_path())p=p.parent_path();
+        require(p!=p.root_path(),"请指定实际的文件夹");
+        string name=(sources.size()==1&&fs::is_directory(fs::symlink_status(p)))?"":p.filename().string();
+        scan(p,name,files,opts);
+    }
+    std::set<string> names;
+    for(auto& f:files)require(names.insert(f.row.name).second,"同级重名："+f.row.name);
+    std::sort(files.begin(),files.end(),[](const Input& a,const Input& b){
+        if(a.row.type!=b.row.type)return a.row.type<b.row.type;
+        if(a.area!=b.area)return a.area<b.area;
+        return a.row.name<b.row.name;
+    });
+    progress.reserve(files.size(),93);
+    for(size_t id=0;id<files.size();id++)
+        if(files[id].row.type!=Dir)progress.add(id,files[id].weight());
+    progress.phase(1,opts.fast?"快速打包":"打包文件");
+    Stage stage(dest);auto file=stage.dir/"bundle";
+    Writer w(file,opts);w.run(files);
+    Archive check(file);
+    require(check.rows.size()==files.size()&&check.original==w.original,"归档索引回读失败");
+    progress.phase(95,"校验数据块");
+    int last=95;
+    for(u32 i=0;i<check.blocks.size();i++){
+        check.block(i);
+        int pc=95+int((i+1)*4/check.blocks.size());
+        if(pc!=last){progress.phase(pc,"校验数据块");last=pc;}
+    }
+    stage.commit(file);
+    progress.phase(100,"打包完成");
+    if(opts.maximum)std::cout<<"额外试压 "<<w.spent<<" s · 预算 "<<opts.seconds<<" s\n";
+    if(opts.gpuZstd)
+        std::cout<<"Zstd · Metal 试压 "<<w.zstdTrials<<" 块 · 选用 "<<w.zstdWins<<" 块\n";
+    if(w.gpuDiffs||w.gpuFits)
+        std::cout<<gpuDevice()<<" · 训练 "<<w.gpuFits<<" 次 ("<<w.gpuTime<<" ms GPU) · 跨图差值 "<<w.gpuDiffs<<" 次\n";
+    std::cout<<"SHPACK1 · "<<files.size()<<" 项 · "<<w.original<<" → "<<w.packed<<" B\n";
+    for(auto& s:w.notes)std::cout<<"原样保留 · "<<s<<"\n";
+    if(!opts.fast) {
+        std::map<string,int> counts;
+        for(auto &entry:w.rows)if(entry.image()&&!entry.composite())
+            ++counts[entry.type==Trained?"MGD1":entry.type==Speed?"SPD1":"FUS1"];
+        for(auto& [name,n]:counts)std::cout<<name<<" · "<<n<<" 张\n";
+    }
+    if(opts.fast)std::cout<<"快速打包 · 已跳过普通图片重编码\n";
+    else std::cout<<"包内 SHC "<<w.encodedImages<<" 张 · 择优保留 "<<w.smallerPlain<<" 张 · 其他原图 "<<w.kept<<" 张\n";
+}
+// Rewrite in topological order without extracting a directory or touching
+// source paths. Unchanged frames stay compressed, sharing their original
+// block mapping. Verify the chosen output with the ordinary decoder.
+void optimize(const fs::path& source,const fs::path& dest,Options opts){
+    progress.phase(0,"读取原包");
+    Archive old(source);
+    Stage stage(dest);
+    auto file=stage.dir/"bundle";
+    Writer w(file,opts);
+    vector<u32> remap(old.blocks.size(),UINT32_MAX);
+    vector<unsigned> use(old.blocks.size());
+    vector<bool> parent(old.rows.size(),false);
+    progress.interval(0,53);
+    progress.reserve(old.rows.size(),93);
+    for(u32 i=0;i<old.rows.size();++i){
+        const auto& e=old.rows[i];
+        for(auto id:e.ids)++use[id];
+        for(auto& layer:e.layers)parent.at(layer.parent)=true;
+        if(e.type!=Dir)progress.add(i,double(e.size)*(e.type==Extended?8.:1.));
+    }
+    size_t improved=0;
+    auto retain=[&](Entry& e){
+        e.stored=0;
+        for(auto& id:e.ids){
+            const auto& b=old.blocks[id];
+            auto& newId=remap[id];
+            if(newId==UINT32_MAX){
+                old.in.seekg(b.offset);
+                auto bytes=readN(old.in,b.packed);
+                require(sha(bytes)==b.hash,"原包数据块损坏："+e.name);
+                if(e.type==Plain&&b.size>=256){
+                    // Repack ordinary blocks only when we can improve them.
+                    auto raw=b.size==b.packed?bytes:inflateBlock(bytes,b.size);
+                    auto z=w.compressed(raw,true,true);
+                    if(!z.empty()&&z.size()<bytes.size())bytes.swap(z);
+                }
+                newId=u32(w.blocks.size());
+                w.blocks.push_back({w.offset,b.size,u32(bytes.size()),sha(bytes)});
+                w.out.write(bytes);w.offset+=bytes.size();e.stored+=bytes.size();
+            }
+            id=newId;
+        }
+    };
+    for(u32 i=0;i<old.rows.size();++i){
+        const auto& orig=old.rows[i];
+        Entry e=orig;
+        if(e.type!=Dir)progress.step(i,e.name,"检查已有数据",.01);
+        bool replaced=false;
+        bool independent=!parent[i]&&std::all_of(e.ids.begin(),e.ids.end(),[&](u32 id){return use[id]==1;});
+        const bool oversized=orig.stored>orig.size;
+        const bool plainImage=orig.type==Plain&&orig.size>=25&&orig.size<=imageCap&&canConvert(e.name);
+        // Existing compact image streams do not need a replay of their PNG
+        // encoder just to be copied. In maximum mode, try MGD1 directly on
+        // their decoded pixels when the original container has a recipe.
+        if(independent&&w.canTry()&&opts.gpu&&*gpuDevice()&&!e.recipe.empty()
+            &&(e.type==Image||e.type==Speed)&&!oversized){
+            auto data=w.extra([&]{
+                auto p=old.pixels(i);
+                auto trial=encode(*p,Trained);
+                Picture check;
+                if(!trial.empty()&&(!readImage(trial,check)||check.rgb!=p->rgb))return Bytes{};
+                return trial;
+            });
+            if(!data.empty()&&data.size()<e.stored){
+                e.type=Trained;e.ids.clear();e.stored=0;w.payload(e,data,false);replaced=true;
+            }
+        }
+        if(independent&&!replaced&&((orig.type==Extended&&(oversized||!opts.fast))||
+            (!opts.fast&&plainImage)||(oversized&&(orig.type==Jpeg||orig.image())))){
+            Bytes raw;
+            if(orig.type==Extended){
+                checkMemory(orig.w,orig.h,orig.size);
+                raw=readExtended(old.payload(orig),orig);
+            }
+            else if(orig.type==Plain)raw=old.payload(orig);
+            else if(orig.type==Jpeg)raw=readJpg(old.payload(orig),orig);
+            else if(!orig.recipe.empty()){
+                auto pixels=old.pixels(i);
+                raw=orig.recipe[0]=='B'?bmpRestore(*pixels,orig.recipe):restore(*pixels,orig.recipe);
+            }
+            if(!raw.empty()){
+                require(raw.size()==orig.size&&sha(raw)==orig.hash,"原文件字节校验失败："+e.name);
+                Entry candidate;
+                candidate.name=e.name;candidate.mode=e.mode;candidate.size=e.size;candidate.hash=e.hash;
+                const auto start=w.offset;
+                const auto count=w.blocks.size();
+                if(opts.fast)w.payload(candidate,raw,true);
+                else{
+                    Input f;f.row=candidate;f.jpeg=raw.size()>3&&raw[0]==255&&raw[1]==216&&raw[2]==255;
+                    auto a=loadPic(f,i,false,std::move(raw));
+                    if(!a.reason.empty()&&w.notes.size()<8)w.notes.push_back(e.name+" · "+a.reason);
+                    w.picture(candidate,a);
+                }
+                // Roll back an unprofitable trial before anything else can
+                // reference it. Previous entries and their IDs never move.
+                auto cost=[](const Entry& x)->u64{
+                    return x.stored+44*x.ids.size()+(x.image()?48+x.recipe.size():0)+
+                        x.layers.size()*(x.type==Tiles?28:20);
+                };
+                if(cost(candidate)<cost(orig)){
+                    e=std::move(candidate);replaced=true;
+                }else{
+                    if(w.offset!=start){
+                        require(::ftruncate(w.out.value,off_t(start))==0&&
+                            ::lseek(w.out.value,off_t(start),SEEK_SET)==off_t(start),"无法回收试压数据");
+                        w.offset=start;
+                    }
+                    w.blocks.resize(count);
+                    for(auto it=w.chunks.begin();it!=w.chunks.end();)
+                        if(it->second>=count)it=w.chunks.erase(it);else ++it;
+                    w.cache.drop(i);
+                    if(!w.jpegCache.empty()&&w.jpegCache.back().id==i){
+                        w.jpegBytes-=w.jpegCache.back().file.size();w.jpegCache.pop_back();
+                    }
+                    auto it=w.whole.find(orig.hash);
+                    if(it!=w.whole.end()&&it->second==i)w.whole.erase(it);
+                }
+            }
+        }
+        if(!replaced)retain(e);
+        if(e.stored<orig.stored)++improved;
+        if(e.type!=Dir)progress.step(i,e.name,"完成条目优化",1.);
+        w.original+=e.size;w.rows.push_back(std::move(e));
+    }
+    w.finish();
+    // Compare physical file lengths including compressed index and footer.
+    // A no-gain run returns an exact copy of the old archive.
+    if(w.packed>=old.packed){
+        progress.phase(98,"保留原包数据");
+        FD copy(::open(file.c_str(),O_WRONLY|O_TRUNC|O_NOFOLLOW));
+        old.in.clear();old.in.seekg(0);
+        for(u64 pos=0;pos<old.packed;pos+=blockCap)
+            copy.write(readN(old.in,std::min<u64>(old.packed-pos,blockCap)));
+        copy.finish();improved=0;
+    }
+    progress.interval(53,99);
+    progress.phase(0,"校验优化结果");
+    Archive check(file);
+    require(check.packed<=old.packed&&check.rows.size()==old.rows.size()&&check.original==old.original,
+        "优化包目录或长度异常");
+    for(size_t i=0;i<check.rows.size();++i){
+        const auto& a=old.rows[i];const auto& b=check.rows[i];
+        require(a.name==b.name&&a.size==b.size&&a.hash==b.hash&&a.mode==b.mode&&
+                (a.type==Dir)==(b.type==Dir),"优化前后文件清单不一致");
+    }
+    check.unpack("","",true);
+    stage.commit(file);
+    progress.interval(0,100);
+    progress.phase(100,"优化并校验完成");
+    for(auto& note:w.notes)std::cout<<"保留原件 · "<<note<<"\n";
+    std::cout<<"已优化 "<<improved<<" 项 · "<<old.packed<<" → "<<check.packed<<" B · 节省 "
+             <<old.packed-check.packed<<" B · 全部文件校验通过\n";
+    if(opts.maximum)std::cout<<"额外试压 "<<w.spent<<" s · 预算 "<<opts.seconds<<" s\n";
+}
+
+void usage(){
+    std::cout<<"Mica Archive 1.3 · .shpack\n"
+          "  shpack --formats | --codecs | --limits\n"
+          "  shpack pack [--progress] [--fast|--max [--budget SEC]|--force-shc] [--cpu|--gpu] [--gpu-zstd] [--independent|--no-dict|--dict-only] OUT.shpack PATH...\n"
+          "  shpack optimize IN.shpack OUT.shpack [--fast|--max [--budget SEC]] [--cpu|--gpu] [--progress]\n"
+          "  shpack list FILE.shpack\n  shpack info FILE.shpack\n  shpack verify [--progress] FILE.shpack\n"
+          "  shpack unpack [--progress] FILE.shpack NEWDIR [单个条目或目录]\n"
+          "  图片上限按可用内存和预计峰值调整，支持 16K。内存不足时打包保留原文件。\n"
+          "  默认智能均衡。--max 极致优化，额外试压预算 1–86400 秒，默认 60 秒。--fast 极致快速。\n"
+          "  --jobs N 分配 1–8 个并行图片任务。计时不含基础编码、校验，单次试压完成后再检查预算。\n"
+          "  打包跳过各级 .DS_Store。--force-shc 强制重编码，可能增大。优化保留旧包全部条目并另存。\n";
+}
+}
+int main(int argc,char** argv){
+    using namespace shp;
+    try{
+        if(argc<2||string(argv[1])=="--help"){usage();return 0;}
+        string op=argv[1];
+        if(op=="--limits"&&argc==2){std::cout<<shlimit::summary()<<"\n";return 0;}
+        if(op=="--codecs"&&argc==2){
+            std::cout<<"像素编码 · 单图 shc pack 和归档器共用\n"
+                "  MGD1  metalfit  Metal 逐图训练，CPU 解码\n"
+                "  SPD1  speed     CPU 轻量拟合\n"
+                "  FUS1  fusion    CPU 动态字典\n"
+                "归档专用记录 · 解压时按原文件字节恢复\n"
+                "  SHC-IMG1  像素码流、可选透明度及原文件修正数据\n"
+                "  SHC-RGBA 像素码流及透明 PNG 的 A1 配方\n"
+                "  SHC-JPG1 JER1 无损 JPEG 系数流\n"
+                "  SHC-JGR1 JPEG 九宫格母图引用\n"
+                "  layers / tiles  图层合成或像素块引用\n"
+                "普通文件 · store 原样存储，zstd 压缩，alias 重复内容引用\n";
+            return 0;
+        }
+        if(op=="--formats"&&argc==2){
+            const auto& names=imageExtensions();
+            for(size_t i=0;i<names.size();i++)std::cout<<(i?" ":"")<<names[i];
+            std::cout<<"\n";return 0;
+        }
+        if(op=="--version"&&argc==2){std::cout<<"Mica Archive 1.3\n";return 0;}
+        if(op=="pack"||op=="optimize"){
+            Options opts;
+            bool flags=true,budgetSet=false;
+            vector<fs::path> inputs;
+            for(int i=2;i<argc;++i){
+                string flag=argv[i];
+                if(!flags||flag.rfind("--",0)!=0){
+                    inputs.emplace_back(flag);
+                    if(op=="pack")flags=false;
+                    continue;
+                }
+                if(flag=="--"){flags=false;continue;}
+                if(flag=="--jobs"||flag=="--budget"){
+                    require(++i<argc,"缺少数值："+flag);
+                    if(flag=="--jobs")jobs=number(argv[i],8);
+                    else{opts.seconds=number(argv[i],86400);budgetSet=true;}
+                    continue;
+                }
+                if(flag=="--max"){opts.maximum=true;continue;}
+                if(flag=="--fast")opts.fast=true;
+                else if(flag=="--force-shc")opts.forceShc=true;
+                else if(flag=="--progress")progress.enable();
+                else if(flag=="--cpu")opts.gpu=false;
+                else if(flag=="--gpu-zstd"){
+#ifdef SHP_ZSTD_METAL
+                    opts.gpuZstd=true;
+#else
+                    fail("此构建未启用 Metal Zstd");
+#endif
+                }
+                else if(flag=="--gpu"){require(*gpuDevice(),"没有可用的 GPU");opts.gpu=true;}
+                else if(flag=="--independent")opts.layers=opts.dict=false;
+                else if(flag=="--no-dict")opts.dict=false;
+                else if(flag=="--dict-only")opts.layers=false;
+                else fail("未知选项："+flag);
+            }
+            require(int(opts.forceShc)+opts.fast+opts.maximum<=1,"仅可选择一种归档模式");
+            require(opts.maximum||!budgetSet,"--budget 需与 --max 同用");
+            require(!opts.gpuZstd||(opts.gpu&&*gpuDevice()),"Metal Zstd 需要 GPU");
+            if(op=="optimize"){
+                require(!opts.forceShc&&inputs.size()==2,"请指定原包和另存的新包，优化不接受强制重编码");
+                optimize(inputs[0],inputs[1],opts);return 0;
+            }
+            require(inputs.size()>=2,"请提供归档文件和源路径");
+            auto dest=inputs.front();inputs.erase(inputs.begin());
+            pack(dest,inputs,opts);return 0;
+        }
+        if(op=="unpack"||op=="verify"){
+            int i=2;
+            while(i<argc&&string(argv[i]).rfind("--",0)==0){
+                string flag=argv[i++];
+                if(flag=="--progress")progress.enable();
+                else if(flag=="--jobs"&&i<argc)jobs=number(argv[i++],8);
+                else if(flag=="--")break;
+                else fail("未知选项或缺少数值："+flag);
+            }
+            progress.phase(0,"读取归档目录");
+            if(op=="unpack"&&(argc-i==2||argc-i==3)){
+                require(*argv[i+1]&&(argc-i==2||*argv[i+2]),"输出目录或条目不能为空");
+                Archive(argv[i]).unpack(argv[i+1],argc-i==3?argv[i+2]:"");return 0;
+            }
+            if(op=="verify"&&argc-i==1){Archive(argv[i]).unpack("","");return 0;}
+        }
+        if(argc==3&&(op=="info"||op=="list")){
+            Archive(argv[2]).list(op=="info");return 0;
+        }
+        usage();return 2;
+    }catch(const std::exception& err){
+        std::cerr<<"Mica Archive · "<<err.what()<<"\n";return 1;
+    }
+}

@@ -1,0 +1,28 @@
+#!/bin/bash
+# Compile both applications, both standalone CLIs and the C decoder.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
+    echo "Mica requires macOS on Apple silicon." >&2
+    exit 1
+fi
+for program in brew cmake clang++ xcrun xxd sips iconutil codesign; do
+    command -v "$program" >/dev/null || { echo "Missing $program" >&2; exit 1; }
+done
+for name in libpng jpeg-turbo webp zstd; do
+    [[ -d "$(brew --prefix "$name")/include" ]] || { echo "Missing $name" >&2; exit 1; }
+done
+
+mkdir -p build/bin
+export MACOSX_DEPLOYMENT_TARGET=26.0
+export MICA_BINDIR="$PWD/build/bin"
+./src/decoder/build-mac.sh
+./src/image/build-mac.sh
+./src/archive/package.sh
+cp -L src/archive/shpack "$MICA_BINDIR/shpack"
+for product in 'src/Mica Studio.app' 'src/archive/Mica Archive.app' build/bin/shc build/bin/shpack; do
+    codesign --verify --strict --deep "$product"
+done
+cmp <(build/bin/shc --formats) <(build/bin/shpack --formats)
+build/bin/shc --version
+build/bin/shpack --version
