@@ -23,9 +23,11 @@ The [Windows build](../CMakeLists.txt) links the same C++ codec, container, samp
 
 Metal and [Direct3D 11](../src/windows/gpu_windows.cpp) implement the same integer network, per-image fitting, delta and Zstandard interfaces. Both use the [model layout](../src/image/native/gpu_model.hpp), [training plan](../src/image/native/learn_plan.hpp), [match finder](../src/archive/gpu_zstd_match.inc) and [Zstandard sequence selection and validation](../src/archive/gpu_zstd.cpp). The native kernels use different buffer layouts and synchronization primitives. Training can produce different weights across devices. All decoders use the quantized weights stored in the stream. No adapter ID or shader is part of the file format.
 
-### Still-image input and SHC streams in Mica 1.1.0
+### Still-image input and SHC streams
 
-Studio 1.5 and Archive 1.4 accept single-frame WebP and JPEG XL. WebP input can be lossy or lossless. [JPEG XL input](../src/image/native/jxl.cpp) can be a bare codestream or a container. The decoder keeps the stored orientation and accepts up to 8 bits per sample, with an optional straight alpha channel. Studio rejects animations, floating-point or higher-depth samples, premultiplied JPEG XL alpha and extra channels other than alpha. Archive can preserve such files as ordinary bytes.
+The [shared HEIF reader](../src/archive/convert.cpp) identifies the primary image and its auxiliary references in HEIC, HEIF and AVIF. For a single straight alpha plane, Windows requests `GUID_WICPixelFormat8bppAlpha` through `IWICBitmapSourceTransform` and writes those bytes into the RGBA buffer. Some decoders report ordinary BGR even when an alpha plane exists. Missing alpha, premultiplication and unsupported auxiliary images stop conversion. Archive can still store the original bytes.
+
+Studio 1.6 and Archive 1.5 accept single-frame WebP and JPEG XL. WebP input can be lossy or lossless. [JPEG XL input](../src/image/native/jxl.cpp) can be a bare codestream or a container. The decoder keeps the stored orientation and accepts up to 8 bits per sample, with an optional straight alpha channel. Studio rejects animations, floating-point or higher-depth samples, premultiplied JPEG XL alpha and extra channels other than alpha. Archive can preserve such files as ordinary bytes.
 
 The **input format** and **SHC pixel codec** are separate choices. For example, `shc pack jxl photo.webp photo.shc` encodes the decoded RGB samples of a WebP file with lossless JPEG XL. The output is an SHC file. The C decoder accepts complete SHC files, including those with these new inner streams.
 
@@ -85,9 +87,11 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 
 Metal 与 [Direct3D 11](../src/windows/gpu_windows.cpp) 对接同一组整数网络、逐图拟合、差值和 Zstandard 接口。两端共用[模型布局](../src/image/native/gpu_model.hpp)、[训练任务划分](../src/image/native/learn_plan.hpp)、[匹配搜索](../src/archive/gpu_zstd_match.inc)、[Zstandard 序列选择与回读校验](../src/archive/gpu_zstd.cpp)。设备端的缓冲区访问和线程同步按平台实现。训练结果可能随设备变化，解码使用码流里的量化权重，格式中不包含显卡型号和着色器。
 
-### Mica 1.1.0 的静态图输入与 SHC 码流
+### 静态图输入与 SHC 码流
 
-Studio 1.5 和 Archive 1.4 均支持单帧 WebP 和 JPEG XL。WebP 输入可为有损或无损文件。[JPEG XL 输入](../src/image/native/jxl.cpp)支持裸码流及容器，按存储方向读取，每个样本最多 8 位，可带非预乘透明通道。对于动画、浮点或更高位深样本，以及使用预乘透明度或带其他附加通道的 JPEG XL，Studio 会拒绝转换，Archive 可按普通文件保存原始字节。
+[共用的 HEIF 读取器](../src/archive/convert.cpp)识别 HEIC、HEIF、AVIF 的主图和辅助图引用。部分 Windows 解码器会把带透明度的图片报告为普通 BGR。遇到独立的非预乘透明平面时，程序通过 `IWICBitmapSourceTransform` 请求 `GUID_WICPixelFormat8bppAlpha`，把返回的字节逐像素写回 RGBA 缓冲区。取不到透明度、使用预乘透明度或带有不支持的辅助图时，程序会终止图像转换。Archive 仍可完整保存原件。
+
+Studio 1.6 和 Archive 1.5 均支持单帧 WebP 和 JPEG XL。WebP 输入可为有损或无损文件。[JPEG XL 输入](../src/image/native/jxl.cpp)支持裸码流及容器，按存储方向读取，每个样本最多 8 位，可带非预乘透明通道。对于动画、浮点或更高位深样本，以及使用预乘透明度或带其他附加通道的 JPEG XL，Studio 会拒绝转换，Archive 可按普通文件保存原始字节。
 
 **输入格式**和 **SHC 像素编码**可以分别选择。例如，`shc pack jxl photo.webp photo.shc` 先读取 WebP 的 RGB 像素，再用无损 JPEG XL 编码，最终生成 SHC 文件。C 解码库接收完整的 SHC 文件，支持以下两种新增的内部码流。
 

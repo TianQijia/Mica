@@ -58,14 +58,33 @@ def sample(root):
     struct.pack_into('<HH',partial,6,w+1,h+1)
     (root/'partial.gif').write_bytes(partial)
     invalid.add('partial.gif')
-    # WIC returns opaque BGR for these files, dropping the auxiliary image.
-    # Studio must reject them and Archive must keep the original bytes.
+    # WIC exposes color and alpha separately. Test the real SHC and SHPACK
+    # paths for both auxiliary-type identifiers, including the .heif alias.
     if os.name=='nt' and os.environ.get('MICA_TEST_WIC_EXTENSIONS')=='1':
         for ext in ('avif','heic'):
             path=root/('alpha.'+ext)
             a.save(path)
-            assert b'auxC' in path.read_bytes()
-            invalid.add(path.name)
+            data=path.read_bytes()
+            assert b'auxC' in data and b'auxl' in data
+            if ext=='heic':
+                (root/'alpha.heif').write_bytes(data)
+            # Unknown auxiliary and premultiplied data must stay byte-exact
+            # in an archive, without becoming a silently opaque SHC image.
+            for label,old,new in [('unknown',b'urn:mpeg:',b'urn:other'),('premultiplied',b'auxl',b'prem')]:
+                bad=root/f'{label}.{ext}'
+                assert old in data and len(old)==len(new)
+                bad.write_bytes(data.replace(old,new,1))
+                invalid.add(bad.name)
+            # Keep the primary image and alpha metadata intact but mark
+            # the auxiliary item codec as unavailable. Reading just the
+            # BGR frame would appear successful and lose transparency.
+            codec=b'av01' if ext=='avif' else b'hvc1'
+            start,end=data.index(b'iinf'),data.index(b'iprp')
+            assert data.count(codec,start,end)==2
+            pos=data.rindex(codec,start,end)
+            bad=root/('missing-alpha.'+ext)
+            bad.write_bytes(data[:pos]+b'zzzz'+data[pos+4:])
+            invalid.add(bad.name)
 
     # Exercise the bare codestream and the JPEG XL container using known pixels.
     jxl=Path(os.environ.get('MICA_JXL_DIR',ROOT.parents[1]/'build/jxl'))
@@ -113,6 +132,10 @@ def run(tmp):
         if p.name in ('hidden.png','hidden.WEBP','hidden.JXL'):
             assert archive.read_bytes()[:4]==b'SRA1'
             assert Image.open(before/'hidden.png').convert('RGBA').tobytes()==rgba,p
+        if p.name in ('alpha.heic','alpha.heif','alpha.avif'):
+            assert archive.read_bytes()[:4]==b'SRA1'
+            with Image.open(p) as source:
+                assert rgba[3::4]==source.convert('RGBA').getchannel('A').tobytes(),p
         if p.name=='opaque.jxl':
             assert Image.open(before/'photo.PNG').convert('RGBA').tobytes()==rgba,p
     optional=set()

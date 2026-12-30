@@ -42,6 +42,51 @@ def system_formats(source):
         yield target
 
 
+def check_wic_alpha(path, run, reject):
+    # The color conversion of a system codec can differ from Pillow. Compare
+    # colors with WIC reading an opaque twin, alpha with an independent
+    # decoder of the actual file (a lossy HEIC may quantize alpha too).
+    w, h = 97, 67
+    rgb = Image.frombytes("RGB", (w, h), bytes(v for y in range(h) for x in range(w)
+                          for v in (37 if y < 32 else 137, 31 + (x+y) % 20, 201)))
+    ramp = bytes(i % 256 for i in range(w*h))
+    quality = -1 if path.suffix == ".heic" else 100
+    for label, plane in [("clear", bytes(w*h)), ("opaque", b"\xff"*(w*h)),
+                         ("ramp", ramp), ("rotated", ramp)]:
+        options = dict(quality=quality)
+        if label == "rotated":
+            exif = Image.Exif()
+            exif[274] = 6
+            options["exif"] = exif.tobytes()
+        control = path.with_stem("control-"+label)
+        src = path.with_stem("alpha-"+label)
+        rgb.save(control, **options)
+        rgba = rgb.copy()
+        rgba.putalpha(Image.frombytes("L", (w, h), plane))
+        rgba.save(src, **options)
+        reference = run(control, "pixels")
+        decoded = run(src, "pixels")
+        with Image.open(src) as sample:
+            alpha = sample.convert("RGBA").getchannel("A")
+        # WIC can apply an AVIF item rotation to both planes. Only accept
+        # that exact orientation when the opaque control confirms it.
+        if label == "rotated" and reference.size == (h, w) and alpha.size == (w, h):
+            alpha = alpha.transpose(Image.Transpose.ROTATE_270)
+        if label == "ramp":
+            assert len(set(alpha.tobytes())) == 256
+        reference.putalpha(alpha)
+        assert decoded.size == reference.size and decoded.tobytes() == reference.tobytes(), src
+
+    # Malformed high-precision alpha must be rejected before WIC can
+    # reduce it to eight bits.
+    data = path.with_stem("alpha-ramp").read_bytes()
+    mono = b"pixi\0\0\0\0\1\x08"
+    assert mono in data
+    bad = path.with_stem("deep-alpha")
+    bad.write_bytes(data.replace(mono, mono[:-1]+b"\x0a", 1))
+    reject(bad)
+
+
 def exercise(tmp):
     exe = build(tmp/"check")
     checks = 0
@@ -122,6 +167,8 @@ def exercise(tmp):
     reject(src)
     for src in system_formats(tmp/"sample.PNG"):
         verify(src, rgba=rgba, compare=False)
+        if os.name == "nt":
+            check_wic_alpha(src, run, reject)
     if features.check("avif"):
         src=tmp/"animation.avif"
         rgb.save(src,save_all=True,append_images=[Image.new("RGB",(w,h),"red")],duration=40)

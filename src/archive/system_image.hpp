@@ -17,7 +17,7 @@ inline void dimensions(uint32_t w,uint32_t h,size_t bytes) {
 
 struct Raster : RasterData {
     size_t fileBytes=0;
-    bool hasAuxiliaryImage=false;
+    bool hasStraightAlpha=false;
     void allocate(unsigned x,unsigned y) {
         dimensions(x,y,fileBytes);
         w=x; h=y;

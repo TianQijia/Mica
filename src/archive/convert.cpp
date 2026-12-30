@@ -135,9 +135,34 @@ void readJpeg(const Bytes& f,Raster& im) {
             !tj3Decompress8(jpeg.get(),f.data(),f.size(),im.rgba.data(),0,TJPF_RGBA));
 }
 
+// A HEIF auxiliary image may carry alpha, a depth map or a gain map. WIC
+// can expose a color frame for all of these, even when the associated plane
+// is unavailable. Only a single straight alpha link to the primary image
+// can be represented by the separate WIC alpha transform.
+struct HeifItems {
+    uint32_t primary=0,master=0;
+    bool alpha=false,other=false;
+    bool straightAlpha() const {
+        if(!other && !alpha && !master)return false;
+        require(!other && alpha && master && master==primary,
+                "HEIF / AVIF 使用预乘透明度或含不支持的附加影像，请保留原件");
+        return true;
+    }
+    void type(const B* p,size_t n) {
+        // Include the terminating NUL in the match. HEVC and AV1 encoders
+        // use different, standardized auxiliary-type identifiers.
+        constexpr char hevc[]="urn:mpeg:hevc:2015:auxid:1";
+        constexpr char av1[]="urn:mpeg:mpegB:cicp:systems:auxiliary:alpha";
+        if(alpha || n<4 || be(p)!=0 ||
+           !((n>=4+sizeof(hevc) && !std::memcmp(p+4,hevc,sizeof(hevc))) ||
+             (n>=4+sizeof(av1) && !std::memcmp(p+4,av1,sizeof(av1)))))other=true;
+        else alpha=true;
+    }
+};
+
 // Check HEIF/AVIF container properties before a system decoder can reduce precision.
 // Parse only box lengths and the format-specific fields we need.
-void inspectBoxes(const B* p,size_t size,bool& auxiliary,unsigned level=0) {
+void inspectBoxes(const B* p,size_t size,HeifItems& items,unsigned level=0,unsigned version=0) {
     while(size) {
         require(size>=8);
         const auto* key=p+4;
@@ -158,16 +183,28 @@ void inspectBoxes(const B* p,size_t size,bool& auxiliary,unsigned level=0) {
                 for(size_t k=0;k+4<=n;k+=4) if(k!=4)
                     require(!tag(q+k,"avis") && !tag(q+k,"msf1"),multi);
             }
-            if(tag(key,"meta")) { require(n>=4); inspectBoxes(q+4,n-4,auxiliary,1); }
+            if(tag(key,"meta")) { require(n>=4); inspectBoxes(q+4,n-4,items,1); }
+        } else if(level==1 && tag(key,"pitm")) {
+            if(n>=6 && q[0]==0)items.primary=unsigned(q[4])*256+q[5];
+            else if(n>=8 && q[0]==1)items.primary=be(q+4);
         } else if((level==1 && tag(key,"iprp")) || (level==2 && tag(key,"ipco"))) {
-            inspectBoxes(q,n,auxiliary,level+1);
+            inspectBoxes(q,n,items,level+1);
         } else if(level==1 && tag(key,"iref")) {
             require(n>=4);
-            inspectBoxes(q+4,n-4,auxiliary,4);
-        } else if(level==4 && (tag(key,"auxl") || tag(key,"prem"))) {
-            auxiliary=true;
+            inspectBoxes(q+4,n-4,items,4,q[0]);
+        } else if(level==4 && tag(key,"prem")) {
+            items.other=true;
+        } else if(level==4 && tag(key,"auxl")) {
+            // from_item_ID, reference_count (16 bits), to_item_ID
+            const size_t width=version==0?2:4;
+            if(items.master || version>1 || n!=2*width+2 || q[width] || q[width+1]!=1)
+                items.other=true;
+            else {
+                items.master=width==2 ? unsigned(q[4])*256+q[5] : be(q+6);
+                if(!items.master)items.other=true;
+            }
         } else if(level==3) {
-            if(tag(key,"auxC"))auxiliary=true;
+            if(tag(key,"auxC"))items.type(q,n);
             if(tag(key,"pixi")) {
                 require(n>=5 && n>=5u+q[4]);
                 for(unsigned i=0;i<q[4];i++) require(q[5+i]<=8,depth);
@@ -230,7 +267,9 @@ void readSystem(const Bytes& f,const std::string& ext,Raster& im) {
     const auto* src=f.data();
     if(ext=="heic" || ext=="heif" || ext=="avif") {
         require(tag(src+4,"ftyp"));
-        inspectBoxes(src,f.size(),im.hasAuxiliaryImage);
+        HeifItems items;
+        inspectBoxes(src,f.size(),items);
+        im.hasStraightAlpha=items.straightAlpha();
     } else if(ext=="gif") require(tag(src,"GIF8"));
     else if(ext=="bmp") require(src[0]=='B' && src[1]=='M');
     else if(ext=="tif" || ext=="tiff") require(tag(src,"II*\0") || tag(src,"MM\0*"));

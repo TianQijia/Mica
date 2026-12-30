@@ -42,9 +42,15 @@ void readImageIO(const Bytes& f,Raster& im) {
     require(CGImageSourceGetStatusAtIndex(source.p,0)==kCGImageStatusComplete);
     require(CGImageGetBitsPerComponent(image.p)<=8 && !(CGImageGetBitmapInfo(image.p)&kCGBitmapFloatComponents),depth);
     require(CGImageGetWidth(image.p)==width && CGImageGetHeight(image.p)==height);
+    const auto alpha=CGImageGetAlphaInfo(image.p);
+    // An opaque ImageIO fallback must not silently drop a declared alpha plane.
+    if(im.hasStraightAlpha)
+        require(alpha==kCGImageAlphaFirst || alpha==kCGImageAlphaLast ||
+                alpha==kCGImageAlphaPremultipliedFirst || alpha==kCGImageAlphaPremultipliedLast,
+                "系统无法完整读取 HEIF / AVIF 透明通道，请保留原件");
     im.allocate(width,height);
     const auto order=CGImageGetBitmapInfo(image.p)&kCGBitmapByteOrderMask;
-    if(CGImageGetBitsPerPixel(image.p)==32 && CGImageGetAlphaInfo(image.p)==kCGImageAlphaLast &&
+    if(CGImageGetBitsPerPixel(image.p)==32 && alpha==kCGImageAlphaLast &&
        (order==kCGBitmapByteOrderDefault || order==kCGBitmapByteOrder32Big) &&
        CGColorSpaceGetModel(CGImageGetColorSpace(image.p))==kCGColorSpaceModelRGB) {
         // Straight RGBA from the source, before compositing or color conversion.
