@@ -1,5 +1,5 @@
 // MGD1 uses a distinct bitstream from DIC1. Reuse its integer primitives,
-// but train an image-specific ensemble on Metal. No GPU access on decode.
+// but train an image-specific ensemble on the GPU. No GPU access on decode.
 #define fit_ada_encode mgd_ada_encode
 #define fit_ada_decode mgd_ada_decode
 #define fit_ada_free mgd_ada_free

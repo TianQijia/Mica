@@ -1,9 +1,7 @@
 #include "convert.hpp"
 #include "../image_limits.hpp"
 #include "../image/native/jxl.hpp"
-#import <Foundation/Foundation.h>
-#import <ImageIO/ImageIO.h>
-#import <CoreGraphics/CoreGraphics.h>
+#include "system_image.hpp"
 #include <png.h>
 #include <webp/decode.h>
 #include <zlib.h>
@@ -18,13 +16,7 @@ namespace shp {
 namespace {
 using B=uint8_t;
 constexpr size_t maxBytes=maxImageSourceBytes;
-constexpr const char* damaged="图片数据不完整或格式异常";
-constexpr const char* multi="多帧、动画或含附加影像";
-constexpr const char* depth="高位深或浮点图像";
-void require(bool ok,const char* why=damaged) { if(!ok) throw why; }
-void dimensions(uint32_t w,uint32_t h,size_t bytes) {
-    if(!shlimit::fits(w,h,bytes))throw std::runtime_error(shlimit::reason(w,h,bytes));
-}
+using namespace system_image;
 uint32_t be(const B* p) {
     return uint32_t(p[0])<<24 | uint32_t(p[1])<<16 | uint32_t(p[2])<<8 | p[3];
 }
@@ -39,15 +31,6 @@ std::string extension(const std::string& name) {
     for(char& c:ext) if(c>='A' && c<='Z') c=char(c-'A'+'a');
     return ext;
 }
-
-struct Raster : RasterData {
-    size_t fileBytes=0;
-    void allocate(unsigned x,unsigned y) {
-        dimensions(x,y,fileBytes);
-        w=x; h=y;
-        rgba.resize(size_t(x)*y*4);
-    }
-};
 
 struct PngCursor {const B* p; size_t n;};
 void pngRead(png_structp s,png_bytep dst,png_size_t len) {
@@ -109,7 +92,7 @@ void readWebp(const Bytes& f,Raster& im) {
         require(f.size()-i>=8);
         const B* q=f.data()+i;
         const size_t n=le(q+4);
-        require(n+(n&1)<=f.size()-i-8);
+        require(uint64_t(n)+(n&1)<=f.size()-i-8);
         require(!tag(q,"ANIM") && !tag(q,"ANMF"),multi);
         if(tag(q,"VP8 ") || tag(q,"VP8L")) ++frames;
         i+=8+n+(n&1);
@@ -152,16 +135,9 @@ void readJpeg(const Bytes& f,Raster& im) {
             !tj3Decompress8(jpeg.get(),f.data(),f.size(),im.rgba.data(),0,TJPF_RGBA));
 }
 
-template<typename Ref> struct Owner {
-    Ref p;
-    explicit Owner(Ref q):p(q){require(p);}
-    Owner(const Owner&)=delete;
-    ~Owner(){CFRelease(p);}
-};
-
-// Check HEIF/AVIF container properties before ImageIO can reduce precision.
+// Check HEIF/AVIF container properties before a system decoder can reduce precision.
 // Parse only box lengths and the format-specific fields we need.
-void inspectBoxes(const B* p,size_t size,unsigned level=0) {
+void inspectBoxes(const B* p,size_t size,bool& auxiliary,unsigned level=0) {
     while(size) {
         require(size>=8);
         const auto* key=p+4;
@@ -182,10 +158,16 @@ void inspectBoxes(const B* p,size_t size,unsigned level=0) {
                 for(size_t k=0;k+4<=n;k+=4) if(k!=4)
                     require(!tag(q+k,"avis") && !tag(q+k,"msf1"),multi);
             }
-            if(tag(key,"meta")) { require(n>=4); inspectBoxes(q+4,n-4,1); }
+            if(tag(key,"meta")) { require(n>=4); inspectBoxes(q+4,n-4,auxiliary,1); }
         } else if((level==1 && tag(key,"iprp")) || (level==2 && tag(key,"ipco"))) {
-            inspectBoxes(q,n,level+1);
+            inspectBoxes(q,n,auxiliary,level+1);
+        } else if(level==1 && tag(key,"iref")) {
+            require(n>=4);
+            inspectBoxes(q+4,n-4,auxiliary,4);
+        } else if(level==4 && (tag(key,"auxl") || tag(key,"prem"))) {
+            auxiliary=true;
         } else if(level==3) {
+            if(tag(key,"auxC"))auxiliary=true;
             if(tag(key,"pixi")) {
                 require(n>=5 && n>=5u+q[4]);
                 for(unsigned i=0;i<q[4];i++) require(q[5+i]<=8,depth);
@@ -198,10 +180,13 @@ void inspectBoxes(const B* p,size_t size,unsigned level=0) {
     }
 }
 
-// ImageIO substitutes black for transparent GIF pixels. If the one image
-// exactly fills the logical screen, recover the omitted RGB from its palette.
-void restoreGifColor(const Bytes& f,Raster& im) {
+// Some decoders return the local frame, others the logical canvas. Accept
+// only frames that cover the whole canvas and recover transparent RGB from
+// the palette when a system decoder substitutes black.
+void checkGifFrame(const Bytes& f,Raster& im) {
     require(f.size()>=13);
+    const auto screen=le(f.data()+6);
+    require(screen==(im.w | (im.h<<16)),"GIF 局部帧需保留原件");
     const B* palette=nullptr;
     size_t colors=0,pos=13;
     auto readTable=[&](unsigned flags){
@@ -231,76 +216,28 @@ void restoreGifColor(const Bytes& f,Raster& im) {
     }
     require(f.size()-pos>=10 && f[pos]==0x2c);
     const B* desc=f.data()+pos;
-    require(le(desc+1)==0 && le(desc+5)==(im.w | (im.h<<16)),"GIF 局部帧需保留原件");
+    require(le(desc+1)==0 && le(desc+5)==screen,"GIF 局部帧需保留原件");
     pos+=10;
     readTable(desc[9]);
-    require(palette && index<colors);
-    for(size_t i=0;i<im.rgba.size();i+=4)
-        if(!im.rgba[i+3]) std::memcpy(im.rgba.data()+i,palette+index*3,3);
+    for(size_t i=0;i<im.rgba.size();i+=4){
+        if(im.rgba[i+3])continue;
+        require(palette && index<colors);
+        std::memcpy(im.rgba.data()+i,palette+index*3,3);
+    }
 }
 
 void readSystem(const Bytes& f,const std::string& ext,Raster& im) {
     const auto* src=f.data();
     if(ext=="heic" || ext=="heif" || ext=="avif") {
         require(tag(src+4,"ftyp"));
-        inspectBoxes(src,f.size());
+        inspectBoxes(src,f.size(),im.hasAuxiliaryImage);
     } else if(ext=="gif") require(tag(src,"GIF8"));
     else if(ext=="bmp") require(src[0]=='B' && src[1]=='M');
     else if(ext=="tif" || ext=="tiff") require(tag(src,"II*\0") || tag(src,"MM\0*"));
     else throw damaged;
 
-    Owner<CFDataRef> data(CFDataCreateWithBytesNoCopy(nullptr,src,CFIndex(f.size()),kCFAllocatorNull));
-    Owner<CGImageSourceRef> source(CGImageSourceCreateWithData(data.p,nullptr));
-    require(CGImageSourceGetStatus(source.p)==kCGImageStatusComplete);
-    require(CGImageSourceGetCount(source.p)==1,multi);
-    Owner<CFDictionaryRef> map(CGImageSourceCopyPropertiesAtIndex(source.p,0,nullptr));
-    auto props=(__bridge NSDictionary*)map.p;
-    auto value=[&](CFStringRef key){return props[(__bridge NSString*)key];};
-    unsigned bits=[value(kCGImagePropertyDepth) unsignedIntValue];
-    require(bits && bits<=8 && ![value(kCGImagePropertyIsFloat) boolValue],depth);
-    unsigned width=[value(kCGImagePropertyPixelWidth) unsignedIntValue];
-    unsigned height=[value(kCGImagePropertyPixelHeight) unsignedIntValue];
-    dimensions(width,height,f.size());
-    for(CFStringRef type : {kCGImageAuxiliaryDataTypeDepth,kCGImageAuxiliaryDataTypeDisparity,
-                            kCGImageAuxiliaryDataTypeHDRGainMap,kCGImageAuxiliaryDataTypeISOGainMap,
-                            kCGImageAuxiliaryDataTypePortraitEffectsMatte}) {
-        if(auto aux=CGImageSourceCopyAuxiliaryDataInfoAtIndex(source.p,0,type)) {
-            CFRelease(aux);
-            throw multi;
-        }
-    }
-    NSDictionary* options=@{(__bridge NSString*)kCGImageSourceShouldAllowFloat:@YES,
-                            (__bridge NSString*)kCGImageSourceShouldCacheImmediately:@YES};
-    Owner<CGImageRef> image(CGImageSourceCreateImageAtIndex(source.p,0,(__bridge CFDictionaryRef)options));
-    require(CGImageSourceGetStatusAtIndex(source.p,0)==kCGImageStatusComplete);
-    require(CGImageGetBitsPerComponent(image.p)<=8 && !(CGImageGetBitmapInfo(image.p)&kCGBitmapFloatComponents),depth);
-    require(CGImageGetWidth(image.p)==width && CGImageGetHeight(image.p)==height);
-    im.allocate(width,height);
-    const auto order=CGImageGetBitmapInfo(image.p)&kCGBitmapByteOrderMask;
-    if(CGImageGetBitsPerPixel(image.p)==32 && CGImageGetAlphaInfo(image.p)==kCGImageAlphaLast &&
-       (order==kCGBitmapByteOrderDefault || order==kCGBitmapByteOrder32Big) &&
-       CGColorSpaceGetModel(CGImageGetColorSpace(image.p))==kCGColorSpaceModelRGB) {
-        // Straight RGBA from the source, before compositing or color conversion.
-        Owner<CFDataRef> raw(CGDataProviderCopyData(CGImageGetDataProvider(image.p)));
-        const size_t stride=CGImageGetBytesPerRow(image.p);
-        const B* samples=CFDataGetBytePtr(raw.p);
-        require(samples && stride>=width*4 && stride<=size_t(CFDataGetLength(raw.p))/height);
-        for(unsigned y=0;y<height;++y)
-            std::memcpy(im.rgba.data()+size_t(y)*width*4,samples+y*stride,width*4);
-        if(ext=="gif") for(size_t i=3;i<im.rgba.size();i+=4)
-            if(im.rgba[i]==0) {restoreGifColor(f,im);break;}
-        return;
-    }
-    Owner<CGColorSpaceRef> space(CGColorSpaceCreateWithName(kCGColorSpaceSRGB));
-    const uint32_t mode=uint32_t(kCGImageAlphaPremultipliedLast)|uint32_t(kCGBitmapByteOrder32Big);
-    Owner<CGContextRef> ctx(CGBitmapContextCreate(im.rgba.data(),width,height,8,width*4,space.p,mode));
-    CGContextSetBlendMode(ctx.p,kCGBlendModeCopy);
-    CGContextSetInterpolationQuality(ctx.p,kCGInterpolationNone);
-    CGContextDrawImage(ctx.p,CGRectMake(0,0,width,height),image.p);
-    CGContextFlush(ctx.p);
-    // Premultiplied system images cannot prove preservation of transparent RGB.
-    for(size_t k=3;k<im.rgba.size();k+=4)
-        require(im.rgba[k]==255,"系统图像含透明像素，保留原件");
+    system_image::decode(f,im);
+    if(ext=="gif")checkGifFrame(f,im);
 }
 
 } // namespace
@@ -409,26 +346,22 @@ bool imagePixels(const Bytes& file,const std::string& path,RasterData& out,std::
     if(&file==&out.rgba) { reason="缓冲区重叠"; return false; }
     out={};
     reason.clear();
-    @autoreleasepool {
-        @try {
-            try {
-                require(canConvert(path),"未支持的图片类型");
-                require(file.size()>=12 && file.size()<=maxBytes,"图片文件大小异常");
-                Raster im;im.fileBytes=file.size();
-                if(!png_sig_cmp(file.data(),0,8)) readPng(file,im);
-                else if(file[0]==255 && file[1]==216) readJpeg(file,im);
-                else if(tag(file.data(),"RIFF") && tag(file.data()+8,"WEBP")) readWebp(file,im);
-                else if(shjxl::matches(file.data(),file.size())){
-                    if(!shjxl::decode(file.data(),file.size(),im.w,im.h,im.rgba,reason))return false;
-                }
-                else if(!bitmapPixels(file,im)) readSystem(file,extension(path),im);
-                out=std::move(im);
-                return true;
-            } catch(const char* message) { reason=message; }
-              catch(const std::runtime_error& error) { reason=error.what(); }
-              catch(...) { reason="图像解码或内存分配失败"; }
-        } @catch(NSException*) { reason="系统图像解码失败"; }
-    }
+    try {
+        require(canConvert(path),"未支持的图片类型");
+        require(file.size()>=12 && file.size()<=maxBytes,"图片文件大小异常");
+        Raster im;im.fileBytes=file.size();
+        if(!png_sig_cmp(file.data(),0,8)) readPng(file,im);
+        else if(file[0]==255 && file[1]==216) readJpeg(file,im);
+        else if(tag(file.data(),"RIFF") && tag(file.data()+8,"WEBP")) readWebp(file,im);
+        else if(shjxl::matches(file.data(),file.size())){
+            if(!shjxl::decode(file.data(),file.size(),im.w,im.h,im.rgba,reason))return false;
+        }
+        else if(!bitmapPixels(file,im)) readSystem(file,extension(path),im);
+        out=std::move(im);
+        return true;
+    } catch(const char* message) { reason=message; }
+      catch(const std::runtime_error& error) { reason=error.what(); }
+      catch(...) { reason="图像解码或内存分配失败"; }
     return false;
 }
 

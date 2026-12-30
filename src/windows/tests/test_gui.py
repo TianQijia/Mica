@@ -1,0 +1,378 @@
+"""Exercise both shipping GUIs on an isolated, never-activated Win32 desktop.
+
+Only messages to windows owned by the process we just started are allowed.
+No mouse/keyboard injection, foreground changes or UI automation packages.
+Append --gpu after the Studio path, Archive path and scratch directory to
+also encode and verify through every hardware adapter in the GUI.
+"""
+import argparse
+import ctypes as c
+from ctypes import wintypes as w
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+from PIL import Image
+
+
+user = c.WinDLL("user32", use_last_error=True)
+kernel = c.WinDLL("kernel32", use_last_error=True)
+
+
+def api(dll, name, result, *args):
+    fn = getattr(dll, name)
+    fn.restype, fn.argtypes = result, args
+    return fn
+
+
+class Startup(c.Structure):
+    _fields_ = [("size", w.DWORD), ("reserved", w.LPWSTR), ("desktop", w.LPWSTR),
+                ("title", w.LPWSTR), ("options", w.DWORD * 8), ("show", w.WORD),
+                ("reserved2", w.WORD), ("ptr", w.LPVOID), ("streams", w.HANDLE * 3)]
+
+
+class Process(c.Structure):
+    _fields_ = [("process", w.HANDLE), ("thread", w.HANDLE), ("pid", w.DWORD), ("tid", w.DWORD)]
+
+
+create = api(kernel, "CreateProcessW", w.BOOL, w.LPCWSTR, w.LPWSTR, w.LPVOID, w.LPVOID, w.BOOL,
+             w.DWORD, w.LPVOID, w.LPCWSTR, c.POINTER(Startup), c.POINTER(Process))
+close = api(kernel, "CloseHandle", w.BOOL, w.HANDLE)
+wait = api(kernel, "WaitForSingleObject", w.DWORD, w.HANDLE, w.DWORD)
+terminate = api(kernel, "TerminateProcess", w.BOOL, w.HANDLE, w.UINT)
+create_desktop = api(user, "CreateDesktopW", w.HANDLE, w.LPCWSTR, w.LPCWSTR, w.LPVOID, w.DWORD, w.DWORD, w.LPVOID)
+close_desktop = api(user, "CloseDesktop", w.BOOL, w.HANDLE)
+callback = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+top_windows = api(user, "EnumDesktopWindows", w.BOOL, w.HANDLE, callback, w.LPARAM)
+children = api(user, "EnumChildWindows", w.BOOL, w.HWND, callback, w.LPARAM)
+process_id = api(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
+class_name = api(user, "GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
+control_id = api(user, "GetDlgCtrlID", c.c_int, w.HWND)
+visible = api(user, "IsWindowVisible", w.BOOL, w.HWND)
+enabled = api(user, "IsWindowEnabled", w.BOOL, w.HWND)
+child = api(user, "GetDlgItem", w.HWND, w.HWND, c.c_int)
+position = api(user, "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT)
+bounds = api(user, "GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+dpi_of = api(user, "GetDpiForWindow", w.UINT, w.HWND)
+post = api(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+send = api(user, "SendMessageTimeoutW", w.LPARAM, w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.UINT, w.UINT, c.POINTER(w.LPARAM))
+
+
+def require(ok):
+    if not ok:
+        raise c.WinError(c.get_last_error())
+
+
+def message(hwnd, code, wp=0, lp=0):
+    out = w.LPARAM()
+    require(send(hwnd, code, wp, lp, 2, 5000, c.byref(out)))
+    return out.value
+
+
+def text(hwnd):
+    result = c.create_unicode_buffer(4096)
+    message(hwnd, 0xD, len(result), c.addressof(result))  # WM_GETTEXT
+    return result.value
+
+
+def change(hwnd, value):
+    buf = c.create_unicode_buffer(str(value))
+    message(hwnd, 0xC, 0, c.addressof(buf))  # WM_SETTEXT
+    assert text(hwnd) == str(value)
+
+
+class App:
+    def __init__(self, exe, *inputs):
+        self.proc, self.hwnd = Process(), None
+        startup = Startup(size=c.sizeof(Startup), desktop=desktop_name)
+        cmd = c.create_unicode_buffer(subprocess.list2cmdline([str(exe), *map(str, inputs)]))
+        require(create(str(exe), cmd, None, None, False, 0, None, None, c.byref(startup), c.byref(self.proc)))
+        close(self.proc.thread)
+
+    def windows(self, kind, root=None):
+        found = []
+
+        @callback
+        def visit(hwnd, _):
+            pid = w.DWORD()
+            process_id(hwnd, c.byref(pid))
+            name = c.create_unicode_buffer(80)
+            if pid.value == self.proc.pid and visible(hwnd):
+                class_name(hwnd, name, len(name))
+                if name.value == kind:
+                    found.append(hwnd)
+            return True
+
+        if root:
+            children(root, visit, 0)
+        else:
+            top_windows(desktop, visit, 0)
+        return found
+
+    def until(self, predicate, reason):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if wait(self.proc.process, 0) == 0:
+                raise AssertionError("GUI exited during " + reason)
+            if ok := predicate():
+                return ok
+            time.sleep(.04)
+        raise AssertionError("Timed out during " + reason)
+
+    def __enter__(self):
+        try:
+            self.hwnd = self.until(lambda: self.windows("MicaWindow"), "startup")[0]
+            return self
+        except BaseException:
+            self.__exit__(True)
+            raise
+
+    def __exit__(self, error, *_):
+        if self.hwnd:
+            post(self.hwnd, 0x10, 0, 0)  # WM_CLOSE
+        forced = wait(self.proc.process, 3000)
+        if forced:
+            terminate(self.proc.process, 1)
+            wait(self.proc.process, 3000)
+        close(self.proc.process)
+        if not error:
+            assert not forced, "GUI did not close normally"
+
+    def item(self, ident):
+        return child(self.hwnd, ident)
+
+    def ready(self, ident):
+        return visible(self.item(ident)) and enabled(self.item(ident))
+
+    def click(self, ident):
+        assert self.ready(ident), f"unavailable control {ident}"
+        message(self.hwnd, 0x111, ident, self.item(ident))  # WM_COMMAND
+
+    def choose(self, ident, index):
+        assert self.ready(ident)
+        assert message(self.item(ident), 0x14E, index) == index  # CB_SETCURSEL
+        message(self.hwnd, 0x111, 0x10000 | ident, self.item(ident))  # CBN_SELCHANGE
+
+    def dialog(self, ident, folder=None, cancel=False):
+        assert self.ready(ident)
+        require(post(self.hwnd, 0x111, ident, self.item(ident)))
+        dlg = self.until(lambda: self.windows("#32770"), "file picker")[0]
+        ok = self.until(lambda: child(dlg, 1), "OK button")
+        if folder:
+            # The first confirmation can navigate into the directory. Only
+            # confirm again once the picker displays our unique directory.
+            edit = self.until(lambda: next((i for i in self.windows("Edit", dlg)
+                                            if control_id(i) == 1152), None), "folder edit")
+            change(edit, folder)
+            require(post(dlg, 0x111, 1, ok))
+            self.until(lambda: not visible(dlg) or text(edit) == folder.name, "folder selection")
+            if visible(dlg):
+                require(post(dlg, 0x111, 1, ok))
+        else:
+            # Accept the exact filename suggested by the app, or cancel.
+            button = self.until(lambda: child(dlg, 2), "Cancel button") if cancel else ok
+            require(post(dlg, 0x111, 2 if cancel else 1, button))
+        self.until(lambda: not visible(dlg) and enabled(self.hwnd), "dismiss picker")
+
+    def resize(self, ids):
+        # Simulate a 150% 1366x768 and a 200% 1920x1080 work area, with
+        # room for the taskbar, without changing any system display settings.
+        original = dpi_of(self.hwnd)
+        for dpi, x, y in [(96, 680, 320), (144, 1366, 696), (192, 1920, 984), (original, 1120, 810)]:
+            suggested = w.RECT(0, 0, x, y)
+            message(self.hwnd, 0x02E0, dpi | (dpi << 16), c.addressof(suggested))  # WM_DPICHANGED
+            require(position(self.hwnd, None, 0, 0, x, y, 0x16))
+            message(self.hwnd, 0xF)  # WM_PAINT
+            area = w.RECT()
+            require(bounds(self.hwnd, c.byref(area)))
+            boxes = {}
+            for ident in ids:
+                box = w.RECT()
+                assert visible(self.item(ident)), ident
+                require(bounds(self.item(ident), c.byref(box)))
+                assert area.left <= box.left < box.right <= area.right, ident
+                assert area.top <= box.top < box.bottom <= area.bottom, ident
+                for other, a in boxes.items():
+                    assert (box.right <= a.left or a.right <= box.left or
+                            box.bottom <= a.top or a.bottom <= box.top), (dpi, ident, other)
+                boxes[ident] = box
+
+    def details(self):
+        require(post(self.hwnd, 0x111, 4001, self.item(4001)))
+        dlg = self.until(lambda: self.windows("#32770"), "operation details")[0]
+        report = self.until(lambda: "\n".join(text(i) for i in self.windows("Static", dlg)).strip(),
+                            "operation report")
+        require(post(dlg, 0x10, 0, 0))
+        self.until(lambda: not visible(dlg), "closing details")
+        return report
+
+
+def studio_test(exe, source, image):
+    compressed = source.with_suffix(".shc")
+    restored = source.with_name(source.stem + "-还原.png")
+    neighbour = source.with_name("2.png")
+    image.save(neighbour)
+    with App(exe, source.as_posix()) as ui:
+        ui.until(lambda: ui.ready(112), "image preview")
+        ui.resize([101, 102, 103, 106, 107, 108, 109, 110, 111, 112, 4001])
+        direction = 102 if ui.ready(102) else 103
+        ui.click(direction)
+        ui.until(lambda: ui.ready(112) and neighbour.name in text(ui.hwnd), "sibling image")
+        ui.click(103 if direction == 102 else 102)
+        ui.until(lambda: ui.ready(112) and source.name in text(ui.hwnd), "previous image")
+        ui.click(107)
+        ui.click(108)
+        ui.click(109)
+        if message(ui.item(111), 0x146) > 2:  # CB_GETCOUNT
+            ui.choose(110, 1)
+            ui.choose(111, 1)
+            assert "GPU" in text(ui.item(110))
+            ui.choose(111, message(ui.item(111), 0x146) - 1)
+            assert "CPU" in text(ui.item(110)) and not enabled(ui.item(111))
+        ui.dialog(112, cancel=True)
+        assert not compressed.exists()
+        ui.dialog(112)
+        ui.until(lambda: ui.ready(105) and compressed.exists(), "SHC encode")
+        ui.click(105)
+        ui.until(lambda: ui.ready(104) and ui.ready(112), "SHC preview")
+        ui.click(104)
+        ui.until(lambda: ui.ready(4001) and ui.ready(112), "SHC verification")
+        ui.dialog(112)
+        ui.until(lambda: ui.ready(4002) and restored.exists(), "PNG output")
+        with Image.open(restored) as decoded:
+            assert decoded.size == image.size and decoded.tobytes() == image.tobytes()
+    broken = source.with_name("损坏.shc")
+    broken.write_bytes(compressed.read_bytes()[:-1])
+    with App(exe, broken) as ui:
+        ui.until(lambda: ui.ready(4001), "broken SHC error")
+        assert not ui.ready(112)
+    print("PASS Studio preview, resizing, controls, cancellation, SHC, RGBA and damaged input")
+
+
+def archive_test(exe, folder):
+    packed = folder.with_suffix(".shpack")
+    target = folder.parent / ("目标 " + uuid.uuid4().hex)
+    target.mkdir()
+    partial = target.parent / ("选中 " + uuid.uuid4().hex)
+    partial.mkdir()
+    with App(exe, folder) as ui:
+        ui.until(lambda: ui.ready(215), "input selection")
+        if message(ui.item(207), 0x146) > 2:
+            ui.choose(206, message(ui.item(206), 0x146) - 1)
+            ui.choose(207, message(ui.item(207), 0x146) - 1)
+            assert "GPU" not in text(ui.item(206)) and not enabled(ui.item(208))
+        ui.choose(204, 1)
+        change(ui.item(205), "0")
+        ui.click(215)
+        assert not packed.exists() and ui.ready(4001)
+        ui.choose(204, 0)
+        ui.dialog(215)
+        ui.until(lambda: ui.ready(213) and packed.exists(), "archive creation")
+        ui.choose(204, 1)
+        ui.resize([201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 212, 213, 214, 215])
+        ui.choose(204, 0)
+        ui.click(213)
+        ui.until(lambda: ui.ready(4001) and ui.ready(213), "archive verification")
+        ui.dialog(214)
+        optimized = folder.parent / (folder.name + "-优化.shpack")
+        ui.until(lambda: ui.ready(213) and optimized.exists(), "archive optimization")
+        assert optimized.stat().st_size <= packed.stat().st_size
+    with App(exe, packed) as ui:
+        ui.until(lambda: ui.ready(213), "archive inspection")
+        assert message(ui.item(212), 0x1004) == len(list(folder.iterdir()))  # LVM_GETITEMCOUNT
+        change(ui.item(209), "资料.txt")
+        assert message(ui.item(212), 0x1004) == 1
+        message(ui.item(212), 0x100, 0x24)  # VK_HOME selects the first matching item
+        ui.dialog(210, folder=partial)
+        one = partial / (packed.stem + "-还原")
+        ui.until(lambda: one.is_dir() and ui.ready(4002) and ui.ready(215), "single entry extraction")
+        assert list(one.iterdir()) == [one / "资料.txt"]
+        assert (one / "资料.txt").read_bytes() == (folder / "资料.txt").read_bytes()
+        change(ui.item(209), "")
+        ui.dialog(215, folder=target)
+        root = target / (packed.stem + "-还原")
+        ui.until(lambda: root.is_dir() and ui.ready(4002) and ui.ready(215), "archive extraction")
+        for f in folder.iterdir():
+            if f.is_file():
+                assert (root / f.name).read_bytes() == f.read_bytes()
+            else:
+                assert (root / f.name).is_dir()
+    broken = packed.with_name("损坏.shpack")
+    broken.write_bytes(packed.read_bytes()[:-1])
+    with App(exe, broken) as ui:
+        ui.until(lambda: ui.ready(4001), "broken archive error")
+        assert not ui.ready(213) and not ui.ready(215)
+    print("PASS Archive budget, creation, verification, optimization, search, partial/full extraction and damaged input")
+
+
+def gpu_test(studio, archive, scratch):
+    source = scratch / "GPU 输入"
+    source.mkdir()
+    w, h = 360, 240
+    pixels = bytes(v for y in range(h) for x in range(w)
+                   for v in ((x + y) * 250 // (w + h), y * 250 // h, x * 250 // w))
+    bmp = source / "测试图片.bmp"
+    Image.frombytes("RGB", (w, h), pixels).save(bmp)
+    (source / "数据块.dat").write_bytes(b"Mica Windows verification " * 92000)
+    with App(studio, bmp) as ui:
+        ui.until(lambda: ui.ready(112), "GPU test preview")
+        # The first and last items are Auto and CPU.
+        adapters = range(1, message(ui.item(111), 0x146) - 1)
+        if not adapters:
+            print("SKIP no hardware adapters available")
+            return
+        for index in adapters:
+            ui.choose(110, 1)  # MGD1
+            ui.choose(111, index)
+            ui.dialog(112)
+            dest = bmp.with_suffix(".shc")
+            ui.until(lambda: dest.is_file() and ui.ready(105), "GPU image output")
+            assert dest.read_bytes()[:4] == b"MGD1" and "GPU" in ui.details()
+            subprocess.run([studio.parent / "shc.exe", "verify", dest], check=True)
+            dest.rename(scratch / f"{index}.shc")
+            print("PASS Studio on", text(ui.item(111)))
+    for index in adapters:
+        with App(archive, source) as ui:
+            ui.until(lambda: ui.ready(215), "GPU archive inputs")
+            ui.choose(206, message(ui.item(206), 0x146) - 1)  # MGD1
+            ui.choose(207, index)
+            message(ui.item(208), 0xF1, 1)  # BM_SETCHECK for GPU Zstd
+            ui.dialog(215)
+            dest = source.with_suffix(".shpack")
+            ui.until(lambda: dest.is_file() and ui.ready(213), "GPU archive output")
+            report = ui.details()
+            assert text(ui.item(207)) in report and "GPU 试压 2 块" in report, report
+            subprocess.run([archive.parent / "shpack.exe", "verify", dest], check=True)
+            dest.rename(scratch / f"{index}.shpack")
+            print("PASS Archive on", text(ui.item(207)))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("studio", "archive", "scratch"):
+        parser.add_argument(arg, type=lambda p: Path(p).resolve())
+    parser.add_argument("--gpu", action="store_true")
+    args = parser.parse_args()
+    desktop_name = "MicaTest" + uuid.uuid4().hex
+    desktop = create_desktop(desktop_name, None, None, 0, 0x10000000, None)
+    if not desktop:
+        print("SKIP unable to create isolated desktop", c.get_last_error())
+        sys.exit(77)
+    try:
+        with tempfile.TemporaryDirectory(dir=args.scratch, prefix="Mica UI 测试 ") as tmp:
+            folder = Path(tmp) / "样本 甲"
+            folder.mkdir()
+            source = folder / "测试 图片.png"
+            image = Image.frombytes("RGBA", (67, 31), bytes(i % 253 for i in range(67 * 31 * 4)))
+            image.save(source)
+            (folder / "资料.txt").write_text("Mica Windows", encoding="utf-8")
+            (folder / "空目录").mkdir()
+            studio_test(args.studio, source, image)
+            archive_test(args.archive, folder)
+            if args.gpu:
+                gpu_test(args.studio, args.archive, Path(tmp))
+    finally:
+        close_desktop(desktop)

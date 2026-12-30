@@ -2,9 +2,16 @@
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 using namespace shp;
 int main(int argc,char** argv) {
+#ifdef _WIN32
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     if(argc!=3) return 2;
     const std::string mode=argv[1];
     std::ifstream f(argv[2],std::ios::binary|std::ios::ate);

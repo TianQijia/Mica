@@ -5,7 +5,11 @@
 #include <cstdlib>
 #include <mutex>
 #include <string>
+#ifdef _WIN32
+#include <io.h>
+#else
 #include <unistd.h>
+#endif
 #include <vector>
 
 namespace shp {
@@ -19,6 +23,13 @@ class Progress{
     size_t count=0,done=0;
     int endOfWork=95, last=-1, low=0, high=100;
     bool machine=false, enabled=false;
+#ifdef _WIN32
+    const bool tty=_isatty(_fileno(stderr))!=0;
+    static constexpr auto clearLine="\r";
+#else
+    const bool tty=isatty(STDERR_FILENO);
+    static constexpr auto clearLine="\r\033[K";
+#endif
     std::mutex gate;
     Clock::time_point lastTime{};
     void emit(int percent,const char* stage,const std::string& name,bool force){
@@ -31,8 +42,7 @@ class Progress{
                          percent,done,count,stage,name.c_str());
         }else{
             std::string bar(percent/4,'#');bar.resize(25,'-');
-            const bool tty=isatty(STDERR_FILENO);
-            std::fprintf(stderr,"%s[%s] %3d%%  %zu/%zu  %s  %s%s",tty?"\r\033[K":"",
+            std::fprintf(stderr,"%s[%s] %3d%%  %zu/%zu  %s  %s%s",tty?clearLine:"",
                          bar.c_str(),percent,done,count,stage,name.c_str(),tty&&percent<100?"":"\n");
         }
         std::fflush(stderr);
@@ -41,7 +51,7 @@ public:
     Progress(){
         auto val=std::getenv("SHPACK_PROGRESS");
         machine=val&&std::string(val)=="1";
-        enabled=machine||isatty(STDERR_FILENO);
+        enabled=machine||tty;
     }
     void enable(){enabled=true;}
     void phase(int percent,const char* stage,const std::string& name={}){

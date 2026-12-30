@@ -14,9 +14,8 @@
 #undef ctx_examples
 #undef ctx_encode
 #undef ctx_decode
-#ifdef SH_METAL
-extern "C" int metal_init(const uint8_t*,size_t);
-extern "C" int metal_eval(const int8_t*,int16_t*,int);
+#if defined(SH_METAL) || defined(SH_D3D11)
+#include "gpu_model.hpp"
 #endif
 namespace {
 constexpr int Cap=131072;
@@ -104,8 +103,8 @@ template<class IO>struct Tiles{
     }
     void flush(){
         if(!n)return;
-#ifdef SH_METAL
-        if(gpu && metal_eval(features.data(),logits.data(),n))throw 2;
+#if defined(SH_METAL) || defined(SH_D3D11)
+        if(gpu && shpyr::eval(features.data(),logits.data(),n))throw 2;
 #endif
         for(int i=0;i<n;i++){
             U counts[29];
@@ -131,8 +130,8 @@ extern "C" int pyr_init(const B* model,size_t n,int use_gpu){
     if(err)return err;
     gpu=false;
     if(use_gpu){
-#ifdef SH_METAL
-        if(metal_init(model,n)!=0)return 5;
+#if defined(SH_METAL) || defined(SH_D3D11)
+        if(shpyr::init(shpyr::Model(net))!=0)return 5;
         gpu=true;
 #else
         return 6;

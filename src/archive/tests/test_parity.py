@@ -1,8 +1,8 @@
 """Cross-tool acceptance, RGBA round trips, exact restoration and progress."""
-import hashlib, json, os, subprocess as sp, tempfile
+import hashlib, json, os, struct, subprocess as sp, tempfile
 from pathlib import Path
 from PIL import Image
-from test_convert import build
+from test_convert import build, system_formats
 
 ROOT=Path(__file__).resolve().parents[1]
 PACK=Path(os.environ.get("SHPACK_CLI", ROOT/"shpack")).resolve()
@@ -43,9 +43,9 @@ def sample(root):
         exif=Image.Exif();exif[274]=6
         rgb.save(root/f'photo.{ext}',format='JPEG',quality=80+n,exif=exif)
     rgb.save(root/'progressive.JPEG',format='JPEG',quality=95,progressive=True)
-    for ext in ('heic','avif'):
-        call('sips','-s','format',ext,root/'photo.PNG','--out',root/('photo.'+ext))
-    (root/'alias.heif').write_bytes((root/'photo.heic').read_bytes())
+    for path in system_formats(root/'photo.PNG'):
+        if path.suffix == '.heic':
+            (root/'alias.heif').write_bytes(path.read_bytes())
     invalid={'animated.gif','animated.webp','animated.png','multi.tiff','high.png','not-a-photo.jpg'}
     for name in sorted(invalid):
         if name.startswith('animated') or name.startswith('multi'):
@@ -53,12 +53,28 @@ def sample(root):
         elif name=='high.png':Image.new('I;16',(w,h)).save(root/name)
         else:(root/name).write_bytes(b'damaged jpeg')
 
+    # A local frame alone does not represent its full GIF logical canvas.
+    partial=bytearray((root/'photo.gif').read_bytes())
+    struct.pack_into('<HH',partial,6,w+1,h+1)
+    (root/'partial.gif').write_bytes(partial)
+    invalid.add('partial.gif')
+    # WIC returns opaque BGR for these files, dropping the auxiliary image.
+    # Studio must reject them and Archive must keep the original bytes.
+    if os.name=='nt' and os.environ.get('MICA_TEST_WIC_EXTENSIONS')=='1':
+        for ext in ('avif','heic'):
+            path=root/('alpha.'+ext)
+            a.save(path)
+            assert b'auxC' in path.read_bytes()
+            invalid.add(path.name)
+
     # Exercise the bare codestream and the JPEG XL container using known pixels.
     jxl=Path(os.environ.get('MICA_JXL_DIR',ROOT.parents[1]/'build/jxl'))
-    encoder=root.parent/'write-jxl'
-    call('clang++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-DJXL_STATIC_DEFINE',
-         '-DJXL_THREADS_STATIC_DEFINE','-DJXL_CMS_STATIC_DEFINE',f'-I{jxl}/include',
-         ROOT/'tests/jxl_fixture.cpp',jxl/'libmica-jxl.a','-o',encoder)
+    encoder=os.environ.get('MICA_JXL_FIXTURE')
+    if not encoder:
+        encoder=root.parent/'write-jxl'
+        call('clang++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-DJXL_STATIC_DEFINE',
+             '-DJXL_THREADS_STATIC_DEFINE','-DJXL_CMS_STATIC_DEFINE',f'-I{jxl}/include',
+             ROOT/'tests/jxl_fixture.cpp',jxl/'libmica-jxl.a','-o',encoder)
     for mode,name,raw in [('rgb','opaque.jxl',rgb.tobytes()), ('rgba','hidden.JXL',buf),
                           ('animated','animated.jxl',rgb.tobytes()+Image.new('RGB',(w,h),'red').tobytes()),
                           ('gray16','high.jxl',b'\x34\x12'*(w*h))]:
@@ -69,13 +85,12 @@ def sample(root):
     return invalid
 
 def digest(folder):
-    return {str(f.relative_to(folder)):hashlib.sha256(f.read_bytes()).hexdigest() for f in folder.rglob('*') if f.is_file()}
+    return {f.relative_to(folder).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for f in folder.rglob('*') if f.is_file()}
 
 def run(tmp):
     before=tmp/'原图';before.mkdir()
     invalid=sample(before)
-    lookup=tmp/'read-image'
-    build(lookup)
+    lookup=build(tmp/'read-image')
     supported=call(PACK,'--formats').split()
     assert supported==call(SHC,'--formats').split()
     exts=set()
@@ -100,7 +115,11 @@ def run(tmp):
             assert Image.open(before/'hidden.png').convert('RGBA').tobytes()==rgba,p
         if p.name=='opaque.jxl':
             assert Image.open(before/'photo.PNG').convert('RGBA').tobytes()==rgba,p
-    assert exts==set(supported),(exts,supported)
+    optional=set()
+    if os.name=='nt' and os.environ.get('MICA_TEST_WIC_EXTENSIONS')!='1':
+        optional={b'heic', b'heif', b'avif'}
+        print('Skipping optional WIC codecs. Set MICA_TEST_WIC_EXTENSIONS=1 to include them.')
+    assert exts|optional==set(supported),(exts,supported)
     (before/'说明.md').write_text('![测试](./photo.PNG)\n')
     (before/'子目录').mkdir()
     (before/'子目录/empty.dat').touch()

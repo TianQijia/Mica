@@ -29,6 +29,19 @@ The macOS builds use system zlib and Apple system APIs, including AppKit, Core G
 
 macOS 构建还使用系统提供的 zlib、AppKit、Core Graphics、Image I/O、CommonCrypto 等组件，归档压缩可选用 Metal。核对静态链接项时请查看上方链接的 Studio、原生解码库、Archive、JPEG XL 和 zlib-ng 构建脚本。`otool -L` 仅显示动态依赖。
 
+## Windows
+
+| Component · 组件 | Version · 版本 | Role · 用途 |
+|---|---|---|
+| [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) | 20261215 UCRT | Compiler and static runtime · 编译器与静态运行库。LLVM Apache 2.0 with LLVM Exceptions and MinGW-w64 notices in the ZIP |
+| [zlib](https://github.com/madler/zlib/blob/v1.3.2/LICENSE) | 1.3.2 | zlib license · 静态库 |
+| [NASM](https://www.nasm.us/) | 3.01 | libjpeg-turbo SIMD build only · 仅构建时使用，BSD |
+| [resvg-py](https://github.com/baseplate-admin/resvg-py) and [Pillow](https://github.com/python-pillow/Pillow) | 0.6.0 and 13.0.0 | Build the icon from the shared SVG and generate test fixtures · 构建图标和测试数据，MIT and HPND |
+
+The [Windows build](scripts/build-windows.py) pins the source revisions above, uses zlib 1.3.2 and builds static codec libraries separately for i686 and x86_64. The [Windows packaging script](scripts/package_windows.py) includes the library notices and LLVM-MinGW runtime notices. Windows supplies Win32, WIC, GDI+, BCrypt, DXGI and Direct3D 11. The build tool compiles the HLSL shaders before shipping.
+
+[Windows 构建](scripts/build-windows.py) 固定上述编解码库源码版本和 zlib 1.3.2，分别为 i686 和 x86_64 编译静态库。[Windows 打包脚本](scripts/package_windows.py) 汇总各库及 LLVM-MinGW 运行库声明。Win32、WIC、GDI+、BCrypt、DXGI 和 Direct3D 11 由系统提供。HLSL 着色器在构建时编译。
+
 ## Distribution files · 发行包文件
 
 Starting with Mica 1.0.1, both applications include `LICENSE.txt`, `THIRD-PARTY.txt` and `PROVENANCE.md` under `Contents/Resources/`. The [packaging script](scripts/bundle-notices.sh) includes the notices from the installed libraries and the [system zlib credit](src/decoder/ZLIB-LICENSE.txt) before signing. The CLI ZIP includes the three shared files beside the executables, using Archive’s combined notices. The PKG preserves both application bundles.

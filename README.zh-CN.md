@@ -4,7 +4,7 @@
 
 [English](README.md) · [下载最新稳定版](https://github.com/TianQijia/Mica/releases/latest) · [从源码构建](docs/BUILD.md) · [QOI 基准](#qoi-基准)
 
-Mica 是一组离线 Mac 工具。**Mica Studio** 用于压缩和浏览单张图片，**Mica Archive** 用于打包文件夹并逐字节恢复原件。两个程序可以单独安装，也可以只下载命令行工具。
+Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用于压缩和浏览单张图片，**Mica Archive** 用于打包文件夹并逐字节恢复原件。两款应用均有独立的命令行工具。
 
 | 需求 | 推荐工具 | 还原内容 |
 |---|---|---|
@@ -14,7 +14,11 @@ Mica 是一组离线 Mac 工具。**Mica Studio** 用于压缩和浏览单张图
 
 **需要保留原始文件时请选择 Archive。** Studio 生成的 .shc 保存解码后的像素，省略源文件容器、色彩配置及元数据。JPEG 先前已损失的画面细节无法恢复。重要文件建议保留原件和兼容的解码工具，先实际解压并校验。
 
-## 选择下载项
+## Windows x64 和 x86
+
+参阅 [Windows 使用与构建](docs/WINDOWS.md)。64 位电脑推荐 x64，另提供 32 位 x86 构建。解压便携包后，直接运行 `Mica Studio.exe` 或 `Mica Archive.exe`，保留同目录的 `shc.exe` 和 `shpack.exe`。在带 GPU 标记的压缩方式下可以选 NVIDIA 或 Intel 核显。命令行运行 `.\shc.exe --devices` 查看本机设备。
+
+## macOS 下载
 
 适用于 **Apple 芯片 Mac，macOS 26 或更高版本**。界面、内置帮助及大部分运行提示使用简体中文。预编译程序运行时无需 Homebrew、Python 或网络连接。
 

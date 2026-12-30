@@ -11,19 +11,20 @@
 #include "codec_progress.hpp"
 #include "progress.hpp"
 #include "jpeg_exact.hpp"
+#include "file_io.hpp"
+#include "archive_hash.hpp"
 #include <deque>
 #include <charconv>
 #include <thread>
 #include <chrono>
-#ifdef SHP_ZSTD_METAL
-#include "metal/zstd_metal.hpp"
+#if defined(SHP_ZSTD_METAL) || defined(SHP_ZSTD_D3D11)
+#include "gpu_zstd.hpp"
 #endif
-#include <CommonCrypto/CommonDigest.h>
+#ifdef _WIN32
+#include "../windows/gpu_windows.hpp"
+#endif
 #include <zstd.h>
 #include <zlib.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -34,6 +35,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <new>
 #include <set>
 #include <stdexcept>
 #include <vector>
@@ -58,8 +60,11 @@ namespace fs=std::filesystem;
 Progress progress;
 using std::string;
 using std::vector;
+using shfile::Output;
+using shfile::Stage;
 using u32=uint32_t;
 using u64=uint64_t;
+static_assert(sizeof(std::streamoff)>=8,"SHPACK requires 64-bit file offsets");
 using Clock=std::chrono::steady_clock;
 unsigned jobs=std::clamp(std::thread::hardware_concurrency()/2,1u,6u);
 unsigned number(const string& arg,unsigned limit){
@@ -70,20 +75,12 @@ unsigned number(const string& arg,unsigned limit){
         throw std::runtime_error("请输入 1 到 "+std::to_string(limit)+" 的整数");
     return v;
 }
-using Hash=std::array<uint8_t,32>;
 constexpr size_t MiB=1u<<20, blockCap=2*MiB, indexCap=96*MiB, imageCap=maxImageSourceBytes;
 constexpr size_t entryCap=250000, maxDepth=24, maxLayers=256, cacheCap=256*MiB;
 constexpr char magic[]="SHPACK1\n", tail[]="SHEND1\r\n";
 constexpr u64 footer=8+8+32+8;
 [[noreturn]] void fail(const string &s){throw std::runtime_error(s);}
 void require(bool ok,const string &s="索引或数据不完整"){if(!ok)fail(s);}
-struct SHA {
-    CC_SHA256_CTX ctx;
-    SHA(){CC_SHA256_Init(&ctx);}
-    void add(const Bytes& b){if(!b.empty())CC_SHA256_Update(&ctx,b.data(),(CC_LONG)b.size());}
-    Hash end(){Hash h;CC_SHA256_Final(h.data(),&ctx);return h;}
-};
-Hash sha(const Bytes &v){SHA h;h.add(v);return h.end();}
 string hex(const Hash& h){
     string r;for(auto b:h){const char* t="0123456789abcdef";r+=t[b>>4];r+=t[b&15];}return r;
 }
@@ -117,36 +114,6 @@ Bytes inflateBlock(const Bytes& src,size_t size){
 Bytes readN(std::istream& in,size_t n){
     Bytes b(n);if(n)require(bool(in.read((char*)b.data(),n)),"文件被截断");return b;
 }
-void writeAll(int fd,const uint8_t* p,size_t n){
-    while(n){
-        ssize_t done=::write(fd,p,n);
-        if(done<0&&errno==EINTR)continue;
-        if(done<=0)fail("写入失败，检查磁盘可用空间和权限");
-        p+=done;n-=done;
-    }
-}
-struct FD{
-    int value;
-    explicit FD(int i):value(i){require(value>=0,"无法打开文件或目标已存在");}
-    FD(const FD&)=delete;
-    ~FD(){if(value>=0)::close(value);}
-    void finish(){int old=value;value=-1;require(::close(old)==0,"保存失败");}
-    void write(const Bytes &b){writeAll(value,b.data(),b.size());}
-};
-// Staging is private, on the target volume. Publish only after every check.
-struct Stage {
-    fs::path dest,dir;
-    explicit Stage(const fs::path &to):dest(to){
-        require(!dest.empty()&&!fs::exists(fs::symlink_status(dest)),"输出路径已存在，请选新位置");
-        string name=(dest.parent_path()/".shpack.XXXXXXXX").string();
-        require(::mkdtemp(name.data())!=nullptr,"无法创建暂存目录，检查上级目录");dir=name;
-    }
-    void commit(const fs::path &source){
-        require(::renamex_np(source.c_str(),dest.c_str(),RENAME_EXCL)==0,"发布失败，目标已存在或权限不足");
-        if(source==dir)dir.clear();
-    }
-    ~Stage(){if(!dir.empty()){std::error_code ec;fs::remove_all(dir,ec);}}
-};
 string quoted(const string &s){
     string r="\"";
     for(unsigned char c:s){
@@ -213,6 +180,7 @@ PixelMode pixelMode(const string& name){
     if(name=="auto")return {};
     if(name=="fusion")return {Image};
     if(name=="speed")return {Speed};
+    if(name=="gpufit"||name=="metalfit")return {Trained};
     if(name=="jxl1")return {Jxl,1};
     if(name=="jxl"||name=="jxl3")return {Jxl,3};
     if(name=="jxl7")return {Jxl,7};
@@ -392,21 +360,21 @@ struct Input{
 };
 void scan(const fs::path& p,const string& name,vector<Input>& files,const Options& opt){
     // Finder creates these lazily. Never delete them or filter old archives.
-    auto leaf=p.filename().string();
+    auto leaf=p.filename().u8string();
     for(char& c:leaf)if(c>='A'&&c<='Z')c+=32;
     if(leaf==".ds_store"&&!fs::is_directory(fs::symlink_status(p)))return;
     const auto s=fs::symlink_status(p);
-    require(!fs::is_symlink(s),"不跟随符号链接："+p.string());
+    require(!fs::is_symlink(s),"不跟随符号链接："+p.u8string());
     require(files.size()<entryCap,"文件数超出上限");
-    Input f;f.file=p;f.row.name=name;f.row.mode=u32(s.permissions())&0777;
+    Input f;f.file=p;f.row.name=name;f.row.mode=shfile::sourceMode(p,s);
     if(!name.empty())checkPath(name);
     if(fs::is_directory(s)){
         if(!name.empty()){f.row.type=Dir;files.push_back(f);}
         for(const auto& sub:fs::directory_iterator(p))
-            scan(sub.path(),(name.empty()?name:name+"/")+sub.path().filename().string(),files,opt);
+            scan(sub.path(),(name.empty()?name:name+"/")+sub.path().filename().u8string(),files,opt);
         return;
     }
-    require(fs::is_regular_file(s)&&!name.empty(),"只支持普通文件和目录："+p.string());
+    require(fs::is_regular_file(s)&&!name.empty(),"只支持普通文件和目录："+p.u8string());
     f.row.size=fs::file_size(p);
     f.recognized=!opt.fast&&canConvert(name);
     // Fast packs are compatible with earlier readers even if one of the
@@ -524,7 +492,7 @@ struct Loaded {
     Bytes file,recipe,alpha,packedJpeg;
     Swatch thumbnail{};vector<Swatch> panels;
     std::shared_ptr<Picture> p;
-    bool extended=false,retain=false;
+    bool extended=false,retain=false,stream=false;
     u32 w=0,h=0;
     string reason;
 };
@@ -536,7 +504,7 @@ Loaded loadPic(const Input& f,size_t id,bool force,Bytes source={},
     Loaded a;
     if(!source.empty())a.file=std::move(source);
     else{
-        std::ifstream input(f.file,std::ios::binary);
+        std::ifstream input(shfile::inputPath(f.file),std::ios::binary);
         a.file=readN(input,f.row.size);require(input.peek()==EOF,"打包时源文件大小改变");
     }
     // Rebuilding VP8L means running an expensive encoder on every extraction.
@@ -590,8 +558,21 @@ Loaded loadPic(const Input& f,size_t id,bool force,Bytes source={},
     progress.step(id,name,"准备写入",.60);
     return a;
 }
+// A recognized image can still be too large for this host. Avoid loading
+// the whole source just to discover that it can only be stored as blocks.
+// Unknown dimensions still need a probe if the minimum allocation fits.
+Loaded preparePicture(const Input& f,size_t id,bool force){
+    if((f.knownArea?f.area:1)<=shlimit::pixelLimit(f.row.size)){
+        try{return loadPic(f,id,force);}
+        catch(const std::bad_alloc&){ /* retry from the beginning in blocks */ }
+    }
+    Loaded a;
+    a.stream=true;
+    a.reason="图片超出可用内存，按普通文件分块保存";
+    return a;
+}
 struct Writer:Index{
-    FD out;
+    Output out;
     Options opt;
     Cache cache;
     std::map<Hash,u32> chunks,whole;
@@ -614,9 +595,9 @@ struct Writer:Index{
     std::map<unsigned,PixelMode> winners;
     PixelMode balanced(const Picture& p,uint8_t family){
         const u64 area=u64(p.w)*p.h;
-        const bool metal=opt.canTrain(p.w,p.h);
+        const bool train=opt.canTrain(p.w,p.h);
         const bool webp=p.w<=16383&&p.h<=16383;
-        const unsigned key=family*16+8*metal+4*webp+(area>=65536)+(area>=1000000)+(area>=6000000);
+        const unsigned key=family*16+8*train+4*webp+(area>=65536)+(area>=1000000)+(area>=6000000);
         auto known=winners.find(key);
         if(known!=winners.end())return known->second;
         const shchoice::Sample sample(p.w,p.h,p.rgb.data());
@@ -625,7 +606,7 @@ struct Writer:Index{
         vector<shchoice::Cost> scores;
         for(PixelMode mode: {PixelMode{Image},PixelMode{Speed},PixelMode{Trained},
                              PixelMode{Jxl,1},PixelMode{Jxl,3},PixelMode{Webp}}){
-            if(mode.kind==Trained&&(!metal||!opt.canTrain(patch.w,patch.h)))continue;
+            if(mode.kind==Trained&&(!train||!opt.canTrain(patch.w,patch.h)))continue;
             if(mode.kind==Webp&&!webp)continue;
             const auto start=Clock::now();
             auto candidate=encode(patch,mode);
@@ -642,16 +623,16 @@ struct Writer:Index{
     Bytes trial(const Picture& p,PixelMode mode){
         auto result=encode(p,mode);
         if(result.empty())return {};
-        if(mode.kind==Trained){gpuFits++;gpuTime+=mgd_metric(0);}
+        if(mode.kind==Trained&&mgd_metric(1)>0){gpuFits++;gpuTime+=mgd_metric(0);}
         Picture decoded;
         require(readImage(result,decoded)&&decoded.rgb==p.rgb,"SHC 像素回读失败");
         return result;
     }
     Bytes chooseShc(const Picture& p,size_t sourceSize,uint8_t family=0){
         if(opt.codec.kind!=Plain)return trial(p,opt.codec);
-        const bool metal=opt.canTrain(p.w,p.h);
+        const bool train=opt.canTrain(p.w,p.h);
         PixelMode first{Image};
-        if(opt.forceShc&&metal)first={Trained};
+        if(opt.forceShc&&train)first={Trained};
         if(!opt.forceShc&&!opt.maximum)first=balanced(p,family);
         auto shc=trial(p,first);
         // Maximum mode keeps the smallest verified full stream. Check the
@@ -660,7 +641,7 @@ struct Writer:Index{
             for(PixelMode alt:{PixelMode{Trained},PixelMode{Speed},PixelMode{Jxl,3},
                                PixelMode{Jxl,1},PixelMode{Webp},PixelMode{Jxl,7}}){
                 if(!canTry())break;
-                if(alt.kind==Trained&&!metal)continue;
+                if(alt.kind==Trained&&!train)continue;
                 auto other=extra([&]{return trial(p,alt);});
                 if(!other.empty()&&(shc.empty()||other.size()<shc.size()))shc.swap(other);
             }
@@ -671,9 +652,14 @@ struct Writer:Index{
         return shc;
     }
     u32 gpuDiffs=0,gpuFits=0,zstdTrials=0,zstdWins=0;double gpuTime=0;
-    explicit Writer(const fs::path& path,Options opts):
-        out(::open(path.c_str(),O_CREAT|O_EXCL|O_WRONLY,0600)),opt(opts){
-        writeAll(out.value,(const uint8_t*)magic,8);
+    void reportGpu()const{
+        if(opt.gpuZstd)
+            std::cout<<"Zstd · GPU 试压 "<<zstdTrials<<" 块 · 选用 "<<zstdWins<<" 块\n";
+        if(gpuDiffs||gpuFits)
+            std::cout<<gpuDevice()<<" · 训练 "<<gpuFits<<" 次 ("<<gpuTime<<" ms GPU) · 跨图差值 "<<gpuDiffs<<" 次\n";
+    }
+    explicit Writer(const fs::path& path,Options opts):out(path),opt(opts){
+        out.write((const uint8_t*)magic,8);
     }
     Bytes compressed(const Bytes& in,bool ordinary,bool tryCompress){
         Bytes z;
@@ -693,12 +679,12 @@ struct Writer:Index{
                     auto other=extra([&]{return compressBlock(in,15);});
                     if(other.size()<z.size())z.swap(other);
                 }
-#ifdef SHP_ZSTD_METAL
+#if defined(SHP_ZSTD_METAL) || defined(SHP_ZSTD_D3D11)
                 // Opt-in comparison only. Keep ordinary blocks compatible with
                 // every CPU reader and do not pay for a second pass by default.
                 if(ordinary&&opt.gpuZstd&&in.size()>=256*1024){
                     Bytes gpu;
-                    if(metalZstd(in,gpu,level)){
+                    if(gpuZstd(in,gpu,level)){
                         ++zstdTrials;
                         if(gpu.size()<z.size()&&gpu.size()<in.size()){
                             z.swap(gpu);++zstdWins;
@@ -717,7 +703,7 @@ struct Writer:Index{
         require(blocks.size()<indexCap/40,"块表太大");
         const size_t stored=z.empty()?len:z.size();
         blocks.push_back({offset,u32(len),u32(stored),z.empty()?h:sha(z)});
-        writeAll(out.value,z.empty()?p:z.data(),stored);
+        out.write(z.empty()?p:z.data(),stored);
         offset+=stored;e.stored+=stored;
     }
     void chunk(Entry& e,const Bytes& in,bool compress=true){
@@ -786,7 +772,7 @@ struct Writer:Index{
         e.type=Alias;e.link=pair.first->second;e.ids.clear();return true;
     }
     void plain(Entry& e,const fs::path& p){
-        std::ifstream input(p,std::ios::binary);require(bool(input),"文件无法读取："+p.string());SHA h;
+        std::ifstream input(shfile::inputPath(p),std::ios::binary);require(bool(input),"文件无法读取："+p.u8string());SHA h;
         for(u64 pos=0;pos<e.size;){
             Bytes b=readN(input,std::min<u64>(blockCap,e.size-pos));h.add(b);chunk(e,b);pos+=b.size();
             progress.step(rows.size(),e.name,"压缩数据块",.96*double(pos)/double(e.size));
@@ -904,8 +890,8 @@ struct Writer:Index{
             if(nodes.empty())return;
             auto& d=pred.rgb;require(d.size()==p.rgb.size());
             bool changed=false;
-            const bool metal=opt.gpu&&d.size()>=256*1024&&gpuDelta(p.rgb,d,changed);
-            if(metal)++gpuDiffs;
+            const bool onGpu=opt.gpu&&d.size()>=256*1024&&gpuDelta(p.rgb,d,changed);
+            if(onGpu)++gpuDiffs;
             else for(size_t i=0;i<d.size();i++){
                 d[i]=uint8_t(p.rgb[i]-d[i]);changed|=d[i]!=0;
             }
@@ -999,7 +985,7 @@ struct Writer:Index{
                        inflight+work>shlimit::budgetBytes()||
                        (opt.forceShc&&tasks.size()>=3)))break;
                     inflight+=work;
-                    tasks.emplace(j,std::async(std::launch::async,[&files,j,this]{return loadPic(files[j],j,opt.forceShc);}));next++;
+                    tasks.emplace(j,std::async(std::launch::async,[&files,j,this]{return preparePicture(files[j],j,opt.forceShc);}));next++;
                 }
                 auto a=tasks.at(i).get();tasks.erase(i);
                 inflight-=f.reservation();
@@ -1007,7 +993,8 @@ struct Writer:Index{
                     ++kept;
                     if(notes.size()<8)notes.push_back(e.name+" · "+a.reason);
                 }
-                picture(e,a);
+                if(a.stream)plain(e,f.file);
+                else picture(e,a);
                 if(e.image()||e.type==Jpeg||e.type==JpegGrid||e.type==Extended)++encodedImages;
             }else if(e.type!=Dir){
                 if(f.recognized)++kept;
@@ -1016,21 +1003,21 @@ struct Writer:Index{
             if(e.type!=Dir)progress.step(i,e.name,"已打包",1.0);
             original+=e.size;rows.push_back(std::move(e));
         }
-        finish();
+        finish();out.finish();
     }
     void finish(){
         progress.phase(94,"写入目录索引");
         auto b=serialize();auto z=compressBlock(b,9);require(z.size()<=indexCap);
         Index validation;validation.parse(b,offset);
         out.write(z);Bytes last;wide(last,z.size());wide(last,b.size());append(last,sha(z));
-        out.write(last);writeAll(out.value,(const uint8_t*)tail,8);out.finish();packed=offset+z.size()+footer;
+        out.write(last);out.write((const uint8_t*)tail,8);packed=offset+z.size()+footer;
     }
 };
 
 struct Archive:Index{
     std::ifstream in;
     Cache cache;
-    explicit Archive(const fs::path &p):in(p,std::ios::binary|std::ios::ate){
+    explicit Archive(const fs::path &p):in(shfile::inputPath(p),std::ios::binary|std::ios::ate){
         auto n=in.tellg();require(n>=std::streamoff(8+footer),"归档过短或无法读取");
         packed=u64(n);
         in.seekg(0);auto header=readN(in,8);require(!memcmp(header.data(),magic,8),"非 SHPACK1 文件");
@@ -1049,8 +1036,12 @@ struct Archive:Index{
         return inflateBlock(raw,b.size);
     }
     Bytes payload(const Entry& e){
-        size_t n=0;for(u32 id:e.ids)n+=blocks[id].size;
-        Bytes r;r.reserve(n);for(u32 id:e.ids)append(r,block(id));return r;
+        // Only materialize a bounded image record. Ordinary files use
+        // extract()'s streaming loop even when they exceed 32-bit size_t.
+        u64 n=0;for(u32 id:e.ids)n+=blocks[id].size;
+        Bytes r;
+        require(n<=std::min<u64>(r.max_size(),shlimit::budgetBytes()),"图片数据超出可用内存预算");
+        r.reserve(size_t(n));for(u32 id:e.ids)append(r,block(id));return r;
     }
     struct Dependency{
         std::shared_ptr<Picture> image;
@@ -1136,7 +1127,7 @@ struct Archive:Index{
         cache.keep(id,result);
         return result;
     }
-    void extract(u32 id,FD* output){
+    void extract(u32 id,Output* output){
         const Entry& e=rows[id];
         if(e.type==Alias){extract(e.link,output);return;}
         if(e.type==Dir)return;
@@ -1176,6 +1167,8 @@ struct Archive:Index{
         if(!verify && destination.filename().empty() && destination!=destination.root_path())
             destination=destination.parent_path();
         if(!selection.empty()){
+            // The index always uses '/'. Also accept Windows-style selectors.
+            std::replace(selection.begin(),selection.end(),'\\','/');
             const auto last=selection.find_last_not_of('/');
             require(last!=string::npos,"找不到指定条目");
             selection.resize(last+1);
@@ -1199,19 +1192,19 @@ struct Archive:Index{
         // Recover PNG and WebP in parallel. Keep the index, cache and file
         // handles on this thread. Only immutable pixels go to the encoders.
         struct Job{u32 id;std::future<Bytes> output;};
-        std::deque<Job> tasks;size_t outstanding=0;
+        std::deque<Job> tasks;u64 outstanding=0;
         auto write=[&](const Entry &e,const Bytes *ready,u32 id){
-            auto finish=[&](FD* fd){
+            auto finish=[&](Output* fd){
                 if(!ready){extract(id,fd);return;}
                 require(ready->size()==e.size&&sha(*ready)==e.hash,"重建文件校验失败："+e.name);
                 if(fd)fd->write(*ready);
             };
             if(verify)finish(nullptr);
             else{
-                FD out(::open((staging->dir/e.name).c_str(),O_CREAT|O_EXCL|O_NOFOLLOW|O_WRONLY,0600));
+                const auto path=staging->child(e.name);
+                Output out(path);
                 finish(&out);
-                require(::fchmod(out.value,mode_t(e.mode&0777))==0,"文件权限写入失败");
-                out.finish();
+                staging->finishFile(out,path,e.mode);
             }
             progress.step(id,e.name,verify?"校验通过":"文件已还原",1);
         };
@@ -1238,8 +1231,7 @@ struct Archive:Index{
                     auto end=e.name.find('/',start);
                     if(end==string::npos&&e.type!=Dir)break;
                     prefix=e.name.substr(0,end);
-                    if(made.insert(prefix).second)
-                        require(::mkdir((staging->dir/prefix).c_str(),0700)==0,"目录冲突："+prefix);
+                    if(made.insert(prefix).second)staging->makeDirectory(prefix);
                     if(end==string::npos)break;
                     start=end+1;
                 }
@@ -1283,13 +1275,13 @@ struct Archive:Index{
             try{
                 for(auto it=rows.rbegin();it!=rows.rend();++it)
                     if(it->type==Dir&&made.count(it->name))
-                        require(::chmod((staging->dir/it->name).c_str(),it->mode&0777)==0,
+                        require(staging->directoryMode(it->name,it->mode),
                                 "目录权限写入失败："+it->name);
                 staging->commit(staging->dir);
             }catch(...){
                 // A failed publication must still be able to remove read-only trees.
                 for(const auto& e:rows)if(e.type==Dir&&made.count(e.name))
-                    ::chmod((staging->dir/e.name).c_str(),0700);
+                    staging->directoryMode(e.name,0700);
                 throw;
             }
         }
@@ -1368,15 +1360,22 @@ struct Archive:Index{
         }
         return d;
     }
-    void list(bool json){
-
+    void list(bool json,bool tsv=false){
         auto& o=std::cout;
+        if(tsv)o<<original<<'\t'<<packed<<'\t'<<rows.size()<<'\n';
         if(json)o<<"{\"version\":1,\"original\":"<<original<<",\"packed\":"<<packed<<",\"blocks\":"<<blocks.size()<<",\"entries\":[";
         for(u32 i=0;i<rows.size();i++){
-            const auto& e=rows[i];std::set<u32> parents;
+            const auto& e=rows[i];
+            auto d=describe(e);
+            if(tsv){
+                // checkPath rejects tabs and newlines. Names are always UTF-8.
+                o<<e.size<<'\t'<<e.stored<<'\t'<<kind(e)<<'\t'<<d.codec<<'\t'<<d.jxlEffort
+                 <<'\t'<<(e.w?e.w:d.pngW)<<'\t'<<(e.h?e.h:d.pngH)<<'\t'<<e.name<<'\n';
+                continue;
+            }
+            std::set<u32> parents;
             if(e.type==Alias)parents.insert(e.link);
             for(auto l:e.layers)parents.insert(l.parent);
-            auto d=describe(e);
             if(!json){
                 o<<"#"<<i<<"  "<<kind(e);
                 if(!d.codec.empty()&&kind(e)!="SHC-"+d.codec)o<<" ("<<d.codec<<")";
@@ -1405,7 +1404,7 @@ struct Archive:Index{
             o<<"]}";
         }
         if(json)o<<"]}\n";
-        else o<<"共 "<<rows.size()<<" 项 · "<<original<<" → "<<packed<<" B\n";
+        else if(!tsv)o<<"共 "<<rows.size()<<" 项 · "<<original<<" → "<<packed<<" B\n";
     }
 };
 void pack(fs::path dest,vector<fs::path> sources,Options opts){
@@ -1413,10 +1412,11 @@ void pack(fs::path dest,vector<fs::path> sources,Options opts){
     progress.phase(0,"扫描目录");
     vector<Input> files;
     for(auto& p:sources){
-        p=fs::absolute(p).lexically_normal();
+        p=shfile::absolutePath(p);
         if(p.filename().empty()&&p!=p.root_path())p=p.parent_path();
         require(p!=p.root_path(),"请指定实际的文件夹");
-        string name=(sources.size()==1&&fs::is_directory(fs::symlink_status(p)))?"":p.filename().string();
+        p=shfile::inputPath(p);
+        string name=(sources.size()==1&&fs::is_directory(fs::symlink_status(p)))?"":p.filename().u8string();
         scan(p,name,files,opts);
     }
     std::set<string> names;
@@ -1441,13 +1441,11 @@ void pack(fs::path dest,vector<fs::path> sources,Options opts){
         int pc=95+int((i+1)*4/check.blocks.size());
         if(pc!=last){progress.phase(pc,"校验数据块");last=pc;}
     }
+    check.in.close(); // Windows cannot rename an open std::ifstream.
     stage.commit(file);
     progress.phase(100,"打包完成");
     if(opts.maximum)std::cout<<"额外试压 "<<w.spent<<" s · 预算 "<<opts.seconds<<" s\n";
-    if(opts.gpuZstd)
-        std::cout<<"Zstd · Metal 试压 "<<w.zstdTrials<<" 块 · 选用 "<<w.zstdWins<<" 块\n";
-    if(w.gpuDiffs||w.gpuFits)
-        std::cout<<gpuDevice()<<" · 训练 "<<w.gpuFits<<" 次 ("<<w.gpuTime<<" ms GPU) · 跨图差值 "<<w.gpuDiffs<<" 次\n";
+    w.reportGpu();
     std::cout<<"SHPACK1 · "<<files.size()<<" 项 · "<<w.original<<" → "<<w.packed<<" B\n";
     for(auto& s:w.notes)std::cout<<"原样保留 · "<<s<<"\n";
     if(!opts.fast) {
@@ -1510,7 +1508,8 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
         bool replaced=false;
         bool independent=!parent[i]&&std::all_of(e.ids.begin(),e.ids.end(),[&](u32 id){return use[id]==1;});
         const bool oversized=orig.stored>orig.size;
-        const bool plainImage=orig.type==Plain&&orig.size>=25&&orig.size<=imageCap&&canConvert(e.name);
+        const bool plainImage=orig.type==Plain&&orig.size>=25&&orig.size<=imageCap&&
+                              canConvert(e.name)&&shlimit::pixelLimit(orig.size)>0;
         // Only replace independent RGB streams with a byte-exact source
         // recipe. Re-encoding a native .shc would change its original bytes.
         const bool manual=opts.codec.kind!=Plain;
@@ -1558,8 +1557,7 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
                     e=std::move(candidate);replaced=true;
                 }else{
                     if(w.offset!=start){
-                        require(::ftruncate(w.out.value,off_t(start))==0&&
-                            ::lseek(w.out.value,off_t(start),SEEK_SET)==off_t(start),"无法回收试压数据");
+                        w.out.truncate(start);
                         w.offset=start;
                     }
                     w.blocks.resize(count);
@@ -1584,12 +1582,14 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
     // A no-gain run returns an exact copy of the old archive.
     if(w.packed>=old.packed){
         progress.phase(98,"保留原包数据");
-        FD copy(::open(file.c_str(),O_WRONLY|O_TRUNC|O_NOFOLLOW));
+        // Keep the same exclusive handle throughout the no-gain rollback.
+        w.out.truncate(0);
         old.in.clear();old.in.seekg(0);
         for(u64 pos=0;pos<old.packed;pos+=blockCap)
-            copy.write(readN(old.in,std::min<u64>(old.packed-pos,blockCap)));
-        copy.finish();improved=0;
+            w.out.write(readN(old.in,std::min<u64>(old.packed-pos,blockCap)));
+        improved=0;
     }
+    w.out.finish();
     progress.interval(53,99);
     progress.phase(0,"校验优化结果");
     Archive check(file);
@@ -1601,9 +1601,11 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
                 (a.type==Dir)==(b.type==Dir),"优化前后文件清单不一致");
     }
     check.unpack("","",true);
+    check.in.close();
     stage.commit(file);
     progress.interval(0,100);
     progress.phase(100,"优化并校验完成");
+    w.reportGpu();
     for(auto& note:w.notes)std::cout<<"保留原件 · "<<note<<"\n";
     std::cout<<"已优化 "<<improved<<" 项 · "<<old.packed<<" → "<<check.packed<<" B · 节省 "
              <<old.packed-check.packed<<" B · 全部文件校验通过\n";
@@ -1613,27 +1615,41 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
 void usage(){
     std::cout<<"Mica Archive 1.4 · .shpack\n"
           "  shpack --formats | --codecs | --limits\n"
+#ifdef _WIN32
+          "  shpack --devices   列出 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|intel|cpu|设备编号\n"
+#endif
           "  shpack pack [--codec MODE] [--progress] [--fast|--max [--budget SEC]|--force-shc] [--cpu|--gpu] [--gpu-zstd] [--independent|--no-dict|--dict-only] OUT.shpack PATH...\n"
           "  shpack optimize IN.shpack OUT.shpack [--codec MODE] [--fast|--max [--budget SEC]] [--cpu|--gpu] [--progress]\n"
-          "  shpack list FILE.shpack\n  shpack info FILE.shpack\n  shpack verify [--progress] FILE.shpack\n"
+          "  shpack list [--tsv] FILE.shpack\n  shpack info FILE.shpack\n  shpack verify [--progress] FILE.shpack\n"
           "  shpack unpack [--progress] FILE.shpack NEWDIR [单个条目或目录]\n"
           "  图片上限按可用内存和预计峰值调整，支持 16K。内存不足时打包保留原文件。\n"
           "  默认智能均衡。--max 极致优化，额外试压预算 1–86400 秒，默认 60 秒。--fast 极致快速。\n"
-          "  --codec auto|fusion|speed|jxl1|jxl|jxl7|webp  仅用于可重编码图片。--fast 不进行试压。\n"
+          "  --codec auto|fusion|speed|gpufit|jxl1|jxl|jxl7|webp  仅用于可重编码图片。--fast 不进行试压。\n"
           "  自动均衡按组试压，预计体积差在 2% 内选编码更快的。--max 优先最小体积。\n"
           "  --jobs N 分配 1–8 个并行图片任务。计时不含基础编码、校验，单次试压完成后再检查预算。\n"
           "  打包跳过各级 .DS_Store。--force-shc 强制重编码，可能增大。优化保留旧包全部条目并另存。\n";
 }
 }
+#ifdef _WIN32
+int shpack_main(int argc,char** argv){
+#else
 int main(int argc,char** argv){
+#endif
     using namespace shp;
     try{
         if(argc<2||string(argv[1])=="--help"){usage();return 0;}
         string op=argv[1];
+#ifdef _WIN32
+        if(op=="--devices"&&argc==2){std::cout<<gpuDevices()<<"\n";return 0;}
+#endif
         if(op=="--limits"&&argc==2){std::cout<<shlimit::summary()<<"\n";return 0;}
         if(op=="--codecs"&&argc==2){
             std::cout<<"像素编码 · 单图 shc pack 和归档器共用\n"
-                "  MGD1  metalfit  Metal 逐图训练，CPU 解码\n"
+#ifdef _WIN32
+                "  MGD1  gpufit    Direct3D 逐图训练，CPU 解码\n"
+#else
+                "  MGD1  gpufit / metalfit  Metal 逐图训练，CPU 解码\n"
+#endif
                 "  SPD1  speed     CPU 轻量拟合\n"
                 "  FUS1  fusion    CPU 动态字典\n"
                 "  JXL1  jxl1 / jxl / jxl7  无损 JPEG XL，极速 e1、快速 e3 或高压缩 e7\n"
@@ -1661,7 +1677,7 @@ int main(int argc,char** argv){
             for(int i=2;i<argc;++i){
                 string flag=argv[i];
                 if(!flags||flag.rfind("--",0)!=0){
-                    inputs.emplace_back(flag);
+                    inputs.emplace_back(fs::u8path(flag));
                     if(op=="pack")flags=false;
                     continue;
                 }
@@ -1683,10 +1699,10 @@ int main(int argc,char** argv){
                 else if(flag=="--progress")progress.enable();
                 else if(flag=="--cpu")opts.gpu=false;
                 else if(flag=="--gpu-zstd"){
-#ifdef SHP_ZSTD_METAL
+#if defined(SHP_ZSTD_METAL) || defined(SHP_ZSTD_D3D11)
                     opts.gpuZstd=true;
 #else
-                    fail("此构建未启用 Metal Zstd");
+                    fail("此构建未启用 GPU Zstd");
 #endif
                 }
                 else if(flag=="--gpu"){require(*gpuDevice(),"没有可用的 GPU");opts.gpu=true;}
@@ -1698,7 +1714,8 @@ int main(int argc,char** argv){
             require(int(opts.forceShc)+opts.fast+opts.maximum<=1,"仅可选择一种归档模式");
             require(!opts.fast||opts.codec.kind==Plain,"--fast 不能指定像素编码");
             require(opts.maximum||!budgetSet,"--budget 需与 --max 同用");
-            require(!opts.gpuZstd||(opts.gpu&&*gpuDevice()),"Metal Zstd 需要 GPU");
+            require(opts.codec.kind!=Trained||(opts.gpu&&*gpuDevice()),"gpufit 需要可用的 GPU，不能与 --cpu 同用");
+            require(!opts.gpuZstd||(opts.gpu&&*gpuDevice()),"GPU Zstd 需要可用的 GPU");
             if(op=="optimize"){
                 require(!opts.forceShc&&inputs.size()==2,"请指定原包和另存的新包，优化不接受强制重编码");
                 optimize(inputs[0],inputs[1],opts);return 0;
@@ -1719,12 +1736,15 @@ int main(int argc,char** argv){
             progress.phase(0,"读取归档目录");
             if(op=="unpack"&&(argc-i==2||argc-i==3)){
                 require(*argv[i+1]&&(argc-i==2||*argv[i+2]),"输出目录或条目不能为空");
-                Archive(argv[i]).unpack(argv[i+1],argc-i==3?argv[i+2]:"");return 0;
+                Archive(fs::u8path(argv[i])).unpack(fs::u8path(argv[i+1]),argc-i==3?argv[i+2]:"");return 0;
             }
-            if(op=="verify"&&argc-i==1){Archive(argv[i]).unpack("","");return 0;}
+            if(op=="verify"&&argc-i==1){Archive(fs::u8path(argv[i])).unpack("","");return 0;}
         }
         if(argc==3&&(op=="info"||op=="list")){
-            Archive(argv[2]).list(op=="info");return 0;
+            Archive(fs::u8path(argv[2])).list(op=="info");return 0;
+        }
+        if(argc==4&&op=="list"&&string(argv[2])=="--tsv"){
+            Archive(fs::u8path(argv[3])).list(false,true);return 0;
         }
         usage();return 2;
     }catch(const std::exception& err){

@@ -2,15 +2,12 @@
 // training image is needed by the decoder. The GPU returns quantized Q10.
 #import <Metal/Metal.h>
 #import <Foundation/Foundation.h>
-#include "learn.hpp"
+#include "learn_plan.hpp"
 #include <cstdio>
 #include <cstring>
 #include <mutex>
 namespace shlearn {
 namespace {
-constexpr int chunk=128;
-struct Job {uint32_t first,n,model;};
-struct Span {uint32_t start,count;};
 std::mutex gate;
 id<MTLDevice> device;
 id<MTLCommandQueue> queue;
@@ -98,27 +95,17 @@ int fit(const Bins& data,Weight* result,int rounds,double& gpuMS){
     std::lock_guard<std::mutex> lock(gate);
     @autoreleasepool {
         if(!ready()||!result||rounds<1)return 1;
-        std::vector<Job> jobs;
-        Span spans[contexts];unsigned total=0;
-        for(unsigned i=0;i<contexts;i++){
-            const unsigned count=unsigned(data[i].size());
-            spans[i]={unsigned(jobs.size()),(count+chunk-1)/chunk};
-            for(unsigned k=0;k<count;k+=chunk)
-                jobs.push_back({total+k,std::min(unsigned(chunk),count-k),i});
-            total+=count;
-        }
-        if(total==0 || total>2000000)return 2;
+        const Plan plan(data);
+        if(!plan.total)return 2;
+        const auto& jobs=plan.jobs;
         const auto shared=MTLResourceStorageModeShared;
-        id<MTLBuffer> rows=[device newBufferWithLength:total*sizeof(Row) options:shared];
-        id<MTLBuffer> ranges=[device newBufferWithBytes:spans length:sizeof(spans) options:shared];
+        id<MTLBuffer> rows=[device newBufferWithLength:plan.total*sizeof(Row) options:shared];
+        id<MTLBuffer> ranges=[device newBufferWithBytes:plan.spans length:sizeof(plan.spans) options:shared];
         id<MTLBuffer> tasks=[device newBufferWithBytes:jobs.data() length:sizeof(Job)*jobs.size() options:shared];
         id<MTLBuffer> table=[device newBufferWithLength:contexts*sizeof(Weight) options:shared];
         id<MTLBuffer> sums=[device newBufferWithLength:jobs.size()*272*sizeof(float) options:MTLResourceStorageModePrivate];
         if(!rows||!ranges||!tasks||!table||!sums)return 3;
-        auto* dst=static_cast<Row*>(rows.contents);
-        for(auto& bin:data)if(!bin.empty()){
-            std::memcpy(dst,bin.data(),bin.size()*sizeof(Row));dst+=bin.size();
-        }
+        Plan::copyRows(data,rows.contents);
         id<MTLCommandBuffer> cmd=[queue commandBuffer];
         if(!cmd)return 4;
         for(unsigned pass=0;pass<unsigned(rounds);pass++){

@@ -10,12 +10,18 @@
 
 | Area | Entry points and responsibilities |
 |---|---|
-| Shared input | [convert.hpp](../src/archive/convert.hpp) and [convert.mm](../src/archive/convert.mm) define `imageExtensions()`, `canConvert()` and `imagePixels()`. An extension identifies a candidate. Decoding checks the actual image and preserves scanline order without applying EXIF rotation. |
+| Shared input | [convert.hpp](../src/archive/convert.hpp) and [convert.cpp](../src/archive/convert.cpp) define `imageExtensions()`, `canConvert()` and `imagePixels()`. An extension identifies a candidate. Decoding checks the actual image and preserves scanline order without applying EXIF rotation. |
 | Resource limits | [image_limits.hpp](../src/image_limits.hpp) separates structural `dimensions()` from the current allocation check `fits()`. Native bounds are 32,768 per side and 2²⁸ pixels total. The 512 MiB image input limit applies to image processing. Larger files can still take the ordinary archive path. |
 | Studio | [app.mm](../src/image/native/app.mm) and [gallery.inl](../src/image/native/gallery.inl) implement the AppKit window and viewer. [cli.mm](../src/image/native/cli.mm) calls `sh_cli`. Both use [core.cpp](../src/image/native/core.cpp) for dispatch. `sh_run` encodes, adds checksums, wraps nonopaque images in [SRA1](../src/image/native/sra.hpp), decodes and compares pixels before saving. |
 | Native decoder | [shc.h](../src/decoder/shc.h) and [decode.cpp](../src/decoder/decode.cpp) expose a C ABI. `shc_info` inspects structure and the file checksum. Call `shc_decode_rgba` for full validation and straight RGBA8 in a separate caller-owned buffer. `shc_decode` returns RGB8. Discard output on error. |
-| Archive | [gui.mm](../src/archive/gui.mm) runs the bundled `shpack`. [shpack.cpp](../src/archive/shpack.cpp) contains scanning, `Writer`, `Index`, `Archive` and staged publication. `shpack info` returns JSON with entry types, parents and byte counts. |
-| Reconstruction | [formats.cpp](../src/archive/formats.cpp) handles PNG and WebP recipes, `convert.mm` handles BMP, and [jpeg_exact.cpp](../src/archive/jpeg_exact.cpp) handles JPEG coefficients. [layers.cpp](../src/archive/layers.cpp) and [tiles.cpp](../src/archive/tiles.cpp) identify cross-image reuse. |
+| Archive | [gui.mm](../src/archive/gui.mm) and the [Windows UI](../src/windows/ui/archive.cpp) run the bundled `shpack`. [shpack.cpp](../src/archive/shpack.cpp) implements scanning, `Writer`, `Index` and `Archive`. [file_io.hpp](../src/archive/file_io.hpp) stages and publishes verified outputs for both tools. `shpack info` returns JSON and `shpack list --tsv` streams rows for the Windows list. |
+| Reconstruction | [formats.cpp](../src/archive/formats.cpp) handles PNG and WebP recipes, `convert.cpp` handles BMP, and [jpeg_exact.cpp](../src/archive/jpeg_exact.cpp) handles JPEG coefficients. [layers.cpp](../src/archive/layers.cpp) and [tiles.cpp](../src/archive/tiles.cpp) identify cross-image reuse. |
+
+### Platform boundaries
+
+The [Windows build](../CMakeLists.txt) links the same C++ codec, container, sampling, prediction, recipe and verification sources as macOS. AppKit and [Win32](../src/windows/ui) provide the two user interfaces. The Windows Studio preview calls `sh_preview` and the applications run the adjacent CLIs for long jobs. Only system image fallback uses [ImageIO](../src/archive/imageio.mm) or [WIC](../src/windows/wic.cpp). [Windows file I/O](../src/windows/archive_io.hpp) handles wide paths, reparse points and read-only attributes. [archive_hash.hpp](../src/archive/archive_hash.hpp) selects CommonCrypto or BCrypt SHA-256.
+
+Metal and [Direct3D 11](../src/windows/gpu_windows.cpp) implement the same integer network, per-image fitting, delta and Zstandard interfaces. Both use the [model layout](../src/image/native/gpu_model.hpp), [training plan](../src/image/native/learn_plan.hpp), [match finder](../src/archive/gpu_zstd_match.inc) and [Zstandard sequence selection and validation](../src/archive/gpu_zstd.cpp). The native kernels use different buffer layouts and synchronization primitives. Training can produce different weights across devices. All decoders use the quantized weights stored in the stream. No adapter ID or shader is part of the file format.
 
 ### Still-image input and SHC streams in Mica 1.1.0
 
@@ -39,9 +45,9 @@ Each 16-byte header has a four-byte tag followed by three little-endian 32-bit w
 | Operation | How the codec is chosen |
 |---|---|
 | Studio `auto` (default) | Tests FUS1, JPEG XL e1 and e3, plus WebP z4 when the original dimensions fit. Reuses the winning stream for a whole-image sample. A failed full-size encode can fall back to FUS1. |
-| Archive balanced, `--codec auto` (default) | Tests the same candidates plus SPD1 and eligible Metal MGD1. Reuses the choice within the job by recipe family, size class and codec eligibility. |
+| Archive balanced, `--codec auto` (default) | Tests the same candidates plus SPD1 and eligible GPU-trained MGD1. Reuses the choice within the job by recipe family, size class and codec eligibility. |
 | Archive `--max` with automatic selection | Starts with FUS1 and tries additional full-image encodings, including JPEG XL e7, as the time budget allows. Keeps the smallest verified stream tried. |
-| Manual selection | Studio uses the selected mode. For eligible images, Archive `pack` and `optimize` accept `--codec` followed by `fusion`, `speed`, `jxl1`, `jxl`, `jxl7` or `webp`. Archive can still reuse existing data or choose ordinary storage. `--fast` disables manual pixel selection. |
+| Manual selection | Studio uses the selected mode. For eligible images, Archive `pack` and `optimize` accept `--codec` followed by `fusion`, `speed`, `gpufit`, `jxl1`, `jxl`, `jxl7` or `webp`. Archive can still reuse existing data or choose ordinary storage. `--fast` disables manual pixel selection. |
 
 ### Reading the archive path
 
@@ -56,7 +62,7 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 1. **Input format** — Update shared recognition and decoding, both apps' GUI and CLI paths, help and [parity tests](../src/archive/tests/test_parity.py). Check both `--formats` outputs. Test alpha, hidden RGB and unsupported variants. Studio must explain a rejection. Archive must retain the original bytes when transcoding is unavailable. Never re-encode JPEG lossily.
 2. **Pixel codec** — Keep existing mode numbers and stream signatures stable. Give incompatible streams a new signature. Update Studio dispatch, the menu and [scores](../src/image/native/scores.hpp), CLI help, [decoder sources](../src/decoder/sources.sh), decoder dispatch and relevant builds. For archive use, also update its codec selection, reader and `--codecs`. Test previous releases' files with the new CLI and C decoder.
 3. **Archive record** — Preserve existing `Kind` values. Update index serialization, validation, extraction, inspection, GUI labels and optimization together. Version incompatible changes and document the minimum reader. Test older archives, individual extraction with dependencies, nested packs, malformed inputs and no-gain optimization.
-4. **Limits and acceleration** — Keep listing independent of available RAM. Compare `--limits` on both tools, allowing for live budget changes. Exercise low-memory fallback and 16K with `make test-large`. Validate a CPU decode of Metal-trained streams. See the [benchmark protocol](BENCHMARK.md) for measurement.
+4. **Limits and acceleration** — Keep listing independent of available RAM. Compare `--limits` on both tools, allowing for live budget changes. Exercise low-memory fallback and 16K with `make test-large`. Validate a CPU decode of streams trained with Metal or Direct3D. See the [benchmark protocol](BENCHMARK.md) for measurement.
 
 ## 中文
 
@@ -66,12 +72,18 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 
 | 模块 | 入口与职责 |
 |---|---|
-| 共用输入 | [convert.hpp](../src/archive/convert.hpp) 和 [convert.mm](../src/archive/convert.mm) 提供 `imageExtensions()`、`canConvert()` 和 `imagePixels()`。先按扩展名筛选，再按实际图片检查。解码保持扫描行顺序，不应用 EXIF 旋转。 |
+| 共用输入 | [convert.hpp](../src/archive/convert.hpp) 和 [convert.cpp](../src/archive/convert.cpp) 提供 `imageExtensions()`、`canConvert()` 和 `imagePixels()`。先按扩展名筛选，再按实际图片检查。解码保持扫描行顺序，不应用 EXIF 旋转。 |
 | 资源限制 | [image_limits.hpp](../src/image_limits.hpp) 用 `dimensions()` 检查结构，用 `fits()` 判断当前内存是否足够。原生端单边上限 32,768，总像素上限 2²⁸。图片处理的输入上限为 512 MiB，更大的文件仍可作为普通数据归档。 |
 | Studio | [app.mm](../src/image/native/app.mm) 和 [gallery.inl](../src/image/native/gallery.inl) 负责 AppKit 窗口及查看器。[cli.mm](../src/image/native/cli.mm) 调用 `sh_cli`。两端共用 [core.cpp](../src/image/native/core.cpp)。`sh_run` 编码、写入校验值，对含透明度的图像增加 [SRA1](../src/image/native/sra.hpp) 封装，回读并核对像素后才保存。 |
 | 原生解码库 | [shc.h](../src/decoder/shc.h) 和 [decode.cpp](../src/decoder/decode.cpp) 提供 C 接口。`shc_info` 检查结构和文件校验值。完整校验可调用 `shc_decode_rgba`，由调用者提供独立缓冲区接收非预乘 RGBA8。`shc_decode` 输出 RGB8。出错时丢弃结果。 |
-| Archive | [gui.mm](../src/archive/gui.mm) 启动应用内置的 `shpack`。[shpack.cpp](../src/archive/shpack.cpp) 包含目录扫描、`Writer`、`Index`、`Archive` 和临时文件发布逻辑。`shpack info` 按 JSON 输出条目类型、依赖和字节数。 |
-| 原文件重建 | [formats.cpp](../src/archive/formats.cpp) 处理 PNG 和 WebP 的还原参数，`convert.mm` 处理 BMP，[jpeg_exact.cpp](../src/archive/jpeg_exact.cpp) 处理 JPEG 系数。[layers.cpp](../src/archive/layers.cpp) 和 [tiles.cpp](../src/archive/tiles.cpp) 寻找可跨图复用的内容。 |
+| Archive | [gui.mm](../src/archive/gui.mm) 和 [Windows 窗口](../src/windows/ui/archive.cpp) 调用随附的 `shpack`。[shpack.cpp](../src/archive/shpack.cpp) 包含目录扫描、`Writer`、`Index` 和 `Archive`。两个工具均由 [file_io.hpp](../src/archive/file_io.hpp) 暂存和发布输出。`shpack info` 输出 JSON，`shpack list --tsv` 供 Windows 列表逐行读取。 |
+| 原文件重建 | [formats.cpp](../src/archive/formats.cpp) 处理 PNG 和 WebP 的还原参数，`convert.cpp` 处理 BMP，[jpeg_exact.cpp](../src/archive/jpeg_exact.cpp) 处理 JPEG 系数。[layers.cpp](../src/archive/layers.cpp) 和 [tiles.cpp](../src/archive/tiles.cpp) 寻找可跨图复用的内容。 |
+
+### 平台边界
+
+[Windows 构建](../CMakeLists.txt) 与 macOS 共用 C++ 编解码、封装、试压选优、预测、原文件重建和校验代码。AppKit 和 [Win32](../src/windows/ui) 分别提供界面。Windows Studio 直接调用 `sh_preview` 预览，耗时任务交给同目录的命令行程序。只有系统图片解码需要 [ImageIO](../src/archive/imageio.mm) 或 [WIC](../src/windows/wic.cpp)。[Windows 文件接口](../src/windows/archive_io.hpp) 处理宽字符路径、重解析点和只读属性。[archive_hash.hpp](../src/archive/archive_hash.hpp) 封装 CommonCrypto 与 BCrypt 的 SHA-256 接口。
+
+Metal 与 [Direct3D 11](../src/windows/gpu_windows.cpp) 对接同一组整数网络、逐图拟合、差值和 Zstandard 接口。两端共用[模型布局](../src/image/native/gpu_model.hpp)、[训练任务划分](../src/image/native/learn_plan.hpp)、[匹配搜索](../src/archive/gpu_zstd_match.inc)、[Zstandard 序列选择与回读校验](../src/archive/gpu_zstd.cpp)。设备端的缓冲区访问和线程同步按平台实现。训练结果可能随设备变化，解码使用码流里的量化权重，格式中不包含显卡型号和着色器。
 
 ### Mica 1.1.0 的静态图输入与 SHC 码流
 
@@ -95,9 +107,9 @@ Studio 1.5 和 Archive 1.4 均支持单帧 WebP 和 JPEG XL。WebP 输入可为�
 | 操作 | 选择方式 |
 |---|---|
 | Studio 默认 `auto` | 比较 FUS1、JPEG XL e1 和 e3。原图尺寸允许时也比较 WebP z4。整图参与试压时直接复用胜出的码流。局部试压后，若整图编码失败，可回退到 FUS1。 |
-| Archive 默认智能均衡，`--codec auto` | 在上述候选之外加入 SPD1，满足条件时加入 Metal MGD1。在同一任务内，按还原配方类别、尺寸档和可用编码分组复用选择结果。 |
+| Archive 默认智能均衡，`--codec auto` | 在上述候选之外加入 SPD1，满足条件时加入 GPU 训练的 MGD1。在同一任务内，按还原配方类别、尺寸档和可用编码分组复用选择结果。 |
 | Archive 自动选择搭配 `--max` | 先用 FUS1 编码整图，在时间预算内继续尝试其他整图编码，包括 JPEG XL e7。保留已试方案中通过校验且体积最小的码流。 |
-| 手动选择 | Studio 使用指定模式。Archive 的 `pack` 和 `optimize` 可用 `--codec` 指定 `fusion`、`speed`、`jxl1`、`jxl`、`jxl7` 或 `webp`。只对适合重编码的图片试用，仍可复用已有数据或采用普通存储。`--fast` 禁用手动像素编码。 |
+| 手动选择 | Studio 使用指定模式。Archive 的 `pack` 和 `optimize` 可用 `--codec` 指定 `fusion`、`speed`、`gpufit`、`jxl1`、`jxl`、`jxl7` 或 `webp`。只对适合重编码的图片试用，仍可复用已有数据或采用普通存储。`--fast` 禁用手动像素编码。 |
 
 ### 归档流程
 
@@ -112,4 +124,4 @@ SHPACK1 将数据分为最大 2 MiB 的块，在包尾附近保存压缩索引�
 1. **输入格式** — 同步更新共用识别与读取逻辑、两个应用的 GUI 和 CLI、帮助及[一致性测试](../src/archive/tests/test_parity.py)。比对两端 `--formats`，覆盖透明度、透明处 RGB 和不支持的变体。Studio 需明确说明拒绝原因。无法重编码时 Archive 需保留原始字节。禁止对 JPEG 再做有损编码。
 2. **像素编码** — 保持现有模式编号和码流标识稳定。不兼容的码流使用新标识。同步更新 Studio 调度、菜单与[评分](../src/image/native/scores.hpp)、CLI 帮助、[解码库源文件清单](../src/decoder/sources.sh)、解码分派和相关构建脚本。若归档也要使用，还需更新其编码选择、读取逻辑与 `--codecs`。用新版 CLI 和 C 解码库读取旧版生成的文件。
 3. **归档记录** — 保留既有 `Kind` 数值，同步更新索引读写、校验、解包、信息展示、GUI 标签及优化逻辑。不兼容变更需区分版本并注明最低读取版本。测试旧包、带依赖的单项提取、嵌套、损坏输入和优化无收益的情况。
-4. **限制与加速** — 列目录时的结构判断应独立于可用内存。比较两端 `--limits` 时允许实时预算波动。用 `make test-large` 检查低内存回退与 16K，并用 CPU 验证 Metal 训练所得码流。性能测量见[基准测试规范](BENCHMARK.md)。
+4. **限制与加速** — 列目录时的结构判断应独立于可用内存。比较两端 `--limits` 时允许实时预算波动。用 `make test-large` 检查低内存回退与 16K，并用 CPU 验证 Metal 或 Direct3D 训练所得码流。性能测量见[基准测试规范](BENCHMARK.md)。

@@ -9,7 +9,7 @@
 #include <cmath>
 namespace {
 using U=uint32_t;using B=uint8_t;
-constexpr int F=48,H=48,O=32;
+constexpr int F=48;
 inline int slog(int x) {
     if(!x)return 0;
     unsigned a=unsigned(std::abs(x)),k=31-__builtin_clz(a);

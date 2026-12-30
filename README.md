@@ -4,7 +4,7 @@
 
 [中文安装与使用](README.zh-CN.md) · [Download latest release](https://github.com/TianQijia/Mica/releases/latest) · [Build from source](docs/BUILD.md) · [QOI benchmark](#qoi-benchmark)
 
-Mica is a pair of offline Mac tools for lossless images and archives. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Each app runs independently. There is also a standalone command-line download.
+Mica is a pair of offline tools for lossless images and archives on macOS and Windows. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Both have command-line tools.
 
 | Goal | Choose | What comes back |
 |---|---|---|
@@ -14,7 +14,11 @@ Mica is a pair of offline Mac tools for lossless images and archives. Open a sin
 
 **Choose Archive for backups.** Studio saves decoded pixels to .shc and omits the original container, metadata and color profile. Re-encoding a JPEG as SHC cannot recover detail already lost in the JPEG. Keep the original files and a compatible decoder until you have verified your round trip.
 
-## Downloads
+## Windows x64 and x86
+
+See [Windows setup, GPU selection and local builds](docs/WINDOWS.md). Choose x64 on a 64-bit PC or x86 for a 32-bit process. Extract the whole ZIP and keep the CLIs next to the two applications. Direct3D 11 supports NVIDIA and Intel hardware. Use `.\shc.exe --devices` to check the available adapters. The decoder SDK runs on the CPU.
+
+## macOS downloads
 
 **Apple silicon · macOS 26 or later.** The GUI labels, built-in help and most runtime messages are in Simplified Chinese. This guide includes the labels to look for. Prebuilt tools require no Homebrew, Python or network connection at runtime.
 

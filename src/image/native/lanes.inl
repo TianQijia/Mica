@@ -95,8 +95,8 @@ template<class IO>struct Work{
                 }
             }
         });
-#ifdef SH_METAL
-        if(gpu && pass && metal_eval(f.data(),logits.data(),n)!=0)throw 2;
+#if defined(SH_METAL) || defined(SH_D3D11)
+        if(gpu && pass && shpyr::eval(f.data(),logits.data(),n)!=0)throw 2;
 #endif
         int error[Lanes]={};
         for_lanes([&](int lane){

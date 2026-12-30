@@ -1,14 +1,13 @@
-// SHC research container. The range streams are portable C++17;
-// the application and these file IO helpers target macOS.
+// SHC research container and shared Studio operations.
 #include <png.h>
 #include "../../archive/convert.hpp"
+#include "../../archive/file_io.hpp"
 #include "../../image_limits.hpp"
 #include "sra.hpp"
 #include "choice.hpp"
 #include <zlib.h>
 #include <algorithm>
 #include <chrono>
-#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -19,8 +18,6 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <fcntl.h>
-#include <unistd.h>
 #include "weights.inc"
 using Byte=uint8_t;
 using Buf=std::vector<Byte>;
@@ -44,12 +41,12 @@ struct Codec{
     decltype(&pyr_free) release;
 };
 constexpr Codec codecs[]={
-    {"PYM1","PYM · Metal",pyr_encode,pyr_decode,pyr_free},
+    {"PYM1","PYM · GPU",pyr_encode,pyr_decode,pyr_free},
     {"PYM1","PYM · CPU",pyr_encode,pyr_decode,pyr_free},
     {"CHR1","CHR1 · CPU",chr_encode,chr_decode,chr_free},
     {"DEN1","DEN1 · CPU",den_encode,den_decode,den_free},
     {"SHC1","CXM · CPU",ctx_encode,ctx_decode,ctx_free},
-    {"PYF1","PYF · Metal + 8 路",fast_encode,fast_decode,fast_free},
+    {"PYF1","PYF · GPU + 8 路",fast_encode,fast_decode,fast_free},
     {"PYF1","PYF · CPU 8 路",fast_encode,fast_decode,fast_free},
     {"TUR1","TUR1 · CPU 8 线程",tur_encode,tur_decode,tur_free},
     {"FIT1","FIT1 · 逐图拟合",fit_encode,fit_decode,fit_free},
@@ -94,12 +91,12 @@ uint32_t checksum(const Byte* p,size_t n){return uint32_t(crc32(0,p,unsigned(n))
 void prepare(int mode) {
     if(mode<0||mode>=modeCount)throw Error("请选择有效的压缩模式。");
     if((mode<2||mode==5||mode==6) && pyr_init(pyramidWeights,sizeof(pyramidWeights),mode==0||mode==5))
-        throw Error("Metal 初始化失败，请切换到对应的 CPU 版本 再试。");
+        throw Error("GPU 初始化失败，请切换到对应的 CPU 版本再试。");
     if(mode==4 && ctx_init(contextWeights,sizeof(contextWeights)))
         throw Error("无法初始化条件模型。");
 }
 Buf read(const char *f){
-    std::ifstream in(f,std::ios::binary|std::ios::ate);
+    std::ifstream in(shfile::inputPath(std::filesystem::u8path(f)),std::ios::binary|std::ios::ate);
     auto s=in.tellg();
     if(s<=0||s>std::streamoff(shp::maxImageSourceBytes)) throw Error("无法读取文件，或文件超过 512 MiB。");
     Buf v(static_cast<size_t>(s));
@@ -107,18 +104,7 @@ Buf read(const char *f){
     return v;
 }
 void writeNew(const char* path,const Buf& data){
-    int fd=open(path,O_WRONLY|O_CREAT|O_EXCL,0644);
-    if(fd<0)throw Error(errno==EEXIST?"同名文件已存在，请另取一个文件名。":"不能写入目标目录。");
-    size_t offset=0;
-    while(offset<data.size()){
-        auto n=::write(fd,data.data()+offset,data.size()-offset);
-        if(n<0 && errno==EINTR)continue;
-        if(n<=0)break;
-        offset+=size_t(n);
-    }
-    if(close(fd)!=0||offset!=data.size()){
-        unlink(path);throw Error("未能写完文件。");
-    }
+    shfile::writeNew(std::filesystem::u8path(path),data);
 }
 Image input(const Buf& b,const char* path){
     shp::RasterData raster;
@@ -319,7 +305,7 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
             std::string report;
             auto result=mode==automatic?automaticRgb(im,mode,report):encodeRgb(mode,im.w,im.h,im.rgb.data());
             const auto& c=codecs[mode];
-            if(result.empty())throw Error(mode>=17&&mode<=19?"逐图训练或编码失败，请检查 Metal 可用性，或改用 FUS1。":"压缩未完成，或档案超过 512 MiB。");
+            if(result.empty())throw Error(mode>=17&&mode<=19?"逐图训练或编码失败，请检查 GPU 可用性，或改用 FUS1。":"压缩未完成，或档案超过 512 MiB。");
             append32(result,checksum(im.rgb.data(),im.rgb.size()));
             append32(result,checksum(result.data(),result.size()));
             result=addAlpha(std::move(result),im);
@@ -360,13 +346,18 @@ extern "C" int sh_cli(int argc,const char** argv){
     static_assert(sizeof(modes)/sizeof(modes[0])==modeCount);
     const char* help=R"(Mica Studio 1.5
   shc pack   [模式] 图片 输出.shc
-  shc unpack [cpu|metal] 输入.shc 输出.png
-  shc verify [cpu|metal] 输入.shc
-  shc info   [cpu|metal] 图片或档案
+  shc unpack [cpu|gpu] 输入.shc 输出.png
+  shc verify [cpu|gpu] 输入.shc
+  shc info   [cpu|gpu] 图片或档案
   shc --version
   shc --formats
   shc --limits
-
+)"
+#ifdef _WIN32
+R"(  shc --devices   查看 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|intel|cpu|设备编号
+)"
+#endif
+R"(
 默认压缩用 auto，解码自动识别格式，神经网络默认用 cpu。
 info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 verify。
   auto              试压最多 65536 个像素，体积相差 2% 以内时优先选编码更快的
@@ -374,10 +365,10 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
   webp              WBP1  无损 WebP，单边最多 16383 像素
 以上模式可能生成 JXL1 或 WBP1 码流，需要 Studio 1.5 或解码库 1.3 以上。
   fusion            FUS1  动态字典，自动检测适合逐像素无损修正的图像
-  vivid             VIV1  Metal 轻量逐图训练，CPU 整数解码
-  hue               HUE1  Metal 加权色彩拟合，CPU 整数解码
+  vivid             VIV1  GPU 轻量逐图训练，CPU 整数解码
+  hue               HUE1  GPU 加权色彩拟合，CPU 整数解码
   speed             SPD1  纯 CPU 轻量拟合
-  metalfit          MGD1  Metal 逐图训练，CPU 整数解码与动态字典
+  gpufit            MGD1  GPU 逐图训练，CPU 整数解码与动态字典
   archive           双路归档，自动比较 FUS1 和 QCH1 精细档
   dict              DIC1  仅使用动态颜色字典与逐图拟合
   quick             QCH1  插画均衡回归
@@ -390,8 +381,9 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
   chroma            CHR1  跨通道回归，偏重体积
   dense             DEN1  预测编码，支持白底线稿
   context           CXM   共享条件网络
-  fastmetal / fastcpu     PYF1  8 路并行网络
-  metal / cpu             PYM1  基础网络
+  fastgpu / fastcpu       PYF1  8 路并行网络
+  gpu / cpu               PYM1  基础网络
+  兼容旧模式名 metal、fastmetal、metalfit。
 
 输入为单帧 RGB8 或 RGBA8，具体扩展名见 shc --formats。
 按可用内存和文件大小动态评估，可支持 16K。单边最多 32768，总计最多 268435456 像素。
@@ -416,6 +408,9 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
     if(argc==minArgs+1) {
         mode=0;
         while(mode<modeCount&&strcmp(argv[2],modes[mode]))++mode;
+        if(!strcmp(argv[2],"gpu"))mode=0;
+        if(!strcmp(argv[2],"fastgpu"))mode=5;
+        if(!strcmp(argv[2],"gpufit"))mode=17;
         if(!strcmp(argv[2],"jxl3"))mode=jxlDefault;
         if(mode==modeCount||(!pack&&mode>1)){fprintf(stderr,"无效模式。请运行 shc --help 查看用法。\n");return 2;}
     }

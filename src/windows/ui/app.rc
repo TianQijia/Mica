@@ -1,0 +1,3 @@
+// Multi-resolution Windows rendering of assets/stamp.svg.
+101 ICON "stamp.ico"
+1 24 "app.manifest"

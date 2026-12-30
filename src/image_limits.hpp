@@ -23,9 +23,14 @@ constexpr uint64_t estimate(uint64_t area,uint64_t fileBytes=0) noexcept {
     // Only called with validated area and file length (at most 512 MiB).
     return overhead+perPixel*area+2*fileBytes;
 }
+#if defined(_WIN32)
+uint64_t windowsBudgetBytes() noexcept;
+#endif
 inline uint64_t budgetBytes() noexcept {
     uint64_t budget=1536*MiB; // conservative fallback if OS telemetry is unavailable
-#if defined(__APPLE__) && !defined(__EMSCRIPTEN__)
+#if defined(_WIN32)
+    budget=windowsBudgetBytes();
+#elif defined(__APPLE__) && !defined(__EMSCRIPTEN__)
     uint64_t physical=0;
     size_t len=sizeof(physical);
     if(sysctlbyname("hw.memsize",&physical,&len,nullptr,0)==0 && physical){
@@ -47,7 +52,7 @@ inline uint64_t budgetBytes() noexcept {
         }
     }
 #endif
-    // Optional process-level ceiling for reproducible tests or a shared Mac.
+    // Optional process-level ceiling for reproducible tests or a shared host.
     // Never allow an override to raise the OS-derived allowance.
     if(const char* s=std::getenv("SHC_MEMORY_BUDGET_MIB");s && *s){
         uint64_t n=0;

@@ -1,5 +1,5 @@
 // VIV1 uses a distinct bitstream from DIC1. Reuse its integer primitives,
-// but train an image-specific ensemble on Metal. No GPU access on decode.
+// but train an image-specific ensemble on the GPU. No GPU access on decode.
 #define fit_ada_encode viv_ada_encode
 #define fit_ada_decode viv_ada_decode
 #define fit_ada_free viv_ada_free

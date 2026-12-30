@@ -4,8 +4,16 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 int main(int argc,char** argv) {
+#ifdef _WIN32
+    _setmode(_fileno(stdin),_O_BINARY);
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     if(argc!=4)return 1;
     const std::string mode=argv[3];
     const bool alpha=mode=="rgba",gray=mode=="gray16",animated=mode=="animated";

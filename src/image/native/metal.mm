@@ -2,29 +2,13 @@
 // and link Metal and Foundation. All model arithmetic stays in signed integers.
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
-#include <cstdint>
+#include "gpu_model.hpp"
 #include <cstring>
 #include <mutex>
 #include <cstdio>
 
+namespace shpyr {
 namespace {
-constexpr int inputs = 48, outputs = 32, lanes = 16;
-constexpr size_t modelSize = 14858;
-
-// Each 16-lane half of a SIMD group computes an independent row. The three
-// channels owned by lane k are k, k+16 and k+32. Pad the weight triplets
-// to short4 so all 16 neighboring lanes read contiguous aligned blocks.
-struct alignas(16) Hidden {
-    int16_t w[inputs][lanes][4]{};
-    int32_t bias[lanes][4]{};
-};
-struct alignas(16) Output {
-    int16_t w[inputs][lanes][2]{};
-    int32_t bias[lanes][2]{};
-};
-struct Model { Hidden a,b; Output c; };
-static_assert(sizeof(Hidden)==6400 && sizeof(Output)==3200 && sizeof(Model)==16000);
-
 const char source[] = R"MSL(
 #include <metal_stdlib>
 using namespace metal;
@@ -68,24 +52,6 @@ kernel void cxm(const device char* features [[buffer(0)]],
 }
 )MSL";
 
-template<int N,typename T>
-bool parseLayer(const uint8_t*& p,T& layer) {
-    for(int j=0;j<inputs;++j) for(int i=0;i<N;++i) {
-        const int16_t w=int16_t(unsigned(p[0])|(unsigned(p[1])<<8));
-        p+=2;
-        if(w < -10000 || w > 10000) return false;
-        layer.w[j][i%lanes][i/lanes]=w;
-    }
-    for(int i=0;i<N;++i) {
-        int32_t b;
-        std::memcpy(&b,p,sizeof(b)); // little-endian Apple hardware
-        p+=sizeof(b);
-        if(b < -16000000 || b > 16000000) return false;
-        layer.bias[i%lanes][i/lanes]=b;
-    }
-    return true;
-}
-
 std::mutex gate;
 id<MTLDevice> gpu;
 id<MTLCommandQueue> queue;
@@ -121,20 +87,10 @@ int setup() {
 }
 }
 
-extern "C" int metal_init(const uint8_t* model,size_t model_bytes) {
+int init(const Model& params) {
     std::lock_guard<std::mutex> guard(gate);
     @autoreleasepool {
         weights=nil;
-        if(!model || model_bytes!=modelSize || std::memcmp(model,"CXM1",4) ||
-           !(model[4]|model[5]|model[6]|model[7])) return 1;
-        Model params{};
-        const uint8_t* p=model+8;
-        if(!parseLayer<48>(p,params.a) || !parseLayer<48>(p,params.b) || !parseLayer<32>(p,params.c)) return 2;
-        // The 1025-entry exponential LUT is used after inference on the host.
-        for(int i=0;i<1025;++i,p+=2) {
-            const int v=p[0]+256*p[1];
-            if(v==0 || v>32768) return 2;
-        }
         int status=setup();
         if(status) return status;
         weights=[gpu newBufferWithBytes:&params length:sizeof(params) options:MTLResourceStorageModeShared];
@@ -142,7 +98,7 @@ extern "C" int metal_init(const uint8_t* model,size_t model_bytes) {
     }
 }
 
-extern "C" int metal_eval(const int8_t* features,int16_t* logits,int n) {
+int eval(const int8_t* features,int16_t* logits,int n) {
     if(n<0 || n>(1<<24) || (n && (!features||!logits))) return 1;
     if(n==0) return 0;
     std::lock_guard<std::mutex> guard(gate);
@@ -175,4 +131,5 @@ extern "C" int metal_eval(const int8_t* features,int16_t* logits,int n) {
         std::memcpy(logits,output.contents,count*outputs*sizeof(int16_t));
         return 0;
     }
+}
 }

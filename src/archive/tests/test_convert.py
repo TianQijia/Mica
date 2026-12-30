@@ -1,4 +1,5 @@
-"""Standalone temporary format fixtures. Requires macOS, Pillow and C++ tools."""
+"""Pillow fixtures for macOS ImageIO or a CMake-built Windows WIC reader."""
+import os
 import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,19 +11,39 @@ lib = here.parent
 
 
 def build(exe):
+    if "MICA_TEST_CONVERT" in os.environ:
+        return Path(os.environ["MICA_TEST_CONVERT"])
     webp, png, jpg = (Path(sp.check_output(["brew", "--prefix", p], text=True).strip())
                       for p in ("webp", "libpng", "jpeg-turbo"))
     sp.run(["clang++", "-std=c++17", "-Os", "-Wall", "-Wextra", "-Werror", "-fobjc-arc",
             f"-I{webp}/include", f"-I{png}/include", f"-I{jpg}/include",
-            lib/"convert.mm", here/"test_convert.cpp", lib.parent/"decoder/libshc.a",
+            lib/"convert.cpp", lib/"imageio.mm", here/"test_convert.cpp", lib.parent/"decoder/libshc.a",
             webp/"lib/libwebp.a", webp/"lib/libsharpyuv.a", png/"lib/libpng.a",
             "-lz", "-framework", "Foundation", "-framework", "ImageIO", "-framework",
             "CoreGraphics", "-Wl,-dead_strip", "-o", exe], check=True)
+    return exe
+
+
+def system_formats(source):
+    """Windows can run the core suite even on a host without optional codecs."""
+    if os.name == "nt":
+        if os.environ.get("MICA_TEST_WIC_EXTENSIONS") != "1":
+            return
+        from pillow_heif import register_heif_opener
+        register_heif_opener()
+    for ext in ("heic", "avif"):
+        target = source.with_suffix("." + ext)
+        if os.name == "nt":
+            with Image.open(source) as im:
+                im.save(target)
+        else:
+            sp.run(["sips", "-s", "format", ext, source, "--out", target],
+                   check=True, stdout=sp.DEVNULL)
+        yield target
 
 
 def exercise(tmp):
-    exe = tmp/"check"
-    build(exe)
+    exe = build(tmp/"check")
     checks = 0
 
     def run(src, mode, ok=True):
@@ -99,9 +120,7 @@ def exercise(tmp):
     src=tmp/"unknown.txt"
     src.write_bytes((tmp/"sample.PNG").read_bytes())
     reject(src)
-    for fmt in ("heic", "avif"):
-        src=tmp/f"sample.{fmt}"
-        sp.run(["sips","-s","format",fmt,tmp/"sample.PNG","--out",src],check=True,stdout=sp.DEVNULL)
+    for src in system_formats(tmp/"sample.PNG"):
         verify(src, rgba=rgba, compare=False)
     if features.check("avif"):
         src=tmp/"animation.avif"

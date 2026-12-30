@@ -1,5 +1,5 @@
 // HUE1 uses a distinct bitstream from DIC1. Reuse its integer primitives,
-// but train an image-specific ensemble on Metal. No GPU access on decode.
+// but train an image-specific ensemble on the GPU. No GPU access on decode.
 #define fit_ada_encode hue_ada_encode
 #define fit_ada_decode hue_ada_decode
 #define fit_ada_free hue_ada_free
@@ -69,14 +69,13 @@ struct Feat {
             if(rough<=4){ f[8]=(l-med+t-med)*4; f[9]=(l+t+ul+ur-4*med)*2; }
             else {
                 const int offsets[]={-1,-d,-d-1,-d+1,-2,-2*d};
-                int W=0,X=0,S=0,XX=0,XS=0,Y=0,YY=0,XY=0,YS=0;
+                int W=0,X=0,S=0,XX=0,XS=0;
                 for(int j=0;j<4;++j) {
                     const int q=offsets[j];
                     const int x=g[q]-g[0],y=C==2?r[q]-r[0]:0;
                     const int u=(8192>>(j/2))/(16+x*x+y*y)+1;
                     const int z=a[q]-med;
                     W+=u; X+=u*x; S+=u*z; XX+=u*x*x; XS+=u*x*z;
-                    if constexpr(C==2){Y+=u*y;YY+=u*y*y;XY+=u*x*y;YS+=u*y*z;}
                 }
                 const int64_t den=int64_t(W+1)*(XX+160)-int64_t(X)*X;
                 const int64_t num=int64_t(XX+160)*S-int64_t(X)*XS;
