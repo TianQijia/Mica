@@ -292,7 +292,11 @@ LRESULT Window::handle(UINT msg,WPARAM wp,LPARAM lp) {
     case WM_SIZE:if(wp!=SIZE_MINIMIZED)resize();return 0;
     case WM_ERASEBKGND:return 1;
     case WM_PRINTCLIENT:paint(HDC(wp));return 0;
-    case WM_DRAWITEM:drawButton(*reinterpret_cast<DRAWITEMSTRUCT*>(lp));return TRUE;
+    case WM_DRAWITEM:{
+        auto& item=*reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+        if(item.CtlType==ODT_BUTTON){drawButton(item);return TRUE;}
+        break;
+    }
     case WM_PAINT:{
         PAINTSTRUCT ps{};
         auto target=BeginPaint(hwnd,&ps);

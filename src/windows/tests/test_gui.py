@@ -210,6 +210,35 @@ class App:
         return report
 
 
+def studio_scores(ui):
+    # Query the native strings used by keyboard navigation and accessibility.
+    picker = ui.item(110)
+    has_gpu = message(ui.item(111), 0x146) > 2
+    count = message(picker, 0x146)  # CB_GETCOUNT
+    assert count == (26 if has_gpu else 21)
+    assert message(picker, 0x147) == 0  # CB_GETCURSEL
+    rows = []
+    for index in range(count):
+        ui.choose(110, index)
+        label = text(picker)
+        assert all(col in label for col in ("省空间", "压缩速度", "打开速度")), label
+        assert bool(ui.ready(111)) == ("GPU" in label), label
+        rows.append(label)
+    assert rows[0].startswith("自动选优") and rows[0].count("—") == 3 and "◆" not in rows[0]
+    assert sum("◆" in label for label in rows) == (12 if has_gpu else 9)
+    for title, values, front in [("FUS1", (100, 100, 100), False), ("极速 e1", (61, 1852, 418), True),
+                                 ("QCH1 · 精细", (112, 5, 3), True), ("双路归档", (112, 5, 3), True)]:
+        row, = (label for label in rows if title in label)
+        assert ("◆" in row) == front, row
+        assert f"省空间 {values[0]}  压缩速度 {values[1]}  打开速度 {values[2]}" in row, row
+    if has_gpu:
+        for mode in ("PYF1", "PYM1"):
+            ui.choose(110, next(i for i, label in enumerate(rows) if mode in label and "GPU" in label))
+            ui.choose(111, message(ui.item(111), 0x146) - 1)
+            assert mode in text(picker) and "CPU" in text(picker)
+    ui.choose(110, 0)
+
+
 def studio_test(exe, source, image):
     compressed = source.with_suffix(".shc")
     restored = source.with_name(source.stem + "-还原.png")
@@ -218,6 +247,7 @@ def studio_test(exe, source, image):
     with App(exe, source.as_posix()) as ui:
         ui.until(lambda: ui.ready(112), "image preview")
         ui.resize([101, 102, 103, 106, 107, 108, 109, 110, 111, 112, 4001])
+        studio_scores(ui)
         direction = 102 if ui.ready(102) else 103
         ui.click(direction)
         ui.until(lambda: ui.ready(112) and neighbour.name in text(ui.hwnd), "sibling image")
