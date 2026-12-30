@@ -19,7 +19,7 @@ if [[ "$*" == *--large* ]]; then python3 src/archive/tests/test_large_images.py;
 work=$(mktemp -d -t mica-tests)
 trap 'rm -r "$work"' EXIT
 clang++ -std=c++17 -O3 -ffp-contract=off -Wall -Wextra -Werror \
-    src/archive/tests/test_mgd.cpp src/image/native/graph.cpp -o "$work/test_mgd"
+    src/archive/tests/test_mgd.cpp src/decoder/libshc.a -lz -Wl,-dead_strip -o "$work/test_mgd"
 "$work/test_mgd"
 HOME="$work" ./scripts/install-cli.sh --bin-dir "$work/cli" >/dev/null
 [[ -x "$work/cli/shc" && -x "$work/cli/shpack" ]]

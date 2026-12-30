@@ -36,6 +36,8 @@ constexpr auto nearWeight=[] {
     return tab;
 }();
 struct QuickFeatures {
+    static constexpr int step=17,shift=23;
+    bool useSample() const {return rough||eg||f[3];}
     int base,rough,edge,bucketID,eg,med;
     int f[K];
     bool flat;
@@ -82,42 +84,6 @@ struct QuickFeatures {
         }
     }
 };
-
-
-template<int C>
-void quickSample(const Samples& img,const uint8_t* src,const Fits& table,Stats& stats,int iteration) {
-    for(int y=0;y<img.h;++y) for(int x=(y*23)%17;x<img.w;x+=17) {
-        QuickFeatures a;
-        a.get<C>(img,img.first(y)+x);
-        if(!a.rough && !a.eg && !a.f[3])continue;
-        int target=src[3*(y*img.w+x)+rgbOrder[C]]-a.base;
-        int delta=table[C][a.bucketID].predict(a.f);
-        const double weight=iteration ? 1./(1.+std::abs(target-delta/1024.)) : 1./(1.+a.rough*.05);
-        stats[C][a.bucketID].add(a.f,target,weight);
-    }
-}
-bool quickTrain(Fits& table,int w,int h,int count,int threads,const uint8_t* src) {
-    // Accumulate deterministic strip statistics on 1 in 17 locations. First
-    // fit emphasizes smooth areas, then apply one robust IRLS update.
-    for(int iteration=0;iteration<2;++iteration) {
-        std::vector<Stats> stats(count);
-        if(!parallel(threads,count,[&](int i) {
-            int y=i*h/count,rows=(i+1)*h/count-y;
-            const auto* pixels=src+y*w*3;
-            Samples img(w,rows);
-            img.fill(pixels);
-            quickSample<0>(img,pixels,table,stats[i],iteration);
-            quickSample<1>(img,pixels,table,stats[i],iteration);
-            quickSample<2>(img,pixels,table,stats[i],iteration);
-        }))return false;
-        for(int c=0;c<3;c++)for(int j=0;j<groups;j++) {
-            Normal sum;
-            for(const auto& s:stats)sum.merge(s[c][j]);
-            sum.solve(table[c][j]);
-        }
-    }
-    return true;
-}
 struct Entry {
     uint8_t last=0,hits=0;
     inline void update(int v){
@@ -127,23 +93,24 @@ struct Entry {
 };
 
 template<int C,class IO>
-void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t* dst,int16_t* errors) {
+void dictPlane(IO& io,const Fits& table,int w,int h,const uint8_t* src,uint8_t* dst,int16_t* errors) {
+    Window img(w);
     auto model=std::make_unique<DictionaryModel>();
     auto& [m,prob]=*model;
     const int d=img.d;
+#ifndef SH_NO_CACHE
     auto* g=img.rgb.data();
     auto* r=g+img.area;
-#ifndef SH_NO_CACHE
     std::vector<Entry> cache(C==1?256:65536);
 #endif
-    for(int y=0;y<img.h;y++)for(int x=0;x<img.w;x++) {
-        const int k=img.first(y)+x,pos=3*(y*img.w+x)+rgbOrder[C];
+    for(int y=0;y<h;y++)for(int x=0,first=img.line<C>(y,h,IO::writing?src:dst);x<w;x++) {
+        const int k=first+x,pos=3*(y*w+x)+rgbOrder[C];
 
         QuickFeatures a;
         a.get<C>(img,k);
         const int delta=table[C][a.bucketID].predict(a.f);
         const int p=std::clamp(a.base+((delta+512)>>10),0,255);
-        const auto* e=errors+k;
+        auto* e=errors+(y+1)*d+4+x;
         const int energy=a.rough+4*(std::abs(e[-1])+std::abs(e[-d])+std::abs(a.base-p))+
                          2*(std::abs(e[-d-1])+std::abs(e[-d+1]));
         // e[0] still contains the residual in the previous decoded plane.
@@ -187,7 +154,7 @@ void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t*
         if(unsigned(result)>255u)throw 1;
         if constexpr(!IO::writing) dst[pos]=uint8_t(result);
         img.rgb[k+C*img.area]=int16_t(result-(C?img.rgb[k]:0));
-        errors[k]=int16_t(result-p);
+        e[0]=int16_t(result-p);
 #ifndef SH_NO_CACHE
         entry.update(result);
 #endif
@@ -196,12 +163,13 @@ void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t*
 template<class IO>
 void dictBand(IO& io,const Fits& table,int w,int h,int i,int count,const uint8_t* src,uint8_t* dst) {
     const int y=i*h/count;
-    Samples img(w,(i+1)*h/count-y);
+    const int rows=(i+1)*h/count-y;
     if constexpr(IO::writing)src+=3*w*y;else dst+=3*w*y;
-    std::vector<int16_t> errors(img.area);
-    dictPlane<0>(io,table,img,src,dst,errors.data());
-    dictPlane<1>(io,table,img,src,dst,errors.data());
-    dictPlane<2>(io,table,img,src,dst,errors.data());
+    // SPD1 also reads the previous plane's residual at the same position.
+    std::vector<int16_t> errors(size_t(w+8)*(rows+1));
+    dictPlane<0>(io,table,w,rows,src,dst,errors.data());
+    dictPlane<1>(io,table,w,rows,src,dst,errors.data());
+    dictPlane<2>(io,table,w,rows,src,dst,errors.data());
 }
 }
 
@@ -220,7 +188,7 @@ extern "C" int spd_encode(int mode,int threads,int w,int h,const uint8_t* rgb,ui
         }
         const int count=std::min({8,h,int(n/74000+1)});
         Fits table{};
-        if(!quickTrain(table,w,h,count,threads,rgb))return 2;
+        if(!train<QuickFeatures>(table,w,h,count,threads,rgb))return 2;
         std::vector<Encoder> strips(count);
         if(!parallel(threads,count,[&](int j){
             auto& io=strips[j];

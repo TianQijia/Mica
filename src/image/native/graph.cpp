@@ -103,51 +103,8 @@ struct Feat {
     }
 };
 
-// Feat sees y-3 through y+1 in the current strip. Keep those rows contiguous
-// using the existing Samples padding. The next row is read only for green,
-// which is already complete when predicting red. No strip reads its neighbor.
-struct Window : Samples {
-    explicit Window(int width):Samples(width,5){}
-    // Planes already available in the interleaved input or decoded output.
-    // Training has all three. During coding this is the current plane index.
-    template<int planes>
-    int line(int y,int height,const uint8_t* pixels) {
-        const int slot=y%h,k=first(slot);
-        if(y && !slot) {
-            for(int c=0;c<3;c++){
-                auto* top=rgb.data()+c*area+k-4;
-                std::copy_n(top+(h-3)*d,3*d,top-3*d);
-            }
-        }
-        if constexpr(planes>0) {
-            const auto* row=pixels+size_t(y)*w*3;
-            auto* g=rgb.data()+k;
-            for(int x=0;x<w;x++) {
-                g[x]=row[3*x+1];
-                if constexpr(planes>=2)g[area+x]=int16_t(row[3*x]-g[x]);
-                if constexpr(planes==3)g[2*area+x]=int16_t(row[3*x+2]-g[x]);
-            }
-            if constexpr(planes!=2) {
-                if(y+1<height)for(int x=0;x<w;x++)g[d+x]=row[3*(w+x)+1];
-                else std::fill_n(g+d,w,0);
-            }
-        }
-        return k;
-    }
-};
+#include "learn_rows.hpp"
 
-template<int C>
-void gather(const Samples& image,const uint8_t* rgb,int y,int first,int step,shlearn::Bins& rows){
-    for(int x=(y*23)%step;x<image.w;x+=step){
-        Feat a; a.get<C>(image,first+x);
-        if(!a.rough && !a.eg && !a.f[3] && !a.f[4] && !a.f[5])continue;
-        shlearn::Row r;
-        for(int j=0;j<16;j++) r.x[j]=int16_t(a.f[j]);
-        r.target=int16_t(rgb[3*(image.w*y+x)+rgbOrder[C]]-a.base);
-        r.activity=int16_t(a.rough);
-        rows[C*groups+a.bucketID].push_back(r);
-    }
-}
 // Gather only causal descriptors, train on the current image and freeze
 // quantized parameters BEFORE coding the first symbol of the final streams.
 bool learn(Fits& model,int w,int h,int bands,int threads,const uint8_t* src){
@@ -158,13 +115,7 @@ bool learn(Fits& model,int w,int h,int bands,int threads,const uint8_t* src){
     if(!parallel(threads,bands,[&](int j){
         const int y=j*h/bands,rows=(j+1)*h/bands-y;
         const auto* pixels=src+y*w*3;
-        Window image(w);
-        for(int line=0;line<rows;line++){
-            const int first=image.line<3>(line,rows,pixels);
-            gather<0>(image,pixels,line,first,step,batch[j].rows);
-            gather<1>(image,pixels,line,first,step,batch[j].rows);
-            gather<2>(image,pixels,line,first,step,batch[j].rows);
-        }
+        gatherBand(w,rows,pixels,step,batch[j].rows);
     }))return false;
     shlearn::Bins combined;
     trainCount=0;
@@ -257,17 +208,6 @@ void dictPlane(IO& io,const Fits& table,int w,int h,const uint8_t* src,uint8_t* 
         entry.update(result);
 #endif
     }
-}
-template<class IO>
-void dictBand(IO& io,const Fits& table,int w,int h,int i,int count,const uint8_t* src,uint8_t* dst) {
-    const int y=i*h/count;
-    const int rows=(i+1)*h/count-y;
-    if constexpr(IO::writing)src+=3*w*y;else dst+=3*w*y;
-    // The preceding plane's residual at the same position is still needed.
-    std::vector<int16_t> errors(size_t(w+8)*(rows+1));
-    dictPlane<0>(io,table,w,rows,src,dst,errors.data());
-    dictPlane<1>(io,table,w,rows,src,dst,errors.data());
-    dictPlane<2>(io,table,w,rows,src,dst,errors.data());
 }
 }
 

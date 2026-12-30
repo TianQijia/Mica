@@ -93,19 +93,8 @@ struct Feat {
     }
 };
 
+#include "learn_rows.hpp"
 
-template<int C>
-void gather(const Samples& image,const uint8_t* rgb,int step,shlearn::Bins& rows){
-    for(int y=0;y<image.h;++y)for(int x=(y*23)%step;x<image.w;x+=step){
-        Feat a; a.get<C>(image,image.first(y)+x);
-        if(!a.rough && !a.eg && !a.f[3] && !a.f[4] && !a.f[5])continue;
-        shlearn::Row r;
-        for(int j=0;j<16;j++) r.x[j]=int16_t(a.f[j]);
-        r.target=int16_t(rgb[3*(image.w*y+x)+rgbOrder[C]]-a.base);
-        r.activity=int16_t(a.rough);
-        rows[C*groups+a.bucketID].push_back(r);
-    }
-}
 // Gather only causal descriptors, train on the current image and freeze
 // quantized parameters BEFORE coding the first symbol of the final streams.
 bool learn(Fits& model,int w,int h,int bands,int threads,const uint8_t* src){
@@ -116,10 +105,7 @@ bool learn(Fits& model,int w,int h,int bands,int threads,const uint8_t* src){
     if(!parallel(threads,bands,[&](int j){
         const int y=j*h/bands,rows=(j+1)*h/bands-y;
         const auto* pixels=src+y*w*3;
-        Samples image(w,rows);image.fill(pixels);
-        gather<0>(image,pixels,step,batch[j].rows);
-        gather<1>(image,pixels,step,batch[j].rows);
-        gather<2>(image,pixels,step,batch[j].rows);
+        gatherBand(w,rows,pixels,step,batch[j].rows);
     }))return false;
     shlearn::Bins combined;
     trainCount=0;
@@ -147,7 +133,8 @@ struct Entry {
 };
 
 template<int C,class IO>
-void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t* dst,int16_t* errors) {
+void dictPlane(IO& io,const Fits& table,int w,int h,const uint8_t* src,uint8_t* dst,int16_t* errors) {
+    Window img(w);
     auto model=std::make_unique<DictionaryModel>();
     auto& [m,prob]=*model;
     const int d=img.d;
@@ -156,14 +143,14 @@ void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t*
 #ifndef SH_NO_CACHE
     std::vector<Entry> cache(C==1?256:8192);
 #endif
-    for(int y=0;y<img.h;y++)for(int x=0;x<img.w;x++) {
-        const int k=img.first(y)+x,pos=3*(y*img.w+x)+rgbOrder[C];
+    for(int y=0;y<h;y++)for(int x=0,first=img.line<C>(y,h,IO::writing?src:dst);x<w;x++) {
+        const int k=first+x,pos=3*(y*w+x)+rgbOrder[C];
 
         Feat a;
         a.get<C>(img,k);
         const int delta=table[C][a.bucketID].predict(a.f);
         const int p=std::clamp(a.base+((delta+512)>>10),0,255);
-        const auto* e=errors+k;
+        auto* e=errors+(y+1)*d+4+x;
         const int energy=a.rough+4*(std::abs(e[-1])+std::abs(e[-d])+std::abs(a.base-p))+
                          2*(std::abs(e[-d-1])+std::abs(e[-d+1]));
         // e[0] still contains the residual in the previous decoded plane.
@@ -206,21 +193,11 @@ void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t*
         if(unsigned(result)>255u)throw 1;
         if constexpr(!IO::writing) dst[pos]=uint8_t(result);
         img.rgb[k+C*img.area]=int16_t(result-(C?img.rgb[k]:0));
-        errors[k]=int16_t(result-p);
+        e[0]=int16_t(result-p);
 #ifndef SH_NO_CACHE
         entry.update(result);
 #endif
     }
-}
-template<class IO>
-void dictBand(IO& io,const Fits& table,int w,int h,int i,int count,const uint8_t* src,uint8_t* dst) {
-    const int y=i*h/count;
-    Samples img(w,(i+1)*h/count-y);
-    if constexpr(IO::writing)src+=3*w*y;else dst+=3*w*y;
-    std::vector<int16_t> errors(img.area);
-    dictPlane<0>(io,table,img,src,dst,errors.data());
-    dictPlane<1>(io,table,img,src,dst,errors.data());
-    dictPlane<2>(io,table,img,src,dst,errors.data());
 }
 }
 

@@ -1,5 +1,6 @@
 """Exercise wrapper payloads, checksums and SHC inspection under a RAM cap."""
 import ctypes as c
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -58,6 +59,16 @@ def payloads(folder):
             # These codecs store the same TUR1 payload for fallback methods.
             for tag in (b"TUR1", b"DIC1", b"MGD1", b"VIV1", b"HUE1", b"SPD1"):
                 check(sealed(tag + data[4:-4]), image)
+        else:
+            # The 337 × 251 RGB fixture exercises fitted predictors and
+            # unequal strip heights. Compare complete SHCs from f530f10,
+            # before switching to bounded rows for these CPU codecs.
+            for stream, expected in (
+                (data, "0043e24debff120b819ee4196c2ac921d687f4a5fbfdbf3dd796664a921cdd11"),
+                (encode("dict"), "2f1d49a2ba5759eaefab660170745b703de08e52c0c51deba4023c562efce1af"),
+                (encode("speed"), "15534adf2628fc78a0f1f732dbb9363f320d0901b076f37f69c939ab76b1229f"),
+            ):
+                assert hashlib.sha256(stream).hexdigest() == expected, stream[:4]
 
         # Force all PRO1 transforms independently of the encoder's winner.
         # Each transform is its own inverse. A transpose swaps the dimensions.

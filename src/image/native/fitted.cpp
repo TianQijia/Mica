@@ -69,15 +69,8 @@ struct Samples {
     std::vector<int16_t> rgb;
     Samples(int width,int height):w(width),h(height),d(w+8),area(size_t(d)*(h+8)),rgb(area*3){}
     int first(int y) const{return (y+4)*d+4;}
-    void fill(const uint8_t* in) {
-        auto *g=rgb.data(),*r=g+area,*b=r+area;
-        for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
-            const auto* q=in+3*(y*w+x);
-            int i=first(y)+x;
-            g[i]=q[1];r[i]=q[0]-g[i];b[i]=q[2]-g[i];
-        }
-    }
 };
+#include "sample_window.hpp"
 
 // The same descriptor is computed for sparse encoder training samples and
 // for the final coding pass. No current or future channel value is needed.
@@ -90,6 +83,8 @@ constexpr auto guideWeights=[] {
     return tab;
 }();
 struct Features {
+    static constexpr int step=7,shift=13;
+    bool useSample() const {return true;}
     int base,rough,edge,bucketID,eg,med;
     int f[K];
     bool flat;
@@ -138,30 +133,35 @@ struct Features {
 };
 
 using Stats=std::array<std::array<Normal,groups>,3>;
-template<int C>
-void sample(const Samples& img,const uint8_t* src,const Fits& table,Stats& stats,int iteration) {
-    for(int y=0;y<img.h;++y) for(int x=(y*13)%7;x<img.w;x+=7) {
-        Features a;
-        a.get<C>(img,img.first(y)+x);
+template<int C,class Descriptor>
+void sample(const Samples& img,const uint8_t* src,const Fits& table,Stats& stats,int iteration,int y,int first) {
+    for(int x=(y*Descriptor::shift)%Descriptor::step;x<img.w;x+=Descriptor::step) {
+        Descriptor a;
+        a.template get<C>(img,first+x);
+        if(!a.useSample())continue;
         int target=src[3*(y*img.w+x)+rgbOrder[C]]-a.base;
         int delta=table[C][a.bucketID].predict(a.f);
         const double weight=iteration ? 1./(1.+std::abs(target-delta/1024.)) : 1./(1.+a.rough*.05);
         stats[C][a.bucketID].add(a.f,target,weight);
     }
 }
+template<class Descriptor=Features>
 bool train(Fits& table,int w,int h,int count,int threads,const uint8_t* src) {
-    // Accumulate deterministic strip statistics on 1 in 7 locations. First
-    // fit emphasizes smooth areas, then apply one robust IRLS update.
+    // FIT1 and DIC1 sample one position in seven, SPD1 one in seventeen.
+    // Each plane owns its own sums. Interleave the planes by row without
+    // changing the order of additions within any normal matrix.
     for(int iteration=0;iteration<2;++iteration) {
         std::vector<Stats> stats(count);
         if(!parallel(threads,count,[&](int i) {
             int y=i*h/count,rows=(i+1)*h/count-y;
             const auto* pixels=src+y*w*3;
-            Samples img(w,rows);
-            img.fill(pixels);
-            sample<0>(img,pixels,table,stats[i],iteration);
-            sample<1>(img,pixels,table,stats[i],iteration);
-            sample<2>(img,pixels,table,stats[i],iteration);
+            Window img(w);
+            for(int line=0;line<rows;++line){
+                const int first=img.line<3>(line,rows,pixels);
+                sample<0,Descriptor>(img,pixels,table,stats[i],iteration,line,first);
+                sample<1,Descriptor>(img,pixels,table,stats[i],iteration,line,first);
+                sample<2,Descriptor>(img,pixels,table,stats[i],iteration,line,first);
+            }
         }))return false;
         for(int c=0;c<3;c++)for(int j=0;j<groups;j++) {
             Normal sum;
@@ -171,21 +171,31 @@ bool train(Fits& table,int w,int h,int count,int threads,const uint8_t* src) {
     }
     return true;
 }
+// FIT1 and DIC1 use only the left residual and three above it. Each plane
+// starts from zeros. The side padding is never written, even after a wrap.
+struct SpatialErrors {
+    std::vector<int16_t> current,above;
+    explicit SpatialErrors(int width):current(width+2),above(width+2){}
+    void next(){current.swap(above);}
+    int energy(int x,int rough,int delta) const {
+        return rough+4*(std::abs(current[x])+std::abs(above[x+1])+std::abs(delta))+
+                     2*(std::abs(above[x])+std::abs(above[x+2]));
+    }
+};
 template<int C,class IO>
-void fittedPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t* dst,int16_t* errors) {
+void fittedPlane(IO& io,const Fits& table,int w,int h,const uint8_t* src,uint8_t* dst) {
+    Window img(w);
+    SpatialErrors errors(w);
     auto model=std::make_unique<FastModel>();
     auto& m=*model;
-    const int d=img.d;
 
-    for(int y=0;y<img.h;y++)for(int x=0;x<img.w;x++) {
-        const int k=img.first(y)+x,pos=3*(y*img.w+x)+rgbOrder[C];
+    for(int y=0;y<h;++y,errors.next())for(int x=0,first=img.line<C>(y,h,IO::writing?src:dst);x<w;x++) {
+        const int k=first+x,pos=3*(y*w+x)+rgbOrder[C];
         Features a;
         a.get<C>(img,k);
         const int delta=table[C][a.bucketID].predict(a.f);
         const int p=std::clamp(a.base+((delta+512)>>10),0,255);
-        const auto* e=errors+k;
-        const int energy=a.rough+4*(std::abs(e[-1])+std::abs(e[-d])+std::abs(a.base-p))+
-                         2*(std::abs(e[-d-1])+std::abs(e[-d+1]));
+        const int energy=errors.energy(x,a.rough,a.base-p);
         const int level=bucket(energy),cross=std::abs(a.eg);
         const int category=(cross>0)+(cross>3)+(cross>12);
         const int border=(p==0||p==255)?1:a.flat?2:0;
@@ -204,18 +214,17 @@ void fittedPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_
             dst[pos]=uint8_t(result);
         }
         img.rgb[k+C*img.area]=int16_t(result-(C?img.rgb[k]:0));
-        errors[k]=int16_t(res);
+        errors.current[x+1]=int16_t(res);
     }
 }
 template<class IO>
 void fittedBand(IO& io,const Fits& table,int w,int h,int i,int count,const uint8_t* src,uint8_t* dst) {
     const int y=i*h/count;
-    Samples img(w,(i+1)*h/count-y);
+    const int rows=(i+1)*h/count-y;
     if constexpr(IO::writing)src+=3*w*y;else dst+=3*w*y;
-    std::vector<int16_t> errors(img.area);
-    fittedPlane<0>(io,table,img,src,dst,errors.data());
-    fittedPlane<1>(io,table,img,src,dst,errors.data());
-    fittedPlane<2>(io,table,img,src,dst,errors.data());
+    fittedPlane<0>(io,table,w,rows,src,dst);
+    fittedPlane<1>(io,table,w,rows,src,dst);
+    fittedPlane<2>(io,table,w,rows,src,dst);
 }
 }
 
