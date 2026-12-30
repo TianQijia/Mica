@@ -1,7 +1,7 @@
 """Cross-tool acceptance, RGBA round trips, exact restoration and progress."""
 import hashlib, json, os, struct, subprocess as sp, tempfile
 from pathlib import Path
-from PIL import Image
+from PIL import Image, features
 from test_convert import build, system_formats
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -58,33 +58,39 @@ def sample(root):
     struct.pack_into('<HH',partial,6,w+1,h+1)
     (root/'partial.gif').write_bytes(partial)
     invalid.add('partial.gif')
-    # WIC exposes color and alpha separately. Test the real SHC and SHPACK
-    # paths for both auxiliary-type identifiers, including the .heif alias.
-    if os.name=='nt' and os.environ.get('MICA_TEST_WIC_EXTENSIONS')=='1':
-        for ext in ('avif','heic'):
-            path=root/('alpha.'+ext)
-            a.save(path)
-            data=path.read_bytes()
-            assert b'auxC' in data and b'auxl' in data
-            if ext=='heic':
-                (root/'alpha.heif').write_bytes(data)
-            # Unknown auxiliary and premultiplied data must stay byte-exact
-            # in an archive, without becoming a silently opaque SHC image.
-            for label,old,new in [('unknown',b'urn:mpeg:',b'urn:other'),('premultiplied',b'auxl',b'prem')]:
-                bad=root/f'{label}.{ext}'
-                assert old in data and len(old)==len(new)
-                bad.write_bytes(data.replace(old,new,1))
-                invalid.add(bad.name)
-            # Keep the primary image and alpha metadata intact but mark
-            # the auxiliary item codec as unavailable. Reading just the
-            # BGR frame would appear successful and lose transparency.
-            codec=b'av01' if ext=='avif' else b'hvc1'
-            start,end=data.index(b'iinf'),data.index(b'iprp')
-            assert data.count(codec,start,end)==2
-            pos=data.rindex(codec,start,end)
-            bad=root/('missing-alpha.'+ext)
-            bad.write_bytes(data[:pos]+b'zzzz'+data[pos+4:])
+    # Both ImageIO and WIC may return just the ordinary color frame when
+    # an auxiliary decoder is missing. Use Pillow's AVIF writer on macOS
+    # so CI covers this case without a third-party HEIC plug-in.
+    alpha_formats = []
+    if os.name=='nt':
+        if os.environ.get('MICA_TEST_WIC_EXTENSIONS')=='1':
+            alpha_formats = ['avif','heic']
+    elif features.check('avif'):
+        alpha_formats = ['avif']
+    for ext in alpha_formats:
+        path=root/('alpha.'+ext)
+        a.save(path)
+        data=path.read_bytes()
+        assert b'auxC' in data and b'auxl' in data
+        if ext=='heic':
+            (root/'alpha.heif').write_bytes(data)
+        # Unknown auxiliary and premultiplied data must stay byte-exact
+        # in an archive, without becoming a silently opaque SHC image.
+        for label,old,new in [('unknown',b'urn:mpeg:',b'urn:other'),('premultiplied',b'auxl',b'prem')]:
+            bad=root/f'{label}.{ext}'
+            assert old in data and len(old)==len(new)
+            bad.write_bytes(data.replace(old,new,1))
             invalid.add(bad.name)
+        # Keep the primary image and alpha metadata intact but mark
+        # the auxiliary item codec as unavailable. Reading just the
+        # BGR frame would appear successful and lose transparency.
+        codec=b'av01' if ext=='avif' else b'hvc1'
+        start,end=data.index(b'iinf'),data.index(b'iprp')
+        assert data.count(codec,start,end)==2
+        pos=data.rindex(codec,start,end)
+        bad=root/('missing-alpha.'+ext)
+        bad.write_bytes(data[:pos]+b'zzzz'+data[pos+4:])
+        invalid.add(bad.name)
 
     # Exercise the bare codestream and the JPEG XL container using known pixels.
     jxl=Path(os.environ.get('MICA_JXL_DIR',ROOT.parents[1]/'build/jxl'))
