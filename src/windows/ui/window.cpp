@@ -23,7 +23,7 @@ void rounded(gp::Graphics& g,float x,float y,float w,float h,float radius,
     g.FillPath(&brush,&p);
     if(edge)g.DrawPath(edge,&p);
 }
-void seal(HDC dc,int x,int y,int size) {
+void drawAppIcon(HDC dc,int x,int y,int size) {
     auto icon=LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,size,size,LR_SHARED);
     DrawIconEx(dc,x,y,HICON(icon),size,size,0,nullptr,DI_NORMAL);
 }
@@ -162,7 +162,7 @@ void Window::placeholder(HDC dc,bool archive,const Text& heading,const Text& hin
             g.FillPolygon(&mountain,front,int(std::size(front)));
         }
     }
-    if(archive)seal(dc,px(center-(small?12:16)),px(mark+4),px(small?24:32));
+    if(archive)drawAppIcon(dc,px(center-(small?12:16)),px(mark+4),px(small?24:32));
     text(dc,heading,rect(18,mid+(small?12:24),split-36,32),Heading,ink,DT_CENTER);
     text(dc,hint,rect(18,mid+(small?46:62),split-36,24),Body,muted,DT_CENTER);
 }
@@ -225,10 +225,10 @@ void Window::paint(HDC dc) {
     fill(dc,rect(0,top-1,width,1),rule);
     fill(dc,rect(0,bottom,width,1),rule);
     if(compact()){
-        seal(dc,px(14),px(11),px(32));
+        drawAppIcon(dc,px(14),px(11),px(32));
         text(dc,name,rect(56,0,196,top),Title);
     }else{
-        seal(dc,px(22),px(17),px(40));
+        drawAppIcon(dc,px(22),px(17),px(40));
         text(dc,name,rect(76,10,244,32),Title);
         text(dc,caption,rect(77,41,300,20),Small,muted);
     }

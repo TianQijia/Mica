@@ -86,15 +86,21 @@ add_library(mica_input STATIC src/archive/convert.cpp src/windows/wic.cpp)
 target_link_libraries(mica_input PUBLIC mica_codecs mica_png PRIVATE windowscodecs ole32 uuid)
 
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
-set(icon "${CMAKE_BINARY_DIR}/stamp.ico")
-add_custom_command(OUTPUT "${icon}"
-    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/windows-icon.py"
-            "${CMAKE_SOURCE_DIR}/assets/stamp.svg" "${icon}"
-    DEPENDS scripts/windows-icon.py assets/stamp.svg VERBATIM)
-add_library(mica_resources OBJECT src/windows/ui/app.rc "${icon}")
-target_include_directories(mica_resources PRIVATE "${CMAKE_BINARY_DIR}" src/windows/ui)
-set_source_files_properties(src/windows/ui/app.rc PROPERTIES OBJECT_DEPENDS
-    "${icon};${CMAKE_SOURCE_DIR}/src/windows/ui/app.manifest")
+function(mica_resources app)
+    set(source "${CMAKE_SOURCE_DIR}/assets/mica-${app}.svg")
+    set(icon "${CMAKE_BINARY_DIR}/mica-${app}.ico")
+    set(resource "${CMAKE_BINARY_DIR}/mica-${app}.rc")
+    add_custom_command(OUTPUT "${icon}"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/windows-icon.py" "${source}" "${icon}"
+        DEPENDS scripts/windows-icon.py "${source}" VERBATIM)
+    configure_file(src/windows/ui/app.rc.in "${resource}" @ONLY)
+    set_source_files_properties("${resource}" PROPERTIES OBJECT_DEPENDS
+        "${icon};${CMAKE_SOURCE_DIR}/src/windows/ui/app.manifest")
+    add_library(mica_${app}_resources OBJECT "${resource}" "${icon}")
+    target_include_directories(mica_${app}_resources PRIVATE "${CMAKE_BINARY_DIR}" src/windows/ui)
+endfunction()
+mica_resources(studio)
+mica_resources(archive)
 
 if(MICA_BUILD_TOOLS)
     include(src/windows/gpu.cmake)
@@ -102,16 +108,16 @@ if(MICA_BUILD_TOOLS)
     target_compile_definitions(mica_studio PRIVATE SH_D3D11)
     target_include_directories(mica_studio PRIVATE "${CMAKE_BINARY_DIR}")
     target_link_libraries(mica_studio PUBLIC mica_input mica_gpu PRIVATE bcrypt)
-    add_executable(shc src/windows/cli.cpp)
+    add_executable(shc src/windows/cli.cpp $<TARGET_OBJECTS:mica_studio_resources>)
     target_link_libraries(shc PRIVATE mica_studio)
     mica_version_info(shc "Mica Studio CLI" VFT_APP)
-    add_executable(shpack src/windows/cli.cpp src/archive/shpack.cpp src/archive/png_ng.cpp
+    add_executable(shpack src/windows/cli.cpp $<TARGET_OBJECTS:mica_archive_resources>
+        src/archive/shpack.cpp src/archive/png_ng.cpp
         src/archive/jpeg_exact.cpp src/archive/formats.cpp src/archive/layers.cpp src/archive/tiles.cpp)
     target_compile_definitions(shpack PRIVATE MICA_ARCHIVE SHP_PNG_NG)
     target_link_libraries(shpack PRIVATE mica_input mica_gpu mica_zstd mica_zng bcrypt)
     mica_version_info(shpack "Mica Archive CLI" VFT_APP)
     foreach(cli shc shpack)
-        target_sources(${cli} PRIVATE $<TARGET_OBJECTS:mica_resources>)
         target_link_options(${cli} PRIVATE -municode)
     endforeach()
     if(MICA_BUILD_GUI)

@@ -420,10 +420,9 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     rounded(self.bounds,0,0xfaf9f5);
     rounded(NSMakeRect(0,top-1,w,1),0,0xdde2dc);
     rounded(NSMakeRect(0,h-foot,w,1),0,0xdde2dc);
-    rounded(NSMakeRect(23,19,39,39),6,0xa34435);
-    [ink(0xffe6cf) setStroke];
-    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(26.5,22.5,32,32) xRadius:3 yRadius:3] stroke];
-    textAt(@"拾",song(22),0xfff5e7,NSMakeRect(24,23,37,32),NSTextAlignmentCenter);
+    NSImage *mark = [NSImage imageNamed:@"Mica"];
+    [mark drawInRect:NSMakeRect(20,16,45,45) fromRect:NSZeroRect
+        operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
     textAt(Name,song(24),0x233f41,NSMakeRect(75,11,233,35));
     textAt(@"S H P A C K",digits(10.5),0x6d8580,NSMakeRect(77,48,190,17));
     if (_loaded) {
@@ -446,14 +445,14 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
         NSBezierPath *border = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(pad,1,1) xRadius:16 yRadius:16];
         CGFloat dashes[] = {7,6}; [border setLineDash:dashes count:2 phase:0]; [border stroke];
         CGFloat x = NSMidX(pad), y = NSMidY(pad);
-        // A paper folio and vermilion seal, drawn at native backing scale.
+        // A paper folio with the same mark as the app bundle.
         rounded(NSMakeRect(x-63,y-109,126,78),9,0x9dbbb2);
         rounded(NSMakeRect(x-63,y-117,57,17),7,0x9dbbb2);
         rounded(NSMakeRect(x-53,y-100,105,58),5,0xfffffd);
         for (int i=0;i<2;i++) rounded(NSMakeRect(x-41,y-91+i*7,64-i*19,2),1,0xd5e3dc);
         rounded(NSMakeRect(x-67,y-77,134,60),9,0x326460);
-        rounded(NSMakeRect(x-16,y-65,32,33),4,0xb24d3b);
-        textAt(@"拾",song(20),0xfff2e0,NSMakeRect(x-16,y-63,32,30),NSTextAlignmentCenter);
+        [mark drawInRect:NSMakeRect(x-19,y-66,38,38) fromRect:NSZeroRect
+            operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
         textAt(_operation.length ? @"正在创建归档" : @"把文件或文件夹拖到这里",song(25),0x1d3e40,NSMakeRect(40,y+8,w-80,42),NSTextAlignmentCenter);
         textAt(_operation.length ? _operation : @"多选项目可一起打包，拖入 .shpack 可查看内容",font(14),0x58736e,
                NSMakeRect(40,y+54,w-80,28),NSTextAlignmentCenter);
@@ -1152,12 +1151,6 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
 - (void)extract:(id)sender { if (self.selected) [self destination:self.selected[@"path"]]; }
 - (void)unpack:(id)sender { [self destination:nil]; }
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
-    NSApp.applicationIconImage = [NSImage imageWithSize:NSMakeSize(128,128) flipped:YES drawingHandler:^BOOL(NSRect dst) {
-        rounded(NSMakeRect(10,10,108,108),24,0x27585b);
-        rounded(NSMakeRect(42,33,44,60),6,0xa34435);
-        textAt(@"拾",song(37),0xfff6e6,NSMakeRect(34,37,60,54),NSTextAlignmentCenter);
-        return YES;
-    }];
     [_window makeKeyAndOrderFront:nil]; [NSApp activate];
 }
 - (void)application:(NSApplication *)application openFiles:(NSArray<NSString *> *)filenames {

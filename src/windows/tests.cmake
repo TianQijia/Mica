@@ -10,7 +10,7 @@ add_executable(jxl_fixture "${tests}/jxl_fixture.cpp")
 target_link_libraries(jxl_fixture PRIVATE mica_jxl)
 # The C client deliberately has no application manifest, like consumers
 # of the SDK on machines using a local ANSI code page.
-target_sources(test_convert PRIVATE $<TARGET_OBJECTS:mica_resources>)
+target_sources(test_convert PRIVATE $<TARGET_OBJECTS:mica_studio_resources>)
 add_executable(test_predict "${tests}/test_predict.cpp" src/archive/layers.cpp src/archive/tiles.cpp)
 add_executable(test_formats "${tests}/test_formats.cpp" src/archive/formats.cpp src/archive/png_ng.cpp)
 target_compile_definitions(test_formats PRIVATE SHP_PNG_NG)

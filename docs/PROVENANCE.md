@@ -8,9 +8,9 @@ Mica 自有代码和文档采用 MIT 许可证。使用发行包时，可在本�
 
 ## Development history · 开发沿革
 
-Mica grew out of an earlier illustration compression project. The initial import included `fitted.cpp`, `dict.cpp`, `pyramid.cpp`, `graph.cpp`, `learn.mm`, `jpeg_exact.cpp`, `tiles.cpp` and the stamp design in `assets/stamp.svg`. Several modules have since changed. OpenAI Codex assisted with implementation, tests and documentation. A review of the source, build scripts and available development notes found no identified source code imported from the research implementations listed below. Those records cannot establish the origin of every line or identify all influences on generated code.
+Mica grew out of an earlier illustration compression project. The initial import included `fitted.cpp`, `dict.cpp`, `pyramid.cpp`, `graph.cpp`, `learn.mm`, `jpeg_exact.cpp`, `tiles.cpp` and the stamp design in `assets/stamp.svg`. Mica 1.2.0 replaces the stamp with a single faceted cloud for Studio and three stacked clouds for Archive in `assets/mica-studio.svg` and `assets/mica-archive.svg`. OpenAI Codex assisted with implementation, tests and documentation. A review of the source, build scripts and available development notes found no identified source code imported from the research implementations listed below. Those records cannot establish the origin of every line or identify all influences on generated code.
 
-Mica 源自早期插画压缩实验。最初导入的文件包括 `fitted.cpp`、`dict.cpp`、`pyramid.cpp`、`graph.cpp`、`learn.mm`、`jpeg_exact.cpp`、`tiles.cpp` 及印章图案 `assets/stamp.svg`，部分模块此后已有修改。OpenAI Codex 参与了编程、测试和文档编写。核对源码、构建脚本和现存开发记录时，未找到从下列论文配套实现直接引入源码的记录。这些材料无法逐行证明代码出处，也无法追溯生成代码受过的全部影响。
+Mica 源自早期插画压缩实验。最初导入的文件包括 `fitted.cpp`、`dict.cpp`、`pyramid.cpp`、`graph.cpp`、`learn.mm`、`jpeg_exact.cpp`、`tiles.cpp` 及印章图案 `assets/stamp.svg`，1.2.0 版以云母晶面的光泽为灵感，为 Studio 设计单朵云、为 Archive 设计三朵叠云，源图为 `assets/mica-studio.svg` 和 `assets/mica-archive.svg`。OpenAI Codex 参与了编程、测试和文档编写。核对源码、构建脚本和现存开发记录时，未找到从下列论文配套实现直接引入源码的记录。这些材料无法逐行证明代码出处，也无法追溯生成代码受过的全部影响。
 
 ## Model files · 模型文件
 

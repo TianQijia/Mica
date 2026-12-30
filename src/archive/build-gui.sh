@@ -11,6 +11,7 @@ res="$app/Contents/Resources"
 mkdir -p "$mac" "$res"
 ../../scripts/bundle-notices.sh "$res" THIRD-PARTY.txt
 cp gui.plist "$app/Contents/Info.plist"
+../../scripts/mac-icon.sh ../../assets/mica-archive.svg "$scratch/Mica.iconset" "$res/Mica.icns"
 plutil -lint "$app/Contents/Info.plist"
 cli=${SHPACK_CLI:-./shpack}
 flags=(-O2)

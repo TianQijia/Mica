@@ -29,13 +29,29 @@ def notices(src, llvm, versions):
     return "\n\n".join(sections)
 
 
-def verify(folder, arch):
+def verify_icon(exe, ico):
+    # RC embeds each image from the ICO as an individual RT_ICON resource.
+    # Check both Explorer and taskbar sizes in the recovered ZIP.
+    count, = struct.unpack_from("<H", ico, 4)
+    sizes = set()
+    for i in range(count):
+        size, length, offset = struct.unpack_from("<B7xII", ico, 6 + 16*i)
+        if length and ico[offset:offset+length] in exe:
+            sizes.add(size or 256)
+    if len(sizes) != count or not {16, 32, 48, 256} <= sizes:
+        raise ValueError("Missing or incorrect application icon")
+
+
+def verify(folder, arch, build):
     for binary in [*folder.glob("*.exe"), folder / "decoder/shc.dll"]:
         data = binary.read_bytes()
         offset = struct.unpack_from("<I", data, 60)[0]
         signature, machine = struct.unpack_from("<4sH", data, offset)
         if signature != b"PE\0\0" or machine != {"x64": 0x8664, "x86": 0x14C}[arch]:
             raise ValueError(f"Wrong architecture for {binary}")
+        if binary.suffix == ".exe":
+            app = "studio" if binary.stem in ("shc", "Mica Studio") else "archive"
+            verify_icon(data, (build / f"mica-{app}.ico").read_bytes())
     # Exercise the unpacked executables, outside the build tree and with a
     # minimal search path. A development runtime must not be needed.
     env = dict(os.environ, MICA_GPU="cpu", PATH=str(Path(os.environ["SystemRoot"]) / "System32"))
@@ -79,7 +95,7 @@ def package(root, llvm, versions, arches):
             recovered = Path(temp) / "verify"
             with ZipFile(draft) as z:
                 z.extractall(recovered)
-            verify(recovered / name, arch)
+            verify(recovered / name, arch, build)
             # Refresh only files belonging to this build. Do not put any
             # user-created files in an existing unpacked folder into the ZIP.
             shutil.copytree(stage, target, dirs_exist_ok=True)

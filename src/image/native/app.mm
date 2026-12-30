@@ -158,15 +158,8 @@ static BOOL supported(NSURL *url) {
     fill(NSMakeRect(0,h-footH,split,1),0xdcdedb);
     fill(NSMakeRect(split+24,headH+134,sideW-48,1),0xdcdedb);
     fill(NSMakeRect(split+24,headH+291,sideW-48,1),0xdcdedb);
-    NSRect tile = NSMakeRect(23,19,34,35);
-    [ink(0xa64337) setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:tile xRadius:5 yRadius:5] fill];
-    [ink(0xfff5e5) setStroke];
-    NSBezierPath *inner=[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(tile,3,3) xRadius:2 yRadius:2];
-    inner.lineWidth=.8; [inner stroke];
-    NSDictionary *stamp=@{NSFontAttributeName:song(21),NSForegroundColorAttributeName:ink(0xfff6e6)};
-    NSSize s=[@"拾" sizeWithAttributes:stamp];
-    [@"拾" drawAtPoint:NSMakePoint(NSMidX(tile)-s.width/2,NSMidY(tile)-s.height/2) withAttributes:stamp];
+    [[NSImage imageNamed:@"Mica"] drawInRect:NSMakeRect(20,16,40,40) fromRect:NSZeroRect
+        operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
     if (_hovered) {
         [ink(0x365965) setStroke];
         NSBezierPath *outline=[NSBezierPath bezierPathWithRect:NSInsetRect(self.bounds,2,2)];

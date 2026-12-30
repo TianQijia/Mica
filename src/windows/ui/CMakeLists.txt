@@ -4,7 +4,7 @@ target_link_libraries(mica_windows_ui PUBLIC
 
 function(mica_gui app name cli)
     set(target mica_${app}_gui)
-    add_executable(${target} WIN32 ${app}.cpp $<TARGET_OBJECTS:mica_resources>)
+    add_executable(${target} WIN32 ${app}.cpp $<TARGET_OBJECTS:mica_${app}_resources>)
     target_link_libraries(${target} PRIVATE mica_windows_ui)
     if(MINGW)
         target_link_options(${target} PRIVATE -municode)

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <title>Mica Studio</title>
+  <defs>
+    <linearGradient id="sky" x1="25%" y1="0%" x2="65%" y2="100%">
+      <stop stop-color="#0ceaac"/>
+      <stop offset=".53" stop-color="#00a1b4"/>
+      <stop offset="1" stop-color="#1a429f"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2 24) scale(0.97)">
+    <path fill="url(#sky)" d="M27 80C13 80 2 69 2 55C2 44 9 35 20 31A18 18 0 0 1 48 15A31 31 0 0 1 104 33C117 35 126 44 126 57C126 70 116 80 102 80Z"/>
+    <path fill="#ffffff" fill-opacity=".27" d="M27 80C13 80 2 69 2 55C2 44 9 35 20 31A18 18 0 0 1 48 15A31 31 0 0 1 104 33C117 35 126 44 126 57C124 45 115 37 102 36A30 30 0 0 0 48 19A17 17 0 0 0 22 34C-1 40 0 74 27 80Z"/>
+    <path fill="#ffffff" fill-opacity=".25" d="M20 31A18 18 0 0 1 48 15A31 31 0 0 1 104 33L77 18 44 41Z"/>
+    <path fill="#ffffff" fill-opacity=".15" d="M2 55C2 44 9 35 20 31L44 41 12 75C6 70 2 63 2 55Z"/>
+    <path fill="#ffffff" fill-opacity=".11" d="M44 41 77 18 104 33 83 55Z"/>
+    <path fill="#162e74" fill-opacity=".21" d="M27 80C21 80 16 78 12 75L44 59 83 55 104 33 109 59 72 80Z"/>
+    <path fill="#ffffff" fill-opacity=".16" d="M104 33C117 35 126 44 126 57L109 59Z"/>
+    <path fill="#ffffff" fill-opacity=".15" d="M44 41 83 55 44 59 12 75Z"/>
+    <path fill="#ffffff" d="M76 25Q77 22 78 25C80 34 83 37 92 39Q95 40 92 41C83 43 80 46 78 55Q77 58 76 55C74 46 71 43 62 41Q59 40 62 39C71 37 74 34 76 25Z"/>
+  </g>
+</svg>

@@ -14,13 +14,7 @@ jxl=${MICA_JXL_DIR:-"$PWD/../../build/jxl"}
 [[ -f "$jxl/libmica-jxl.a" ]] || ../../scripts/build-jxl.sh "$jxl"
 ../../scripts/bundle-notices.sh "$app/Contents/Resources"
 cp native/AppInfo.plist "$app/Contents/Info.plist"
-icons="$scratch/Stamp.iconset"
-mkdir -p "$icons"
-for n in 16 32 128 256 512; do
-  sips -s format png -z "$n" "$n" ../../assets/stamp.svg --out "$icons/icon_${n}x${n}.png" >/dev/null
-  sips -s format png -z "$((n*2))" "$((n*2))" ../../assets/stamp.svg --out "$icons/icon_${n}x${n}@2x.png" >/dev/null
-done
-iconutil -c icns "$icons" -o "$app/Contents/Resources/Stamp.icns"
+../../scripts/mac-icon.sh ../../assets/mica-studio.svg "$scratch/Mica.iconset" "$app/Contents/Resources/Mica.icns"
 {
   echo "static const unsigned char pyramidWeights[]={"
   xxd -i < models/pyramid.bin
