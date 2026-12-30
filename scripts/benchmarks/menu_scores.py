@@ -2,7 +2,8 @@
 """Build the shared Studio / Archive scores and their measurement table."""
 import argparse
 import csv
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import io
 import json
 from pathlib import Path
 from hosted import SETS
@@ -16,6 +17,10 @@ EXTRA = DATA / "menu-extra.csv"
 ORDER = """metal cpu chroma dense context fastmetal fastcpu turbo fitted prism pro
            fusion dict quick quality light archive metalfit vivid hue speed
            jxl1 jxl jxl7 webp""".split()
+# A full --menu sample also contains the 19 full-corpus modes. It must never
+# silently replace a missing batch of 2,843-image measurements.
+SAMPLE_ONLY = {"dense", "context", "fastmetal", "fastcpu", "metal", "cpu"}
+REQUIRED = {"full": set(ORDER) - SAMPLE_ONLY, "sample": SAMPLE_ONLY | {"fusion"}}
 METRICS = ("output_bytes", "encode_ms", "decode_ms")
 TOTALS = {"full": (2843, 1278278638, 1128850607), "sample": (13, 13303577, 13280833)}
 LABEL = dict(LABELS, webp="WebP z4 · WBP1", archive="双路选优", light="QCH1 快速", quick="QCH1 均衡", quality="QCH1 精细")
@@ -23,58 +28,72 @@ COMMAND = {"metal": "gpu", "fastmetal": "fastgpu", "metalfit": "gpufit"}
 
 
 def totals(row):
-    return tuple(int(row[k]) for k in ("images", "pixels", "png_bytes"))
+    return tuple(Decimal(str(row[k])) for k in ("images", "pixels", "png_bytes"))
+
+
+def metrics(key, row):
+    record = {k: Decimal(str(row[k])) for k in METRICS}
+    size = record["output_bytes"]
+    if any(not n.is_finite() or n <= 0 for n in record.values()) or size != size.to_integral_value():
+        raise ValueError(f"Invalid measurement for {key}")
+    return record
+
+
+def unique_object(pairs):
+    # The default JSON decoder silently keeps the last occurrence of a mode.
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("Duplicate key in M4 benchmark report")
+    return data
 
 
 def supplement(paths):
     """Keep historical measurements untouched and reject mismatched QOI inputs."""
     groups = {name: {} for name in TOTALS}
     for path in paths:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
         name = "full" if data["per_group"] is None else "sample"
-        if (data["manifest_sha256"] != SETS[name][2] or data["runs"] != 1 or data["warmup"]
+        if (data["per_group"] not in (None, 1) or data["manifest_sha256"] != SETS[name][2]
+                or data["runs"] != 1 or data["warmup"] is not False
+                or not isinstance(data["comparison"], dict) or not data["comparison"]
                 or totals(data) != TOTALS[name] or data["environment"]["chip"] != "Apple M4"):
             raise ValueError(f"Unexpected machine, manifest or measurement protocol in {path}")
         for key, row in data["comparison"].items():
             if key not in ORDER or totals(row) != TOTALS[name] or key in groups[name]:
                 raise ValueError(f"Unexpected, duplicate or incomplete measurements for {key}")
+            metrics(key, row)
             groups[name][key] = row
-    with (DATA/"images.csv").open(encoding="utf-8", newline="") as stream:
-        base = {r["mode"] for r in csv.DictReader(stream) if r["subset"] == "full" and r["mode"] in ORDER}
-    full = base | groups["full"].keys()
-    if (base & groups["full"].keys() or full | groups["sample"].keys() != set(ORDER)
-            or "fusion" not in full or "fusion" not in groups["sample"]):
-        raise ValueError("Incomplete or duplicate M4 measurements")
-    records = []
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["subset", "group", "mode", "images", "pixels", "png_bytes", *METRICS])
     for name, group in groups.items():
         for key, row in sorted(group.items()):
-            if name == "sample" and key in full and key != "fusion":
+            if name == "sample" and key not in REQUIRED["sample"]:
                 continue
-            records.append([name, "all", key, *TOTALS[name], int(row["output_bytes"]),
-                            round(row["encode_ms"], 9), round(row["decode_ms"], 9)])
-    with EXTRA.open("w", encoding="utf-8", newline="") as out:
-        writer = csv.writer(out, lineterminator="\n")
-        writer.writerow(["subset", "group", "mode", "images", "pixels", "png_bytes", *METRICS])
-        writer.writerows(records)
+            writer.writerow([name, "all", key, *TOTALS[name], int(row["output_bytes"]),
+                             round(row["encode_ms"], 9), round(row["decode_ms"], 9)])
+    return out.getvalue()
 
 
-def load():
+def load(extra=None):
     groups = {name: {} for name in TOTALS}
-    for path in (DATA / "images.csv", EXTRA):
-        with path.open(encoding="utf-8", newline="") as stream:
-            for row in csv.DictReader(stream):
-                name, key = row["subset"], row["mode"]
-                if name == "opaque" or row["group"] != "all" or key not in ORDER:
-                    continue
-                if name not in groups or key in groups[name] or totals(row) != TOTALS[name]:
-                    raise ValueError(f"Inconsistent sample for {key}")
-                record = {k: Decimal(row[k]) for k in METRICS}
-                if any(not n.is_finite() or n <= 0 for n in record.values()):
-                    raise ValueError(f"Invalid measurement for {key}")
-                groups[name][key] = record
+    if extra is None:
+        extra = EXTRA.read_text(encoding="utf-8")
+    base = (DATA / "images.csv").read_text(encoding="utf-8")
+    for historical, source in ((True, base), (False, extra)):
+        for row in csv.DictReader(io.StringIO(source)):
+            name, key = row["subset"], row["mode"]
+            if historical and (name == "opaque" or key not in ORDER):
+                continue
+            if (row["group"] != "all" or name not in groups or key not in REQUIRED[name]
+                    or key in groups[name] or totals(row) != TOTALS[name]):
+                raise ValueError(f"Inconsistent or duplicate {name} measurement for {key}")
+            groups[name][key] = metrics(key, row)
+    for name, required in REQUIRED.items():
+        missing = required - groups[name].keys()
+        if missing:
+            raise ValueError(f"Missing {name} measurements for {', '.join(sorted(missing))}")
     full, sample = groups["full"], groups["sample"]
-    if set(full) | set(sample) != set(ORDER) or "fusion" not in full or "fusion" not in sample:
-        raise ValueError("Each mode needs QOI measurements and a matched FUS1 baseline")
     mark_frontier(full)
     for group in (full, sample):
         for row in group.values():
@@ -147,16 +166,27 @@ def markdown(full, sample):
     return "\n".join(lines)
 
 
+def render(reports=None):
+    """Validate and render every output before opening any destination for writing."""
+    extra = supplement(reports) if reports else None
+    measurements = load(extra)
+    outputs = {EXTRA: extra} if extra is not None else {}
+    outputs[TARGET] = header(*measurements)
+    outputs[DATA/"menu.md"] = markdown(*measurements)
+    return outputs
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--check", action="store_true")
     action.add_argument("--from-reports", nargs="+", type=Path, help="rebuild menu-extra.csv from M4 worker JSON")
     args = parser.parse_args()
-    if args.from_reports:
-        supplement(args.from_reports)
-    measurements = load()
-    for path, result in ((TARGET, header(*measurements)), (DATA/"menu.md", markdown(*measurements))):
+    try:
+        outputs = render(args.from_reports)
+    except (OSError, KeyError, ValueError, TypeError, InvalidOperation) as error:
+        parser.error(str(error))
+    for path, result in outputs.items():
         if args.check:
             if result != path.read_text(encoding="utf-8"):
                 raise SystemExit(f"Run python3 -B scripts/benchmarks/menu_scores.py to refresh {path.name}")

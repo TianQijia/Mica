@@ -10,12 +10,69 @@ import tarfile
 from tempfile import TemporaryDirectory
 
 from PIL import Image
+import menu_scores
 from hosted import MODES, check_trials
 from record import export, mark_frontier, tables
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from benchmark_qoi import CANDIDATES, entropy, histogram
+
+
+def check_menu(tmp):
+    # Recreate the four M4 report inputs from saved summaries. The sample
+    # includes all 25 modes, so it could mask even a whole missing full batch.
+    assert set(CANDIDATES) == menu_scores.REQUIRED["full"]
+    with menu_scores.EXTRA.open(encoding="utf-8", newline="") as stream:
+        full = {r["mode"]: r for r in csv.DictReader(stream) if r["subset"] == "full"}
+    sample_csv = menu_scores.DATA.parent / "2026-12-30-macos-m4-menu/images.csv"
+    with sample_csv.open(encoding="utf-8", newline="") as stream:
+        sample = {r["mode"]: r for r in csv.DictReader(stream) if r["subset"] == "full"}
+    assert set(sample) == set(menu_scores.ORDER)
+
+    def report(name, keys):
+        rows = sample if name == "sample" else full
+        counts = dict(zip(("images", "pixels", "png_bytes"), menu_scores.TOTALS[name]))
+        comparison = {k: dict(counts, **{m: float(rows[k][m]) for m in menu_scores.METRICS}) for k in keys}
+        return dict(counts, per_group=1 if name == "sample" else None,
+                    manifest_sha256=menu_scores.SETS[name][2], runs=1, warmup=False,
+                    environment={"chip": "Apple M4"}, comparison=comparison)
+
+    pair = report("full", ["speed", "fusion"])
+    other = report("full", ["fitted", "dict", "prism", "pro"])
+    wrappers = report("full", ["jxl1", "jxl", "jxl7", "webp"])
+    small = report("sample", sample)
+
+    def render(*parts):
+        paths = []
+        for i, data in enumerate(parts):
+            path = tmp/f"menu-{i}.json"
+            path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+            paths.append(path)
+        return menu_scores.render(paths)
+
+    for path, text in render(pair, other, wrappers, small).items():
+        assert text == path.read_text(encoding="utf-8"), path
+
+    def reject(*parts):
+        try:
+            render(*parts)
+        except ValueError:
+            return
+        raise AssertionError("Accepted incomplete or inconsistent menu scores")
+
+    reject(pair, other, small)
+    reject(pair, wrappers, small)
+    reject(pair, other, wrappers, small, pair)
+    reject(json.dumps(pair).replace('"speed":', '"speed": {}, "speed":'), other, wrappers, small)
+    reject(pair, other, wrappers, dict(small, images=12))
+    for missing in ("fusion", "context"):
+        reject(pair, other, wrappers, report("sample", sample.keys() - {missing}))
+    for bad in ({"pixels": 123}, {"encode_ms": 0}, {"output_bytes": 1.5}):
+        partial = report("full", ["speed", "fusion"])
+        partial["comparison"]["speed"].update(bad)
+        reject(partial, other, wrappers, small)
+    print("PASS M4 menu scores, full and sampled cohorts, and rejected incomplete reports")
 
 
 def fixture(path):
@@ -35,6 +92,7 @@ def fixture(path):
 
 
 def check(tmp):
+    check_menu(tmp)
     bins = [0]*256
     histogram(bins, bytes(range(256)))
     assert bins == [1]*256 and entropy(bins) == 8
