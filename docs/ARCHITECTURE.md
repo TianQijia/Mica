@@ -42,7 +42,7 @@ Each 16-byte header has a four-byte tag followed by three little-endian 32-bit w
 
 ### Automatic and manual selection
 
-Studio and Archive on both platforms share [menu identifiers and display order](../src/image/native/modes.hpp) and [generated QOI scores](../src/image/native/scores.hpp). See the [M4 measurements](../benchmark/2026-12-30-macos-m4/menu.md) for the separate full and sample baselines. The reference scores do not determine the choice on the current machine.
+Studio and Archive on both platforms share [menu identifiers and display order](../src/image/native/modes.hpp) and the [QOI scoring formula](../scripts/benchmarks/menu_scores.py). The [generated tables](../src/image/native/scores.hpp) hold separate [Windows](../benchmark/2026-12-30-windows-x64-rtx5060/menu.md) and [M4](../benchmark/2026-12-30-macos-m4/menu.md) results. The 32-bit and 64-bit Windows applications use the same Windows x64 table. Each platform has its own full and sample baselines. The reference scores do not determine the choice on the current machine.
 
 [choice.hpp](../src/image/native/choice.hpp) samples up to 65,536 RGB pixels. It uses the whole image when it fits and otherwise takes four regions without rescaling. Each candidate must decode back to the sample. In Studio, if the smallest verified stream has `n` bytes, the fastest encoder among candidates up to `n + floor(n/50)` bytes wins. This 2% rule applies to the **sample**. Timing can change the choice between runs, and full-image sizes can rank differently.
 
@@ -55,13 +55,13 @@ Studio and Archive on both platforms share [menu identifiers and display order](
 
 ### Reading the archive path
 
-The [MGD1 predictor](../src/image/native/graph.cpp) keeps the five sample rows needed by its vertical neighborhood within each strip. Cross-plane residuals remain available. A [fixed-fitter test](../src/archive/tests/test_mgd.cpp) compares training samples and encoded bytes against the previous full-plane implementation.
+The [five-row window](../src/image/native/sample_window.hpp) holds the vertical neighborhood of each predictor within a strip. FIT1 and DIC1 keep two rows of residuals. SPD1, MGD1, VIV1 and HUE1 retain the previous channel’s residuals at each position. The [shared sampler](../src/image/native/learn_rows.hpp) keeps the order of training examples in each GPU context. A [fixed-fitter test](../src/archive/tests/test_mgd.cpp) checks the exact input and stream fingerprints for all three GPU-trained modes. The [CPU regression](../src/archive/tests/test_shc.py) checks complete FIT1, DIC1 and SPD1 streams. Both Metal and Direct3D run [the same test](../src/archive/tests/fit_regression.hpp) on 24 column orders and three pass counts.
 
 Archive accounts for cached parents and work in flight when choosing image dependencies. For an eligible PNG the ordinary packer can reuse the validated RGBA input, check each reconstructed filter row against the inflated source and compare the full original byte stream. [Progress events](../src/archive/progress.hpp) report actual work per file, including candidate checks and replayed PNG output. The time shown in each app is independent of the estimated overall percentage.
 
 SHPACK1 stores blocks of up to 2 MiB and a compressed index near the end. Ordinary files can use raw or Zstandard blocks. Identical files can share an earlier entry. Layer, tile and JPEG grid references also point to earlier entries, keeping dependencies acyclic. A nested `.shpack` is restored as a file. Extract each level separately.
 
-Archive 1.6 keeps SHPACK1 record IDs 0–12 and appends 13–25 for additional pixel streams. These new records require Archive 1.6. Presets sharing a bitstream share its reader. Dual selection writes the winning tag. Neural streams can be decoded on the CPU. A file recipe can reconstruct the original container from an RGB stream and additional data. `IMG1` bundles a pixel stream, optional alpha and repair data. Archive compares storage costs including recipes, shared blocks and references. It can keep the original bytes or use Zstandard even when a pixel codec was selected. For example, balanced mode ordinarily stores incoming WebP files directly to avoid replaying their original encoder on extraction. `--force-shc` can increase size. `--fast` skips ordinary image transcoding. Use `shpack info` to inspect the stored kind, codec and JPEG XL effort when available.
+Archive 1.6 keeps SHPACK1 record IDs 0–12 and appends 13–25 for additional pixel streams. The new streams require Archive 1.6 even if embedded in the original IMG1 record type. An older reader may list such an archive without being able to verify or extract it. To prepare a package for an older reader, run `shpack pack --fast` on the originals. Optimizing an archive can preserve an existing stream. Presets sharing a bitstream share its reader. Dual selection writes the winning tag. Neural streams can be decoded on the CPU. A file recipe can reconstruct the original container from an RGB stream and additional data. `IMG1` bundles a pixel stream, optional alpha and repair data. Archive compares storage costs including recipes, shared blocks and references. It can keep the original bytes or use Zstandard even when a pixel codec was selected. For example, balanced mode ordinarily stores incoming WebP files directly to avoid replaying their original encoder on extraction. `--force-shc` can increase size. `--fast` skips ordinary image transcoding. Use `shpack info` to inspect the stored kind, codec and JPEG XL effort when available.
 
 New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all old entries. It checks paths, modes, sizes, file types and SHA-256, verifies reconstruction and publishes to a new path. If the candidate fails to shrink the complete archive, the output is a copy of the original.
 
@@ -112,7 +112,7 @@ Studio 1.6 和 Archive 1.6 均支持单帧 WebP 和 JPEG XL。WebP 输入可为�
 
 ### 自动与手动选择
 
-两端 Studio 和 Archive 共用[选项编号与顺序](../src/image/native/modes.hpp)以及[自动生成的 QOI 分数](../src/image/native/scores.hpp)。[M4 实测表](../benchmark/2026-12-30-macos-m4/menu.md)列出全量与抽样两套 FUS1 基准。自动选优按本机实测决定，不查参考分。
+两端 Studio 和 Archive 共用[选项编号与顺序](../src/image/native/modes.hpp)以及[评分公式](../scripts/benchmarks/menu_scores.py)。[生成的分数表](../src/image/native/scores.hpp)按系统选择 [Windows](../benchmark/2026-12-30-windows-x64-rtx5060/menu.md) 或 [M4](../benchmark/2026-12-30-macos-m4/menu.md) 数据。Windows x86、x64 共用 Windows x64 数据。两端各自从全量和抽样数据计算 FUS1 基准。自动选优按本机实测决定，不查参考分。
 
 [choice.hpp](../src/image/native/choice.hpp) 最多取 65,536 个 RGB 像素试压。小图使用整图，大图从四个区域取样，保持原始分辨率。候选码流须先回读并核对样本。在 Studio 中，若通过验证的最小码流为 `n` 字节，则在不超过 `n + floor(n/50)` 字节的候选中选择编码最快的方案。2% 规则针对**试压样本**。计时变化可能影响选择，整图体积排序也可能与样本不同。
 
@@ -125,13 +125,13 @@ Studio 1.6 和 Archive 1.6 均支持单帧 WebP 和 JPEG XL。WebP 输入可为�
 
 ### 归档流程
 
-[MGD1 预测器](../src/image/native/graph.cpp)在每个条带内只保留纵向预测需要的五行样本，同时保留跨通道残差。[固定拟合器测试](../src/archive/tests/test_mgd.cpp)核对训练样本与输出码流，确保与旧版整幅缓存实现一致。
+各预测器用[共用五行缓存](../src/image/native/sample_window.hpp)保存每个条带内纵向预测所需的邻域。FIT1、DIC1 只保留两行残差。SPD1、MGD1、VIV1、HUE1 保留上一通道各位置的残差。[共用取样代码](../src/image/native/learn_rows.hpp)保持各组训练数据的顺序。[固定拟合器测试](../src/archive/tests/test_mgd.cpp)核对三个 GPU 训练档的采样与码流，[CPU 回归测试](../src/archive/tests/test_shc.py)核对 FIT1、DIC1、SPD1 的完整码流。Metal 和 Direct3D 用[同一组测试](../src/archive/tests/fit_regression.hpp)验证 24 种特征列顺序和三种训练轮数。
 
 Archive 在选择跨图依赖时将缓存父图和并发预读计入预算。常规打包可以复用已校验的 PNG 像素，将重建的每一行滤波数据与原图解压后的内容比对，再核对完整原始文件。[进度事件](../src/archive/progress.hpp)按文件记录实际处理阶段，包括候选编码试压、回读与 PNG 压缩流核对。界面上的已用时间独立于整包百分比。
 
 SHPACK1 将数据分为最大 2 MiB 的块，在包尾附近保存压缩索引。普通文件可按块原样保存或用 Zstandard 压缩。重复文件可引用先前条目。图层、像素块和 JPEG 九宫格也只引用更早的条目，防止循环依赖。嵌套的 `.shpack` 会还原为文件，需要逐层解包。
 
-Archive 1.6 保留 SHPACK1 记录编号 0–12，新增编号 13–25 用于扩展像素码流。含新增记录的包需要 Archive 1.6。共用码流的档位使用同一读取器，双路选优写入实际胜出的标识，神经网络码流可用 CPU 解码。文件还原配方可通过 RGB 码流和附加数据重建原始容器。`IMG1` 记录包含像素码流、可选的透明度和修正数据。归档器计入配方、共享块和引用开销后再与普通存储比较。即使已指定像素编码，也可能保留原文件字节或用 Zstandard 压缩。例如，智能均衡模式通常将输入的 WebP 按普通文件保存，避免解压时重新运行原编码器。`--force-shc` 可能增大体积。`--fast` 跳过普通图片重编码。`shpack info` 可查看实际存储类型、编码和可读取的 JPEG XL 档位。
+Archive 1.6 保留 SHPACK1 记录编号 0–12，新增编号 13–25 用于扩展像素码流。新增码流即使封装在已有的 IMG1 记录中，也需要 Archive 1.6。旧版有时能列出目录，却无法校验或解压。要兼容旧版，请用 `shpack pack --fast` 从原件重新打包，优化已有归档可能保留新版码流。共用码流的档位使用同一读取器，双路选优写入实际胜出的标识，神经网络码流可用 CPU 解码。文件还原配方可通过 RGB 码流和附加数据重建原始容器。`IMG1` 记录包含像素码流、可选的透明度和修正数据。归档器计入配方、共享块和引用开销后再与普通存储比较。即使已指定像素编码，也可能保留原文件字节或用 Zstandard 压缩。例如，智能均衡模式通常将输入的 WebP 按普通文件保存，避免解压时重新运行原编码器。`--force-shc` 可能增大体积。`--fast` 跳过普通图片重编码。`shpack info` 可查看实际存储类型、编码和可读取的 JPEG XL 档位。
 
 新建归档时会跳过各层的 `.DS_Store` 文件。优化会保留旧包全部条目，核对路径、权限、大小、类型和 SHA-256，验证可还原后另存到新路径。若候选包的完整文件长度没有变小，则另存原包副本。
 

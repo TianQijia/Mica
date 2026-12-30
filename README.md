@@ -38,7 +38,7 @@ Choose a file under **Assets** on the [latest release](https://github.com/TianQi
 
 ## Choosing a codec
 
-Both apps share 26 choices and [M4 QOI scores](benchmark/2026-12-30-macos-m4/menu.md) on macOS and Windows. The 25 fixed options show space savings, encoding speed and decoding speed relative to FUS1 at 100. Higher scores are better. ◆ marks the Pareto frontier over 2,843 images. An asterisk indicates a separate 13-image sample. Auto has no fixed score.
+Studio and Archive share 26 choices. [Windows](benchmark/2026-12-30-windows-x64-rtx5060/menu.md) and [Mac](benchmark/2026-12-30-macos-m4/menu.md) each use their own QOI measurements. Windows x86, x64 and all adapters share the Windows x64 results. Higher is better for size, encoding speed and decoding speed, with FUS1 set to 100. ◆ marks the platform’s Pareto frontier on 2,843 images. An asterisk marks a 13-image sample. A dash indicates Auto or no local measurement. [Compare both platforms](benchmark/summary.md).
 
 TUR1, SPD1, dual selection, JPEG XL and WebP run on the CPU. MGD1, HUE1 and VIV1 use GPU training. PYM1 and PYF1 offer both CPU and GPU implementations. CPU-only systems have 21 options. Archive supports GPU assistance for cross-image differences and optional Zstandard matching. Archives can be decoded on the CPU.
 
@@ -65,7 +65,7 @@ Run `shpack --codecs` for the full list. Studio samples up to 65,536 pixels with
 
 The last two presets allow manual overrides with `--codec`. Archive can choose ordinary storage after including reconstruction costs.
 
-**Compatibility.** Existing files still open. New archive records such as TUR1 and QCH1 require Archive 1.6. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `--fast`.
+**Compatibility.** Existing files still open. New streams such as TUR1 and QCH1 require Archive 1.6 even when wrapped in IMG1. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `shpack pack --fast`. Optimizing a package can retain its existing streams.
 
 ## Install the macOS CLI
 

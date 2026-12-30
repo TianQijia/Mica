@@ -24,7 +24,7 @@ Studio 保留解码后的 RGB 或非预乘 RGBA 像素，包括透明处的 RGB�
 
 ## 选择显卡
 
-Studio 自动选优使用 CPU。在“压缩方式”中选带 GPU 标记的选项后即可指定设备。Archive 支持相同的 26 项，含自动选优和 5 个 GPU 选项。仅 CPU 时有 21 项。两款应用展示同一组 [M4 参考分](https://github.com/TianQijia/Mica/blob/v1.2.0/benchmark/2026-12-30-macos-m4/menu.md)，Windows 实机速度取决于处理器及显卡。
+Studio 自动选优使用 CPU。在“压缩方式”中选带 GPU 标记的选项后即可指定设备。Archive 支持相同的 26 项，含自动选优和 5 个 GPU 选项。仅 CPU 时有 21 项。两款应用的 x86 和 x64 版均采用 [Windows x64 实测](https://github.com/TianQijia/Mica/blob/v1.2.0/benchmark/2026-12-30-windows-x64-rtx5060/menu.md)。更换显卡不会切换参考分。◆ 按 Windows 全量结果计算，\* 代表 13 张抽样，— 代表自动选优或缺少 Windows 数据。
 
 Windows 使用 Direct3D 11 计算着色器，需要硬件功能级别 11.0 或更高以及对应位宽的驱动。自动选择优先系统高性能独立显卡（按 DXGI 高性能首选项与专用显存排序），再尝试核显或其他兼容硬件。无可用显卡时，自动模式仍可使用 CPU。显式请求的 GPU 模式在设备不可用时会报错。训练模式下，不足 1,024 像素的小图可直接走整数预测。
 
@@ -35,7 +35,7 @@ Windows 使用 Direct3D 11 计算着色器，需要硬件功能级别 11.0 或�
 | `shpack pack --codec gpufit` | 适合重编码的图片可用 MGD1。归档仍会比较保留原件的成本 | CPU 还原并检查原始字节 |
 | `shpack pack --gpu-zstd` | 对 256 KiB 至 2 MiB 的普通数据块查找匹配。CPU 生成并回读标准 Zstandard 帧 | CPU 解压 |
 
-**Archive 三档**　极致快速只处理数据块。智能均衡比较 SPD1、FUS1、DIC1、HUE1、VIV1 和 TUR1 的抽样编解码总时间，CPU 模式跳过 HUE1 和 VIV1。极致压图从双路选优开始。后两档可手选像素编码。CPU 编码仍可用显卡辅助跨图差值，GPU 试压 Zstandard 由单独的复选框控制。运行 `shpack --gpu-features` 可查看可用功能。使用新编码的包需要 Archive 1.6。
+**Archive 三档**　极致快速只处理数据块。智能均衡比较 SPD1、FUS1、DIC1、HUE1、VIV1 和 TUR1 的抽样编解码总时间，CPU 模式跳过 HUE1 和 VIV1。极致压图从双路选优开始。后两档可手选像素编码。CPU 编码仍可用显卡辅助跨图差值，GPU 试压 Zstandard 由单独的复选框控制。运行 `shpack --gpu-features` 可查看可用功能。使用新编码的包需要 Archive 1.6。给旧版用户分享时，可从原件执行 `shpack pack --fast`，优化旧包可能保留新版编码。
 
 **大图进度**　例如，状态栏显示“核对 PNG 3/8 · 42%”时，程序正在用第三套候选参数核对原图的压缩数据。这里的百分比只指这一轮核对。右侧显示整包进度和已用时间。图片像素数、输入压缩方式、试压档位和内存预算都会影响耗时。只需尽快保存原件时，选“极致快速”或使用 `shpack pack --fast`。
 

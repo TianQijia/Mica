@@ -5,20 +5,24 @@
 **Windows x86 / x64 · macOS 26+ on Apple silicon · Studio 1.6 · Archive 1.6 · SHC decoder 1.3**
 
 - Windows portable ZIPs include both native desktop apps, both CLIs and a matching C decoder SDK. Use x64 on 64-bit Windows. Keep the executables together after extraction.
-- The Windows and Mac builds share the codecs, file formats and verification code. Windows adds Direct3D 11 compute for supported NVIDIA and Intel GPUs with a CPU fallback. Mac keeps Metal.
-- Windows can read a separate 8-bit straight alpha plane in HEIC, HEIF and AVIF with compatible system codecs. When the declared alpha plane is unavailable, Studio stops conversion. Archive can still preserve the original file.
-- Studio and Archive reduce peak image memory in MGD1. Archive also reduces PNG working memory, accounts for cached references on constrained systems and reports PNG replay, codec trials, verification and elapsed time. Both interfaces distinguish CPU codecs, GPU training and optional GPU assistance.
-- Studio and Archive share all 26 menu options and the M4 QOI scores across both platforms. Archive compares six candidates by combined encoding and decoding time in Balanced. Maximum starts with dual selection. Existing files remain readable. New archive record types require Archive 1.6.
-- Studio uses a single cloud icon and Archive uses three stacked clouds on both platforms. Both apps reject incomplete GIF canvases and use less memory for large BMPs. [QOI results](https://github.com/TianQijia/Mica/tree/v1.2.0/benchmark) now have a separate directory for each run.
+- Windows and Mac share the codecs, file formats and verification code. Windows uses Direct3D 11 and supports NVIDIA, Intel and AMD device selection. Mac uses Metal. Both have CPU modes and now use the same fitting rule for large images.
+- With compatible Windows codecs, Studio reads 8-bit straight alpha in HEIC, HEIF and AVIF from the native frame or a separate plane. If that plane is unavailable or the image contains an unsupported HDR gain map, Studio stops conversion. Archive can keep the original file.
+- Both apps use five-row buffers for image prediction. Archive reduces PNG memory, accounts for cached references and reports progress within long encoding and verification steps. Studio uses one cloud icon and Archive uses three stacked clouds.
+- Both apps share 26 options, including Auto, with separate [Windows and Mac QOI scores](https://github.com/TianQijia/Mica/blob/v1.2.0/benchmark/summary.md). Balanced times up to six candidates on your device. Maximum compares FUS1 and QCH1 Fine before optional trials.
+- **Compatibility**　Existing files remain readable. New streams such as TUR1 or QCH1 in a package require Archive 1.6, including streams embedded in IMG1. To share with an older reader, repack the original files using `shpack pack --fast`. Optimizing an existing package can retain newer records.
+- Thanks to [xinfzhang](https://github.com/xinfzhang) for [Windows path and GUI fixes](https://github.com/TianQijia/Mica/pull/11), [Direct3D improvements](https://github.com/TianQijia/Mica/pull/12) and [image compatibility fixes](https://github.com/TianQijia/Mica/pull/13).
+- Both apps reject incomplete GIF canvases and use less memory for large BMPs. [QOI results](https://github.com/TianQijia/Mica/tree/v1.2.0/benchmark) now have a separate directory for each run. Run CPU benchmarks on demand in [GitHub Actions](https://github.com/TianQijia/Mica/actions/workflows/build.yml).
 
 [Installation and usage](https://github.com/TianQijia/Mica/blob/v1.2.0/README.md) · [Library credits](https://github.com/TianQijia/Mica/blob/v1.2.0/THIRD-PARTY.md)
 
 - Windows 提供 x86 和 x64 便携包，各含两款桌面应用、命令行工具和相应位宽的 C 解码 SDK。64 位系统优先选 x64，解压后保留目录结构。
-- Windows 与 Mac 共用编解码算法、文件格式和校验代码。Windows 可选择支持 Direct3D 11 计算的 NVIDIA 或 Intel 显卡，也可回退到 CPU。Mac 继续使用 Metal。
-- Windows 可通过兼容的系统解码器读取 HEIC、HEIF、AVIF 的独立 8 位非预乘透明通道。若无法取得文件声明的透明通道，Studio 会停止转换，Archive 仍能保存原件。
-- 两款应用降低 MGD1 的峰值内存占用。Archive 复用 PNG 像素缓冲，修复低预算下跨图引用影响解压的问题，显示原编码核对、试压、回读阶段及已用时间。两端界面区分 CPU 编码、GPU 训练和辅助计算。
-- 两端 Studio 与 Archive 共用 26 项菜单与 M4 QOI 参考分。保留极致快速，智能均衡按编解码总耗时从六个候选中选优，极致压图优先双路选优。旧文件可读，新增归档记录需 Archive 1.6。
-- 两端统一使用云朵图标，Studio 是单朵云，Archive 是三朵叠云。修复局部帧 GIF 误读并降低大幅 BMP 的内存占用。[QOI 实测](https://github.com/TianQijia/Mica/tree/v1.2.0/benchmark)按轮次独立存放。
+- Windows 与 Mac 共用编解码算法、文件格式和校验代码。Windows 可选择支持 Direct3D 11 计算的 NVIDIA、Intel 和 AMD 显卡，Mac 使用 Metal。两端均可用 CPU，并统一了大图的 GPU 拟合规则。
+- 在系统解码器支持时，Windows 可从 HEIC、HEIF 和 AVIF 的原生像素或独立平面读取 8 位非预乘透明度。若缺失声明的透明通道或遇到不支持的 HDR 增益图，Studio 会停止转换，Archive 仍能保存原件。
+- 两款应用都用五行缓存降低像素预测的内存占用。Archive 复用 PNG 缓冲，修复低内存下跨图引用影响解压的问题，显示耗时较长的试压、回读进度和已用时间。Studio 图标是一朵云，Archive 是三朵叠云。
+- 两端共用含自动选优在内的 26 项菜单，[Windows 与 Mac 各按本机数据打分](https://github.com/TianQijia/Mica/blob/v1.2.0/benchmark/summary.md)。保留极致快速。智能均衡按本机编解码总耗时从最多六个候选中选优，极致压图先比较 FUS1 与 QCH1 精细，再按预算试压。
+- **兼容性**　新版可读旧文件。归档中使用 TUR1、QCH1 等新增编码时需要 Archive 1.6，包含封装在 IMG1 内的码流。分享给旧版用户时，请用 `shpack pack --fast` 从原件重新打包。优化已有归档可能保留新版记录。
+- 感谢 [xinfzhang](https://github.com/xinfzhang) 贡献的 [Windows 路径和界面修复](https://github.com/TianQijia/Mica/pull/11)、[显卡改进](https://github.com/TianQijia/Mica/pull/12)和[图像兼容修复](https://github.com/TianQijia/Mica/pull/13)。
+- 修复局部帧 GIF 误读并降低大幅 BMP 的内存占用。[QOI 实测](https://github.com/TianQijia/Mica/tree/v1.2.0/benchmark)按轮次独立存放，可在 [GitHub Actions](https://github.com/TianQijia/Mica/actions/workflows/build.yml) 手动运行 CPU 基准。
 
 [中文安装与使用](https://github.com/TianQijia/Mica/blob/v1.2.0/README.zh-CN.md) · [Windows 说明](https://github.com/TianQijia/Mica/blob/v1.2.0/docs/WINDOWS.md)
 

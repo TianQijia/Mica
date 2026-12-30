@@ -38,7 +38,7 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 
 ## 如何选择编码
 
-Studio 与 Archive 在 macOS 和 Windows 共用 26 项菜单和 [M4 单图参考分](benchmark/2026-12-30-macos-m4/menu.md)。25 个固定档位按省空间、压缩速度、打开速度打分，FUS1 为 100，越高越好。◆ 标出 2,843 张全量实测的帕累托前沿，\* 表示 13 张抽样。自动选优没有固定分数。
+Studio 与 Archive 共用 26 项菜单。[Windows](benchmark/2026-12-30-windows-x64-rtx5060/menu.md) 和 [Mac](benchmark/2026-12-30-macos-m4/menu.md) 各用本平台的 QOI 实测，Windows 两种位宽和不同显卡共用 x64 参考分。省空间、压缩速度、打开速度均以 FUS1 为 100，越高越好。◆ 表示本平台 2,843 张全量实测的帕累托前沿，\* 表示 13 张抽样，— 表示自动选优或缺少本机实测。见[双端合表](benchmark/summary.md)。
 
 TUR1、SPD1、双路选优、JPEG XL 和 WebP 都由 CPU 编码。MGD1、VIV1 和 HUE1 使用 GPU 训练，PYM1 和 PYF1 提供 CPU 与 GPU 两种实现。仅 CPU 时可用 21 项。Archive 可独立启用 GPU 跨图差值和 Zstandard 数据块试压。归档可用 CPU 解压。
 
@@ -65,7 +65,7 @@ TUR1、SPD1、双路选优、JPEG XL 和 WebP 都由 CPU 编码。MGD1、VIV1 �
 
 后两档可用 `--codec` 手选编码。Archive 会比较计入还原数据后的代价，仍可能选择普通文件存储。
 
-**版本兼容**　新版能打开旧文件。使用 TUR1、QCH1 等新增记录的归档需 Archive 1.6。含 JXL1 或 WBP1 码流的单图需要 Studio 1.5 或解码库 1.3，含这些码流的归档需要 Archive 1.4。给旧版用户分享单图时可以用 `shc pack fusion`。要转给旧版 Archive，可先解出原件，再用 `--fast` 重新打包。
+**版本兼容**　新版能打开旧文件。TUR1、QCH1 等新增归档码流需要 Archive 1.6，即使它们封装在 IMG1 内。含 JXL1 或 WBP1 码流的单图需要 Studio 1.5 或解码库 1.3，含这些码流的归档需要 Archive 1.4。给旧版用户分享单图时可以用 `shc pack fusion`。要转给旧版 Archive，请先解出原件，再用 `shpack pack --fast` 重新打包。优化已有归档可能保留新版码流。
 
 ## macOS 命令行安装
 

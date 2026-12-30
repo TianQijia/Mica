@@ -98,9 +98,18 @@ python -B scripts/benchmark-images.py --all --modes speed fusion --csv build/ben
 
 ### Menu scores
 
-The [shared menu](../benchmark/2026-12-30-macos-m4/menu.md) uses SHC output including headers, alpha and checksums. The full set and the 13-image sample each use their own FUS1 reference. Only full results enter the Pareto calculation. The Archive balanced policy measures combined encode and decode time locally.
+Studio and Archive use one formula and two independent references. [Windows](../benchmark/2026-12-30-windows-x64-rtx5060/menu.md) uses the same Windows x64 scores on both architectures and across GPU selections. [Mac](../benchmark/2026-12-30-macos-m4/menu.md) uses the M4 results. Scores include SHC headers, alpha and checksums. Both sample sizes have their own FUS1 baseline on each platform. Only complete 2,843-image measurements enter the platform's Pareto frontier. Neither the cloud runs nor the whole-file archive results feed the menu. [Compare the results](../benchmark/summary.md).
 
-同一台 M4 上保留 1.1.0 的 9 档全量 SHC 实测，用 1.2.0 候选版的固定模式补测其余档位。四个库封装档分别计入各自的 SHC 开销。全量输入的 13 组共 2,843 张，每组首张组成独立抽样集。一次遍历，不预热，逐张回读全部像素。测试时的负载可能不同。原始数据包校验见上方，清单摘要见 [SETS](../scripts/benchmarks/hosted.py)。
+两端各自保留 9 档原始全量 SHC 实测。Windows 加入 SPD1、FUS1 和原 M4 前沿上的三种库封装档，合计 14 档。Mac 保留 19 档。两端分别对本机完整数据计算 ◆。每组首张合格图组成 13 张的抽样集。Windows 的四项抽样来自同机 GPU 对照，Mac 的六项抽样来自 M4 单轮测试，均以同组 FUS1 计分。缺少本平台完整记录时显示 —。智能均衡仍在用户的机器上抽样计时。原始数据包校验见上方，清单摘要见 [SETS](../scripts/benchmarks/hosted.py)。
+
+Check the published tables offline without running the benchmarks. 在源码根目录运行以下命令即可核对两套分数和合表，无需重跑。
+
+~~~sh
+python -B scripts/benchmarks/menu_scores.py --check
+python -B scripts/benchmarks/summary.py --check
+~~~
+
+To reproduce the supplemental M4 measurements, use the documented worker and input. 以下是 M4 补测批次的命令。
 
 ~~~sh
 mkdir -p build/benchmarks/menu
@@ -113,7 +122,17 @@ python3 -B scripts/benchmarks/menu_scores.py --from-reports "$run/pair.json" "$r
 python3 -B scripts/benchmarks/menu_scores.py --check
 ~~~
 
-Run the importer only when updating the published M4 reference. For a local consistency check, the last command suffices. 仅更新 M4 参考分时才运行导入步骤。平时只需最后一行，无需下载图片。
+The Windows supplemental measurements use two CPU batches. The importer reuses the saved paired trials and matching FUS1 sample. See the [Windows run](../benchmark/2026-12-30-windows-x64-menu/) for exact revisions. Only import when updating the published reference.
+
+以下两批是 Windows 全量补测。导入时还会核对仓库内已保存的配对测试和对应的 FUS1 样本。只有更新参考分时才需要运行导入，之后用 `python -B scripts/benchmarks/summary.py` 刷新合表。
+
+~~~powershell
+$env:MICA_GPU = "cpu"
+$run = New-Item -ItemType Directory -Path ("build/benchmarks/score-" + (Get-Date -Format yyyyMMdd-HHmmss))
+python -B scripts/benchmark-images.py --all --modes speed fusion --json "$run/pair.json"
+python -B scripts/benchmark-images.py --all --modes jxl1 jxl webp --json "$run/wrappers.json"
+python -B scripts/benchmarks/menu_scores.py --platform windows --from-reports "$run/pair.json" "$run/wrappers.json"
+~~~
 
 ### CPU and GPU · 同机对照
 
