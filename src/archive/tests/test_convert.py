@@ -99,7 +99,7 @@ def exercise(tmp):
             raise RuntimeError((src.name, mode, proc.returncode, proc.stderr.decode(errors="replace")))
         if not ok:
             assert proc.stderr
-            return
+            return proc.stderr.decode("utf-8", errors="replace")
         dimensions, buf = proc.stdout.split(b"\n", 1)
         size = tuple(map(int, dimensions.split()))
         return Image.frombytes("RGBA", size, buf)
@@ -165,6 +165,19 @@ def exercise(tmp):
     src=tmp/"unknown.txt"
     src.write_bytes((tmp/"sample.PNG").read_bytes())
     reject(src)
+    # ISO 21496-1 HDR gain-map HEIF/AVIF (tmap derived item) must be preserved
+    # on both macOS and Windows even when no auxl/auxC box is present.
+    def box(kind, body):
+        return struct.pack(">I", 8 + len(body)) + kind + body
+    for ext, count, infe in (("avif", struct.pack(">IH", 0, 1), b"\x02\0\0\0\0\x01\0\0tmap\0"),
+                             ("heic", struct.pack(">II", 1 << 24, 1), b"\x03\0\0\0\0\0\0\x01\0\0tmap\0")):
+        src = tmp / f"gainmap.{ext}"
+        ftyp = box(b"ftyp", b"avif\0\0\0\0mif1" if ext == "avif" else b"heic\0\0\0\0mif1")
+        iinf = box(b"iinf", count + box(b"infe", infe))
+        src.write_bytes(ftyp + box(b"meta", b"\0\0\0\0" + iinf))
+        # Require the container check specifically. These minimal boxes
+        # would also be rejected by a decoder looking for actual pixels.
+        assert "不支持的附加影像" in run(src, "pixels", False)
     for src in system_formats(tmp/"sample.PNG"):
         verify(src, rgba=rgba, compare=False)
         if os.name == "nt":

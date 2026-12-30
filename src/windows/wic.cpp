@@ -64,6 +64,12 @@ bool supported(REFGUID guid) {
         if(IsEqualGUID(guid,*format))return true;
     return false;
 }
+bool hasStraight8BitAlpha(REFGUID guid) {
+    // BGRA5551 only has one alpha bit. It cannot replace the original
+    // eight-bit plane declared by a HEIF or AVIF container.
+    return IsEqualGUID(guid,GUID_WICPixelFormat32bppBGRA) ||
+           IsEqualGUID(guid,GUID_WICPixelFormat32bppRGBA);
+}
 }
 
 void decode(const Bytes& file,Raster& im) {
@@ -97,6 +103,8 @@ void decode(const Bytes& file,Raster& im) {
     ComPtr<IWICBitmapSource> rgba;
     require(SUCCEEDED(WICConvertBitmapSource(GUID_WICPixelFormat32bppRGBA,frame.Get(),&rgba)),unreadable);
     require(SUCCEEDED(rgba->CopyPixels(nullptr,w*4,UINT(im.rgba.size()),im.rgba.data())),unreadable);
-    if(im.hasStraightAlpha)readAlpha(frame.Get(),im);
+    // Some codecs already return straight RGBA8. Others need the
+    // independent 8bppAlpha transform to retain the entire plane.
+    if(im.hasStraightAlpha && !hasStraight8BitAlpha(format))readAlpha(frame.Get(),im);
 }
 } // namespace shp::system_image

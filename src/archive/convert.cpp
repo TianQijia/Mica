@@ -189,6 +189,14 @@ void inspectBoxes(const B* p,size_t size,HeifItems& items,unsigned level=0,unsig
             else if(n>=8 && q[0]==1)items.primary=be(q+4);
         } else if((level==1 && tag(key,"iprp")) || (level==2 && tag(key,"ipco"))) {
             inspectBoxes(q,n,items,level+1);
+        } else if(level==1 && tag(key,"iinf")) {
+            const size_t skip=n>=4 && q[0]==0 ? 6 : 8;
+            if(n>=skip) inspectBoxes(q+skip,n-skip,items,5);
+        } else if(level==5 && tag(key,"infe")) {
+            // ISO 21496-1 HDR gain-map derived items carry item_type "tmap"
+            // without an auxl/auxC box. Reject so gain maps are not stripped.
+            const size_t typeAt=n>=4 && q[0]==2 ? 8 : n>=4 && q[0]==3 ? 10 : 0;
+            if(typeAt && n>=typeAt+4 && tag(q+typeAt,"tmap")) items.other=true;
         } else if(level==1 && tag(key,"iref")) {
             require(n>=4);
             inspectBoxes(q+4,n-4,items,4,q[0]);
@@ -332,7 +340,10 @@ bool bitmapPixels(const Bytes& file,Raster& im) {
             rgba[0]=q[2];rgba[1]=q[1];rgba[2]=q[0];
             // BI_RGB has an unused high byte. Preserve nonuniform bytes on
             // the fallback path instead of guessing whether it means alpha.
-            if(m.channels==4 && q[3]!=0 && q[3]!=255) return false;
+            if(m.channels==4 && q[3]!=0 && q[3]!=255) {
+                Bytes().swap(im.rgba);im.w=im.h=0;
+                return false;
+            }
             rgba[3]=255;
         }
     }
