@@ -24,9 +24,9 @@ Studio 保留解码后的 RGB 或非预乘 RGBA 像素，包括透明处的 RGB�
 
 ## 选择显卡
 
-Studio 自动选优使用 CPU。在“压缩方式”中选带 GPU 标记的选项后即可指定设备。Archive 支持相同的 26 项，含自动选优和 5 个 GPU 选项。仅 CPU 时有 21 项。两款应用展示同一组 [M4 参考分](../benchmark/2026-12-30-macos-m4/menu.md)，Windows 实机速度取决于处理器及显卡。
+Studio 自动选优使用 CPU。在“压缩方式”中选带 GPU 标记的选项后即可指定设备。Archive 支持相同的 26 项，含自动选优和 5 个 GPU 选项。仅 CPU 时有 21 项。两款应用展示同一组 [M4 参考分](https://github.com/TianQijia/Mica/blob/v1.2.0/benchmark/2026-12-30-macos-m4/menu.md)，Windows 实机速度取决于处理器及显卡。
 
-Windows 使用 Direct3D 11 计算着色器，需要硬件功能级别 11.0 或更高以及对应位宽的驱动。自动选择优先 NVIDIA，其次 Intel，再尝试其他兼容硬件。无可用显卡时，自动模式仍可使用 CPU。显式请求的 GPU 模式在设备不可用时会报错。训练模式下，不足 1,024 像素的小图可直接走整数预测。
+Windows 使用 Direct3D 11 计算着色器，需要硬件功能级别 11.0 或更高以及对应位宽的驱动。自动选择优先系统高性能独立显卡（按 DXGI 高性能首选项与专用显存排序），再尝试核显或其他兼容硬件。无可用显卡时，自动模式仍可使用 CPU。显式请求的 GPU 模式在设备不可用时会报错。训练模式下，不足 1,024 像素的小图可直接走整数预测。
 
 | 模式或功能 | GPU 参与的部分 | 读取方式 |
 |---|---|---|
@@ -39,7 +39,7 @@ Windows 使用 Direct3D 11 计算着色器，需要硬件功能级别 11.0 或�
 
 **大图进度**　例如，状态栏显示“核对 PNG 3/8 · 42%”时，程序正在用第三套候选参数核对原图的压缩数据。这里的百分比只指这一轮核对。右侧显示整包进度和已用时间。图片像素数、输入压缩方式、试压档位和内存预算都会影响耗时。只需尽快保存原件时，选“极致快速”或使用 `shpack pack --fast`。
 
-在 PowerShell 中，可用 `MICA_GPU` 对当前会话的命令行工具指定 `auto`、`nvidia`、`intel`、`cpu` 或 `--devices` 显示的设备编号。`[active]` 表示该进程选中的设备，实际计算由编码模式决定。原有 `metal`、`fastmetal`、`metalfit` 名称分别兼容 `gpu`、`fastgpu`、`gpufit`。图形界面以窗口内的设备选择为准。
+在 PowerShell 中，可用 `MICA_GPU` 对当前会话的命令行工具指定 `auto`、`nvidia`、`amd`、`intel`、`cpu` 或 `--devices` 显示的设备编号。`[active]` 表示该进程选中的设备，实际计算由编码模式决定。原有 `metal`、`fastmetal`、`metalfit` 名称分别兼容 `gpu`、`fastgpu`、`gpufit`。图形界面以窗口内的设备选择为准。
 
 ~~~powershell
 .\shc.exe --devices
@@ -92,4 +92,4 @@ $env:SHPACK_CLI = "$PWD\build\windows-x64\bin\shpack.exe"
 
 Use Windows 10 (1903+) or 11. Choose the **x64** ZIP on 64-bit Windows, or **x86** for a 32-bit process with SSE2. Extract the whole folder. Keep `shc.exe` beside Studio and `shpack.exe` beside Archive. Studio stores decoded pixels and exports PNG. Archive preserves original bytes and relative paths. The separate `decoder` directory contains a CPU-only C SDK for the matching architecture.
 
-Choose a GPU-labelled Studio mode or enable GPU trials in Archive. For the CLI, run `.\shc.exe --devices` and set `MICA_GPU` to `auto`, `nvidia`, `intel`, `cpu` or a listed index. HEIC, HEIF and AVIF depend on the installed Windows codecs. Studio reads a separate 8-bit straight alpha plane when present. It refuses conversion if Windows cannot supply that plane. Archive can still preserve the original file. The PowerShell commands above build, test and package both architectures locally.
+Choose a GPU-labelled Studio mode or enable GPU trials in Archive. For the CLI, run `.\shc.exe --devices` and set `MICA_GPU` to `auto`, `nvidia`, `amd`, `intel`, `cpu` or a listed index. HEIC, HEIF and AVIF depend on the installed Windows codecs. Studio reads a separate 8-bit straight alpha plane when present. It refuses conversion if Windows cannot supply that plane. Archive can still preserve the original file. The PowerShell commands above build, test and package both architectures locally.

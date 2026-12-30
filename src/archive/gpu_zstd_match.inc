@@ -7,7 +7,9 @@ inline uint key8(uint x,uint y) { return ((x*2246822519u)^(y*3266489917u))>>17; 
 inline void indexPosition(Source src,Slots slots,uint4 cfg,uint p) {
     if (p+4>cfg.x) return;
     uint a=word4(src,p);
-    if (p && (p&1023) && a==word4(src,p-1)) return;
+    if (p && (p&1023)) {
+        if (a==word4(src,p-1)) return;
+    }
     uint slot=(p>>10)*2048+key4(a);
     keepMax(slots,slot,~p);
     if (p+8<=cfg.x) {
@@ -27,7 +29,8 @@ inline uint extendMatch(Source src,uint p,uint q,uint stop,uint best) {
 }
 
 inline uint tryMatch(Source src,uint p,uint q,uint key,uint stop,uint best) {
-    if (q>=p || word4(src,q)!=key) return best;
+    if (q>=p) return best;
+    if (word4(src,q)!=key) return best;
     return extendMatch(src,p,q,stop,best);
 }
 

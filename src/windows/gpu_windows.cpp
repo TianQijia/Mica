@@ -6,10 +6,11 @@
 #include "../image/native/learn_plan.hpp"
 #include <windows.h>
 #include <d3d11.h>
-#include <dxgi.h>
+#include <dxgi1_6.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
@@ -23,14 +24,18 @@ namespace shader {
 #include "gpu_shaders.inc"
 }
 
-constexpr unsigned nvidia=0x10de,intel=0x8086;
+constexpr unsigned nvidia=0x10de,amd=0x1002,intel=0x8086;
 constexpr D3D_FEATURE_LEVEL feature=D3D_FEATURE_LEVEL_11_0;
 struct Adapter {
     shp::GpuAdapter info;
     ComPtr<IDXGIAdapter1> handle;
     std::array<UINT,3> id;
-    bool displayProxy;
-    int priority() const { return info.vendor==nvidia ? 0 : info.vendor==intel ? 1 : 2; }
+    UINT64 dedicatedVram=0;
+    UINT preference=UINT_MAX;
+    bool displayProxy=false;
+    int vendorOrder() const {
+        return info.vendor==nvidia ? 0 : info.vendor==amd ? 1 : info.vendor==intel ? 2 : 3;
+    }
 };
 
 std::vector<Adapter> adapters() {
@@ -38,11 +43,25 @@ std::vector<Adapter> adapters() {
     std::vector<std::array<UINT,3>> physical;
     ComPtr<IDXGIFactory1> factory;
     if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf())))) return list;
+    std::vector<LUID> preferred;
+    ComPtr<IDXGIFactory6> factory6;
+    if (SUCCEEDED(factory.As(&factory6))) {
+        for (UINT k=0;;++k) {
+            ComPtr<IDXGIAdapter1> device;
+            if (FAILED(factory6->EnumAdapterByGpuPreference(
+                k,DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,IID_PPV_ARGS(&device)))) break;
+            DXGI_ADAPTER_DESC1 desc{};
+            if (SUCCEEDED(device->GetDesc1(&desc)) &&
+                !(desc.Flags&(DXGI_ADAPTER_FLAG_SOFTWARE|DXGI_ADAPTER_FLAG_REMOTE)))
+                preferred.push_back(desc.AdapterLuid);
+        }
+    }
     for (UINT i=0;;++i) {
         ComPtr<IDXGIAdapter1> device;
         if (FAILED(factory->EnumAdapters1(i,&device))) break;
         DXGI_ADAPTER_DESC1 desc{};
-        if (FAILED(device->GetDesc1(&desc)) || (desc.Flags&DXGI_ADAPTER_FLAG_SOFTWARE)) continue;
+        if (FAILED(device->GetDesc1(&desc)) ||
+            (desc.Flags&(DXGI_ADAPTER_FLAG_SOFTWARE|DXGI_ADAPTER_FLAG_REMOTE))) continue;
         char name[512];
         if (!WideCharToMultiByte(CP_UTF8,0,desc.Description,-1,name,sizeof(name),nullptr,nullptr)) continue;
         // Indirect displays can masquerade as the renderer, even with a
@@ -57,7 +76,12 @@ std::vector<Adapter> adapters() {
         const std::array<UINT,3> id{desc.VendorId,desc.DeviceId,desc.SubSysId};
         if (prefix(LR"(\\?\PCI#)")) physical.push_back(id);
         bool proxy=prefix(LR"(\\?\ROOT#DISPLAY#)") || prefix(LR"(\\?\IndirectDSP#)");
-        list.push_back({{i,desc.VendorId,name},device,id,proxy});
+        UINT rank=UINT_MAX;
+        for (UINT k=0;k<preferred.size();++k) {
+            if (preferred[k].LowPart==desc.AdapterLuid.LowPart &&
+                preferred[k].HighPart==desc.AdapterLuid.HighPart) { rank=k; break; }
+        }
+        list.push_back({{i,desc.VendorId,name},device,id,desc.DedicatedVideoMemory,rank,proxy});
     }
     list.erase(std::remove_if(list.begin(),list.end(),[&](const Adapter& a) {
         return a.displayProxy && std::find(physical.begin(),physical.end(),a.id)!=physical.end();
@@ -76,6 +100,8 @@ struct Buffer {
 
     void reserve(ID3D11Device* device,UINT bytes,UINT bind) {
         if (bytes<=capacity) return;
+        // Release the existing buffer first to avoid a 2x transient peak on x86.
+        *this={};
         D3D11_BUFFER_DESC d{};
         d.ByteWidth=(bytes+3)&~3u;
         d.BindFlags=bind;
@@ -128,7 +154,10 @@ struct Engine {
     ComPtr<ID3D11DeviceContext> ctx;
     ComPtr<ID3D11ComputeShader> delta,accumulate,solve,infer,buildIndex,findMatches;
     ComPtr<ID3D11Query> disjoint,start,stop;
-    Buffer input[3],output[2],weights,readback,args;
+    Buffer input[3],jobs,output[2],weights,readback,args;
+    ComPtr<ID3D11UnorderedAccessView> zstdClearView;
+    ID3D11Buffer* zstdClearBuffer=nullptr;
+    UINT zstdClearWords=0;
     bool modelReady=false;
 
     explicit Engine(const Adapter& a) : adapter(a.info) {
@@ -160,7 +189,27 @@ struct Engine {
         if (bytes%4) std::memset(static_cast<uint8_t*>(map.data)+bytes,0,4-bytes%4);
     }
     void reserve(unsigned index,UINT bytes) {
+        if (index==0 && bytes>output[0].capacity) {
+            zstdClearView.Reset();
+            zstdClearBuffer=nullptr;
+            zstdClearWords=0;
+        }
         output[index].reserve(device.Get(),bytes,D3D11_BIND_UNORDERED_ACCESS);
+    }
+    ID3D11UnorderedAccessView* zstdTableUav(UINT words) {
+        if (output[0].capacity==4*words) return output[0].output.Get();
+        if (zstdClearBuffer!=output[0].data.Get() || zstdClearWords!=words || !zstdClearView) {
+            D3D11_UNORDERED_ACCESS_VIEW_DESC view{};
+            view.Format=DXGI_FORMAT_R32_UINT;
+            view.ViewDimension=D3D11_UAV_DIMENSION_BUFFER;
+            view.Buffer.NumElements=words;
+            ComPtr<ID3D11UnorderedAccessView> next;
+            check(device->CreateUnorderedAccessView(output[0].data.Get(),&view,&next));
+            zstdClearView=std::move(next);
+            zstdClearBuffer=output[0].data.Get();
+            zstdClearWords=words;
+        }
+        return zstdClearView.Get();
     }
     Mapping download(unsigned index,UINT bytes) {
         readback.reserve(device.Get(),bytes,0);
@@ -168,10 +217,11 @@ struct Engine {
         ctx->CopySubresourceRegion(readback.data.Get(),0,0,0,0,output[index].data.Get(),0,&region);
         return Mapping(ctx.Get(),readback.data.Get(),D3D11_MAP_READ);
     }
-    void dispatch(const ComPtr<ID3D11ComputeShader>& kernel,UINT groups,UINT x,UINT y=0,UINT z=0,UINT w=0) {
+    void dispatch(const ComPtr<ID3D11ComputeShader>& kernel,UINT groups,UINT x,UINT y=0,UINT z=0,UINT w=0,
+                  ID3D11ShaderResourceView* slot1=nullptr) {
         const UINT constants[]{x,y,z,w};
         ctx->UpdateSubresource(args.data.Get(),0,nullptr,constants,0,0);
-        ID3D11ShaderResourceView* srvs[]{input[0].input.Get(),input[1].input.Get(),
+        ID3D11ShaderResourceView* srvs[]{input[0].input.Get(),slot1 ? slot1 : input[1].input.Get(),
                                          input[2].input.Get(),weights.input.Get()};
         ID3D11UnorderedAccessView* uavs[]{output[0].output.Get(),output[1].output.Get()};
         ctx->CSSetShaderResources(0,4,srvs);
@@ -203,11 +253,14 @@ std::unique_ptr<Engine> selectDevice() {
     if (choice=="cpu") return {};
     auto list=adapters();
     std::stable_sort(list.begin(),list.end(),[](const auto& a,const auto& b) {
-        return a.priority()<b.priority();
+        if (a.preference!=b.preference) return a.preference<b.preference;
+        if (a.dedicatedVram!=b.dedicatedVram) return a.dedicatedVram>b.dedicatedVram;
+        return a.vendorOrder()<b.vendorOrder();
     });
     for (const auto& a:list) {
         if (choice!="auto" && choice!=std::to_string(a.info.index) &&
             !(choice=="nvidia" && a.info.vendor==nvidia) &&
+            !(choice=="amd" && a.info.vendor==amd) &&
             !(choice=="intel" && a.info.vendor==intel)) continue;
         try { return std::make_unique<Engine>(a); } catch (Failed&) {}
     }
@@ -287,19 +340,24 @@ bool gpuDelta(const Bytes& rgb,Bytes& prediction,bool& changed) {
 }
 
 bool zstdgpu::matches(const Bytes& bytes,const Config& cfg,const Visitor& visit) {
-    auto gpu=engine();
-    if (!gpu) return false;
-    std::lock_guard<std::mutex> lock(gpu->gate);
-    gpu->upload(gpu->input[0],bytes.data(),cfg.n);
-    gpu->reserve(0,4*cfg.words());
-    gpu->reserve(1,4*cfg.n);
-    constexpr UINT clear[4]{};
-    gpu->ctx->ClearUnorderedAccessViewUint(gpu->output[0].output.Get(),clear);
-    UINT groups=(cfg.n+255)/256;
-    gpu->dispatch(gpu->buildIndex,groups,cfg.n,cfg.first,cfg.depth,cfg.maxMatch);
-    gpu->dispatch(gpu->findMatches,groups,cfg.n,cfg.first,cfg.depth,cfg.maxMatch);
-    auto map=gpu->download(1,4*cfg.n);
-    return visit(static_cast<const uint32_t*>(map.data));
+    if (!cfg.n || bytes.size()<cfg.n || cfg.n>UINT32_MAX/4 ||
+        !cfg.words() || cfg.words()>UINT32_MAX/4 || (uint64_t(cfg.n)+255)/256>65535)
+        return false;
+    try {
+        auto gpu=engine();
+        if (!gpu) return false;
+        std::lock_guard<std::mutex> lock(gpu->gate);
+        gpu->upload(gpu->input[0],bytes.data(),cfg.n);
+        gpu->reserve(0,4*cfg.words());
+        gpu->reserve(1,4*cfg.n);
+        constexpr UINT clear[4]{};
+        gpu->ctx->ClearUnorderedAccessViewUint(gpu->zstdTableUav(cfg.words()),clear);
+        UINT groups=(cfg.n+255)/256;
+        gpu->dispatch(gpu->buildIndex,groups,cfg.n,cfg.first,cfg.depth,cfg.maxMatch);
+        gpu->dispatch(gpu->findMatches,groups,cfg.n,cfg.first,cfg.depth,cfg.maxMatch);
+        auto map=gpu->download(1,4*cfg.n);
+        return visit(static_cast<const uint32_t*>(map.data));
+    } catch (...) { return false; }
 }
 }
 
@@ -318,7 +376,7 @@ int fit(const Bins& data,Weight* result,int rounds,double& gpuMS) {
             Plan::copyRows(data,map.data);
         }
         const UINT groups=UINT(plan.jobs.size());
-        gpu->upload(gpu->input[1],plan.jobs.data(),groups*sizeof(Job));
+        gpu->upload(gpu->jobs,plan.jobs.data(),groups*sizeof(Job));
         gpu->upload(gpu->input[2],plan.spans,sizeof(plan.spans));
         gpu->reserve(0,groups*272*sizeof(float));
         gpu->reserve(1,contexts*16*sizeof(int32_t));
@@ -327,8 +385,8 @@ int fit(const Bins& data,Weight* result,int rounds,double& gpuMS) {
             gpu->ctx->End(gpu->start.Get());
         }
         for (int i=0;i<rounds;i++) {
-            gpu->dispatch(gpu->accumulate,groups,i);
-            gpu->dispatch(gpu->solve,contexts,i);
+            gpu->dispatch(gpu->accumulate,groups,i,0,0,0,gpu->jobs.input.Get());
+            gpu->dispatch(gpu->solve,contexts,i,0,0,0,gpu->jobs.input.Get());
         }
         if (gpu->disjoint) {
             gpu->ctx->End(gpu->stop.Get());

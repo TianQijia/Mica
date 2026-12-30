@@ -294,7 +294,7 @@ extern "C" int sh_cli(int argc,const char** argv){
   shc --limits
 )"
 #ifdef _WIN32
-R"(  shc --devices   查看 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|intel|cpu|设备编号
+R"(  shc --devices   查看 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|amd|intel|cpu|设备编号
 )"
 #endif
 R"(
