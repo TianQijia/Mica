@@ -91,7 +91,7 @@ def disabled(prefix, names):
     return [f"-D{prefix}{name}=OFF" for name in names.split()]
 
 
-def build(arch, jobs, test):
+def build(arch, jobs, test, benchmark=False):
     target = "x86_64" if arch == "x64" else "i686"
     out = BUILD / f"windows-{arch}"
     deps = out / "deps"
@@ -127,6 +127,7 @@ def build(arch, jobs, test):
 
     run("cmake", "-S", ROOT, "-B", out, *flags, "--no-warn-unused-cli",
         "-DMICA_BUILD_TOOLS=ON", "-DMICA_BUILD_GUI=ON", f"-DPython3_EXECUTABLE={sys.executable}",
+        *(["-DMICA_BUILD_BENCHMARK=ON"] if benchmark else []),
         "-DBUILD_TESTING=" + ("ON" if test else "OFF"))
     run("cmake", "--build", out, "--parallel", jobs)
     if test:
@@ -148,6 +149,7 @@ if __name__ == "__main__":
     parser.add_argument("--arch", choices=("x86", "x64", "both"), default="x64")
     parser.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 4, 8))
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--benchmark", action="store_true", help="also build the in-memory QOI worker")
     parser.add_argument("--package", action="store_true")
     args = parser.parse_args()
     if os.name != "nt" or sys.version_info < (3, 12) or args.jobs < 1:
@@ -155,7 +157,7 @@ if __name__ == "__main__":
     setup()
     arches = ("x64", "x86") if args.arch == "both" else [args.arch]
     for arch in arches:
-        build(arch, str(args.jobs), args.test)
+        build(arch, str(args.jobs), args.test, args.benchmark)
     if args.test and args.arch == "both":
         cross_check("x64", "x86")
         cross_check("x86", "x64")

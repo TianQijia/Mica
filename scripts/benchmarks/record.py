@@ -21,6 +21,15 @@ ARCHIVE = ("verified_files archive_bytes bytes_per_image bpp h0_bits_per_byte sa
            "pack_s unpack_s pack_ms_per_image unpack_ms_per_image pack_peak_bytes unpack_peak_bytes").split()
 
 
+def mark_frontier(rows):
+    """Compare unrounded values across all lossless modes, retaining exact ties."""
+    lossless = [row for key, row in rows.items() if key != "jpeg-q75"]
+    keys = ("output_bytes", "encode_ms", "decode_ms")
+    for row in lossless:
+        row["front"] = not any(all(t[k] <= row[k] for k in keys) and
+                               any(t[k] < row[k] for k in keys) for t in lossless)
+
+
 def image_rows(group, subset, rows):
     for mode in sorted(rows, key=list(LABELS).index):
         item = rows[mode]
@@ -80,9 +89,7 @@ def cell(value):
     return value
 
 
-def export(source, dest):
-    images, archive = (json.loads((source / name).read_text(encoding="utf-8"))
-                       for name in ("images.json", "archive.json"))
+def write_tables(images, archive, dest):
     reports = tables(images, archive)
     # Check the complete pair before creating any output. Never replace a run.
     dest.mkdir(parents=True, exist_ok=False)
@@ -92,6 +99,12 @@ def export(source, dest):
             for row in rows:
                 writer.writerow(map(cell, row))
     print(f'Exported {images["images"]} images, manifest {images["manifest_sha256"]}')
+
+
+def export(source, dest):
+    images, archive = (json.loads((source / name).read_text(encoding="utf-8"))
+                       for name in ("images.json", "archive.json"))
+    write_tables(images, archive, dest)
 
 
 if __name__ == "__main__":

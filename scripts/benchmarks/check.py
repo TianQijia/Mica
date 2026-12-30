@@ -10,7 +10,8 @@ import tarfile
 from tempfile import TemporaryDirectory
 
 from PIL import Image
-from record import export, tables
+from hosted import check_trials
+from record import export, mark_frontier, tables
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -88,6 +89,19 @@ def check(tmp):
     with (tmp/"images.csv").open() as f:
         results = list(csv.DictReader(f))
     assert len(results) == 2*(2*len(single["comparison"])+1)
+    first = [row for row in results if row["run"] == "1"]
+    check_trials(first, set(modes+refs), single["manifest_sha256"])
+    try:
+        check_trials(first[:-1], set(modes+refs), single["manifest_sha256"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("A partial hosted trial log was accepted")
+    # A winner in a single job can be dominated when jobs are combined.
+    combined = {key: dict(output_bytes=size, encode_ms=2, decode_ms=1, front=True)
+                for key, size in (("a", 12), ("b", 10), ("c", 10))}
+    mark_frontier(combined)
+    assert [r["front"] for r in combined.values()] == [False, True, True]
     with (tmp/"cli.csv").open() as f:
         cli = {(r["path"], r["mode"]): r["shc_bytes"] for r in csv.DictReader(f)}
     for r in results:

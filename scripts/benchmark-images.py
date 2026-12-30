@@ -23,6 +23,7 @@ import tarfile
 from PIL import Image
 
 from benchmark_qoi import BIN, BUILD, EXE, FRONTIER, entropy, environment, histogram, select, positive
+from benchmarks.record import mark_frontier
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCES = "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split()
@@ -70,12 +71,7 @@ class Stats:
 
 def table(totals, rounds):
     rows = {name: t.summarize(rounds, name) for name, t in totals.items()}
-    losses = {k: v for k, v in rows.items() if k != "jpeg-q75"}
-    keys = ("output_bytes", "encode_ms", "decode_ms")
-    for row in losses.values():
-        # Compare unrounded values. Exact ties stay on the same footing.
-        row["front"] = not any(all(t[k] <= row[k] for k in keys) and
-                               any(t[k] < row[k] for k in keys) for t in losses.values())
+    mark_frontier(rows)
     return rows
 
 
