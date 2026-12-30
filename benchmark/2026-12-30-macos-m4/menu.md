@@ -1,14 +1,14 @@
 # Mica 单图无损实测 · Apple M4
 
-macOS 26.5.2 · 32 GiB · QOI Benchmark Suite · 单轮 · 平均每张耗时
+macOS 26.5.2 · Apple M4 · 32 GiB · QOI Benchmark Suite · 平均每张耗时
 
-Studio 与 Archive 共用 25 个固定选项的参考分。自动选优随图片变化，不设固定分。体积包含 SHC 封装、校验和透明度，计时只含内存编解码。整包还需保存原文件还原数据。
+本平台的 Studio 与 Archive 共用参考分。自动选优随图片变化，不设固定分。体积包含 SHC 封装、校验和透明度，计时只含内存编解码。整包还需保存原文件还原数据。
 
-[三档归档与 25 个选项的同场抽样](../2026-12-30-macos-m4-menu/) · [原始全量对照](README.zh-CN.md)
+[双端合表](../summary.md) · [原始全量对照](README.zh-CN.md) · [补测记录](../2026-12-30-macos-m4-menu/)
 
 ## 智能均衡候选 · 2,843 张
 
-按平均编码与解码合计耗时排序，单位为毫秒。两端都在本机抽样计时。HUE1 和 VIV1 用 GPU 训练，其余四项只用 CPU。
+仅列出已有全量数据的候选，按平均编解码合计耗时排序。实际打包时会在当前机器上抽样计时。HUE1 和 VIV1 使用 GPU 训练，CPU 模式会跳过这两项。
 
 | 编码 | 编码 ms | 解码 ms | 合计 ms |
 |---|---:|---:|---:|
@@ -61,8 +61,10 @@ Studio 与 Archive 共用 25 个固定选项的参考分。自动选优随图片
 
 ## 测量与复现
 
-全量数据由 [1.1.0 原始单图表](images.csv) 的 9 个 SHC 档和 [1.2.0 候选版补测](menu-extra.csv) 组成。全量补测使用 50893d0 的编码器，每张均回读核对，含全透明处的 RGB。独立 JPEG XL、WebP 的成绩只在[原始报告](README.zh-CN.md)中对照，菜单使用实际 JXL1、WBP1 码流。
+全量成绩来自[原始表](images.csv)的 9 个 SHC 档和[补测表](menu-extra.csv)的 10 个全量档，每项单轮。补测的全量编码器版本为 `50893d0`。逐张回读核对，含全透明处的 RGB。菜单仅计入实际 JXL1、WBP1 码流。独立格式另见[原始报告](README.zh-CN.md)。
+
+双路选优与 GPU 训练档沿用历史实测。发布前改进了双路比较策略、显卡拟合和行缓存，参考值未针对这些改动重新计时。
 
 每项得分为同组 FUS1 的实测值除以当前项实测值，乘 100 后四舍五入，最低为 1。例如 SPD1 输出比 FUS1 小约 0.39%，两者的省空间分取整后同为 100。不同批次的系统负载可能影响小幅时间差。
 
-参见[补测命令与输入校验](../../docs/BENCHMARK.md#menu-scores)。用 `python3 -B scripts/benchmarks/menu_scores.py --check` 核对本表和两端共用的分数。
+参见[补测命令与输入校验](../../docs/BENCHMARK.md#menu-scores)。用 `python3 -B scripts/benchmarks/menu_scores.py --check` 核对两端独立的分数与前沿。

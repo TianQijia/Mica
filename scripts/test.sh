@@ -8,6 +8,7 @@ export PYTHONDONTWRITEBYTECODE=1
 cmp <("$SHC_CLI" --formats) <("$SHPACK_CLI" --formats)
 cmp "$SHPACK_CLI" "src/archive/Mica Archive.app/Contents/MacOS/shpack"
 python3 -B scripts/benchmarks/menu_scores.py --check
+python3 -B scripts/benchmarks/summary.py --check
 for t in test_convert test_parity test_menu test_shc test_optimize test_nested test_archive_edges; do
     python3 "src/archive/tests/$t.py"
 done

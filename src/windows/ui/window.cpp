@@ -116,12 +116,15 @@ void Window::deviceCombo(int id) {
     select(devices,hasGpu()?0:int(deviceIds.size())-1);
 }
 static Text scoreValue(const shmode::Choice& m,int column) {
-    return m.id==shmode::Auto ? L"—" : std::to_wstring(shscores::table[m.id].points[column]);
+    if(m.id==shmode::Auto)return L"—";
+    const int value=shscores::table[m.id].points[column];
+    return value?std::to_wstring(value):L"—";
 }
 void Window::scoreMenu(int id){
     static constexpr wchar_t scoreGuide[]=
-        L"Apple M4 单图参考分。FUS1 各项为 100，越高越好。打开速度按内存解码计算。\n"
-        L"◆ 为 2,843 张 QOI 图片的帕累托前沿。* 用 13 张图片与同组 FUS1 补测，不参与全量排名。\n"
+        L"Windows x64 单图实测 · Core Ultra 7 265 + RTX 5060。两种位宽和所有显卡共用这份参考分。\n"
+        L"FUS1 各项为 100，越高越好。打开速度按内存解码计算。— 表示自动选优或没有该档实测。\n"
+        L"◆ 为 2,843 张 QOI 图片的帕累托前沿。* 是同一批 13 张图片的参考分，不参与全量排名。\n"
         L"单图计入 SHC 封装、校验和透明度。归档还需计入原文件还原数据。";
     codec=control(WC_COMBOBOXW,L"",id,CBS_DROPDOWNLIST|CBS_OWNERDRAWFIXED|CBS_HASSTRINGS|WS_VSCROLL);
     SendMessageW(codec,CB_SETMINVISIBLE,10,0);

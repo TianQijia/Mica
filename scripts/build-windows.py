@@ -154,6 +154,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if os.name != "nt" or sys.version_info < (3, 12) or args.jobs < 1:
         parser.error("Requires Windows, Python 3.12+ and a positive job count.")
+    if args.test:
+        # Check the saved results without downloading or timing the corpus.
+        for report in ("menu_scores.py", "summary.py"):
+            run(sys.executable, "-B", ROOT / "scripts/benchmarks" / report, "--check")
     setup()
     arches = ("x64", "x86") if args.arch == "both" else [args.arch]
     for arch in arches:

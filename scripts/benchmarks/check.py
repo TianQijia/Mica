@@ -23,40 +23,43 @@ def check_menu(tmp):
     # Recreate the four M4 report inputs from saved summaries. The sample
     # includes all 25 modes, so it could mask even a whole missing full batch.
     assert set(CANDIDATES) == menu_scores.REQUIRED["full"]
-    with menu_scores.EXTRA.open(encoding="utf-8", newline="") as stream:
+    mac = menu_scores.PLATFORMS["macos"]
+    with mac.extra.open(encoding="utf-8", newline="") as stream:
         full = {r["mode"]: r for r in csv.DictReader(stream) if r["subset"] == "full"}
-    sample_csv = menu_scores.DATA.parent / "2026-12-30-macos-m4-menu/images.csv"
+    sample_csv = mac.sample / "images.csv"
     with sample_csv.open(encoding="utf-8", newline="") as stream:
         sample = {r["mode"]: r for r in csv.DictReader(stream) if r["subset"] == "full"}
     assert set(sample) == set(menu_scores.ORDER)
 
-    def report(name, keys):
+    def report(name, keys, platform="macos"):
         rows = sample if name == "sample" else full
+        ref = menu_scores.PLATFORMS[platform]
         counts = dict(zip(("images", "pixels", "png_bytes"), menu_scores.TOTALS[name]))
         comparison = {k: dict(counts, **{m: float(rows[k][m]) for m in menu_scores.METRICS}) for k in keys}
         return dict(counts, per_group=1 if name == "sample" else None,
                     manifest_sha256=menu_scores.SETS[name][2], runs=1, warmup=False,
-                    environment={"chip": "Apple M4"}, comparison=comparison)
+                    environment={"chip": ref.chip, "machine": ref.arch, platform: "test",
+                                 "gpu_selector": "cpu"}, comparison=comparison)
 
     pair = report("full", ["speed", "fusion"])
     other = report("full", ["fitted", "dict", "prism", "pro"])
     wrappers = report("full", ["jxl1", "jxl", "jxl7", "webp"])
     small = report("sample", sample)
 
-    def render(*parts):
+    def render(*parts, platform="macos"):
         paths = []
         for i, data in enumerate(parts):
             path = tmp/f"menu-{i}.json"
             path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
             paths.append(path)
-        return menu_scores.render(paths)
+        return menu_scores.render(paths, platform)
 
     for path, text in render(pair, other, wrappers, small).items():
         assert text == path.read_text(encoding="utf-8"), path
 
-    def reject(*parts):
+    def reject(*parts, platform="macos"):
         try:
-            render(*parts)
+            render(*parts, platform=platform)
         except ValueError:
             return
         raise AssertionError("Accepted incomplete or inconsistent menu scores")
@@ -72,7 +75,24 @@ def check_menu(tmp):
         partial = report("full", ["speed", "fusion"])
         partial["comparison"]["speed"].update(bad)
         reject(partial, other, wrappers, small)
-    print("PASS M4 menu scores, full and sampled cohorts, and rejected incomplete reports")
+    with menu_scores.PLATFORMS["windows"].extra.open(encoding="utf-8", newline="") as stream:
+        full = {r["mode"]: r for r in csv.DictReader(stream) if r["subset"] == "full"}
+    win_pair = report("full", ["speed", "fusion"], "windows")
+    win_wrap = report("full", ["jxl1", "jxl", "webp"], "windows")
+    for path, text in render(win_pair, win_wrap, platform="windows").items():
+        assert text == path.read_text(encoding="utf-8"), path
+    reject(win_pair, win_wrap)
+    reject(pair, win_wrap, platform="windows")
+    reject(win_pair, platform="windows")
+    reject(win_pair, win_wrap, small, platform="windows")
+    for platform in menu_scores.PLATFORMS:
+        measured, short = menu_scores.load(platform)
+        assert (len(measured), len(short)) == ((19, 7) if platform == "macos" else (14, 5))
+        assert measured["fusion"]["scores"] == short["fusion"]["scores"] == [100, 100, 100]
+        assert all("front" not in r for r in short.values())
+        assert sum("0,0,0" in line for line in menu_scores.entries(measured, short)) == (
+            0 if platform == "macos" else 7)
+    print("PASS per-platform score tables, complete inputs and rejection of mixed hosts")
 
 
 def fixture(path):

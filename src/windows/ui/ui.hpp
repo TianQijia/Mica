@@ -41,7 +41,7 @@ Path save(HWND owner,const wchar_t* title,const COMDLG_FILTERSPEC& filter,
           const wchar_t* ext,const Path& suggestion);
 
 inline constexpr const wchar_t* scoreColumns[]={L"省空间",L"压缩速度",L"打开速度"};
-inline constexpr wchar_t scoreLegend[]=L"QOI · M4 · 2,843 张 · ◆ 前沿 · * 13 张抽样";
+inline constexpr wchar_t scoreLegend[]=L"Win x64 · QOI · ◆ 前沿 · * 13 张抽样";
 
 inline void add(HWND box,const wchar_t* label) {
     SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label));

@@ -17,6 +17,9 @@ import uuid
 
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts/benchmarks"))
+from menu_scores import load as load_scores
+
 
 user = c.WinDLL("user32", use_last_error=True)
 kernel = c.WinDLL("kernel32", use_last_error=True)
@@ -232,12 +235,19 @@ def menu_rows(ui, ident, has_gpu):
             assert bool(ui.ready(207)) == has_gpu
         rows.append(label)
     assert rows[0].startswith("自动选优") and rows[0].count("—") == 3 and "◆" not in rows[0]
-    assert sum("◆" in label for label in rows) == (9 if has_gpu else 7)
-    assert sum("* 13" in label for label in rows) == (6 if has_gpu else 4)
-    for title, values, front in [("FUS1", (100, 100, 100), False), ("TUR1", (97, 152, 99), True),
-                                 ("SPD1", (100, 138, 102), True), ("双路选优", (104, 8, 5), True)]:
-        row, = (label for label in rows if title in label)
-        assert ("◆" in row) == front, row
+    # Recompute from the local Windows measurements. In particular, unmeasured
+    # modes must never inherit the Mac score or display a zero as a real score.
+    full, sample = load_scores("windows")
+    order = ("speed fusion dict hue vivid turbo archive metalfit jxl1 jxl jxl7 webp "
+             "quick quality light chroma pro fitted prism dense context fastmetal fastcpu metal cpu").split()
+    hardware = {"metal", "fastmetal", "metalfit", "vivid", "hue"}
+    keys = [key for key in order if has_gpu or key not in hardware]
+    for key, row in zip(keys, rows[1:], strict=True):
+        record = full.get(key) or sample.get(key)
+        values = record["scores"] if record else ["—"]*3
+        assert ("GPU" in row) == (key in hardware), row
+        assert ("◆" in row) == full.get(key, {}).get("front", False), row
+        assert ("* 13" in row) == (key in sample and key not in full), row
         assert f"省空间 {values[0]}  压缩速度 {values[1]}  打开速度 {values[2]}" in row, row
     ui.choose(ident, 0)
     return rows
