@@ -180,7 +180,7 @@ bool webIdentify(const Bytes& file, Picture& p, Bytes& recipe, std::chrono::stea
         const unsigned id = j==0 ? preferred : j<=preferred ? j-1 : j;
         if (p.w*p.h > 4000000 && id>2 && id!=preferred) continue;
         recipe[2] = uint8_t(id);
-        CodecProgress attempt("核对 WebP",j,webCount,double(j)/webCount,1./webCount);
+        CodecProgress attempt("核对 WebP",j,webCount);
         try {
             if (restore(p,recipe) == file) {
                 hint.store(id,std::memory_order_relaxed);
@@ -519,10 +519,9 @@ bool pngIdentify(const Bytes& file, Picture& p, Bytes& recipe, Bytes* decodedRgb
     for(unsigned i=0;i<order.size();++i){
         const auto id=order[i];
         {
-            // A successful preset accounts for all the remaining IDAT
-            // bytes, however many other presets were available.
-            const double start=.18+.75*i/order.size();
-            CodecProgress attempt("核对 PNG",i,unsigned(order.size()),start,.93-start);
+            // Several presets can match almost the entire IDAT prefix.
+            // Give each its own interval until we prove an exact match.
+            CodecProgress attempt("核对 PNG",i,unsigned(order.size()),.18,.75);
             if(deflateRows(raw,id,stream.size(),stream[0],stream[1],size_t(p.w)*channels+1,&stream)!=stream) continue;
         }
         reportCodecProgress("验证 PNG 原件",.95);

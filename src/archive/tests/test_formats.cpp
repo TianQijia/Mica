@@ -1,5 +1,7 @@
 // Exercise byte-preserving recipes in memory. No temporary images on disk.
 #include "../formats.hpp"
+#include "../codec_progress.hpp"
+#include <algorithm>
 #include <png.h>
 #include <webp/encode.h>
 #include <chrono>
@@ -43,6 +45,18 @@ void reject(const Picture& picture, const Bytes& recipe) {
 }
 
 void synthetic() {
+    // Two near-matches can both run to the last block. The start of the
+    // later attempt must not be hidden by the first one's high-water mark.
+    {
+        std::vector<double> seen;
+        CodecProgress file([&](const char*,double value){seen.push_back(value);});
+        for(unsigned index:{1u,6u}){
+            CodecProgress attempt("PNG",index,8,.18,.75);
+            reportCodecProgress("PNG",.97);
+        }
+        need(seen.size()==4 && std::is_sorted(seen.begin(),seen.end()) && seen[2]>seen[1]);
+    }
+    need(!currentCodecProgress);
     Bytes rgb, rgba;
     for (int y=0; y<h; ++y) for (int x=0; x<w; ++x) {
         for (int c : {x*y/37, x+y*5, (x^y)*13}) {

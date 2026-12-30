@@ -12,7 +12,7 @@ struct CodecProgress {
     Callback update;
     CodecProgress* previous;
     explicit CodecProgress(Callback fn);
-    CodecProgress(const char* name,unsigned index,unsigned count,double start,double length);
+    CodecProgress(const char* name,unsigned index,unsigned count,double start=0,double length=1);
     ~CodecProgress();
     CodecProgress(const CodecProgress&)=delete;
     void send(const char* stage,double fraction) const noexcept {
@@ -30,7 +30,7 @@ inline CodecProgress::CodecProgress(const char* name,unsigned index,unsigned cou
         if(!parent)return;
         const auto stage=std::string(name)+" "+std::to_string(index+1)+"/"+std::to_string(count)
                          +" · "+std::to_string(int(100*part))+"%";
-        parent->send(stage.c_str(),start+length*part);
+        parent->send(stage.c_str(),start+length*(index+part)/count);
     }){send(name,0);}
 inline CodecProgress::~CodecProgress(){currentCodecProgress=previous;}
 inline void reportCodecProgress(const char* stage,double fraction) noexcept {
