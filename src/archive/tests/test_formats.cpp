@@ -53,6 +53,20 @@ void synthetic() {
     }
     const Bytes tests[]={png(rgb,PNG_FORMAT_RGB,true),png(rgb,PNG_FORMAT_RGB,false),
                          png(rgba,PNG_FORMAT_RGBA,false),webp(rgba,true)};
+    auto checkDecoded=[&](const Bytes& file){
+        Picture p;
+        Bytes recipe,samples=rgba;
+        const auto deadline=std::chrono::steady_clock::time_point::max();
+        need(identify(file,p,recipe,deadline,&samples));
+        need(samples.empty() && p.rgb==rgb && restore(p,recipe)==file);
+        // A wrong pixel, including RGB beneath zero alpha, must fail the
+        // row-by-row inverse-filter proof before a recipe can be used.
+        samples=rgba;
+        samples[0]^=1;
+        need(!identify(file,p,recipe,deadline,&samples));
+        need(p.rgb.empty() && recipe.empty());
+    };
+    for(int i=0;i<3;++i)checkDecoded(tests[i]);
     auto task=[&](size_t i){
         Picture p;
         Bytes r;
@@ -80,6 +94,7 @@ void synthetic() {
         rgba[4*i+3]=uint8_t((i%4)*85);
     for(bool fast:{false,true}) {
         const auto file=png(rgba,PNG_FORMAT_RGBA,fast);
+        checkDecoded(file);
         Picture p;
         Bytes r;
         need(identify(file,p,r) && !r.empty() && r[0]=='A');

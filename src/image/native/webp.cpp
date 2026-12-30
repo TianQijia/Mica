@@ -1,6 +1,7 @@
 // WBP1 embeds a complete lossless VP8L stream after the common SHC prefix.
 // SRA1 preserves alpha separately, including RGB that would otherwise be hidden.
 #include "../../image_limits.hpp"
+#include "../../archive/codec_progress.hpp"
 #include <webp/decode.h>
 #include <webp/encode.h>
 #include <cstring>
@@ -35,6 +36,10 @@ extern "C" int wbp_encode(int mode,int threads,int w,int h,const uint8_t* rgb,ui
     WebPMemoryWriterInit(&writer);
     picture.custom_ptr=&writer;
     picture.writer=writePart;
+    if(shp::currentCodecProgress){
+        picture.progress_hook=shp::reportWebPProgress;
+        picture.user_data=shp::currentCodecProgress;
+    }
     uint8_t header[prefix]={'W','B','P','1'};
     put(header+8,w);put(header+12,h);
     const bool ok=writePart(header,prefix,&picture) && WebPPictureImportRGB(&picture,rgb,3*w) &&

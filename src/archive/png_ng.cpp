@@ -2,6 +2,7 @@
 // A separate translation unit keeps the two zlib C APIs isolated.
 #include <zlib-ng.h>
 #include "formats.hpp"
+#include "codec_progress.hpp"
 #include <cstring>
 namespace shp {
 Bytes ngRows(const Bytes& raw,size_t stride,size_t length,int level,int strategy,int memory,const Bytes* expected){
@@ -16,6 +17,7 @@ Bytes ngRows(const Bytes& raw,size_t stride,size_t length,int level,int strategy
         s.next_in=raw.data()+pos;
         s.avail_in=uint32_t(stride);
         status=zng_deflate(&s,Z_NO_FLUSH);
+        if((pos/stride)%64==0)reportCodecProgress("还原 PNG",double(pos+stride)/raw.size());
         if(!probed && expected && s.total_out>=8192 && expected->size()>=8192){
             probed=true;
             if(std::memcmp(result.data(),expected->data(),8192)){status=Z_DATA_ERROR;break;}

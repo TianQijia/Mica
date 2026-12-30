@@ -8,7 +8,8 @@ ROOT=Path(__file__).resolve().parents[1]
 PACK=Path(os.environ.get("SHPACK_CLI", ROOT/"shpack")).resolve()
 SHC=Path(os.environ.get("SHC_CLI", ROOT.parent/"shc")).resolve()
 
-def call(*args,success=True,meter=False):
+def call(*args,success=True,meter=False,progress=None):
+    meter=meter or progress is not None
     p=sp.run(args,capture_output=True,env={**os.environ,'SHPACK_PROGRESS':str(int(meter))})
     assert (p.returncode==0)==success and p.returncode>=0, (args,p.returncode,p.stderr.decode()[-800:])
     if meter:
@@ -21,7 +22,25 @@ def call(*args,success=True,meter=False):
             assert values[-1]==100 and events[-1][2]==events[-1][3]
         else:
             assert 100 not in values
+        if progress is not None:
+            progress.extend(events)
     return p.stdout
+
+def check_trial_progress(tmp):
+    # A short single-file job must expose the actual codec trial even if
+    # all of its events fit inside one progress throttling interval.
+    src=tmp/'测试 图片.bmp'
+    archive=tmp/'single.shpack'
+    Image.new('RGB',(97,67),(71,97,101)).save(src)
+    events=[]
+    call(PACK,'pack','--cpu','--force-shc','--codec','speed',archive,src,progress=events)
+    assert any(e[2:4]==['0','1'] and '试压' in e[4] and 'SPD1' in e[4] and e[5]==src.name
+               for e in events),events
+    entry,=json.loads(call(PACK,'info',archive))['entries']
+    assert entry['path']==src.name and entry['codec']=='SPD1'
+    out=tmp/'single-out'
+    call(PACK,'unpack',archive,out,meter=True)
+    assert (out/src.name).read_bytes()==src.read_bytes()
 
 def sample(root):
     w,h=97,67
@@ -113,6 +132,7 @@ def digest(folder):
     return {f.relative_to(folder).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for f in folder.rglob('*') if f.is_file()}
 
 def run(tmp):
+    check_trial_progress(tmp)
     before=tmp/'原图';before.mkdir()
     invalid=sample(before)
     lookup=build(tmp/'read-image')

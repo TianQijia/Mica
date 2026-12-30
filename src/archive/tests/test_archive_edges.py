@@ -8,6 +8,7 @@ import random
 import struct
 import subprocess
 import tempfile
+from unittest.mock import patch
 from PIL import Image
 from test_parity import PACK, SHC, call, digest
 
@@ -77,6 +78,41 @@ def composites(root):
         assert digest(root / (flag+"-all")) == digest(src)
 
 
+def dependency_budget(root):
+    # Each BMP reserves just over 137.5 MiB. Its decoded RGB parent takes
+    # another 0.75 MiB. Both images fit separately under either budget.
+    src = root / "similar"
+    src.mkdir()
+    image = Image.frombytes("RGB", (512, 512), bytes(range(256))*3072)
+    for name in ("a", "b"):
+        image.putpixel((0, 0), (ord(name), 5, 3))
+        image.save(src / (name + ".bmp"))
+    ref = digest(src)
+    fast = root / "plain.shpack"
+    call(PACK, "pack", "--fast", fast, src)
+    for mib in (138, 139):
+        with patch.dict(os.environ, SHC_MEMORY_BUDGET_MIB=str(mib)):
+            archive = root / f"parent-{mib}.shpack"
+            call(PACK, "pack", "--cpu", "--jobs", "2", "--force-shc", "--codec", "speed", archive, src)
+            call(PACK, "verify", archive)
+            first, second = entries(archive)
+            assert first["kind"] == "SHC-SPD1", first
+            if mib == 138:
+                assert second["kind"] == "SHC-SPD1", second
+            else:
+                assert second["parents"] == [0], second
+            child = root / f"child-{mib}"
+            call(PACK, "unpack", archive, child, "b.bmp")
+            assert digest(child) == {"b.bmp": ref["b.bmp"]}
+            if mib == 138:
+                # Optimization of ordinary file entries also calls Writer.picture.
+                optimized = root / "budget-opt.shpack"
+                call(PACK, "optimize", "--cpu", fast, optimized)
+                out = root / "budget-opt"
+                call(PACK, "unpack", optimized, out)
+                assert digest(out) == ref
+
+
 def maximum(root):
     # The two inputs favor different CPU codecs. Enabling Metal must still
     # allow both of them to compete while there is time for more trials.
@@ -134,6 +170,6 @@ def legacy_alias(root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="mica-archive-") as tmp:
-        for test in (directories, composites, maximum, legacy_alias):
+        for test in (directories, composites, dependency_budget, maximum, legacy_alias):
             test(Path(tmp))
             print("PASS", test.__name__)

@@ -513,9 +513,9 @@ Loaded loadPic(const Input& f,size_t id,bool force,Bytes source={},
         a.retain=true;return a;
     }
     a.p=std::make_shared<Picture>();
-    progress.step(id,name,"分析图片",.04);
-    CodecProgress hook([&](int pct){
-        progress.step(id,name,"核对 WebP 原编码",.06+.53*pct/100);
+    progress.step(id,name,"分析图片",.04,true);
+    CodecProgress hook([&](const char* stage,double fraction){
+        progress.step(id,name,stage,.06+.53*fraction);
     });
     if(f.native){
         const auto width=le(&a.file[8]),height=le(&a.file[12]);
@@ -533,8 +533,11 @@ Loaded loadPic(const Input& f,size_t id,bool force,Bytes source={},
             a.thumbnail=sample(raw,1,0);
             if(a.w%3==0&&a.h%3==0)for(u32 i=0;i<9;i++)a.panels.push_back(sample(raw,3,i));
             a.p.reset();
-        }else if(identify(a.file,*a.p,a.recipe,force?Clock::time_point::max():until)||bmpRecipe(a.file,*a.p,a.recipe)){
+        }else if(identify(a.file,*a.p,a.recipe,force?Clock::time_point::max():until,force?nullptr:&raw.rgba)||
+                 bmpRecipe(a.file,*a.p,a.recipe)){
             require(raw.w==a.p->w&&raw.h==a.p->h,"图片配方尺寸不一致");
+            // PNG can consume these exact RGB samples and prove them against
+            // each filtered scanline. Other readers still compare both copies.
             for(size_t k=0,j=0;k<raw.rgba.size();k+=4,j+=3)
                 if(std::memcmp(a.p->rgb.data()+j,raw.rgba.data()+k,3))fail("配方像素与单图程序不一致");
         }else{
@@ -620,33 +623,47 @@ struct Writer:Index{
         winners.emplace(key,winner);
         return winner;
     }
-    Bytes trial(const Picture& p,PixelMode mode){
+    Bytes trial(const Picture& p,PixelMode mode,const Entry& e,unsigned index=0,unsigned count=1){
+        const double start=e.type==Extended?.69:.73;
+        const double span=(e.type==Extended?.08:.17)/count;
+        string label=codecFor(mode.kind).tag;
+        if(mode.kind==Jxl)label+=" e"+std::to_string(mode.effort);
+        if(count>1)label+=" · 第"+std::to_string(index+1)+"档";
+        const string stage="试压 "+label;
+        progress.step(rows.size(),e.name,stage.c_str(),start+span*index,true);
+        CodecProgress hook([&](const char*,double f){
+            progress.step(rows.size(),e.name,stage.c_str(),start+span*(index+.60*f));
+        });
         auto result=encode(p,mode);
         if(result.empty())return {};
         if(mode.kind==Trained&&mgd_metric(1)>0){gpuFits++;gpuTime+=mgd_metric(0);}
+        progress.step(rows.size(),e.name,("复核 "+label).c_str(),start+span*(index+.65),true);
         Picture decoded;
         require(readImage(result,decoded)&&decoded.rgb==p.rgb,"SHC 像素回读失败");
         return result;
     }
-    Bytes chooseShc(const Picture& p,size_t sourceSize,uint8_t family=0){
-        if(opt.codec.kind!=Plain)return trial(p,opt.codec);
+    Bytes chooseShc(const Picture& p,const Entry& e,uint8_t family=0){
+        if(opt.codec.kind!=Plain)return trial(p,opt.codec,e);
         const bool train=opt.canTrain(p.w,p.h);
         PixelMode first{Image};
         if(opt.forceShc&&train)first={Trained};
         if(!opt.forceShc&&!opt.maximum)first=balanced(p,family);
-        auto shc=trial(p,first);
+        const unsigned count=opt.maximum?(train?7:6):(first.kind==Image?1:2);
+        auto shc=trial(p,first,e,0,count);
         // Maximum mode keeps the smallest verified full stream. Check the
         // time again before every optional encoder, including the slower e7.
         if(opt.maximum){
+            unsigned index=0;
             for(PixelMode alt:{PixelMode{Trained},PixelMode{Speed},PixelMode{Jxl,3},
                                PixelMode{Jxl,1},PixelMode{Webp},PixelMode{Jxl,7}}){
                 if(!canTry())break;
                 if(alt.kind==Trained&&!train)continue;
-                auto other=extra([&]{return trial(p,alt);});
+                ++index;
+                auto other=extra([&]{return trial(p,alt,e,index,count);});
                 if(!other.empty()&&(shc.empty()||other.size()<shc.size()))shc.swap(other);
             }
-        }else if(first.kind!=Image&&(shc.empty()||shc.size()>=sourceSize)){
-            auto cpu=trial(p,{Image});
+        }else if(first.kind!=Image&&(shc.empty()||shc.size()>=e.size)){
+            auto cpu=trial(p,{Image},e,1,count);
             if(!cpu.empty()&&(shc.empty()||cpu.size()<shc.size()))shc.swap(cpu);
         }
         return shc;
@@ -783,6 +800,15 @@ struct Writer:Index{
     struct JpegParent {u32 id;Swatch pixels;Bytes file;};
     std::deque<JpegParent> jpegCache;
     size_t jpegBytes=0;
+    void fitCaches(u64 work,u64 budget){
+        // A reader has to hold the parents while decoding the current
+        // canvas. Do not write dependencies it cannot restore at this budget.
+        const u64 room=budget>work?budget-work:0;
+        while(!jpegCache.empty()&&jpegBytes+cache.used>room){
+            jpegBytes-=jpegCache.front().file.size();jpegCache.pop_front();
+        }
+        cache.trim(std::min<u64>(cacheCap,room-jpegBytes));
+    }
     bool jpegGrid(Entry& e,const Loaded& a){
         if(!opt.layers||a.panels.size()!=9||jpegCache.empty())return false;
         vector<const Bytes*> refs;
@@ -810,7 +836,7 @@ struct Writer:Index{
         e.type=JpegGrid;e.layers=std::move(mapping);e.depth=1;selectPayload(e,recipe,false,a.file);
         return true;
     }
-    void picture(Entry& e,Loaded& a){
+    void picture(Entry& e,Loaded& a,u64 pending=0){
         e.hash=sha(a.file);
         if(duplicate(e))return;
         if(canTry()&&a.retain&&a.file.size()>=12&&!memcmp(a.file.data(),"RIFF",4)&&
@@ -823,6 +849,11 @@ struct Writer:Index{
                 std::chrono::duration<double>(opt.seconds-spent));
             a=loadPic(f,rows.size(),false,std::move(a.file),until);
             spent+=std::chrono::duration<double>(Clock::now()-start).count();
+        }
+        // Include optimize and sources whose dimensions were unknown at scan.
+        if(a.p||!a.packedJpeg.empty()){
+            const u64 area=a.p?u64(a.p->w)*a.p->h:u64(a.w)*a.h;
+            fitCaches(pending+shlimit::estimate(area,e.size),shlimit::budgetBytes());
         }
         if(!a.p){
             if(a.retain)++smallerPlain;
@@ -850,7 +881,7 @@ struct Writer:Index{
             e.type=Extended;
             auto data=shcFrame("IMG1",e.w,e.h,a.file);
             progress.step(rows.size(),e.name,"编码 SHC 像素",.68);
-            auto stream=chooseShc(p,e.size);
+            auto stream=chooseShc(p,e);
             if(stream.empty()){
                 plainInstead(e,a.file,plan(a.file,true,true));
                 return;
@@ -933,7 +964,7 @@ struct Writer:Index{
         const bool compact=best<2048&&best+e.recipe.size()+128<a.file.size()/4;
         progress.step(rows.size(),e.name,"编码 SHC",.72);
         if(!native&&!compact){
-            shc=chooseShc(p,a.file.size(),e.recipe[0]);
+            shc=chooseShc(p,e,e.recipe[0]);
             if(shc.empty()){
                 plainInstead(e,a.file,plan(a.file,true,true));
                 return;
@@ -981,9 +1012,12 @@ struct Writer:Index{
                     auto j=next;auto& more=files[j];
                     if(!more.area){++next;continue;}
                     u64 work=more.reservation();
+                    const auto budget=shlimit::budgetBytes();
+                    // Prefer reducing read-ahead over evicting useful images.
                     if(!tasks.empty()&&(!more.knownArea||!files[i].knownArea||
-                       inflight+work>shlimit::budgetBytes()||
+                       inflight+work+cache.used+jpegBytes>budget||
                        (opt.forceShc&&tasks.size()>=3)))break;
+                    if(tasks.empty()&&more.knownArea&&work<=budget)fitCaches(work,budget);
                     inflight+=work;
                     tasks.emplace(j,std::async(std::launch::async,[&files,j,this]{return preparePicture(files[j],j,opt.forceShc);}));next++;
                 }
@@ -994,7 +1028,7 @@ struct Writer:Index{
                     if(notes.size()<8)notes.push_back(e.name+" · "+a.reason);
                 }
                 if(a.stream)plain(e,f.file);
-                else picture(e,a);
+                else picture(e,a,inflight);
                 if(e.image()||e.type==Jpeg||e.type==JpegGrid||e.type==Extended)++encodedImages;
             }else if(e.type!=Dir){
                 if(f.recognized)++kept;
@@ -1258,8 +1292,8 @@ struct Archive:Index{
                 auto image=pixels(i);
                 progress.step(i,e.name,webp?"还原 WebP":"并行还原 PNG",.07);
                 tasks.push_back({i,std::async(std::launch::async,[this,i,image]{
-                    CodecProgress hook([&](int pct){
-                        progress.step(i,rows[i].name,"还原 WebP",.07+.88*pct/100);
+                    CodecProgress hook([&](const char* stage,double fraction){
+                        progress.step(i,rows[i].name,stage,.07+.88*fraction);
                     });
                     return restore(*image,rows[i].recipe);
                 })});
@@ -1516,7 +1550,7 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
         if(independent&&!e.recipe.empty()&&e.image()&&!e.composite()&&!oversized&&
            (manual||w.canTry())){
             auto p=old.pixels(i);
-            auto data=manual?w.trial(*p,opts.codec):w.chooseShc(*p,e.size,e.recipe[0]);
+            auto data=w.chooseShc(*p,e,e.recipe[0]);
             if(!data.empty()&&data.size()<e.stored){
                 e.type=rootKind(data);e.ids.clear();e.stored=0;w.payload(e,data,false);replaced=true;
             }
@@ -1614,7 +1648,7 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
 
 void usage(){
     std::cout<<"Mica Archive 1.5 · .shpack\n"
-          "  shpack --formats | --codecs | --limits\n"
+          "  shpack --formats | --codecs | --limits | --gpu-features\n"
 #ifdef _WIN32
           "  shpack --devices   列出 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|intel|cpu|设备编号\n"
 #endif
@@ -1643,6 +1677,17 @@ int main(int argc,char** argv){
         if(op=="--devices"&&argc==2){std::cout<<gpuDevices()<<"\n";return 0;}
 #endif
         if(op=="--limits"&&argc==2){std::cout<<shlimit::summary()<<"\n";return 0;}
+        if(op=="--gpu-features"&&argc==2){
+            // The AppKit client asks its bundled CLI which optional paths
+            // are built and have a usable device. CPU-only builds return no tokens.
+            if(*gpuDevice()){
+                std::cout<<"gpufit delta";
+#if defined(SHP_ZSTD_METAL) || defined(SHP_ZSTD_D3D11)
+                std::cout<<" gpu-zstd";
+#endif
+            }
+            std::cout<<"\n";return 0;
+        }
         if(op=="--codecs"&&argc==2){
             std::cout<<"像素编码 · 单图 shc pack 和归档器共用\n"
 #ifdef _WIN32

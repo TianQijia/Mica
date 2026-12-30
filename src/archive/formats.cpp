@@ -180,6 +180,7 @@ bool webIdentify(const Bytes& file, Picture& p, Bytes& recipe, std::chrono::stea
         const unsigned id = j==0 ? preferred : j<=preferred ? j-1 : j;
         if (p.w*p.h > 4000000 && id>2 && id!=preferred) continue;
         recipe[2] = uint8_t(id);
+        CodecProgress attempt("核对 WebP",j,webCount,double(j)/webCount,1./webCount);
         try {
             if (restore(p,recipe) == file) {
                 hint.store(id,std::memory_order_relaxed);
@@ -241,12 +242,16 @@ uint8_t predicted(unsigned filter, const uint8_t* row, const uint8_t* up,
         }
     }
 }
-Bytes pngFilter(const Picture& p, const uint8_t* filters, unsigned channels, const Bytes& alpha) {
+Bytes pngFilter(const Picture& p, const uint8_t* filters, unsigned channels, const Bytes& alpha,
+                const Bytes* expected) {
     const size_t width = size_t(p.w)*channels;
-    Bytes raw((width+1)*p.h), row(width), previous(width);
+    // When identifying a PNG, compare one row at a time with the inflated
+    // IDAT. Do not allocate a second full filtered canvas just for equality.
+    if(expected)check(expected->size()==(width+1)*p.h);
+    Bytes raw((width+1)*(expected?1:p.h)), row(width), previous(width);
     const auto* in = p.rgb.data();
-    auto* out = raw.data();
     for (size_t y=0; y<p.h; ++y) {
+        auto* out = raw.data()+(expected?0:y*(width+1));
         const unsigned f = filters[y];
         check(f<=4);
         *out++ = uint8_t(f);
@@ -256,6 +261,7 @@ Bytes pngFilter(const Picture& p, const uint8_t* filters, unsigned channels, con
             else row[i] = *in++;
             *out++ = uint8_t(row[i]-predicted(f,row.data(),previous.data(),i,channels));
         }
+        if(expected)check(!std::memcmp(raw.data(),expected->data()+y*(width+1),width+1));
         row.swap(previous);
     }
     return raw;
@@ -324,7 +330,24 @@ Bytes deflateRows(const Bytes& raw, unsigned id, size_t n, uint8_t cmf, uint8_t 
         }
         s.avail_out=uInt(result.size()-s.total_out);
     }
-    const auto rc = deflate(&s,Z_FINISH);
+    // Keep all input and Z_FINISH exactly as before. Drain the output in
+    // bounded chunks to report real work, even on a single very large PNG.
+    // Stored blocks (level 0) can depend on the size of the output buffer.
+    const auto chunk=std::max<size_t>(32768,(n+127)/128);
+    int rc;
+    do {
+        const size_t before=s.total_out;
+        const size_t left=result.size()-before;
+        s.avail_out=uInt(cfg.level?std::min(left,chunk):left);
+        rc=deflate(&s,Z_FINISH);
+        // A candidate may match the first block but diverge later. Compare
+        // the newly drained bytes before reporting the matched prefix.
+        if(expected && before>=8192 && (s.total_out>n ||
+           std::memcmp(result.data()+before,expected->data()+before,s.total_out-before))){
+            deflateEnd(&s);return {};
+        }
+        reportCodecProgress("还原 PNG",double(s.total_out)/n);
+    }while(rc==Z_OK && !s.avail_out && s.total_out<result.size());
     const auto size = s.total_out;
     deflateEnd(&s);
     if (rc!=Z_STREAM_END || size!=n) return {};
@@ -371,9 +394,9 @@ Bytes pngRestore(const Picture& p, const Bytes& recipe, const Bytes* provenRaw=n
     // On identification the full IDAT was just reproduced by this very
     // profile. Verify the inverse filter as well, then reuse those exact
     // bytes to check the container. Readers always regenerate the stream.
-    auto filtered = pngFilter(p,filters,spec[0]==2 ? 3 : 4,alpha);
+    auto filtered = pngFilter(p,filters,spec[0]==2 ? 3 : 4,alpha,provenRaw);
     Bytes generated;
-    if(provenRaw)check(provenStream && filtered==*provenRaw);
+    if(provenRaw)check(provenStream);
     else generated=deflateRows(filtered,recipe[2],size_t(bytes),spec[1],spec[2],
                                size_t(p.w)*(spec[0]==2?3:4)+1);
     const auto& stream=provenRaw?*provenStream:generated;
@@ -395,7 +418,7 @@ Bytes pngRestore(const Picture& p, const Bytes& recipe, const Bytes* provenRaw=n
     pngChunk(out,"IEND",nullptr,0);
     return out;
 }
-bool pngIdentify(const Bytes& file, Picture& p, Bytes& recipe) {
+bool pngIdentify(const Bytes& file, Picture& p, Bytes& recipe, Bytes* decodedRgba) {
     const auto* src=file.data();
     if (file.size()<63 || pngPart(src+8,file.size()-8)!=25 || !tag(src+12,"IHDR"))
         return false;
@@ -425,6 +448,22 @@ bool pngIdentify(const Bytes& file, Picture& p, Bytes& recipe) {
     check(first && stream.size()>=6 && first-33+end-last<=maxMeta);
     pngExtras(src+33,first-33);
     pngExtras(src+last,end-last);
+    Bytes alpha;
+    if(decodedRgba){
+        // Reuse the already validated, unassociated libpng samples. Release
+        // the RGBA canvas before allocating the inflated IDAT. pngRestore
+        // still checks every filtered byte and the complete source file.
+        const size_t pixels=size_t(p.w)*p.h;
+        check(decodedRgba->size()==4*pixels);
+        p.rgb.resize(3*pixels);
+        if(channels==4)alpha.resize(pixels);
+        for(size_t i=0;i<pixels;i++){
+            std::memcpy(p.rgb.data()+3*i,decodedRgba->data()+4*i,3);
+            if(channels==4)alpha[i]=(*decodedRgba)[4*i+3];
+        }
+        Bytes().swap(*decodedRgba);
+    }
+    reportCodecProgress("展开 PNG 数据",.02);
     Bytes raw(rawSize);
     uLongf out = raw.size();
     uLong in = stream.size();
@@ -436,8 +475,14 @@ bool pngIdentify(const Bytes& file, Picture& p, Bytes& recipe) {
     put(recipe,uint32_t(lengths.size()/4));
     put(recipe,uint32_t(first-33));
     recipe.insert(recipe.end(),lengths.begin(),lengths.end());
-    Bytes alpha;
-    pngPixels(raw,p,recipe,channels,alpha);
+    reportCodecProgress("读取 PNG 滤波行",.10);
+    if(decodedRgba){
+        const size_t stride=size_t(p.w)*channels+1;
+        for(size_t y=0;y<p.h;y++){
+            check(raw[y*stride]<=4);
+            recipe.push_back(raw[y*stride]);
+        }
+    }else pngPixels(raw,p,recipe,channels,alpha);
     if (std::any_of(alpha.begin(),alpha.end(),[](uint8_t v){ return v!=255; })) {
         // Reserve room for the original ancillary chunks. Never retain a
         // partial recipe if the compressed alpha exceeds the archive limit.
@@ -471,8 +516,16 @@ bool pngIdentify(const Bytes& file, Picture& p, Bytes& recipe) {
         if(fl==3){offer(17);offer(21);}
     }
     for(unsigned id=0;id<count;id++)offer(id);
-    for(unsigned id:order){
-        if(deflateRows(raw,id,stream.size(),stream[0],stream[1],size_t(p.w)*channels+1,&stream)!=stream) continue;
+    for(unsigned i=0;i<order.size();++i){
+        const auto id=order[i];
+        {
+            // A successful preset accounts for all the remaining IDAT
+            // bytes, however many other presets were available.
+            const double start=.18+.75*i/order.size();
+            CodecProgress attempt("核对 PNG",i,unsigned(order.size()),start,.93-start);
+            if(deflateRows(raw,id,stream.size(),stream[0],stream[1],size_t(p.w)*channels+1,&stream)!=stream) continue;
+        }
+        reportCodecProgress("验证 PNG 原件",.95);
         recipe[2]=uint8_t(id);
         if (pngRestore(p,recipe,&raw,&stream)!=file) return false;
         hints[fl].store(id,std::memory_order_relaxed);
@@ -496,13 +549,14 @@ Bytes restore(const Picture& p, const Bytes& recipe) {
     return result;
 }
 
-bool identify(const Bytes& file, Picture& p, Bytes& recipe, std::chrono::steady_clock::time_point until) {
+bool identify(const Bytes& file, Picture& p, Bytes& recipe, std::chrono::steady_clock::time_point until,
+              Bytes* decodedRgba) {
     p = {};
     recipe.clear();
     if (file.size() < 12 || file.size() > maxFile) return false;
     try {
         if (tag(file.data(),"RIFF") && webIdentify(file,p,recipe,until)) return true;
-        if (!std::memcmp(file.data(),signature,8) && pngIdentify(file,p,recipe)) return true;
+        if (!std::memcmp(file.data(),signature,8) && pngIdentify(file,p,recipe,decodedRgba)) return true;
     } catch (const std::runtime_error&) { /* Use the ordinary byte stream. */ }
     p = {};
     recipe.clear();

@@ -66,7 +66,7 @@ public:
         if(!enabled)return;
         auto& s=slots.at(id);s.weight=std::max(4096.0,weight);total+=s.weight;++count;
     }
-    void step(size_t id,const std::string& name,const char* stage,double fraction){
+    void step(size_t id,const std::string& name,const char* stage,double fraction,bool milestone=false){
         if(!enabled)return;
         std::lock_guard<std::mutex> l(gate);
         auto& s=slots.at(id);
@@ -76,7 +76,11 @@ public:
         s.fraction=fraction;
         if(fraction==1.0)++done;
         const int pct=1+int((endOfWork-1)*std::min(1.0,completed/total));
-        emit(pct,stage,name,done==count||last<=0);
+        // A stage entered just after a fast read can take seconds or
+        // minutes. Let significant transitions through the rate limiter,
+        // while still coalescing events from thousands of tiny files.
+        const bool advanced=low+(high-low)*pct/100>last;
+        emit(pct,stage,name,done==count||advanced||(milestone&&s.weight>=total/64));
     }
 };
 }
