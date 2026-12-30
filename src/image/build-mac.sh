@@ -49,11 +49,19 @@ finish_jobs() {
   return "$failed"
 }
 for unit in "${units[@]}"; do
+  # The benchmark includes core.cpp in its translation unit to time the
+  # exact SHC path in memory without adding an entry point to either app.
+  if [[ "${1:-}" == "--benchmark" && "$unit" == native/core.cpp ]]; then continue; fi
   clang++ "${flags[@]}" -c "$unit" -o "$scratch/$(basename "$unit").o" &
   pids+=("$!")
   if ((${#pids[@]}==4));then finish_jobs; fi
 done
 if ((${#pids[@]})); then finish_jobs; fi
+if [[ "${1:-}" == "--benchmark" ]]; then
+  mkdir -p ../../build/bin
+  clang++ "${flags[@]}" ../../scripts/benchmarks/image.mm "$scratch"/*.o "${libs[@]}" -o ../../build/bin/mica-bench
+  exit
+fi
 if [[ "${1:-}" == "--test-viewer" ]]; then
   clang++ "${flags[@]}" native/viewer_test.mm "$scratch"/*.o "${libs[@]}" -o "$scratch/test"
   "$scratch/test" "$2" "$3"

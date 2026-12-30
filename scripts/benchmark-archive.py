@@ -2,14 +2,13 @@
 """Measure whole SHPACK archives on the shared QOI Benchmark Suite PNG subset.
 
 The default is one image per group. Use --all --warmup --runs 5 for a full run.
-All modes use the same eligible files as benchmark_qoi.py with WebP selected.
+All modes use the same eligible files as benchmark_qoi.py.
 Only pack and unpack are timed. Verification, entropy and staging are separate.
 """
 import argparse
 from collections import Counter, defaultdict
 import hashlib
 import json
-import math
 import os
 from pathlib import Path, PurePosixPath
 from statistics import fmean, median
@@ -19,9 +18,7 @@ import sys
 import tarfile
 from tempfile import TemporaryDirectory
 
-from PIL import Image
-
-from benchmark_qoi import select, timed, positive
+from benchmark_qoi import entropy, environment, histogram, select, timed, positive
 
 BUILD = Path(__file__).resolve().parents[1] / "build"
 GROUPS = frozenset("""
@@ -82,17 +79,13 @@ def check_tree(folder, expected):
         raise ValueError(f"missing restored file {min(missing)}")
 
 
-def entropy(path):
-    # Treat each byte as one grayscale sample for Pillow's native histogram.
+def file_entropy(path):
     # Include the SHPACK header, stored blocks, compressed index and footer.
     bins = [0] * 256
     with path.open("rb") as f:
         while block := f.read(1 << 20):
-            with Image.frombytes("L", (len(block), 1), block) as samples:
-                for i, n in enumerate(samples.histogram()):
-                    bins[i] += n
-    total = sum(bins)
-    return -sum((n / total) * math.log2(n / total) for n in bins if n)
+            histogram(bins, block)
+    return entropy(bins)
 
 
 def measure(cli, source, work, flags, jobs, expected, pixels, original):
@@ -112,7 +105,7 @@ def measure(cli, source, work, flags, jobs, expected, pixels, original):
     # Store and zstd are ordinary storage. In fast mode they are intentional.
     ordinary = {k: kinds[k] for k in ("store", "zstd") if kinds[k]}
     return dict(archive_bytes=size, bytes_per_image=size / len(files), bpp=8 * size / pixels,
-                saved_pct=100 * (1 - size / original), h0_bits_per_byte=entropy(pack),
+                saved_pct=100 * (1 - size / original), h0_bits_per_byte=file_entropy(pack),
                 pack_s=enc, unpack_s=dec, pack_ms_per_image=1000 * enc / len(files),
                 unpack_ms_per_image=1000 * dec / len(files), pack_mpix_s=pixels / enc / 1e6,
                 unpack_mpix_s=pixels / dec / 1e6, pack_peak_bytes=enc_peak, unpack_peak_bytes=dec_peak,
@@ -183,7 +176,7 @@ def main():
     print("Mean results by mode, including all archive bytes")
     summary = {mode: summarize(mode, results[mode]) for mode in args.modes}
     if args.json:
-        report = dict(shpack=version, manifest_sha256=digest, images=len(expected), pixels=pixels,
+        report = dict(shpack=version, environment=environment(), manifest_sha256=digest, images=len(expected), pixels=pixels,
                       png_bytes=original, per_group=limit, jobs=args.jobs, max_budget_s=args.budget,
                       warmup=args.warmup, runs=args.runs, results=results, summary=summary)
         with args.json.open("x", encoding="utf-8") as out:
