@@ -1,9 +1,22 @@
 // AppKit integration test. Its own window stays offscreen.
 // No accessibility or keystroke injection into a running application.
 #define main viewerApplicationMain
+#define sh_preview viewerPreview
 #include "app.mm"
+#undef sh_preview
 #undef main
+#include <atomic>
 #include <png.h>
+// Simulate loss of the Metal queue on a foreground decode. CPU previews,
+// including the retry and every thumbnail, still use the production decoder.
+extern "C" decltype(viewerPreview) sh_preview;
+static std::atomic<bool> loseDevice{false};
+extern "C" int viewerPreview(const char *path,int mode,
+                            void (*accept)(int,int,const unsigned char*,const unsigned char*,void*),
+                            void *ctx,char *msg,size_t cap){
+    if(mode==shmode::PyramidGPU && loseDevice.exchange(false))return 1;
+    return sh_preview(path,mode,accept,ctx,msg,cap);
+}
 static int requireState(BOOL ok, const char *label){
     if(!ok){std::fprintf(stderr,"FAIL: %s\n",label);return 1;}
     std::printf("PASS: %s\n",label);
@@ -67,15 +80,25 @@ int main(int argc,const char** argv){@autoreleasepool {
     errors+=requireState(frame.bitmap.hasAlpha && px && px[3]==0 && px[7]==64 && px[11]==255,
                          "straight alpha thumbnail");
     NSTextField *hint=[s valueForKey:@"hint"],*note=[s valueForKey:@"scoreNote"];
-    errors+=requireState(menu.selectedTag==autoMode && menu.numberOfItems==shscores::count+2 &&
+    const BOOL hardware=[[s valueForKey:@"hasMetal"] boolValue];
+    errors+=requireState(menu.selectedTag==autoMode && menu.numberOfItems==(hardware?27:22) &&
                          [menu.selectedItem.title componentsSeparatedByString:@"—"].count==4 &&
                          [hint.stringValue containsString:@"2%"] && [hint.stringValue containsString:@"逐像素"],
                          "automatic selection is the default and has no fixed scores");
     errors+=requireState(!note.hidden && note.intrinsicContentSize.width<=NSWidth(note.frame) &&
                          ![menu itemAtIndex:0].enabled && [[menu itemAtIndex:0].title containsString:@"打开速度"],
                          "score legend and header fit");
-    for(NSInteger i=0;i<=autoMode;++i){
+    for(BOOL metal:{YES,NO}){
+      [s setValue:@(metal) forKey:@"hasMetal"];
+      [s configureModes];[s updateControls];
+      errors+=requireState(menu.numberOfItems==(metal?27:22) && menu.enabled,
+                           metal?"26 encoder choices with Metal":"21 encoder choices without Metal");
+      for(NSInteger i=0;i<=autoMode;++i){
         NSMenuItem *item=[menu.menu itemWithTag:i];
+        if(!metal && shmode::get(int(i)).gpu()){
+            if(item)++errors;
+            continue;
+        }
         [menu selectItemWithTag:i];[s modeChanged:nil];
         CGFloat width=NSWidth([menu.cell titleRectForBounds:menu.bounds]);
         if(!item || item.attributedTitle.size.width>width+.5 || !item.toolTip.length ||
@@ -90,7 +113,17 @@ int main(int argc,const char** argv){@autoreleasepool {
             for(int score:shscores::table[i].points)
                 if(![item.title containsString:[NSString stringWithFormat:@"%d",score]])++errors;
         }
+      }
     }
+    for (auto mode:{shmode::PyramidGPU,shmode::FastGPU,shmode::Mgd,shmode::Vivid,shmode::Hue}) {
+        [s setValue:@(mode) forKey:@"encodeMode"];
+        [s setValue:@0 forKey:@"networkMode"];
+        [s configureModes];
+        errors+=requireState(menu.selectedTag==shmode::get(mode).cpuAlternative() &&
+                             [[s valueForKey:@"networkMode"] intValue]==shmode::PyramidCPU &&
+                             [hint.stringValue containsString:@"CPU"],"GPU preference has a visible CPU fallback");
+    }
+    [s setValue:@(hardware) forKey:@"hasMetal"];[s configureModes];
     errors+=requireState(menu.selectedTag==autoMode && [menu.menu itemWithTag:11] &&
                          [[menu.menu itemWithTag:21].title containsString:@"JPEG XL"] &&
                          [[menu.menu itemWithTag:24].title containsString:@"WebP"],
@@ -170,6 +203,41 @@ int main(int argc,const char** argv){@autoreleasepool {
         [s loadFile:[NSURL fileURLWithPath:input]];
         errors+=requireState(until(idle) && menu.enabled && !note.hidden && menu.selectedTag==autoMode,
                              "viewing archives preserves the preferred compression mode");
+        // Train on a real image when Metal is available. The tiny fixture
+        // also permits testing trained stream tags on a CPU-only host.
+        const int w=hardware?40:3,h=hardware?32:1;
+        std::vector<unsigned char> pixels(4*w*h);
+        for(int i=0;i<w*h;++i){
+            pixels[4*i]=i+9;pixels[4*i+1]=i/w;pixels[4*i+2]=i^73;pixels[4*i+3]=(i%4)*85;
+        }
+        NSString *fixture=[folder stringByAppendingPathComponent:@"network.png"];
+        im.width=w;im.height=h;
+        if(!png_image_write_to_file(&im,fixture.fileSystemRepresentation,0,pixels.data(),0,nullptr))return 5;
+        for(auto mode:{shmode::Mgd,shmode::Vivid,shmode::Hue,shmode::FastGPU,shmode::PyramidGPU}){
+            const auto& choice=shmode::get(mode);
+            int encoder=hardware||choice.trained()?mode:choice.cpuAlternative();
+            NSString *path=[folder stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.shc",choice.command]];
+            if(sh_run(fixture.fileSystemRepresentation,path.fileSystemRepresentation,encoder,0,message,sizeof(message))){
+                fprintf(stderr,"Cannot create %s: %s\n",choice.command,message);
+                ++errors; continue;
+            }
+            const BOOL simulateLoss=mode==shmode::PyramidGPU;
+            loseDevice=simulateLoss;
+            [s setValue:@(simulateLoss) forKey:@"hasMetal"];
+            [s setValue:@0 forKey:@"networkMode"];
+            [s loadFile:[NSURL fileURLWithPath:path]];
+            const BOOL loaded=until(idle);
+            NSBitmapImageRep *rep=(NSBitmapImageRep*)canvas.picture.representations.firstObject;
+            errors+=requireState(loaded && !loseDevice && ![[s valueForKey:@"hasMetal"] boolValue] &&
+                menu.numberOfItems==1 && !menu.enabled && [menu.title containsString:@"CPU"] &&
+                [menu.title containsString:[@(choice.brief) componentsSeparatedByString:@" "].firstObject] &&
+                [hint.stringValue containsString:@"CPU"] && rep.pixelsWide==w && rep.pixelsHigh==h &&
+                rep.hasAlpha && rep.bitmapData && !memcmp(rep.bitmapData,pixels.data(),pixels.size()),
+                path.lastPathComponent.UTF8String);
+        }
+        [s loadFile:[NSURL fileURLWithPath:input]];
+        errors+=requireState(until(idle) && menu.enabled && menu.numberOfItems==22 && menu.selectedTag==autoMode &&
+                             [hint.stringValue containsString:@"Metal 不可用"],"CPU mode persists after a lost device");
         [canvas displayIfNeeded];
     } @finally {
         [NSFileManager.defaultManager removeItemAtPath:folder error:nil];
