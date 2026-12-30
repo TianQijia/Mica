@@ -165,6 +165,17 @@ def exercise(tmp):
     src=tmp/"unknown.txt"
     src.write_bytes((tmp/"sample.PNG").read_bytes())
     reject(src)
+    # ISO 21496-1 HDR gain-map HEIF/AVIF (tmap derived item) must be preserved
+    # on both macOS and Windows even when no auxl/auxC box is present.
+    def box(kind, body):
+        return struct.pack(">I", 8 + len(body)) + kind + body
+    for ext, infe in (("avif", b"\x02\0\0\0\0\x01\0\0tmap\0"),
+                      ("heic", b"\x03\0\0\0\0\0\0\x01\0\0tmap\0")):
+        src = tmp / f"gainmap.{ext}"
+        ftyp = box(b"ftyp", b"avif\0\0\0\0mif1" if ext == "avif" else b"heic\0\0\0\0mif1")
+        iinf = box(b"iinf", b"\0\0\0\0\0\x01" + box(b"infe", infe))
+        src.write_bytes(ftyp + box(b"meta", b"\0\0\0\0" + iinf))
+        reject(src)
     for src in system_formats(tmp/"sample.PNG"):
         verify(src, rgba=rgba, compare=False)
         if os.name == "nt":

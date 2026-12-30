@@ -64,6 +64,11 @@ bool supported(REFGUID guid) {
         if(IsEqualGUID(guid,*format))return true;
     return false;
 }
+bool hasAlpha(REFGUID guid) {
+    return IsEqualGUID(guid,GUID_WICPixelFormat32bppBGRA) ||
+           IsEqualGUID(guid,GUID_WICPixelFormat32bppRGBA) ||
+           IsEqualGUID(guid,GUID_WICPixelFormat16bppBGRA5551);
+}
 }
 
 void decode(const Bytes& file,Raster& im) {
@@ -97,6 +102,8 @@ void decode(const Bytes& file,Raster& im) {
     ComPtr<IWICBitmapSource> rgba;
     require(SUCCEEDED(WICConvertBitmapSource(GUID_WICPixelFormat32bppRGBA,frame.Get(),&rgba)),unreadable);
     require(SUCCEEDED(rgba->CopyPixels(nullptr,w*4,UINT(im.rgba.size()),im.rgba.data())),unreadable);
-    if(im.hasStraightAlpha)readAlpha(frame.Get(),im);
+    // Only query the separate 8bppAlpha transform when the codec exposed
+    // an opaque pixel format despite an auxiliary straight alpha item.
+    if(im.hasStraightAlpha && !hasAlpha(format))readAlpha(frame.Get(),im);
 }
 } // namespace shp::system_image
