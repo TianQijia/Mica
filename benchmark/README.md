@@ -5,6 +5,7 @@
 | Date · 日期 | System · 平台 | Reports · 报告 | Data · 数据 |
 |---|---|---|---|
 | 2026-12-30 | macOS arm64 · Apple M4 · 32 GiB | [中文](2026-12-30-macos-m4/README.zh-CN.md) · [English](2026-12-30-macos-m4/) · [Method](2026-12-30-macos-m4/method.md) | [Images](2026-12-30-macos-m4/images.csv) · [Groups](2026-12-30-macos-m4/groups.csv) · [Archive](2026-12-30-macos-m4/archive.csv) |
+| 2026-12-30 | GitHub Actions · 13 PNGs · CPU | [Sample · 云端抽样](2026-12-30-github-actions-sample/) · [Run](https://github.com/TianQijia/Mica/actions/runs/52722706867) | [Windows x64](2026-12-30-github-actions-sample/windows/SUMMARY.md) · [macOS arm64](2026-12-30-github-actions-sample/macos/SUMMARY.md) |
 
 ## Reading the results · 如何阅读
 
