@@ -227,6 +227,37 @@ def memory_budget(root):
     assert not (root / "low").exists()
 
 
+def path_edges(root):
+    work = root / "驱动相对"
+    work.mkdir()
+    sample = work / "demo.txt"
+    sample.write_bytes(b"drive-relative ok")
+    plain_work = str(work).removeprefix("\\\\?\\")
+    drive = plain_work[:2].lower()
+    env = {**os.environ, "SHPACK_PROGRESS": "0", "MICA_GPU": "cpu"}
+    proc = subprocess.run([pack, "pack", "--fast", f"{drive}rel.shpack", f"{drive}demo.txt"],
+                          cwd=plain_work, env=env, capture_output=True)
+    assert proc.returncode == 0, proc.stderr.decode()
+    archive = work / "rel.shpack"
+    assert archive.is_file()
+    proc = subprocess.run([pack, "unpack", f"{drive}rel.shpack", f"{drive}out"],
+                          cwd=plain_work, env=env, capture_output=True)
+    assert proc.returncode == 0, proc.stderr.decode()
+    assert (work / "out" / "demo.txt").read_bytes() == b"drive-relative ok"
+    # Trailing space on a drive-relative path must not be silently stripped.
+    bad = subprocess.run([pack, "pack", "--fast", f"{drive}bad.shpack", f"{drive}demo "],
+                         cwd=plain_work, env=env, capture_output=True)
+    assert bad.returncode == 1 and not (work / "bad.shpack").exists()
+    for invalid in ("\\\\?\\UNC\\", "\\\\?\\unc\\", "\\\\?\\unc\\server", "\\\\server",
+                    "\\\\server\\", "\\\\server\\.", "\\\\server\\..", "\\\\.\\NUL", "\\\\?\\NUL"):
+        res = subprocess.run([pack, "info", invalid], env=env, capture_output=True)
+        assert res.returncode == 1 and "不支持设备路径" in res.stderr.decode(), (invalid, res.stderr.decode())
+    # Redirecting stderr to NUL must not treat NUL as an interactive console.
+    nul = subprocess.run([pack, "verify", str(archive).removeprefix("\\\\?\\")],
+                         env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    assert nul.returncode == 0
+
+
 def gpu_archive(root, device, reader):
     devices = run("--devices", device=device)
     if not re.search(r"^\d+\s+.+ \[active\]$", devices, re.MULTILINE):
@@ -280,6 +311,7 @@ if __name__ == "__main__":
         links(folder)
         high_offsets(folder)
         memory_budget(folder)
+        path_edges(folder)
         leftover = list(folder.rglob(".shpack.*"))
         assert not leftover, leftover
         for index, gpu in enumerate(args.gpu):

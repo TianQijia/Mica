@@ -29,6 +29,9 @@ Text wide(std::string_view s);
 std::string utf8(const Text& s);
 Text bytes(uint64_t n);
 Text value(HWND item);
+Path normalizePath(Path path);
+Path longPath(const Path& path);
+bool pathMissing(const Path& path);
 void revealFile(const Path& path);
 
 Paths pick(HWND owner,const wchar_t* title,const COMDLG_FILTERSPEC& filter,

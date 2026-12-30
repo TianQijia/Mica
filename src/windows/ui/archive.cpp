@@ -79,10 +79,15 @@ Path destination(const Path& folder,const Path& archive) {
     const Text base=archive.stem().native()+L"-还原";
     for(int i=1;i<10000;i++){
         const Path path=folder/(i==1?base:base+L" ("+std::to_wstring(i)+L")");
-        if(GetFileAttributesW(path.c_str())==INVALID_FILE_ATTRIBUTES)return path;
+        if(pathMissing(path))return path;
     }
     throw std::runtime_error("未找到可用的解压目录名，请另选位置。");
 }
+struct PathLess {
+    bool operator()(const Text& a,const Text& b)const{
+        return CompareStringOrdinal(a.c_str(),-1,b.c_str(),-1,TRUE)==CSTR_LESS_THAN;
+    }
+};
 }
 
 class Archive final:public Window {
@@ -185,6 +190,7 @@ class Archive final:public Window {
         ListView_SetColumnWidth(list,1,px(storage));
         ListView_SetColumnWidth(list,2,px(size));
         ListView_SetColumnWidth(list,3,px(size));
+        for(auto box:{method,codec,devices})SendMessageW(box,CB_SETDROPPEDWIDTH,px(field),0);
     }
     void update()override {
         for(auto item:{openBtn,filesBtn,foldersBtn,method,budget,verify,optimize,clear,search,list})enable(item,!busy());
@@ -285,12 +291,13 @@ class Archive final:public Window {
         auto data=std::make_shared<Contents>();
         if(!loaded())data->rows=contents.rows;
         start(L"正在整理待打包文件…",[this,data,paths=std::move(paths)]{
-            std::set<Text> names;
+            std::set<Text,PathLess> names;
             for(const auto& item:data->rows)names.insert(item.path);
-            for(auto& p:paths){
+            for(auto p:paths){
+                p=normalizePath(std::move(p));
                 if(!names.insert(p.native()).second)continue;
                 WIN32_FILE_ATTRIBUTE_DATA file{};
-                if(!GetFileAttributesExW(p.c_str(),GetFileExInfoStandard,&file))
+                if(!GetFileAttributesExW(longPath(p).c_str(),GetFileExInfoStandard,&file))
                     throw std::runtime_error("无法读取 "+utf8(p.native()));
                 Row row;
                 row.path=p.native();
@@ -341,7 +348,13 @@ class Archive final:public Window {
         Args args{loaded()?L"optimize":L"pack"};
         if(maximum()){
             auto seconds=value(budget);
-            if(_wtoi(seconds.c_str())<1||_wtoi(seconds.c_str())>86400){
+            unsigned parsed=0;
+            bool valid=!seconds.empty();
+            for(wchar_t c:seconds){
+                if(c<L'0'||c>L'9'||parsed>86400){valid=false;break;}
+                parsed=parsed*10+unsigned(c-L'0');
+            }
+            if(!valid||parsed<1||parsed>86400){
                 SetFocus(budget);
                 throw std::runtime_error("额外试压时间须为 1 至 86400 之间的整数秒。");
             }

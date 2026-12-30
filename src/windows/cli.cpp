@@ -1,6 +1,7 @@
 // Both CLIs use UTF-8 internally, including when redirected into a GUI pipe.
 #include "gpu_windows.hpp"
 #include <windows.h>
+#include <atomic>
 #include <cstdio>
 #include <filesystem>
 #include <fcntl.h>
@@ -13,12 +14,35 @@ extern "C" int sh_cli(int,const char**);
 #endif
 
 namespace {
+bool isConsole(DWORD stream) {
+    DWORD mode=0;
+    const HANDLE h=GetStdHandle(stream);
+    return h && h!=INVALID_HANDLE_VALUE && GetConsoleMode(h,&mode)!=0;
+}
+std::atomic<UINT> savedCodePage{0};
+BOOL WINAPI restoreCodePage(DWORD) {
+    const UINT cp=savedCodePage.load(std::memory_order_acquire);
+    if(cp)SetConsoleOutputCP(cp);
+    return FALSE;
+}
 struct Console {
     UINT previous=GetConsoleOutputCP();
     bool changed=previous && previous!=CP_UTF8 &&
-                 (_isatty(_fileno(stdout))||_isatty(_fileno(stderr))) && SetConsoleOutputCP(CP_UTF8);
+                 (isConsole(STD_OUTPUT_HANDLE)||isConsole(STD_ERROR_HANDLE)) &&
+                 SetConsoleOutputCP(CP_UTF8);
+    Console(){
+        if(changed){
+            savedCodePage.store(previous,std::memory_order_release);
+            SetConsoleCtrlHandler(restoreCodePage,TRUE);
+        }
+    }
     ~Console(){
-        if(changed){std::fflush(nullptr);SetConsoleOutputCP(previous);}
+        if(changed){
+            std::fflush(nullptr);
+            SetConsoleCtrlHandler(restoreCodePage,FALSE);
+            savedCodePage.store(0,std::memory_order_release);
+            SetConsoleOutputCP(previous);
+        }
     }
 };
 }

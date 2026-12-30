@@ -401,7 +401,7 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
         puts("");return 0;
     }
     if(argc==2&&!strcmp(argv[1],"--version")){puts("Mica Studio 1.6 (SHC)");return 0;}
-    if(argc==1||(argc==2&&(!strcmp(argv[1],"--help")||!strcmp(argv[1],"-h")))){fputs(help,stdout);return 0;}
+    if(argc<=1||(argc==2&&(!strcmp(argv[1],"--help")||!strcmp(argv[1],"-h")))){fputs(help,stdout);return 0;}
     bool pack=!strcmp(argv[1],"pack"), unpack=!strcmp(argv[1],"unpack"), verify=!strcmp(argv[1],"verify"), inspect=!strcmp(argv[1],"info");
     int minArgs=verify||inspect?3:4;
     if(!(pack||unpack||verify||inspect)||argc<minArgs||argc>minArgs+1){fputs(help,stderr);return 2;}

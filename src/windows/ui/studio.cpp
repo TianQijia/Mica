@@ -63,16 +63,21 @@ bool supported(const Path& path){return shc(path)||shp::canConvert(utf8(path.nat
 Paths siblings(const Path& path) {
     auto parent=path.parent_path();
     WIN32_FIND_DATAW info{};
-    HANDLE find=FindFirstFileW((parent/L"*").c_str(),&info);
+    struct Find {
+        HANDLE h=INVALID_HANDLE_VALUE;
+        ~Find(){if(h!=INVALID_HANDLE_VALUE)FindClose(h);}
+    } find{FindFirstFileW((longPath(parent)/L"*").c_str(),&info)};
     Paths files;
-    if(find!=INVALID_HANDLE_VALUE){
+    if(find.h!=INVALID_HANDLE_VALUE){
         do{
-            if(info.dwFileAttributes&(FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM|
-                    FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))continue;
+            if(info.dwFileAttributes&(FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM|FILE_ATTRIBUTE_DIRECTORY))continue;
+            if((info.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT)&&
+               IsReparseTagNameSurrogate(info.dwReserved0))continue;
             Path next=parent/info.cFileName;
-            if(supported(next) && _wcsicmp(next.c_str(),path.c_str()))files.push_back(std::move(next));
-        }while(FindNextFileW(find,&info));
-        FindClose(find);
+            try{
+                if(supported(next) && _wcsicmp(next.c_str(),path.c_str()))files.push_back(std::move(next));
+            }catch(...){}
+        }while(FindNextFileW(find.h,&info));
     }
     files.push_back(path);
     std::sort(files.begin(),files.end(),[](const Path& a,const Path& b){
@@ -105,7 +110,7 @@ struct Frame {
 }
 
 class Studio final:public Window {
-    HWND openBtn,previous,next,verify,output,minus,plus,fit,actual,codec,saveBtn;
+    HWND openBtn,previous,next,verify,output,minus,plus,fit,actual,codec,saveBtn,tip=nullptr;
     std::vector<Choice> modes;
     std::shared_ptr<Frame> frame;
     Paths files;
@@ -131,7 +136,7 @@ class Studio final:public Window {
             add(codec,title.c_str());
         }
         select(codec,0);
-        const auto tip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,
+        tip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,
             WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,
             hwnd,nullptr,GetModuleHandleW(nullptr),nullptr);
         if(tip){
@@ -189,6 +194,8 @@ class Studio final:public Window {
         SendMessageW(codec,CB_SETITEMHEIGHT,0,px(26));
         SendMessageW(codec,CB_SETITEMHEIGHT,WPARAM(-1),px(21));
         SendMessageW(codec,CB_SETDROPPEDWIDTH,px(452),0);
+        SendMessageW(devices,CB_SETDROPPEDWIDTH,px(field),0);
+        if(tip)SendMessageW(tip,TTM_SETMAXTIPWIDTH,0,px(380));
         if(compact()){
             place(openBtn,width-118,9,104,36);
             place(next,width-191,9,66,36);
@@ -268,10 +275,10 @@ class Studio final:public Window {
             fill(dc,rect(0,bottom-tools,split,1),rule);
             text(dc,std::to_wstring(std::lround(scale()*100))+L"%",
                  rect(compact()?44:56,bottom-tools,compact()?62:68,tools),Small,ink,DT_CENTER);
+            if(!files.empty()&&split>=374)text(dc,std::to_wstring(current+1)+L" / "+std::to_wstring(files.size()),
+                rect(compact()?141:166,bottom-tools,split-(compact()?332:394),tools),Small,muted,DT_CENTER);
         }else placeholder(dc,false,busy()?L"正在读取图片":L"拖入一张图片或 SHC 文件",
                               L"按 Ctrl+O 打开文件");
-        if(!files.empty()&&split>=374)text(dc,std::to_wstring(current+1)+L" / "+std::to_wstring(files.size()),
-            rect(compact()?141:166,bottom-tools,split-(compact()?332:394),tools),Small,muted,DT_CENTER);
         text(dc,input.empty()?L"图片信息":input.filename().native(),rect(x,top+(compact()?0:12),field,compact()?24:28),Heading);
         const Text hints[]={L"支持单帧 8 位 RGB 和 RGBA 图片。",L"逐像素保存，包括全透明处的颜色。",L"SHC 不保留 EXIF 和 ICC 配置文件。"};
         const int line=compact()?17:21;

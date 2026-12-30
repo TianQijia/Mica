@@ -118,6 +118,43 @@ def limits(folder):
             inner[16+20] ^= 1
             archive.write_bytes(sealed(inner))
             call(CLI, "info", archive, success=False)
+    if os.name == "nt":
+        # Verify shc.dll reads live Win32 SetEnvironmentVariableW updates and
+        # shc.exe safely handles argc == 0.
+        kernel = c.WinDLL("kernel32", use_last_error=True)
+        kernel.SetEnvironmentVariableW.argtypes = (c.c_wchar_p, c.c_wchar_p)
+        kernel.SetEnvironmentVariableW.restype = c.c_int
+        sample = folder / "live-budget.png"
+        Image.new("RGB", (w, h), (10, 20, 30)).save(sample)
+        live = folder / "live-budget.shc"
+        call(CLI, "pack", "fusion", sample, live)
+        raw = live.read_bytes()
+        buf = c.create_string_buffer(w * h * 3)
+        try:
+            assert kernel.SetEnvironmentVariableW("SHC_MEMORY_BUDGET_MIB", "1")
+            assert LIB.shc_decode(raw, len(raw), buf, len(buf), 1) == 8  # SHC_OUT_OF_MEMORY
+        finally:
+            kernel.SetEnvironmentVariableW("SHC_MEMORY_BUDGET_MIB", None)
+        assert LIB.shc_decode(raw, len(raw), buf, len(buf), 1) == 0
+
+        from ctypes import wintypes as wt
+        class Startup(c.Structure):
+            _fields_ = [("cb", wt.DWORD), ("r1", wt.LPWSTR), ("desk", wt.LPWSTR),
+                        ("title", wt.LPWSTR), ("opt", wt.DWORD * 8), ("show", wt.WORD),
+                        ("r2", wt.WORD), ("ptr", wt.LPVOID), ("std", wt.HANDLE * 3)]
+        class Proc(c.Structure):
+            _fields_ = [("hProcess", wt.HANDLE), ("hThread", wt.HANDLE), ("pid", wt.DWORD), ("tid", wt.DWORD)]
+        si, pi = Startup(cb=c.sizeof(Startup)), Proc()
+        empty_cmd = c.create_unicode_buffer("")
+        assert kernel.CreateProcessW(str(CLI), empty_cmd, None, None, False,
+                                     0x08000000, None, None, c.byref(si), c.byref(pi))
+        try:
+            assert kernel.WaitForSingleObject(pi.hProcess, 10000) == 0
+            code = wt.DWORD()
+            assert kernel.GetExitCodeProcess(pi.hProcess, c.byref(code)) and code.value == 0
+        finally:
+            kernel.CloseHandle(pi.hThread)
+            kernel.CloseHandle(pi.hProcess)
     print("PASS SHC metadata, file and pixel checksums, PNG verification under memory limits")
 
 

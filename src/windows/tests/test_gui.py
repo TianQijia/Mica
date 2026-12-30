@@ -177,15 +177,18 @@ class App:
             require(post(dlg, 0x111, 2 if cancel else 1, button))
         self.until(lambda: not visible(dlg) and enabled(self.hwnd), "dismiss picker")
 
-    def resize(self, ids):
+    def resize(self, ids, combos=()):
         # Simulate a 150% 1366x768 and a 200% 1920x1080 work area, with
         # room for the taskbar, without changing any system display settings.
         original = dpi_of(self.hwnd)
+        dropped = {}
         for dpi, x, y in [(96, 680, 320), (144, 1366, 696), (192, 1920, 984), (original, 1120, 810)]:
             suggested = w.RECT(0, 0, x, y)
             message(self.hwnd, 0x02E0, dpi | (dpi << 16), c.addressof(suggested))  # WM_DPICHANGED
             require(position(self.hwnd, None, 0, 0, x, y, 0x16))
             message(self.hwnd, 0xF)  # WM_PAINT
+            for cid in combos:
+                dropped.setdefault(cid, {})[dpi] = message(self.item(cid), 0x015F)  # CB_GETDROPPEDWIDTH
             area = w.RECT()
             require(bounds(self.hwnd, c.byref(area)))
             boxes = {}
@@ -199,6 +202,8 @@ class App:
                     assert (box.right <= a.left or a.right <= box.left or
                             box.bottom <= a.top or a.bottom <= box.top), (dpi, ident, other)
                 boxes[ident] = box
+        for cid, widths in dropped.items():
+            assert widths[192] > widths[96], (cid, widths)
 
     def details(self):
         require(post(self.hwnd, 0x111, 4001, self.item(4001)))
@@ -246,7 +251,7 @@ def studio_test(exe, source, image):
     image.save(neighbour)
     with App(exe, source.as_posix()) as ui:
         ui.until(lambda: ui.ready(112), "image preview")
-        ui.resize([101, 102, 103, 106, 107, 108, 109, 110, 111, 112, 4001])
+        ui.resize([101, 102, 103, 106, 107, 108, 109, 110, 111, 112, 4001], combos=(110, 111))
         studio_scores(ui)
         direction = 102 if ui.ready(102) else 103
         ui.click(direction)
@@ -323,18 +328,22 @@ def archive_test(exe, folder):
     target.mkdir()
     partial = target.parent / ("选中 " + uuid.uuid4().hex)
     partial.mkdir()
-    with App(exe, folder) as ui:
+    # Trailing backslash, case-only duplicate and empty CLI argument must normalize cleanly.
+    with App(exe, str(folder) + "\\", str(folder).lower() + "\\", "") as ui:
         ui.until(lambda: ui.ready(215), "input selection")
+        assert message(ui.item(212), 0x1004) == 1  # LVM_GETITEMCOUNT
         archive_devices(ui)
         ui.choose(204, 1)
-        change(ui.item(205), "0")
-        ui.click(215)
-        assert not packed.exists() and ui.ready(4001)
+        for bad_budget in ("0", "60 ", "60s"):
+            change(ui.item(205), bad_budget)
+            ui.click(215)
+            assert not packed.exists() and ui.ready(4001), bad_budget
         ui.choose(204, 0)
         ui.dialog(215)
         ui.until(lambda: ui.ready(213) and packed.exists(), "archive creation")
         ui.choose(204, 1)
-        ui.resize([201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 212, 213, 214, 215])
+        ui.resize([201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 212, 213, 214, 215],
+                  combos=(204, 206, 207))
         ui.choose(204, 0)
         ui.click(213)
         ui.until(lambda: ui.ready(4001) and ui.ready(213), "archive verification")
@@ -368,6 +377,43 @@ def archive_test(exe, folder):
         ui.until(lambda: ui.ready(4001), "broken archive error")
         assert not ui.ready(213) and not ui.ready(215)
     print("PASS Archive budget, creation, verification, optimization, search, partial/full extraction and damaged input")
+
+
+def long_and_surrogate_test(studio, archive, scratch, image):
+    deep = Path("\\\\?\\" + str(scratch)).joinpath(*[f"{i}" + "长" * 52 for i in range(5)])
+    deep.mkdir(parents=True)
+    first, second = deep / "a.png", deep / "b.png"
+    image.save(first)
+    image.save(second)
+    plain_first = str(first).removeprefix("\\\\?\\")
+    assert len(plain_first) > 260
+    with App(studio, plain_first) as ui:
+        ui.until(lambda: ui.ready(112) and (ui.ready(102) or ui.ready(103)), "long-path Studio sibling scan")
+        direction = 102 if ui.ready(102) else 103
+        ui.click(direction)
+        ui.until(lambda: ui.ready(112) and "b.png" in text(ui.hwnd), "long-path sibling switch")
+    with App(archive, plain_first) as ui:
+        ui.until(lambda: ui.ready(215), "long-path Archive staging")
+        assert message(ui.item(212), 0x1004) == 1
+    # Unpaired UTF-16 surrogate sibling filename must not block Studio from opening a valid photo.
+    surrogate_dir = scratch / "代理项测试"
+    surrogate_dir.mkdir()
+    valid = surrogate_dir / "ok.png"
+    image.save(valid)
+    create_file = api(kernel, "CreateFileW", w.HANDLE, c.c_void_p, w.DWORD, w.DWORD,
+                      w.LPVOID, w.DWORD, w.DWORD, w.HANDLE)
+    delete_file = api(kernel, "DeleteFileW", w.BOOL, c.c_void_p)
+    raw_name = (str(surrogate_dir) + "\\bad_").encode("utf-16-le") + b"\x00\xd8" + ".txt\0".encode("utf-16-le")
+    buf = c.create_string_buffer(raw_name, len(raw_name))
+    h = create_file(c.addressof(buf), 0x40000000, 0, None, 2, 0x80, None)
+    try:
+        if h != w.HANDLE(-1).value:
+            close(h)
+        with App(studio, valid) as ui:
+            ui.until(lambda: ui.ready(112), "preview beside unpaired UTF-16 sibling")
+    finally:
+        delete_file(c.addressof(buf))
+    print("PASS long (>260 char) paths and unpaired UTF-16 surrogate sibling handling")
 
 
 def gpu_test(studio, archive, scratch):
@@ -434,6 +480,7 @@ if __name__ == "__main__":
             (folder / "空目录").mkdir()
             studio_test(args.studio, source, image)
             archive_test(args.archive, folder)
+            long_and_surrogate_test(args.studio, args.archive, Path(tmp), image)
             if args.gpu:
                 gpu_test(args.studio, args.archive, Path(tmp))
     finally:
