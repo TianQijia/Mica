@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare lossless still images in memory and measure JPEG Q75 separately.
 
-Build with make benchmark-tools on an Apple silicon Mac. Use --all for
+Build with make benchmark-tools on macOS or MICA_BUILD_BENCHMARK on Windows. Use --all for
 the common WebP-compatible PNG set, or --per-group 3 for 39 pictures.
 """
 import argparse
@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 from statistics import fmean, median
 import struct
@@ -21,12 +22,19 @@ import tarfile
 
 from PIL import Image
 
-from benchmark_qoi import FRONTIER, entropy, environment, histogram, select, positive
+from benchmark_qoi import BIN, BUILD, EXE, CANDIDATES, entropy, environment, histogram, select, positive
+from benchmarks.record import mark_frontier
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "build"
 REFERENCES = "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split()
-COMPARISON = REFERENCES + FRONTIER
+COMPARISON = REFERENCES + CANDIDATES
+# These two pairs use the same SHC stream format and model on CPU and GPU.
+# Keep the original worker keys in the report for cross-platform comparisons.
+PAIRED = "cpu metal fastcpu fastmetal".split()
+MENU = ("turbo speed archive jxl1 jxl jxl7 webp hue vivid metalfit fusion dict quick quality light "
+        "chroma pro fitted prism dense context fastmetal fastcpu metal cpu").split()
+assert len(MENU) == 25 and set(MENU) == set(CANDIDATES + PAIRED + ["dense", "context"])
+ALIASES = {"gpu": "metal", "fastgpu": "fastmetal", "gpufit": "metalfit"}
 
 
 class Stats:
@@ -66,12 +74,7 @@ class Stats:
 
 def table(totals, rounds):
     rows = {name: t.summarize(rounds, name) for name, t in totals.items()}
-    losses = {k: v for k, v in rows.items() if k != "jpeg-q75"}
-    keys = ("output_bytes", "encode_ms", "decode_ms")
-    for row in losses.values():
-        # Compare unrounded values. Exact ties stay on the same footing.
-        row["front"] = not any(all(t[k] <= row[k] for k in keys) and
-                               any(t[k] < row[k] for k in keys) for t in losses.values())
+    mark_frontier(rows)
     return rows
 
 
@@ -120,15 +123,20 @@ def main():
     sample = parser.add_mutually_exclusive_group()
     sample.add_argument("--per-group", type=positive, default=1)
     sample.add_argument("--all", action="store_true")
-    parser.add_argument("--modes", nargs="+", choices=COMPARISON, default=COMPARISON,
-                        help="defaults to the nine historical Studio frontier modes and standard formats")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--menu", action="store_true",
+                           help="measure all 25 fixed menu options, including the GPU modes")
+    selection.add_argument("--modes", nargs="+", choices=REFERENCES + MENU, default=COMPARISON,
+                           type=lambda key: ALIASES.get(key, key),
+                           help="defaults to 19 Studio modes and standard formats. "
+                                "Use cpu gpu fastcpu fastgpu for paired PYM1 and PYF1 measurements.")
     parser.add_argument("--runs", type=positive, default=1)
     parser.add_argument("--warmup", action="store_true", help="add one untimed run per image and mode")
     parser.add_argument("--csv", type=Path, help="new file for per-image measurements")
     parser.add_argument("--json", type=Path, help="new file for aggregate and per-group tables")
-    parser.add_argument("--worker", type=Path, default=BUILD / "bin/mica-bench")
+    parser.add_argument("--worker", type=Path, default=Path(os.getenv("MICA_BENCH", BIN / ("mica-bench" + EXE))))
     args = parser.parse_args()
-    modes = args.modes
+    modes = MENU if args.menu else args.modes
     if len(set(modes)) != len(modes):
         parser.error("use distinct modes")
     if any(p and p.exists() for p in (args.json, args.csv)) or (args.json and args.json == args.csv):

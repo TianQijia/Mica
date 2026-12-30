@@ -14,13 +14,7 @@ jxl=${MICA_JXL_DIR:-"$PWD/../../build/jxl"}
 [[ -f "$jxl/libmica-jxl.a" ]] || ../../scripts/build-jxl.sh "$jxl"
 ../../scripts/bundle-notices.sh "$app/Contents/Resources"
 cp native/AppInfo.plist "$app/Contents/Info.plist"
-icons="$scratch/Stamp.iconset"
-mkdir -p "$icons"
-for n in 16 32 128 256 512; do
-  sips -s format png -z "$n" "$n" ../../assets/stamp.svg --out "$icons/icon_${n}x${n}.png" >/dev/null
-  sips -s format png -z "$((n*2))" "$((n*2))" ../../assets/stamp.svg --out "$icons/icon_${n}x${n}@2x.png" >/dev/null
-done
-iconutil -c icns "$icons" -o "$app/Contents/Resources/Stamp.icns"
+../../scripts/mac-icon.sh ../../assets/mica-studio.svg "$scratch/Mica.iconset" "$app/Contents/Resources/Mica.icns"
 {
   echo "static const unsigned char pyramidWeights[]={"
   xxd -i < models/pyramid.bin
@@ -36,7 +30,7 @@ flags=(-std=c++17 -O3 -ffp-contract=off -fobjc-arc -fblocks -DNDEBUG -DSH_METAL
 libs=("$webp/lib/libwebp.a" "$webp/lib/libsharpyuv.a" "$jxl/libmica-jxl.a" "$jpg/lib/libturbojpeg.a" "$png/lib/libpng.a" -lz
       -framework Foundation -framework Cocoa -framework Metal -framework UniformTypeIdentifiers
       -framework ImageIO -framework CoreGraphics -Wl,-dead_strip)
-units=(../archive/convert.mm native/core.cpp native/metal.mm native/pyramid.cpp native/context.cpp
+units=(../archive/convert.cpp ../archive/imageio.mm native/core.cpp native/metal.mm native/pyramid.cpp native/context.cpp
        native/dense.cpp native/chroma.cpp native/turbo.cpp native/fitted.cpp native/prism.cpp
        native/best.cpp native/fusion.cpp native/dict.cpp native/quickchroma.cpp native/archive.cpp
        native/graph.cpp native/learn.mm native/vivid.cpp native/hue.cpp native/speed.cpp

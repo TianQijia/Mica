@@ -26,18 +26,44 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: mica-release
-          path: dist
-      - name: Verify and publish a new release
+          name: mica-macos
+          path: macos
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mica-windows
+          path: windows
+      - name: Assemble and verify the six downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          mac="macos/$version"
+          shopt -s nullglob
+          studio=("$mac"/Mica-Studio-*-macOS-arm64.zip)
+          archive=("$mac"/Mica-Archive-*-macOS-arm64.zip)
+          test "${#studio[@]}" -eq 1
+          test "${#archive[@]}" -eq 1
+          test "$(wc -l < "$mac/SHA256SUMS.txt")" -eq 4
+          test "$(wc -l < windows/SHA256SUMS.txt)" -eq 2
+          mkdir release
+          cp "$mac/NOTES.md" "${studio[0]}" "${archive[0]}" \
+            "$mac/Mica-CLI-$version-macOS-arm64.zip" "$mac/Mica-$version-macOS-arm64.pkg" \
+            "windows/Mica-$version-Windows-x86.zip" "windows/Mica-$version-Windows-x64.zip" release/
+          export LC_ALL=C
+          sort -k2 "$mac/SHA256SUMS.txt" windows/SHA256SUMS.txt > release/SHA256SUMS.txt
+          cd release
+          files=(*.zip *.pkg)
+          test "${#files[@]}" -eq 6
+          # Checking file contents alone would accept a repeated entry
+          # and leave another download without a checksum.
+          printf '%s\n' "${files[@]}" | sort | diff -u - <(awk '{print $2}' SHA256SUMS.txt)
+          sha256sum --strict --check SHA256SUMS.txt
+      - name: Publish a new release
+        working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          cd "dist/${GITHUB_REF_NAME#v}"
-          sha256sum -c SHA256SUMS.txt
-          files=(*.zip *.pkg)
-          test "${#files[@]}" -eq 4
-          test "$(wc -l < SHA256SUMS.txt)" -eq 4
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             echo "::error::This version already has a release. Keep its downloads intact."
             exit 1
@@ -45,4 +71,4 @@ jobs:
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Mica $GITHUB_REF_NAME" \
-            --notes-file NOTES.md "${flags[@]}" "${files[@]}" SHA256SUMS.txt
+            --notes-file NOTES.md "${flags[@]}" Mica-*.zip Mica-*.pkg SHA256SUMS.txt

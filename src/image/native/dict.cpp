@@ -35,25 +35,25 @@ struct Entry {
 };
 
 template<int C,class IO>
-void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t* dst,int16_t* errors) {
+void dictPlane(IO& io,const Fits& table,int w,int h,const uint8_t* src,uint8_t* dst) {
+    Window img(w);
+    SpatialErrors errors(w);
     auto model=std::make_unique<DictionaryModel>();
     auto& [m,prob]=*model;
+#ifndef SH_NO_CACHE
     const int d=img.d;
     auto* g=img.rgb.data();
     auto* r=g+img.area;
-#ifndef SH_NO_CACHE
     std::vector<Entry> cache(C==1?256:65536);
 #endif
-    for(int y=0;y<img.h;y++)for(int x=0;x<img.w;x++) {
-        const int k=img.first(y)+x,pos=3*(y*img.w+x)+rgbOrder[C];
+    for(int y=0;y<h;++y,errors.next())for(int x=0,first=img.line<C>(y,h,IO::writing?src:dst);x<w;x++) {
+        const int k=first+x,pos=3*(y*w+x)+rgbOrder[C];
 
         Features a;
         a.get<C>(img,k);
         const int delta=table[C][a.bucketID].predict(a.f);
         const int p=std::clamp(a.base+((delta+512)>>10),0,255);
-        const auto* e=errors+k;
-        const int energy=a.rough+4*(std::abs(e[-1])+std::abs(e[-d])+std::abs(a.base-p))+
-                         2*(std::abs(e[-d-1])+std::abs(e[-d+1]));
+        const int energy=errors.energy(x,a.rough,a.base-p);
         const int level=bucket(energy),cross=std::abs(a.eg);
         const int category=(cross>0)+(cross>3)+(cross>12);
         const int border=(p==0||p==255)?1:a.flat?2:0;
@@ -88,7 +88,7 @@ void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t*
         if(unsigned(result)>255u)throw 1;
         if constexpr(!IO::writing) dst[pos]=uint8_t(result);
         img.rgb[k+C*img.area]=int16_t(result-(C?img.rgb[k]:0));
-        errors[k]=int16_t(result-p);
+        errors.current[x+1]=int16_t(result-p);
 #ifndef SH_NO_CACHE
         entry.update(result);
 #endif
@@ -97,12 +97,11 @@ void dictPlane(IO& io,const Fits& table,Samples& img,const uint8_t* src,uint8_t*
 template<class IO>
 void dictBand(IO& io,const Fits& table,int w,int h,int i,int count,const uint8_t* src,uint8_t* dst) {
     const int y=i*h/count;
-    Samples img(w,(i+1)*h/count-y);
+    const int rows=(i+1)*h/count-y;
     if constexpr(IO::writing)src+=3*w*y;else dst+=3*w*y;
-    std::vector<int16_t> errors(img.area);
-    dictPlane<0>(io,table,img,src,dst,errors.data());
-    dictPlane<1>(io,table,img,src,dst,errors.data());
-    dictPlane<2>(io,table,img,src,dst,errors.data());
+    dictPlane<0>(io,table,w,rows,src,dst);
+    dictPlane<1>(io,table,w,rows,src,dst);
+    dictPlane<2>(io,table,w,rows,src,dst);
 }
 }
 

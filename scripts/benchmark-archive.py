@@ -18,9 +18,8 @@ import sys
 import tarfile
 from tempfile import TemporaryDirectory
 
-from benchmark_qoi import entropy, environment, histogram, select, timed, positive
+from benchmark_qoi import BIN, BUILD, EXE, entropy, environment, histogram, select, timed, positive
 
-BUILD = Path(__file__).resolve().parents[1] / "build"
 GROUPS = frozenset("""
     icon_512 icon_64 photo_kodak photo_tecnick photo_wikipedia pngimg
     screenshot_game screenshot_web textures_photo textures_pk textures_pk01
@@ -144,7 +143,8 @@ def main():
     parser.add_argument("--runs", type=positive, default=1)
     parser.add_argument("--warmup", action="store_true")
     parser.add_argument("--jobs", type=int, choices=range(1, 9))
-    parser.add_argument("--shpack", type=Path, default=Path(os.getenv("SHPACK_CLI", BUILD / "bin/shpack")))
+    parser.add_argument("--cpu", action="store_true", help="disable GPU work during packing")
+    parser.add_argument("--shpack", type=Path, default=Path(os.getenv("SHPACK_CLI", BIN / ("shpack" + EXE))))
     parser.add_argument("--json", type=Path, help="new JSON file for all runs and summaries")
     args = parser.parse_args()
     if len(set(args.modes)) != len(args.modes) or args.budget > 86400:
@@ -154,6 +154,9 @@ def main():
     cli = args.shpack.resolve(strict=True)
     version = subprocess.check_output([cli, "--version"], text=True).strip()
     flags = {"fast": ["--fast"], "balanced": [], "max": ["--max", "--budget", str(args.budget)]}
+    if args.cpu:
+        for mode in flags:
+            flags[mode].append("--cpu")
     jobs = ["--jobs", str(args.jobs)] if args.jobs else []
     limit = None if args.all else args.per_group
     results = defaultdict(list)
@@ -177,7 +180,7 @@ def main():
     summary = {mode: summarize(mode, results[mode]) for mode in args.modes}
     if args.json:
         report = dict(shpack=version, environment=environment(), manifest_sha256=digest, images=len(expected), pixels=pixels,
-                      png_bytes=original, per_group=limit, jobs=args.jobs, max_budget_s=args.budget,
+                      png_bytes=original, per_group=limit, jobs=args.jobs, max_budget_s=args.budget, cpu_only=args.cpu,
                       warmup=args.warmup, runs=args.runs, results=results, summary=summary)
         with args.json.open("x", encoding="utf-8") as out:
             json.dump(report, out, ensure_ascii=False, indent=2)

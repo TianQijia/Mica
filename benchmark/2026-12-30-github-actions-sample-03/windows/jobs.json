@@ -1,0 +1,12 @@
+{
+  "sample": {
+    "part": "sample",
+    "system": "Windows",
+    "arch": "AMD64",
+    "revision": "f530f10bed7ffc2d8a35951b2a48e0f102a33558",
+    "run_id": "52735598664",
+    "worker_sha256": "a4524cbfeb1673afea5eb34577c422dd042f27a72df8755d0e60dcb667581653",
+    "shpack_sha256": "a4e53fcd4e5a4c8c4cb1ca872840ac871595b7a7396ff8aca44dc7b6dfcf6c25",
+    "tar_sha256": "00166f555ca760e23647025e46d9b046e03cd2e22869d4ecb496edc527cd0d7d"
+  }
+}

@@ -2,11 +2,13 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import random
 import struct
 import subprocess
 import tempfile
+from unittest.mock import patch
 from PIL import Image
 from test_parity import PACK, SHC, call, digest
 
@@ -36,7 +38,7 @@ def directories(root):
             if name == "file":
                 assert not (folder / "empty").exists()
             else:
-                assert (folder / "empty").stat().st_mode & 0o777 == 0o751
+                assert (folder / "empty").stat().st_mode & 0o777 == (0o777 if os.name=="nt" else 0o751)
         call(PACK, "unpack", archive, root / "invalid", "/", success=False)
         call(PACK, "unpack", archive, str(out)+"/", success=False)
         assert not (root / "invalid").exists() and not list(root.glob(".shpack.*"))
@@ -74,6 +76,41 @@ def composites(root):
         assert digest(out) == {"e.bmp": digest(src)["e.bmp"]}
         call(PACK, "unpack", path, root / (flag+"-all"))
         assert digest(root / (flag+"-all")) == digest(src)
+
+
+def dependency_budget(root):
+    # Each BMP reserves just over 137.5 MiB. Its decoded RGB parent takes
+    # another 0.75 MiB. Both images fit separately under either budget.
+    src = root / "similar"
+    src.mkdir()
+    image = Image.frombytes("RGB", (512, 512), bytes(range(256))*3072)
+    for name in ("a", "b"):
+        image.putpixel((0, 0), (ord(name), 5, 3))
+        image.save(src / (name + ".bmp"))
+    ref = digest(src)
+    fast = root / "plain.shpack"
+    call(PACK, "pack", "--fast", fast, src)
+    for mib in (138, 139):
+        with patch.dict(os.environ, SHC_MEMORY_BUDGET_MIB=str(mib)):
+            archive = root / f"parent-{mib}.shpack"
+            call(PACK, "pack", "--cpu", "--jobs", "2", "--force-shc", "--codec", "speed", archive, src)
+            call(PACK, "verify", archive)
+            first, second = entries(archive)
+            assert first["kind"] == "SHC-SPD1", first
+            if mib == 138:
+                assert second["kind"] == "SHC-SPD1", second
+            else:
+                assert second["parents"] == [0], second
+            child = root / f"child-{mib}"
+            call(PACK, "unpack", archive, child, "b.bmp")
+            assert digest(child) == {"b.bmp": ref["b.bmp"]}
+            if mib == 138:
+                # Optimization of ordinary file entries also calls Writer.picture.
+                optimized = root / "budget-opt.shpack"
+                call(PACK, "optimize", "--cpu", fast, optimized)
+                out = root / "budget-opt"
+                call(PACK, "unpack", optimized, out)
+                assert digest(out) == ref
 
 
 def maximum(root):
@@ -116,10 +153,14 @@ def legacy_alias(root):
         index += struct.pack("<I", len(name)) + name
         index += struct.pack("<IIQ", 2 if i == 2 else 1, 0o644, len(data)) + sha
         index += struct.pack("<II", 1, i if i < 2 else 0)
-    z = subprocess.check_output(["zstd", "-qc", f"--stream-size={len(index)}"], input=index)
-    footer = struct.pack("<QQ", len(z), len(index)) + hashlib.sha256(z).digest() + b"SHEND1\r\n"
+    if os.name=="nt":
+        from test_windows_archive import index_tail
+        tail = index_tail(index)
+    else:
+        z = subprocess.check_output(["zstd", "-qc", f"--stream-size={len(index)}"], input=index)
+        tail = z + struct.pack("<QQ", len(z), len(index)) + hashlib.sha256(z).digest() + b"SHEND1\r\n"
     old, new = root / "old.shpack", root / "new.shpack"
-    old.write_bytes(b"SHPACK1\n" + data*2 + z + footer)
+    old.write_bytes(b"SHPACK1\n" + data*2 + tail)
     call(PACK, "verify", old)
     call(PACK, "optimize", "--cpu", old, new)
     assert new.stat().st_size <= old.stat().st_size
@@ -129,6 +170,6 @@ def legacy_alias(root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="mica-archive-") as tmp:
-        for test in (directories, composites, maximum, legacy_alias):
+        for test in (directories, composites, dependency_budget, maximum, legacy_alias):
             test(Path(tmp))
             print("PASS", test.__name__)

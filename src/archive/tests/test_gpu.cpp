@@ -56,7 +56,7 @@ void bench(size_t n, bool sparse) {
         }
     }
     for (auto& series:times) std::sort(series.begin(),series.end());
-    std::printf("%8zu B %-6s CPU %.3f ms Metal %.3f ms\n",n,sparse?"sparse":"dense",times[0][4],times[1][4]);
+    std::printf("%8zu B %-6s CPU %.3f ms GPU %.3f ms\n",n,sparse?"sparse":"dense",times[0][4],times[1][4]);
 }
 int main() {
     auto start=Clock::now();

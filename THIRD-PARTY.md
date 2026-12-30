@@ -8,9 +8,9 @@ Mica 自有代码和文档采用 [MIT 许可证](LICENSE)。再分发时请保�
 
 ## Linked libraries · 链接库
 
-Mica 1.1.0 links JPEG XL and WebP into Studio 1.5, Archive 1.4 and the SHC decoder 1.3. The [JPEG XL build](scripts/build-jxl.sh) pins libjxl, Highway, Brotli and skcms. The [PNG reconstruction build](src/archive/build-zng.sh) pins zlib-ng. Both scripts check the source archives against fixed SHA-256 digests. Homebrew versions in the table describe the local validation host and may differ on CI. For a particular download, see its `THIRD-PARTY.txt` and [release build log](https://github.com/TianQijia/Mica/actions/workflows/release.yml).
+Mica 1.2.0 links JPEG XL and WebP into Studio 1.6, Archive 1.6 and the SHC decoder 1.3. The [JPEG XL build](scripts/build-jxl.sh) pins libjxl, Highway, Brotli and skcms. The [PNG reconstruction build](src/archive/build-zng.sh) pins zlib-ng. Both scripts check the source archives against fixed SHA-256 digests. Homebrew versions in the table describe the local validation host and may differ on CI. For a particular download, see its `THIRD-PARTY.txt` and [release build log](https://github.com/TianQijia/Mica/actions/workflows/release.yml).
 
-Mica 1.1.0 的 Studio 1.5、Archive 1.4 和 SHC 解码库 1.3 均内置 JPEG XL 和 WebP 相关库。[JPEG XL 构建脚本](scripts/build-jxl.sh)固定 libjxl、Highway、Brotli 和 skcms 的来源版本，[PNG 重建构建脚本](src/archive/build-zng.sh)固定 zlib-ng 的版本。两个脚本都核对源码包的 SHA-256。表中 Homebrew 库的版本来自本地验证环境，云端构建可能不同。各下载包的实际版本和声明见包内 `THIRD-PARTY.txt` 及相应的[发布构建日志](https://github.com/TianQijia/Mica/actions/workflows/release.yml)。
+Mica 1.2.0 的 Studio 1.6、Archive 1.6 和 SHC 解码库 1.3 均内置 JPEG XL 和 WebP 相关库。[JPEG XL 构建脚本](scripts/build-jxl.sh)固定 libjxl、Highway、Brotli 和 skcms 的来源版本，[PNG 重建构建脚本](src/archive/build-zng.sh)固定 zlib-ng 的版本。两个脚本都核对源码包的 SHA-256。表中 Homebrew 库的版本来自本地验证环境，云端构建可能不同。各下载包的实际版本和声明见包内 `THIRD-PARTY.txt` 及相应的[发布构建日志](https://github.com/TianQijia/Mica/actions/workflows/release.yml)。
 
 | Library · 库 | Where used · 用途 | Upstream notices · 上游声明 |
 |---|---|---|
@@ -29,12 +29,25 @@ The macOS builds use system zlib and Apple system APIs, including AppKit, Core G
 
 macOS 构建还使用系统提供的 zlib、AppKit、Core Graphics、Image I/O、CommonCrypto 等组件，归档压缩可选用 Metal。核对静态链接项时请查看上方链接的 Studio、原生解码库、Archive、JPEG XL 和 zlib-ng 构建脚本。`otool -L` 仅显示动态依赖。
 
+## Windows
+
+| Component · 组件 | Version · 版本 | Role · 用途 |
+|---|---|---|
+| [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) | 20261215 UCRT | Compiler and static runtime · 编译器与静态运行库。LLVM Apache 2.0 with LLVM Exceptions and MinGW-w64 notices in the ZIP |
+| [zlib](https://github.com/madler/zlib/blob/v1.3.2/LICENSE) | 1.3.2 | zlib license · 静态库 |
+| [NASM](https://www.nasm.us/) | 3.01 | libjpeg-turbo SIMD build only · 仅构建时使用，BSD |
+| [resvg-py](https://github.com/baseplate-admin/resvg-py) and [Pillow](https://github.com/python-pillow/Pillow) | 0.6.0 and 13.0.0 | Build the icon from the shared SVG and generate test fixtures · 构建图标和测试数据，MIT and HPND |
+
+The [Windows build](scripts/build-windows.py) pins the source revisions above, uses zlib 1.3.2 and builds static codec libraries separately for i686 and x86_64. The [Windows packaging script](scripts/package_windows.py) includes the library notices and LLVM-MinGW runtime notices. Windows supplies Win32, WIC, GDI+, BCrypt, DXGI and Direct3D 11. The build tool compiles the HLSL shaders before shipping.
+
+[Windows 构建](scripts/build-windows.py) 固定上述编解码库源码版本和 zlib 1.3.2，分别为 i686 和 x86_64 编译静态库。[Windows 打包脚本](scripts/package_windows.py) 汇总各库及 LLVM-MinGW 运行库声明。Win32、WIC、GDI+、BCrypt、DXGI 和 Direct3D 11 由系统提供。HLSL 着色器在构建时编译。
+
 ## Distribution files · 发行包文件
 
 Starting with Mica 1.0.1, both applications include `LICENSE.txt`, `THIRD-PARTY.txt` and `PROVENANCE.md` under `Contents/Resources/`. The [packaging script](scripts/bundle-notices.sh) includes the notices from the installed libraries and the [system zlib credit](src/decoder/ZLIB-LICENSE.txt) before signing. The CLI ZIP includes the three shared files beside the executables, using Archive’s combined notices. The PKG preserves both application bundles.
 
 从 Mica 1.0.1 起，两个应用的 `Contents/Resources/` 均带有 `LICENSE.txt`、`THIRD-PARTY.txt` 和 `PROVENANCE.md`。[打包脚本](scripts/bundle-notices.sh)在签名前汇总实际安装的库声明及[系统 zlib 署名](src/decoder/ZLIB-LICENSE.txt)。独立 CLI 压缩包把三份公共文件放在程序旁，采用 Archive 的合并声明。PKG 保留两个应用内的全部声明。
 
-In 1.1.0, both application bundles include the JPEG XL dependency notices in `THIRD-PARTY.txt`. The native decoder build also generates `src/decoder/LICENSE-jxl-webp.txt` for use alongside `LICENSE-turbojpeg.md`, `README.ijg` and `ZLIB-LICENSE.txt` when distributing `libshc.a` or `libshc.dylib`.
+Since 1.1.0, both application bundles include the JPEG XL dependency notices in `THIRD-PARTY.txt`. The native decoder build also generates `src/decoder/LICENSE-jxl-webp.txt` for use alongside `LICENSE-turbojpeg.md`, `README.ijg` and `ZLIB-LICENSE.txt` when distributing `libshc.a` or `libshc.dylib`.
 
 从 1.1.0 起，两个应用包的 `THIRD-PARTY.txt` 均包含 JPEG XL 相关依赖的声明。原生解码库构建时还会生成 `src/decoder/LICENSE-jxl-webp.txt`，单独分发 `libshc.a` 或 `libshc.dylib` 时可与 `LICENSE-turbojpeg.md`、`README.ijg` 和 `ZLIB-LICENSE.txt` 一同附上。

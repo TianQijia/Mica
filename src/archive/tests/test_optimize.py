@@ -5,6 +5,7 @@ to exercise real 1.1 IMG1 records and archive members named .DS_Store.
 """
 import argparse
 import json
+import os
 import random
 import struct
 import tempfile
@@ -49,8 +50,8 @@ def check_archive(archive, out, reference, dirs):
     assert {p: e["sha256"] for p, e in rows.items() if e["kind"] != "dir"} == reference
     call(PACK, "unpack", archive, out, meter=True)
     assert digest(out) == reference
-    assert {str(p.relative_to(out)) for p in out.rglob("*") if p.is_dir()} == dirs
-    assert (out / ".hidden").stat().st_mode & 0o777 == 0o751
+    assert {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_dir()} == dirs
+    assert (out / ".hidden").stat().st_mode & 0o777 == (0o666 if os.name == "nt" else 0o751)
     return rows
 
 

@@ -1,5 +1,6 @@
 """Exercise wrapper payloads, checksums and SHC inspection under a RAM cap."""
 import ctypes as c
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -58,6 +59,16 @@ def payloads(folder):
             # These codecs store the same TUR1 payload for fallback methods.
             for tag in (b"TUR1", b"DIC1", b"MGD1", b"VIV1", b"HUE1", b"SPD1"):
                 check(sealed(tag + data[4:-4]), image)
+        else:
+            # The 337 × 251 RGB fixture exercises fitted predictors and
+            # unequal strip heights. Compare complete SHCs from f530f10,
+            # before switching to bounded rows for these CPU codecs.
+            for stream, expected in (
+                (data, "0043e24debff120b819ee4196c2ac921d687f4a5fbfdbf3dd796664a921cdd11"),
+                (encode("dict"), "2f1d49a2ba5759eaefab660170745b703de08e52c0c51deba4023c562efce1af"),
+                (encode("speed"), "15534adf2628fc78a0f1f732dbb9363f320d0901b076f37f69c939ab76b1229f"),
+            ):
+                assert hashlib.sha256(stream).hexdigest() == expected, stream[:4]
 
         # Force all PRO1 transforms independently of the encoder's winner.
         # Each transform is its own inverse. A transpose swaps the dimensions.
@@ -118,6 +129,43 @@ def limits(folder):
             inner[16+20] ^= 1
             archive.write_bytes(sealed(inner))
             call(CLI, "info", archive, success=False)
+    if os.name == "nt":
+        # Verify shc.dll reads live Win32 SetEnvironmentVariableW updates and
+        # shc.exe safely handles argc == 0.
+        kernel = c.WinDLL("kernel32", use_last_error=True)
+        kernel.SetEnvironmentVariableW.argtypes = (c.c_wchar_p, c.c_wchar_p)
+        kernel.SetEnvironmentVariableW.restype = c.c_int
+        sample = folder / "live-budget.png"
+        Image.new("RGB", (w, h), (10, 20, 30)).save(sample)
+        live = folder / "live-budget.shc"
+        call(CLI, "pack", "fusion", sample, live)
+        raw = live.read_bytes()
+        buf = c.create_string_buffer(w * h * 3)
+        try:
+            assert kernel.SetEnvironmentVariableW("SHC_MEMORY_BUDGET_MIB", "1")
+            assert LIB.shc_decode(raw, len(raw), buf, len(buf), 1) == 8  # SHC_OUT_OF_MEMORY
+        finally:
+            kernel.SetEnvironmentVariableW("SHC_MEMORY_BUDGET_MIB", None)
+        assert LIB.shc_decode(raw, len(raw), buf, len(buf), 1) == 0
+
+        from ctypes import wintypes as wt
+        class Startup(c.Structure):
+            _fields_ = [("cb", wt.DWORD), ("r1", wt.LPWSTR), ("desk", wt.LPWSTR),
+                        ("title", wt.LPWSTR), ("opt", wt.DWORD * 8), ("show", wt.WORD),
+                        ("r2", wt.WORD), ("ptr", wt.LPVOID), ("std", wt.HANDLE * 3)]
+        class Proc(c.Structure):
+            _fields_ = [("hProcess", wt.HANDLE), ("hThread", wt.HANDLE), ("pid", wt.DWORD), ("tid", wt.DWORD)]
+        si, pi = Startup(cb=c.sizeof(Startup)), Proc()
+        empty_cmd = c.create_unicode_buffer("")
+        assert kernel.CreateProcessW(str(CLI), empty_cmd, None, None, False,
+                                     0x08000000, None, None, c.byref(si), c.byref(pi))
+        try:
+            assert kernel.WaitForSingleObject(pi.hProcess, 10000) == 0
+            code = wt.DWORD()
+            assert kernel.GetExitCodeProcess(pi.hProcess, c.byref(code)) and code.value == 0
+        finally:
+            kernel.CloseHandle(pi.hThread)
+            kernel.CloseHandle(pi.hProcess)
     print("PASS SHC metadata, file and pixel checksums, PNG verification under memory limits")
 
 
@@ -163,7 +211,7 @@ def still_codecs(folder):
             if mode in ("fusion", "jxl1", "jxl", "webp"):
                 sizes[mode] = len(inner)
             if mode == "auto":
-                assert inner[:4] in {b"FUS1", b"JXL1", b"WBP1"}
+                assert inner[:4] in {b"FUS1", b"TUR1", b"SPD1", b"JXL1", b"WBP1"}
                 assert len(inner)*50 <= min(sizes.values())*51
 
     # Test archive root and IMG1 records, including each JPEG XL effort.

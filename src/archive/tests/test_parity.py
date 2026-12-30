@@ -1,14 +1,15 @@
 """Cross-tool acceptance, RGBA round trips, exact restoration and progress."""
-import hashlib, json, os, subprocess as sp, tempfile
+import hashlib, json, os, struct, subprocess as sp, tempfile
 from pathlib import Path
-from PIL import Image
-from test_convert import build
+from PIL import Image, features
+from test_convert import build, system_formats
 
 ROOT=Path(__file__).resolve().parents[1]
 PACK=Path(os.environ.get("SHPACK_CLI", ROOT/"shpack")).resolve()
 SHC=Path(os.environ.get("SHC_CLI", ROOT.parent/"shc")).resolve()
 
-def call(*args,success=True,meter=False):
+def call(*args,success=True,meter=False,progress=None):
+    meter=meter or progress is not None
     p=sp.run(args,capture_output=True,env={**os.environ,'SHPACK_PROGRESS':str(int(meter))})
     assert (p.returncode==0)==success and p.returncode>=0, (args,p.returncode,p.stderr.decode()[-800:])
     if meter:
@@ -21,7 +22,25 @@ def call(*args,success=True,meter=False):
             assert values[-1]==100 and events[-1][2]==events[-1][3]
         else:
             assert 100 not in values
+        if progress is not None:
+            progress.extend(events)
     return p.stdout
+
+def check_trial_progress(tmp):
+    # A short single-file job must expose the actual codec trial even if
+    # all of its events fit inside one progress throttling interval.
+    src=tmp/'测试 图片.bmp'
+    archive=tmp/'single.shpack'
+    Image.new('RGB',(97,67),(71,97,101)).save(src)
+    events=[]
+    call(PACK,'pack','--cpu','--force-shc','--codec','speed',archive,src,progress=events)
+    assert any(e[2:4]==['0','1'] and '试压' in e[4] and 'SPD1' in e[4] and e[5]==src.name
+               for e in events),events
+    entry,=json.loads(call(PACK,'info',archive))['entries']
+    assert entry['path']==src.name and entry['codec']=='SPD1'
+    out=tmp/'single-out'
+    call(PACK,'unpack',archive,out,meter=True)
+    assert (out/src.name).read_bytes()==src.read_bytes()
 
 def sample(root):
     w,h=97,67
@@ -43,9 +62,9 @@ def sample(root):
         exif=Image.Exif();exif[274]=6
         rgb.save(root/f'photo.{ext}',format='JPEG',quality=80+n,exif=exif)
     rgb.save(root/'progressive.JPEG',format='JPEG',quality=95,progressive=True)
-    for ext in ('heic','avif'):
-        call('sips','-s','format',ext,root/'photo.PNG','--out',root/('photo.'+ext))
-    (root/'alias.heif').write_bytes((root/'photo.heic').read_bytes())
+    for path in system_formats(root/'photo.PNG'):
+        if path.suffix == '.heic':
+            (root/'alias.heif').write_bytes(path.read_bytes())
     invalid={'animated.gif','animated.webp','animated.png','multi.tiff','high.png','not-a-photo.jpg'}
     for name in sorted(invalid):
         if name.startswith('animated') or name.startswith('multi'):
@@ -53,12 +72,53 @@ def sample(root):
         elif name=='high.png':Image.new('I;16',(w,h)).save(root/name)
         else:(root/name).write_bytes(b'damaged jpeg')
 
+    # A local frame alone does not represent its full GIF logical canvas.
+    partial=bytearray((root/'photo.gif').read_bytes())
+    struct.pack_into('<HH',partial,6,w+1,h+1)
+    (root/'partial.gif').write_bytes(partial)
+    invalid.add('partial.gif')
+    # Both ImageIO and WIC may return just the ordinary color frame when
+    # an auxiliary decoder is missing. Use Pillow's AVIF writer on macOS
+    # so CI covers this case without a third-party HEIC plug-in.
+    alpha_formats = []
+    if os.name=='nt':
+        if os.environ.get('MICA_TEST_WIC_EXTENSIONS')=='1':
+            alpha_formats = ['avif','heic']
+    elif features.check('avif'):
+        alpha_formats = ['avif']
+    for ext in alpha_formats:
+        path=root/('alpha.'+ext)
+        a.save(path)
+        data=path.read_bytes()
+        assert b'auxC' in data and b'auxl' in data
+        if ext=='heic':
+            (root/'alpha.heif').write_bytes(data)
+        # Unknown auxiliary and premultiplied data must stay byte-exact
+        # in an archive, without becoming a silently opaque SHC image.
+        for label,old,new in [('unknown',b'urn:mpeg:',b'urn:other'),('premultiplied',b'auxl',b'prem')]:
+            bad=root/f'{label}.{ext}'
+            assert old in data and len(old)==len(new)
+            bad.write_bytes(data.replace(old,new,1))
+            invalid.add(bad.name)
+        # Keep the primary image and alpha metadata intact but mark
+        # the auxiliary item codec as unavailable. Reading just the
+        # BGR frame would appear successful and lose transparency.
+        codec=b'av01' if ext=='avif' else b'hvc1'
+        start,end=data.index(b'iinf'),data.index(b'iprp')
+        assert data.count(codec,start,end)==2
+        pos=data.rindex(codec,start,end)
+        bad=root/('missing-alpha.'+ext)
+        bad.write_bytes(data[:pos]+b'zzzz'+data[pos+4:])
+        invalid.add(bad.name)
+
     # Exercise the bare codestream and the JPEG XL container using known pixels.
     jxl=Path(os.environ.get('MICA_JXL_DIR',ROOT.parents[1]/'build/jxl'))
-    encoder=root.parent/'write-jxl'
-    call('clang++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-DJXL_STATIC_DEFINE',
-         '-DJXL_THREADS_STATIC_DEFINE','-DJXL_CMS_STATIC_DEFINE',f'-I{jxl}/include',
-         ROOT/'tests/jxl_fixture.cpp',jxl/'libmica-jxl.a','-o',encoder)
+    encoder=os.environ.get('MICA_JXL_FIXTURE')
+    if not encoder:
+        encoder=root.parent/'write-jxl'
+        call('clang++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-DJXL_STATIC_DEFINE',
+             '-DJXL_THREADS_STATIC_DEFINE','-DJXL_CMS_STATIC_DEFINE',f'-I{jxl}/include',
+             ROOT/'tests/jxl_fixture.cpp',jxl/'libmica-jxl.a','-o',encoder)
     for mode,name,raw in [('rgb','opaque.jxl',rgb.tobytes()), ('rgba','hidden.JXL',buf),
                           ('animated','animated.jxl',rgb.tobytes()+Image.new('RGB',(w,h),'red').tobytes()),
                           ('gray16','high.jxl',b'\x34\x12'*(w*h))]:
@@ -69,13 +129,13 @@ def sample(root):
     return invalid
 
 def digest(folder):
-    return {str(f.relative_to(folder)):hashlib.sha256(f.read_bytes()).hexdigest() for f in folder.rglob('*') if f.is_file()}
+    return {f.relative_to(folder).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for f in folder.rglob('*') if f.is_file()}
 
 def run(tmp):
+    check_trial_progress(tmp)
     before=tmp/'原图';before.mkdir()
     invalid=sample(before)
-    lookup=tmp/'read-image'
-    build(lookup)
+    lookup=build(tmp/'read-image')
     supported=call(PACK,'--formats').split()
     assert supported==call(SHC,'--formats').split()
     exts=set()
@@ -98,9 +158,17 @@ def run(tmp):
         if p.name in ('hidden.png','hidden.WEBP','hidden.JXL'):
             assert archive.read_bytes()[:4]==b'SRA1'
             assert Image.open(before/'hidden.png').convert('RGBA').tobytes()==rgba,p
+        if p.name in ('alpha.heic','alpha.heif','alpha.avif'):
+            assert archive.read_bytes()[:4]==b'SRA1'
+            with Image.open(p) as source:
+                assert rgba[3::4]==source.convert('RGBA').getchannel('A').tobytes(),p
         if p.name=='opaque.jxl':
             assert Image.open(before/'photo.PNG').convert('RGBA').tobytes()==rgba,p
-    assert exts==set(supported),(exts,supported)
+    optional=set()
+    if os.name=='nt' and os.environ.get('MICA_TEST_WIC_EXTENSIONS')!='1':
+        optional={b'heic', b'heif', b'avif'}
+        print('Skipping optional WIC codecs. Set MICA_TEST_WIC_EXTENSIONS=1 to include them.')
+    assert exts|optional==set(supported),(exts,supported)
     (before/'说明.md').write_text('![测试](./photo.PNG)\n')
     (before/'子目录').mkdir()
     (before/'子目录/empty.dat').touch()

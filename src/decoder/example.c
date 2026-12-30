@@ -3,11 +3,27 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <wchar.h>
+#endif
 
+#ifdef _WIN32
+// x86: i686-w64-mingw32-clang -municode example.c shc.lib -o example.exe
+// x64: x86_64-w64-mingw32-clang -municode example.c shc.lib -o example.exe
+// MSVC (matching developer prompt): cl example.c shc.lib
+int wmain(int argc, wchar_t **argv) {
+    _setmode(_fileno(stdout),_O_BINARY);
+    int rgba = argc == 3 && wcscmp(argv[2], L"--rgba") == 0;
+    if (argc != 2 && !rgba) return 1;
+    FILE *fp = _wfopen(argv[1], L"rb");
+#else
 int main(int argc, char **argv) {
     int rgba = argc == 3 && strcmp(argv[2], "--rgba") == 0;
     if (argc != 2 && !rgba) return 1;
     FILE *fp = fopen(argv[1], "rb");
+#endif
     if (!fp) return 1;
     unsigned char *src = NULL, *rgb = NULL;
     int result = 1;

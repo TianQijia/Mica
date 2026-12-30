@@ -1,0 +1,53 @@
+adapter,group,path,width,height,codec,cpu_encode_ms,gpu_encode_ms,encode_ratio,cpu_decode_ms,gpu_decode_ms,decode_ratio,bytes
+nvidia,icon_512,images/icon_512/actions-address-book-new.png,512,512,PYM1,393.6397,91.4344,4.30516,393.9235,89.2592,4.413254,84491
+nvidia,icon_512,images/icon_512/actions-address-book-new.png,512,512,PYF1,82.7537,52.7027,1.570198,84.9223,52.7441,1.610082,68812
+nvidia,icon_64,images/icon_64/actions-address-book-new.png,64,64,PYM1,10.285,6.6659,1.542927,10.153,7.3606,1.379371,5272
+nvidia,icon_64,images/icon_64/actions-address-book-new.png,64,64,PYF1,22.1155,23.2666,0.950526,21.0763,24.2848,0.86788,5211
+nvidia,photo_kodak,images/photo_kodak/kodim01.png,768,512,PYM1,650.8091,191.274,3.402496,652.1831,200.7832,3.248196,497386
+nvidia,photo_kodak,images/photo_kodak/kodim01.png,768,512,PYF1,125.522,78.3479,1.602111,118.1496,80.5626,1.466556,470785
+nvidia,photo_tecnick,images/photo_tecnick/RGB_OR_1200x1200_001.png,1200,1200,PYM1,2351.3837,668.0336,3.519858,2350.839,682.0549,3.446701,1146563
+nvidia,photo_tecnick,images/photo_tecnick/RGB_OR_1200x1200_001.png,1200,1200,PYF1,385.5777,241.8901,1.59402,406.9302,263.0878,1.546747,1095292
+nvidia,photo_wikipedia,images/photo_wikipedia/001.png,1276,850,PYM1,1790.3587,536.1332,3.339392,1810.3086,551.9258,3.279985,1117116
+nvidia,photo_wikipedia,images/photo_wikipedia/001.png,1276,850,PYF1,299.9122,187.6697,1.598085,325.5235,207.1784,1.571223,1085913
+nvidia,pngimg,images/pngimg/Number 2 PNG images free download_PNG14940.png,600,600,PYM1,532.7045,104.2767,5.108567,533.6201,107.3873,4.969117,57545
+nvidia,pngimg,images/pngimg/Number 2 PNG images free download_PNG14940.png,600,600,PYF1,108.4632,59.1965,1.832257,99.7872,66.9138,1.49128,29802
+nvidia,screenshot_game,images/screenshot_game/20XX_Menu_picture.png,634,406,PYM1,389.0421,93.481,4.161724,395.6514,96.1056,4.11684,109924
+nvidia,screenshot_game,images/screenshot_game/20XX_Menu_picture.png,634,406,PYF1,83.9095,47.4753,1.767435,82.3491,56.3364,1.461739,99745
+nvidia,screenshot_web,images/screenshot_web/amazon.com.png,1313,6097,PYM1,12165.4936,2643.5622,4.601932,12161.8106,2749.4162,4.423416,3353840
+nvidia,screenshot_web,images/screenshot_web/amazon.com.png,1313,6097,PYF1,1952.7994,1116.229,1.749461,2037.4489,1220.293,1.669639,2765211
+nvidia,textures_photo,images/textures_photo/IMGP5480_seamless.png,1024,1024,PYM1,1695.6951,479.528,3.536175,1718.3347,500.498,3.43325,1092085
+nvidia,textures_photo,images/textures_photo/IMGP5480_seamless.png,1024,1024,PYF1,292.7738,171.3365,1.708765,303.0311,198.327,1.527937,1050255
+nvidia,textures_pk,images/textures_pk/!pkf_water1.png,128,128,PYM1,29.4764,13.6475,2.159839,30.1746,13.562,2.224937,13926
+nvidia,textures_pk,images/textures_pk/!pkf_water1.png,128,128,PYF1,27.4509,26.427,1.038744,24.8845,24.2796,1.024914,13626
+nvidia,textures_pk01,images/textures_pk01/pk01_door01_add.png,256,512,PYM1,185.8481,35.4056,5.249116,187.6261,38.5836,4.862846,9102
+nvidia,textures_pk01,images/textures_pk01/pk01_door01_add.png,256,512,PYF1,50.7341,45.9756,1.103501,53.2836,40.2039,1.325334,5387
+nvidia,textures_pk02,images/textures_pk02/pk02_ceiling02_C.png,256,512,PYM1,220.585,68.3422,3.227654,221.3719,71.2678,3.106198,170956
+nvidia,textures_pk02,images/textures_pk02/pk02_ceiling02_C.png,256,512,PYF1,58.4855,47.955,1.219591,58.8327,47.1002,1.249097,164609
+nvidia,textures_plants,images/textures_plants/plant_01.png,166,1022,PYM1,305.9203,59.6904,5.125117,300.8638,60.3828,4.982608,48257
+nvidia,textures_plants,images/textures_plants/plant_01.png,166,1022,PYF1,78.6948,47.6243,1.652409,67.6766,50.9081,1.329388,43047
+intel,icon_512,images/icon_512/actions-address-book-new.png,512,512,PYM1,529.1811,437.3454,1.209984,522.287,264.5717,1.974085,84491
+intel,icon_512,images/icon_512/actions-address-book-new.png,512,512,PYF1,103.3552,208.794,0.49501,98.1137,196.8508,0.498417,68812
+intel,icon_64,images/icon_64/actions-address-book-new.png,64,64,PYM1,10.7924,23.6017,0.457272,11.0574,25.1106,0.440348,5272
+intel,icon_64,images/icon_64/actions-address-book-new.png,64,64,PYF1,29.9606,46.5607,0.643474,22.771,43.8202,0.519646,5211
+intel,photo_kodak,images/photo_kodak/kodim01.png,768,512,PYM1,908.8635,570.3647,1.593478,883.1469,493.7087,1.788802,497386
+intel,photo_kodak,images/photo_kodak/kodim01.png,768,512,PYF1,157.795,312.6363,0.504724,155.439,306.3309,0.507422,470785
+intel,photo_tecnick,images/photo_tecnick/RGB_OR_1200x1200_001.png,1200,1200,PYM1,3040.1066,1759.1143,1.728203,3149.0771,1745.749,1.803854,1146563
+intel,photo_tecnick,images/photo_tecnick/RGB_OR_1200x1200_001.png,1200,1200,PYF1,473.6649,1282.7038,0.369271,497.4676,936.3596,0.531278,1095292
+intel,photo_wikipedia,images/photo_wikipedia/001.png,1276,850,PYM1,2173.2362,1316.157,1.651198,2224.5707,1249.7321,1.780038,1117116
+intel,photo_wikipedia,images/photo_wikipedia/001.png,1276,850,PYF1,398.1589,1222.3504,0.325732,372.0066,760.4012,0.489224,1085913
+intel,pngimg,images/pngimg/Number 2 PNG images free download_PNG14940.png,600,600,PYM1,692.1693,347.8842,1.989654,703.3169,310.0092,2.268697,57545
+intel,pngimg,images/pngimg/Number 2 PNG images free download_PNG14940.png,600,600,PYF1,128.2206,241.1631,0.531676,119.3329,232.028,0.514304,29802
+intel,screenshot_game,images/screenshot_game/20XX_Menu_picture.png,634,406,PYM1,553.9825,415.5377,1.33317,556.568,274.2556,2.029377,109924
+intel,screenshot_game,images/screenshot_game/20XX_Menu_picture.png,634,406,PYF1,92.6168,202.1313,0.458201,90.8359,204.6711,0.443814,99745
+intel,screenshot_web,images/screenshot_web/amazon.com.png,1313,6097,PYM1,16488.2439,8965.9341,1.838988,15849.3097,9867.3976,1.60623,3353840
+intel,screenshot_web,images/screenshot_web/amazon.com.png,1313,6097,PYF1,2395.4844,5067.9687,0.472672,2370.0536,5852.6533,0.404954,2765211
+intel,textures_photo,images/textures_photo/IMGP5480_seamless.png,1024,1024,PYM1,2401.5311,1236.1017,1.942826,2351.8464,1188.1698,1.979386,1092085
+intel,textures_photo,images/textures_photo/IMGP5480_seamless.png,1024,1024,PYF1,381.0367,808.0339,0.47156,364.0037,791.3876,0.459956,1050255
+intel,textures_pk,images/textures_pk/!pkf_water1.png,128,128,PYM1,44.1818,47.8052,0.924205,49.5273,48.8892,1.013052,13926
+intel,textures_pk,images/textures_pk/!pkf_water1.png,128,128,PYF1,31.3927,55.9738,0.560846,25.5463,54.3835,0.469744,13626
+intel,textures_pk01,images/textures_pk01/pk01_door01_add.png,256,512,PYM1,247.331,158.3771,1.561659,252.1955,170.9115,1.475591,9102
+intel,textures_pk01,images/textures_pk01/pk01_door01_add.png,256,512,PYF1,61.9949,155.0578,0.399818,62.8468,157.8727,0.398085,5387
+intel,textures_pk02,images/textures_pk02/pk02_ceiling02_C.png,256,512,PYM1,298.8805,220.9335,1.352808,345.3883,211.8055,1.630686,170956
+intel,textures_pk02,images/textures_pk02/pk02_ceiling02_C.png,256,512,PYF1,70.5177,162.2446,0.434638,58.0101,162.4244,0.357151,164609
+intel,textures_plants,images/textures_plants/plant_01.png,166,1022,PYM1,320.7026,188.4833,1.701491,358.7554,201.0556,1.784359,48257
+intel,textures_plants,images/textures_plants/plant_01.png,166,1022,PYF1,76.9912,167.7691,0.458912,70.8059,170.4199,0.415479,43047

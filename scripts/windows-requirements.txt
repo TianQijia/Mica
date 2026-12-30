@@ -1,0 +1,5 @@
+# Build tools and generated image fixtures only. No Python is needed at runtime.
+cmake==3.31.10
+ninja==1.13.0
+Pillow==13.0.0
+resvg-py==0.6.0

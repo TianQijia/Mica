@@ -1,6 +1,13 @@
 // In-memory codec benchmark. Not linked into either app or its CLI.
 // Use the production SHC encoders and decoder, including alpha and checksums.
+#ifdef __APPLE__
 #import <Foundation/Foundation.h>
+#define MICA_POOL @autoreleasepool
+#else
+#include <fcntl.h>
+#include <io.h>
+#define MICA_POOL
+#endif
 #include "../../src/image/native/core.cpp"
 #include "standards.hpp"
 #include <array>
@@ -13,6 +20,10 @@ constexpr const char* modeNames[]={
     "light","archive","metalfit","vivid","hue","speed","jxl1","jxl","jxl7","webp","auto"
 };
 static_assert(std::size(modeNames)==modeCount);
+static_assert([]{
+    for(int i=0;i<modeCount;++i)if(shmode::parse(modeNames[i])!=i)return false;
+    return true;
+}());
 
 struct Raster {
     Image im;
@@ -103,6 +114,12 @@ void measure(const Raster& src,const std::string& name,int round){
 // Python sends one packed little-endian (width, height, channels) tuple and
 // one byte raster at a time. No image paths or metadata reach the encoders.
 int main(int argc,char** argv){
+#ifdef _WIN32
+    // Preserve all input bytes (including 0x1a and CR LF) and the LF-only
+    // response terminator used by the Python protocol.
+    if(_setmode(_fileno(stdin),_O_BINARY)==-1 ||
+       _setmode(_fileno(stdout),_O_BINARY)==-1)return 1;
+#endif
     if(argc<4)return 2;
     std::string mode;
     size_t index=0;
@@ -112,10 +129,10 @@ int main(int argc,char** argv){
         const bool warm=std::stoi(argv[2])!=0;
         const int count=argc-3;
         if(rounds<1)return 2;
-        for(;;++index) @autoreleasepool {
+        for(;;++index) MICA_POOL {
             Raster src;
             if(!src.readNext())break;
-            for(int r=warm?0:1;r<=rounds;r++)for(int i=0;i<count;++i) @autoreleasepool {
+            for(int r=warm?0:1;r<=rounds;r++)for(int i=0;i<count;++i) MICA_POOL {
                 mode=argv[3+(index+r+count-1+i)%count];
                 measure(src,mode,r);
             }

@@ -1,14 +1,13 @@
-// SHC research container. The range streams are portable C++17;
-// the application and these file IO helpers target macOS.
+// SHC research container and shared Studio operations.
 #include <png.h>
 #include "../../archive/convert.hpp"
+#include "../../archive/file_io.hpp"
 #include "../../image_limits.hpp"
 #include "sra.hpp"
 #include "choice.hpp"
 #include <zlib.h>
 #include <algorithm>
 #include <chrono>
-#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -19,62 +18,11 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <fcntl.h>
-#include <unistd.h>
-#include "weights.inc"
-using Byte=uint8_t;
+#include "pixel_codec.hpp"
 using Buf=std::vector<Byte>;
 using namespace std::chrono;
-#define API(name) extern "C" int name##_encode(int,int,int,int,const Byte*,Byte**,size_t*); \
-    extern "C" int name##_decode(int,const Byte*,size_t,int,int,Byte*); \
-    extern "C" void name##_free(Byte*);
-API(pyr) API(chr) API(den) API(ctx) API(fast) API(tur) API(fit) API(pri) API(pro) API(fus) API(dic) API(qc) API(arc) API(mgd) API(viv) API(hue) API(spd)
-API(jxl) API(wbp)
-extern "C" double mgd_metric(int);
-extern "C" double viv_metric(int);
-extern "C" double hue_metric(int);
-extern "C" int pyr_init(const Byte*,size_t,int);
-extern "C" int ctx_init(const Byte*,size_t);
-
 namespace {
-struct Codec{
-    const char* magic,*label;
-    decltype(&pyr_encode) encode;
-    decltype(&pyr_decode) decode;
-    decltype(&pyr_free) release;
-};
-constexpr Codec codecs[]={
-    {"PYM1","PYM · Metal",pyr_encode,pyr_decode,pyr_free},
-    {"PYM1","PYM · CPU",pyr_encode,pyr_decode,pyr_free},
-    {"CHR1","CHR1 · CPU",chr_encode,chr_decode,chr_free},
-    {"DEN1","DEN1 · CPU",den_encode,den_decode,den_free},
-    {"SHC1","CXM · CPU",ctx_encode,ctx_decode,ctx_free},
-    {"PYF1","PYF · Metal + 8 路",fast_encode,fast_decode,fast_free},
-    {"PYF1","PYF · CPU 8 路",fast_encode,fast_decode,fast_free},
-    {"TUR1","TUR1 · CPU 8 线程",tur_encode,tur_decode,tur_free},
-    {"FIT1","FIT1 · 逐图拟合",fit_encode,fit_decode,fit_free},
-    {"PRI1","PRI1 · 分区选优",pri_encode,pri_decode,pri_free},
-    {"PRO1","PRO1 · 实用强压",pro_encode,pro_decode,pro_free},
-    {"FUS1","FUS1 · 动态字典与像素修正",fus_encode,fus_decode,fus_free},
-    {"DIC1","DIC1 · 动态字典",dic_encode,dic_decode,dic_free},
-    {"QCH1","QCH1 · 均衡回归",qc_encode,qc_decode,qc_free},
-    {"QCH1","QCH1 · 精细回归",qc_encode,qc_decode,qc_free},
-    {"QCH1","QCH1 · 快速回归",qc_encode,qc_decode,qc_free},
-    {"","归档 · 双路选优",arc_encode,arc_decode,arc_free},
-    {"MGD1","MGD1 · 逐图拟合",mgd_encode,mgd_decode,mgd_free},
-    {"VIV1","VIV1 · 轻量训练",viv_encode,viv_decode,viv_free},
-    {"HUE1","HUE1 · 色彩拟合",hue_encode,hue_decode,hue_free},
-    {"SPD1","SPD1 · 轻量 CPU",spd_encode,spd_decode,spd_free},
-    {"JXL1","JPEG XL · e1",jxl_encode,jxl_decode,jxl_free},
-    {"JXL1","JPEG XL · e3",jxl_encode,jxl_decode,jxl_free},
-    {"JXL1","JPEG XL · e7",jxl_encode,jxl_decode,jxl_free},
-    {"WBP1","WebP · 无损 z4",wbp_encode,wbp_decode,wbp_free},
-    {"","自动选优",nullptr,nullptr,nullptr}
-};
-constexpr int modeCount=sizeof(codecs)/sizeof(Codec);
-constexpr int fusion=11,jxlFast=21,jxlDefault=22,jxlSmall=23,webp=24,automatic=25;
-static_assert(automatic+1==modeCount);
-int workers(int mode){return mode>=5?8:1;}
+using namespace shpixel;
 std::mutex gate;
 using Error=std::runtime_error;
 struct Image{
@@ -91,15 +39,8 @@ void validate(uint32_t w,uint32_t h,size_t bytes){
 uint32_t read32(const Byte* p){return p[0]|(p[1]<<8)|(p[2]<<16)|(uint32_t(p[3])<<24);}
 void append32(Buf& v,uint32_t x){for(int i=0;i<4;i++)v.push_back(Byte(x>>(i*8)));}
 uint32_t checksum(const Byte* p,size_t n){return uint32_t(crc32(0,p,unsigned(n)));}
-void prepare(int mode) {
-    if(mode<0||mode>=modeCount)throw Error("请选择有效的压缩模式。");
-    if((mode<2||mode==5||mode==6) && pyr_init(pyramidWeights,sizeof(pyramidWeights),mode==0||mode==5))
-        throw Error("Metal 初始化失败，请切换到对应的 CPU 版本 再试。");
-    if(mode==4 && ctx_init(contextWeights,sizeof(contextWeights)))
-        throw Error("无法初始化条件模型。");
-}
 Buf read(const char *f){
-    std::ifstream in(f,std::ios::binary|std::ios::ate);
+    std::ifstream in(shfile::inputPath(std::filesystem::u8path(f)),std::ios::binary|std::ios::ate);
     auto s=in.tellg();
     if(s<=0||s>std::streamoff(shp::maxImageSourceBytes)) throw Error("无法读取文件，或文件超过 512 MiB。");
     Buf v(static_cast<size_t>(s));
@@ -107,18 +48,7 @@ Buf read(const char *f){
     return v;
 }
 void writeNew(const char* path,const Buf& data){
-    int fd=open(path,O_WRONLY|O_CREAT|O_EXCL,0644);
-    if(fd<0)throw Error(errno==EEXIST?"同名文件已存在，请另取一个文件名。":"不能写入目标目录。");
-    size_t offset=0;
-    while(offset<data.size()){
-        auto n=::write(fd,data.data()+offset,data.size()-offset);
-        if(n<0 && errno==EINTR)continue;
-        if(n<=0)break;
-        offset+=size_t(n);
-    }
-    if(close(fd)!=0||offset!=data.size()){
-        unlink(path);throw Error("未能写完文件。");
-    }
+    shfile::writeNew(std::filesystem::u8path(path),data);
 }
 Image input(const Buf& b,const char* path){
     shp::RasterData raster;
@@ -232,10 +162,8 @@ double elapsed(steady_clock::time_point t){return duration<double,std::milli>(st
 
 Buf encodeRgb(int mode,int w,int h,const Byte* rgb){
     const auto& c=codecs[mode];
-    const int preset=mode==jxlFast?1:mode==jxlDefault?3:mode==jxlSmall?7:
-                     mode>=13&&mode<=15?mode-13:0;
     Byte* p=nullptr;size_t n=0;
-    const auto status=c.encode(preset,workers(mode),w,h,rgb,&p,&n);
+    const auto status=c.encode(shpixel::preset(mode),workers(mode),w,h,rgb,&p,&n);
     std::unique_ptr<Byte,decltype(c.release)> owner(p,c.release);
     if(status||!p||!n||n>shp::maxImageSourceBytes-8)return {};
     Buf result;result.reserve(n+8);
@@ -249,7 +177,7 @@ Buf automaticRgb(const Image& im,int& mode,std::string& report){
     std::vector<shchoice::Cost> scores;
     std::vector<Buf> samples;
     Buf check(size_t(s.w)*s.h*3);
-    for(int candidate:{fusion,jxlFast,jxlDefault,webp}){
+    for(int candidate:{fusion,int(shmode::Turbo),int(shmode::Speed),jxlFast,jxlDefault,webp}){
         if(candidate==webp && (im.w>16383||im.h>16383))continue;
         const auto start=steady_clock::now();
         auto b=encodeRgb(candidate,s.w,s.h,s.data);
@@ -287,7 +215,7 @@ extern "C" int sh_preview(const char* src,int mode,void (*accept)(int,int,const 
         // Only the older neural backends mutate shared model/device state.
         // Independent thumbnails must not hold a lock that stalls the viewer.
         std::unique_lock<std::mutex> lock(gate,std::defer_lock);
-        if(found==0 || found==1 || found==4 || found==5 || found==6)lock.lock();
+        if(shpixel::neural(found))lock.lock();
         if(found>=0)prepare(found);
         auto t=steady_clock::now();
         auto image=found>=0?decode(hd,b.size()):input(b,src);
@@ -319,7 +247,7 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
             std::string report;
             auto result=mode==automatic?automaticRgb(im,mode,report):encodeRgb(mode,im.w,im.h,im.rgb.data());
             const auto& c=codecs[mode];
-            if(result.empty())throw Error(mode>=17&&mode<=19?"逐图训练或编码失败，请检查 Metal 可用性，或改用 FUS1。":"压缩未完成，或档案超过 512 MiB。");
+            if(result.empty())throw Error(mode>=17&&mode<=19?"逐图训练或编码失败，请检查 GPU 可用性，或改用 FUS1。":"压缩未完成，或档案超过 512 MiB。");
             append32(result,checksum(im.rgb.data(),im.rgb.size()));
             append32(result,checksum(result.data(),result.size()));
             result=addAlpha(std::move(result),im);
@@ -356,17 +284,20 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
     catch(...){if(msg&&cap)snprintf(msg,cap,"未能完成操作。");return 2;}
 }
 extern "C" int sh_cli(int argc,const char** argv){
-    const char* modes[]={"metal","cpu","chroma","dense","context","fastmetal","fastcpu","turbo","fitted","prism","pro","fusion","dict","quick","quality","light","archive","metalfit","vivid","hue","speed","jxl1","jxl","jxl7","webp","auto"};
-    static_assert(sizeof(modes)/sizeof(modes[0])==modeCount);
-    const char* help=R"(Mica Studio 1.5
+    const char* help=R"(Mica Studio 1.6
   shc pack   [模式] 图片 输出.shc
-  shc unpack [cpu|metal] 输入.shc 输出.png
-  shc verify [cpu|metal] 输入.shc
-  shc info   [cpu|metal] 图片或档案
+  shc unpack [cpu|gpu] 输入.shc 输出.png
+  shc verify [cpu|gpu] 输入.shc
+  shc info   [cpu|gpu] 图片或档案
   shc --version
   shc --formats
   shc --limits
-
+)"
+#ifdef _WIN32
+R"(  shc --devices   查看 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|amd|intel|cpu|设备编号
+)"
+#endif
+R"(
 默认压缩用 auto，解码自动识别格式，神经网络默认用 cpu。
 info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 verify。
   auto              试压最多 65536 个像素，体积相差 2% 以内时优先选编码更快的
@@ -374,10 +305,10 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
   webp              WBP1  无损 WebP，单边最多 16383 像素
 以上模式可能生成 JXL1 或 WBP1 码流，需要 Studio 1.5 或解码库 1.3 以上。
   fusion            FUS1  动态字典，自动检测适合逐像素无损修正的图像
-  vivid             VIV1  Metal 轻量逐图训练，CPU 整数解码
-  hue               HUE1  Metal 加权色彩拟合，CPU 整数解码
+  vivid             VIV1  GPU 轻量逐图训练，CPU 整数解码
+  hue               HUE1  GPU 加权色彩拟合，CPU 整数解码
   speed             SPD1  纯 CPU 轻量拟合
-  metalfit          MGD1  Metal 逐图训练，CPU 整数解码与动态字典
+  gpufit            MGD1  GPU 逐图训练，CPU 整数解码与动态字典
   archive           双路归档，自动比较 FUS1 和 QCH1 精细档
   dict              DIC1  仅使用动态颜色字典与逐图拟合
   quick             QCH1  插画均衡回归
@@ -390,11 +321,13 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
   chroma            CHR1  跨通道回归，偏重体积
   dense             DEN1  预测编码，支持白底线稿
   context           CXM   共享条件网络
-  fastmetal / fastcpu     PYF1  8 路并行网络
-  metal / cpu             PYM1  基础网络
+  fastgpu / fastcpu       PYF1  8 路并行网络
+  gpu / cpu               PYM1  基础网络
+  兼容旧模式名 metal、fastmetal、metalfit。
 
 输入为单帧 RGB8 或 RGBA8，具体扩展名见 shc --formats。
-按可用内存和文件大小动态评估，可支持 16K。单边最多 32768，总计最多 268435456 像素。
+64 位版本在内存充足时支持 16K。格式上限为单边 32768、总计 268435456 像素。
+32 位版本的图像预算最多 1024 MiB，实际像素上限随内存和文件大小降低。
 输入和输出文件各限 512 MiB。用 shc --limits 查询当前内存预算。
 含透明像素时使用 SRA1，保留全透明位置的 RGB。
 逐像素无损，不保留文件结构、ICC、EXIF。不会覆盖同名文件。
@@ -407,17 +340,15 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
         }
         puts("");return 0;
     }
-    if(argc==2&&!strcmp(argv[1],"--version")){puts("Mica Studio 1.5 (SHC)");return 0;}
-    if(argc==1||(argc==2&&(!strcmp(argv[1],"--help")||!strcmp(argv[1],"-h")))){fputs(help,stdout);return 0;}
+    if(argc==2&&!strcmp(argv[1],"--version")){puts("Mica Studio 1.6 (SHC)");return 0;}
+    if(argc<=1||(argc==2&&(!strcmp(argv[1],"--help")||!strcmp(argv[1],"-h")))){fputs(help,stdout);return 0;}
     bool pack=!strcmp(argv[1],"pack"), unpack=!strcmp(argv[1],"unpack"), verify=!strcmp(argv[1],"verify"), inspect=!strcmp(argv[1],"info");
     int minArgs=verify||inspect?3:4;
     if(!(pack||unpack||verify||inspect)||argc<minArgs||argc>minArgs+1){fputs(help,stderr);return 2;}
     int mode=pack?automatic:1;
     if(argc==minArgs+1) {
-        mode=0;
-        while(mode<modeCount&&strcmp(argv[2],modes[mode]))++mode;
-        if(!strcmp(argv[2],"jxl3"))mode=jxlDefault;
-        if(mode==modeCount||(!pack&&mode>1)){fprintf(stderr,"无效模式。请运行 shc --help 查看用法。\n");return 2;}
+        mode=shmode::parse(argv[2]);
+        if(mode<0||(!pack&&mode>1)){fprintf(stderr,"无效模式。请运行 shc --help 查看用法。\n");return 2;}
     }
     if(inspect||verify){
         try{

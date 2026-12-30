@@ -200,7 +200,7 @@ def run_case(directory, size):
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--square",action="store_true",help="Also test the 16384 × 16384 limit on a Metal Mac")
+    parser.add_argument("--square",action="store_true",help="Also test the 16384 × 16384 limit using a supported GPU")
     options=parser.parse_args()
     assert call(PACK, "--formats").split() == call(SHC, "--formats").split()
     for mib in (512, 1024, 2048):

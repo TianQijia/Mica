@@ -1,6 +1,31 @@
 # Benchmarking Mica · Mica 基准测试
 
-[Build · 构建](BUILD.md) · [Architecture · 架构](ARCHITECTURE.md) · [中文](#中文)
+[Run index · 历次实测](../benchmark/) · [Build · 构建](BUILD.md) · [Architecture · 架构](ARCHITECTURE.md) · [中文](#中文)
+
+## Run on GitHub · 在 GitHub 上运行
+
+Open [Actions → Build Mica](https://github.com/TianQijia/Mica/actions/workflows/build.yml). Choose **Run workflow** and select the ref, benchmark size and platform. See [GitHub's manual run instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) for account permissions. No local corpus or compilation is required.
+
+打开 [Actions → Build Mica](https://github.com/TianQijia/Mica/actions/workflows/build.yml)，点击 **Run workflow**，选分支、测试规模和平台。GitHub 机器负责下载、校验输入、编译和计时，本机不需要准备数据。普通提交、PR 和发布标签不会启动这项测试。
+
+| Input · 选项 | Effect · 作用 |
+|---|---|
+| `benchmark=off` | Normal build, tests and package checks · 默认执行常规构建、测试和打包检查 |
+| `benchmark=sample` | First eligible PNG in each of 13 groups · 每组第一张合格图片，共 13 张 |
+| `benchmark=full` | All 2,843 eligible PNGs, split by codec to fit [hosted job limits](https://docs.github.com/en/actions/reference/limits) · 全量 2,843 张，按编码器分组运行，可能耗时数小时 |
+| `platform=windows`, `macos`, `both` | Windows x64, macOS arm64 or both · 选择一端或两端，仅影响基准测试 |
+
+~~~sh
+gh workflow run build.yml --ref main -f benchmark=sample -f platform=both
+~~~
+
+The **Summary** tab shows the CPU model, image metrics and archive totals. Under **Artifacts**, download the final `qoi-windows-…` or `qoi-macos-…` ZIP. Each contains `SUMMARY.md`, all three CSV tables, the raw `trials.csv`, both JSON reports and `jobs.json` with the source revision and executable hashes. Save wanted runs before the configured 30-day retention expires. The workflow never commits results or adds them to public releases.
+
+在 **Summary** 查看处理器、单图和归档结果。在 **Artifacts** 下载 `qoi-windows-…` 或 `qoi-macos-…` 最终 ZIP。每份包含摘要、三张汇总表、逐图 CSV、两份 JSON 报告及记录提交和程序散列的 `jobs.json`。配置保留 30 天。要长期保存，可把结果整理到[历次实测](../benchmark/)，工作流不会自行提交或发布。
+
+Hosted measurements use CPU codecs only, including SPD1 and FUS1. The full run separates standard formats and archives, Studio codecs, and CHR1 into three jobs per platform. Jobs share one build and checked input manifest, but their CPUs and background loads may differ. The collector recalculates the lossless frontier across the completed modes. Use the local protocol below to test GPU fitting and device-specific performance.
+
+云端固定使用 CPU，包含 SPD1 和 FUS1。完整测试在每个平台分三组运行，分别负责标准格式与归档、Studio 其他 CPU 档位和 CHR1。各组使用同一份构建及输入清单，处理器和负载可能不同。汇总时重新计算无损档位的前沿。需要测 MGD1、VIV1、HUE1 训练或指定显卡时，请使用下方本机方案。
 
 ## QOI Benchmark Suite
 
@@ -19,6 +44,8 @@ fi
 echo "$sha  $tarball" | shasum -a 256 -c -
 ~~~
 
+### macOS
+
 After `make build`, compile the separate in-memory worker with `make benchmark-tools`. Start with the first eligible image by path in each group. For a complete pass, replace `--per-group 1` with `--all`. Use new output filenames for each run. Add `--warmup --runs 5` when comparing small differences.
 
 执行 `make build` 后，用 `make benchmark-tools` 编译独立的内存测试程序。先测每组按路径排序的第一张合格图片。将 `--per-group 1` 换成 `--all` 可测全部合格图片。每次使用新的结果文件名。要比较细小差异，可追加 `--warmup --runs 5`。
@@ -30,6 +57,109 @@ python3 -B scripts/benchmark-images.py --per-group 1 --modes png jxl-e3 webp-z4 
 python3 -B scripts/benchmark_qoi.py --per-group 1 --modes turbo quick light --csv build/benchmarks/cli.csv
 python3 -B scripts/benchmark-archive.py --per-group 1 --modes fast balanced max --budget 60 --json build/benchmarks/archive.json
 ~~~
+
+### Windows x64
+
+Follow the [Windows build instructions](WINDOWS.md) first. The optional worker uses the same C++ measurement code. Set `MICA_GPU` to select one adapter for the whole pass. Five archive jobs are used here. Run the two programs sequentially on a quiet system. Windows reports the peak working set in bytes from the completed child process.
+
+先按 [Windows 构建说明](WINDOWS.md)编译 x64。以下命令使用同一套 C++ 计时代码，单独编译测试程序并验证小样。正式测量时固定显卡、归档并发数和额外试压预算，串行执行两项测试。Windows 记录每个子进程的峰值工作集字节数。
+
+~~~powershell
+$env:Path = "$PWD\.venv\Scripts;$PWD\build\tools\llvm-mingw-20261215-ucrt-x86_64\bin;$env:Path"
+$env:PYTHONUTF8 = "1"
+$env:MICA_GPU = "nvidia"
+cmake -S . -B build/windows-x64 -DMICA_BUILD_BENCHMARK=ON -DBUILD_TESTING=ON
+cmake --build build/windows-x64 --target mica-bench shc shpack
+ctest --test-dir build/windows-x64 -R benchmark_fixture --output-on-failure
+.\build\windows-x64\bin\shpack.exe --devices
+New-Item -ItemType Directory -Force build/benchmarks | Out-Null
+$tar = "build/benchmarks/qoi_benchmark_suite.tar"
+if (!(Test-Path $tar)) {
+    curl.exe -fSL --retry 3 --continue-at - https://qoiformat.org/benchmark/qoi_benchmark_suite.tar -o "$tar.part"
+    if ($LASTEXITCODE -ne 0) { throw "Download failed" }
+    if ((Get-FileHash "$tar.part").Hash -ne "00166f555ca760e23647025e46d9b046e03cd2e22869d4ecb496edc527cd0d7d") { throw "Wrong SHA-256" }
+    Move-Item -LiteralPath "$tar.part" -Destination $tar
+}
+if ((Get-FileHash $tar).Hash -ne "00166f555ca760e23647025e46d9b046e03cd2e22869d4ecb496edc527cd0d7d") { throw "Wrong SHA-256" }
+$run = New-Item -ItemType Directory -Path ("build/benchmarks/run-" + (Get-Date -Format yyyyMMdd-HHmmss))
+python -B -u scripts/benchmark-archive.py --all --jobs 5 --budget 60 --json "$run/archive.json"
+python -B -u scripts/benchmark-images.py --all --csv "$run/trials.csv" --json "$run/images.json"
+~~~
+
+### SPD1 and FUS1 · 轻量拟合与动态字典
+
+Use `--modes speed fusion` for an independent comparison of these two CPU encoders. Run from the repository root after building the worker and checking the input.
+
+两端都可以用同一条命令单独测 SPD1 和 FUS1。先按上方步骤编译并核对输入。两档的前沿标记仅在这两种方案内计算。
+
+~~~sh
+python -B scripts/benchmark-images.py --all --modes speed fusion --csv build/benchmarks/speed-fusion.csv --json build/benchmarks/speed-fusion.json
+~~~
+
+### Menu scores
+
+Studio and Archive use one formula and two independent references. [Windows](../benchmark/2026-12-30-windows-x64-rtx5060/menu.md) uses the same Windows x64 scores on both architectures and across GPU selections. [Mac](../benchmark/2026-12-30-macos-m4/menu.md) uses the M4 results. Scores include SHC headers, alpha and checksums. Both sample sizes have their own FUS1 baseline on each platform. Only complete 2,843-image measurements enter the platform's Pareto frontier. Neither the cloud runs nor the whole-file archive results feed the menu. [Compare the results](../benchmark/summary.md).
+
+两端各自保留 9 档原始全量 SHC 实测。Windows 加入 SPD1、FUS1 和原 M4 前沿上的三种库封装档，合计 14 档。Mac 保留 19 档。两端分别对本机完整数据计算 ◆。每组首张合格图组成 13 张的抽样集。Windows 的四项抽样来自同机 GPU 对照，Mac 的六项抽样来自 M4 单轮测试，均以同组 FUS1 计分。缺少本平台完整记录时显示 —。智能均衡仍在用户的机器上抽样计时。原始数据包校验见上方，清单摘要见 [SETS](../scripts/benchmarks/hosted.py)。
+
+Check the published tables offline without running the benchmarks. 在源码根目录运行以下命令即可核对两套分数和合表，无需重跑。
+
+~~~sh
+python -B scripts/benchmarks/menu_scores.py --check
+python -B scripts/benchmarks/summary.py --check
+~~~
+
+To reproduce the supplemental M4 measurements, use the documented worker and input. 以下是 M4 补测批次的命令。
+
+~~~sh
+mkdir -p build/benchmarks/menu
+run=build/benchmarks/menu
+python3 -B scripts/benchmark-images.py --all --modes speed fusion --json "$run/pair.json"
+python3 -B scripts/benchmark-images.py --all --modes fitted dict prism pro --json "$run/other.json"
+python3 -B scripts/benchmark-images.py --all --modes jxl1 jxl jxl7 webp --json "$run/wrappers.json"
+python3 -B scripts/benchmark-images.py --per-group 1 --menu --json "$run/sample.json"
+python3 -B scripts/benchmarks/menu_scores.py --from-reports "$run/pair.json" "$run/other.json" "$run/wrappers.json" "$run/sample.json"
+python3 -B scripts/benchmarks/menu_scores.py --check
+~~~
+
+The Windows supplemental measurements use two CPU batches. The importer reuses the saved paired trials and matching FUS1 sample. See the [Windows run](../benchmark/2026-12-30-windows-x64-menu/) for exact revisions. Only import when updating the published reference.
+
+以下两批是 Windows 全量补测。导入时还会核对仓库内已保存的配对测试和对应的 FUS1 样本。只有更新参考分时才需要运行导入，之后用 `python -B scripts/benchmarks/summary.py` 刷新合表。
+
+~~~powershell
+$env:MICA_GPU = "cpu"
+$run = New-Item -ItemType Directory -Path ("build/benchmarks/score-" + (Get-Date -Format yyyyMMdd-HHmmss))
+python -B scripts/benchmark-images.py --all --modes speed fusion --json "$run/pair.json"
+python -B scripts/benchmark-images.py --all --modes jxl1 jxl webp --json "$run/wrappers.json"
+python -B scripts/benchmarks/menu_scores.py --platform windows --from-reports "$run/pair.json" "$run/wrappers.json"
+~~~
+
+### CPU and GPU · 同机对照
+
+Use the same model, input and number of lanes for each pair. Compare `cpu` with `gpu` (PYM1) and `fastcpu` with `fastgpu` (PYF1). Device setup and model upload occur before the encoder timer. Both timed paths include the full stream and checksums. The GPU modes also time the dispatch and transfer of per-image predictions. `gpufit`, `vivid` and `hue` use GPU training with CPU decoding and have no equivalent CPU training switch.
+
+PYM1 和 PYF1 各有对应的 CPU 和 GPU 实现，可在同一台机器上逐对比较。以下命令每组取一张，先预热一次，再测三轮。保留了历史模式名 `metal`、`fastmetal`、`metalfit`，它们在 Windows 的 CSV 中对应 Direct3D 11。计时排除设备初始化和模型载入，计入预测数据传输、计算、码流和校验。GPU 训练档不能用另一种 CPU 编码器的耗时计算硬件加速比。
+
+~~~powershell
+foreach ($card in 'nvidia', 'intel') {
+    $env:MICA_GPU = $card
+    .\build\windows-x64\bin\shc.exe --devices
+    python -B scripts/benchmark-images.py --per-group 1 --warmup --runs 3 --modes cpu gpu fastcpu fastgpu gpufit vivid hue --json "$run/$card.json" --csv "$run/$card.csv"
+    if ($LASTEXITCODE -ne 0) { throw "Benchmark failed on $card" }
+}
+~~~
+
+### Save a run · 整理记录
+
+Save `images.json` and `archive.json` from the same input set in a local directory. The [exporter](../scripts/benchmarks/record.py) checks their manifest, totals, group breakdown and verified archive counts. It writes `images.csv`, `groups.csv` and `archive.csv` into a new directory. Archive repetitions get a row per round. The image reports keep the benchmark worker's aggregate statistics, including the pooled byte histogram for H₀.
+
+把同批输入生成的两个 JSON 放入同一本地目录。运行下方命令时将示例路径换成实际目录。脚本检查输入清单、分组汇总和归档校验数量，只会新建结果目录。再按[历次实测](../benchmark/)补充双语报告、环境、命令和索引。原始逐图日志无需提交。
+
+~~~sh
+python -B scripts/benchmarks/record.py build/benchmarks/run-name benchmark/YYYY-MM-DD-platform-hardware
+~~~
+
+### Shared protocol · 共同规则
 
 - **Selection** · One 16-bit file and three files with an invalid ending or checksum are ineligible. One further image exceeds WebP’s 16,383-pixel side limit. All three scripts use this common set of 2,843 images, even when testing a single mode. A manifest hashes one UTF-8 line per image, `path<TAB>byte_count<TAB>sha256<LF>`, sorted by path.
 - **Timing** · CLI times include process startup, I/O and PNG output. The separate archive script times one complete SHPACK per mode and checks each restored path and SHA-256 outside the timers. Size includes the index and footer. Bits per pixel (bpp) are eight times total output bytes divided by total source pixels. Zero-order byte entropy H₀ is `−Σ pᵢ log₂ pᵢ` in bits per byte and describes the output byte distribution.
@@ -43,7 +173,7 @@ python3 -B scripts/benchmark-archive.py --per-group 1 --modes fast balanced max 
 - `png`, `jxl-e1`, `jxl-e3`, `jxl-e7` and `webp-z4` write self-contained standard images with [the linked libraries](../scripts/benchmarks/standards.hpp). PNG uses libpng's default writer. JPEG XL and WebP preserve colors beneath zero alpha. Studio entries include the complete SHC stream, its checksums and any separate alpha plane.
 - Timings start and end with each implementation's native pixel layout. SHC uses RGB and an optional separate alpha plane. Standard formats use interleaved RGB or RGBA. Layout conversion and model initialization precede the timer.
 - Ordinary `jpeg-q75` uses baseline lossy JPEG, quality 75 and 4:2:0 chroma subsampling on opaque images only. Compare it only to the matching `opaque` or `opaque_groups` rows in the JSON file. RGB PSNR uses the sum of squared errors across all RGB samples in this subset. It never participates in the lossless frontier.
-- The Studio shortlist consists of the nine modes previously marked ◆ on the illustration set, alongside the standard formats. Use `--modes` to run a subset. The SHC mode `archive` compares two pixel streams for one image. The separate Archive benchmark packs the original files as one `.shpack`.
+- The default comparison includes 19 SHC presets and the standard formats. Use `--menu` for all 25 fixed SHC options or `--modes` to run a subset. The SHC mode `archive` compares two pixel streams for one image. The separate Archive benchmark packs the original files as one `.shpack`.
 - Tables use the arithmetic mean of per-image encode and decode times. With repeated runs, take each image’s median time before averaging. Count the mean output bytes over runs, then sum across images before computing bpp. H₀ uses pooled output byte counts for each codec.
 
 [单图脚本](../scripts/benchmark-images.py)将 PNG 解码为非预乘 RGB8 或 RGBA8，让各方案读取同一份像素。编码器拿不到原始文件字节、色彩配置和路径。[计时程序](../scripts/benchmarks/image.mm)逐图轮换顺序。编码包含档位内部选优、逐图拟合、透明度与完整封装，解码包含像素还原及格式内部校验。输入转换、进程启动、逐像素比对和直方图统计均在计时外完成。
@@ -51,71 +181,8 @@ python3 -B scripts/benchmark-archive.py --per-group 1 --modes fast balanced max 
 - `png`、`jxl-e1`、`jxl-e3`、`jxl-e7` 和 `webp-z4` 输出标准格式。PNG 采用 libpng 默认参数。JPEG XL 和 WebP 保留全透明处的 RGB。Studio 的档位按完整 SHC 计量，包含校验和独立透明度数据。
 - 计时按各实现的原生内存布局进行。SHC 将 RGB 与可选的透明通道分开，标准格式采用交错 RGB 或 RGBA。布局转换和模型初始化在计时前完成。
 - 普通 JPEG 采用有损的基线 JPEG、质量 75、4:2:0 色度抽样，仅测不透明图片。JSON 中 `opaque` 和 `opaque_groups` 同时列出相同子集上的其他方案，方便同图比较。RGB PSNR 用全部 RGB 样本的总平方误差计算。有损 JPEG 不参与无损帕累托前沿。
-- 除标准格式外，Studio 仅测此前插画数据上标有 ◆ 的九档。可用 `--modes` 指定其中几项。Studio 的 `archive` 是一张图的双路选优。Archive 测试则将全部原始文件打成一个 `.shpack`。
+- 除了标准格式，默认测试 19 个 SHC 档位。使用 `--menu` 测全部 25 个固定档位，或用 `--modes` 指定其中几项。Studio 的 `archive` 是一张图的双路选优。Archive 测试则将全部原始文件打成一个 `.shpack`。
 - 单图耗时取逐图算术平均。多轮时先对每张图取中位时间再平均，体积按多轮平均字节求和后计算 bpp。H₀ 基于该方案全部成品汇总的字节直方图。
-
-### Apple M4 · Mica 1.1.0
-
-[Images and P95](benchmarks/qoi-m4-images.csv) · [13 groups](benchmarks/qoi-m4-groups.csv) · [Archive](benchmarks/qoi-m4-archive.csv) · [Release source](https://github.com/TianQijia/Mica/tree/v1.1.0)
-
-| Condition · 条件 | Value · 实测记录 |
-|---|---|
-| Hardware · 硬件 | Apple M4 (Mac16,10), 4 performance + 6 efficiency cores, 32 GiB |
-| Build · 构建 | macOS 26.5.2 (25F84), macOS 26.2 SDK, Apple Clang 17.0.0, arm64, Python 3.13.3, Pillow 11.3.0 |
-| Libraries · 依赖 | libjxl 0.13.0, WebP 1.6.0, libpng 1.6.53, libjpeg-turbo 3.1.4.1, Zstandard 1.5.7_1, zlib-ng 2.2.4, system zlib |
-| Input · 输入 | 2,843 PNGs, 1,128,850,607 bytes, 1,278,278,638 pixels, 16 × 32 to 4,278 × 4,222 by area |
-| Manifest · 清单 SHA-256 | `019c85dbd28af8dbb8294b0c001ce4f79ea67b94c0a20f2829a213355cf1254b` |
-| Archive · 归档 | Five jobs, default Metal eligibility, 60 seconds of optional trials in Maximum, temporary files on the internal volume |
-| Measurement · 测量 | One measured pass, no per-image warm-up. Archive and image timings ran sequentially. |
-
-Run these commands from this checkout after the build and checksum steps above. The benchmark worker uses the Studio 1.5 backend and its normal compiler flags. The archive command uses a local build of the tagged `shpack`. The test scripts and raw corpus are separate from the downloads.
-
-在本仓库中完成上述构建和校验步骤后，运行以下命令。单图用 Studio 1.5 编解码实现和相同的编译参数，归档用正式版源码本地编译的 `shpack`。单轮计时，每张图不单独预热。两项测试串行执行。测试程序和数据集均未装进发行包。
-
-~~~sh
-run="$(mktemp -d "$PWD/build/benchmarks/run.XXXXXXXX")"
-python3 -B scripts/benchmark-archive.py --all --jobs 5 --budget 60 --json "$run/archive.json"
-python3 -B scripts/benchmark-images.py --all --csv "$run/images.csv" --json "$run/images.json"
-echo "$run"
-~~~
-
-The historical Studio candidates are `vivid`, `hue`, `metalfit`, `turbo`, `archive`, `quick`, `quality`, `light` and `chroma`. The original experiment included additional candidates on the first 1,200 images. We retained just the requested rows, then measured the remaining 1,643 images with the shortlist. No time spent on the discarded modes or between batches is attributed to these rows. This changes the rotation of the modes, so treat small timing differences as provisional.
-
-Studio 的九个候选档位为 `vivid`、`hue`、`metalfit`、`turbo`、`archive`、`quick`、`quality`、`light` 和 `chroma`。前 1,200 张也测了其他档位，汇总时仅保留指定方案的记录。后 1,643 张沿用这份精简名单。已剔除方案的耗时与两批之间的等待时间均未计入表格。两批测试的轮换顺序有变化，耗时接近时不宜推断稳定排名。
-
-The `full` rows compare lossless outputs on the common set. The `opaque` rows restrict every mode to images with no transparency. P95 is the observation at rank `ceil(0.95 × N)` in ascending time order. A lossless row is on the frontier when no other tested lossless row in that subset matches or improves all three unrounded metrics and improves at least one. Studio 1.5’s menu retains the separate historical 34-illustration reference.
-
-Archive's `kind_*` counts partition the files. The `codec_*` columns describe the inner pixels of those same entries when present. A plain or Zstandard entry can be the most efficient exact representation. In this run Maximum took 58.07 s more than Balanced to save another 17.43 MiB. The 60 s cap covers optional trials only. The modes also differ in their baseline choices, so their size ordering can change on other corpora.
-
-`full` 表示全部共同合格的无损样本，`opaque` 表示各方案都仅取不透明图片。P95 取耗时从小到大第 `ceil(0.95 × N)` 项。若本组其他无损方案均无法在三项未取整的指标上同时不差于该方案且至少一项更好，则该方案位于前沿。Studio 1.5 菜单另标明采用历史 34 幅插画参考分。
-
-归档明细中的 `kind_*` 按最终存储类型统计文件，`codec_*` 解释其中使用了哪种像素编码，不能与前者相加。原样存储或 Zstandard 也可能是保留原件最省空间的选择。本轮「极致优化」比「智能均衡」多用 58.07 秒，额外节省 17.43 MiB。60 秒预算仅限制额外试压。两档的基础选项也有差异，换一批图片后体积排序可能改变。
-
-### What stayed as ordinary data · 哪些文件沿用普通存储
-
-For diagnosis, we replayed Balanced on the same manifest and recorded the decisions in [PNG recognition](../src/archive/formats.cpp) and [payload selection](../src/archive/shpack.cpp). The replay matched the timed run’s size of 917,059,183 bytes and all entry-kind and codec counts. Its diagnostic time is excluded. The 1,334 image and cross-image records and two duplicate references are outside the table.
-
-为查明原因，另用相同清单复跑「智能均衡」，记录 [PNG 还原参数匹配](../src/archive/formats.cpp)和[存储方式选择](../src/archive/shpack.cpp)的结果。复跑包为 917,059,183 字节，各存储类型和内部编码数量均与计时轮一致。诊断耗时未计入成绩。下表不含 1,334 条图像及跨图记录和 2 条重复引用。
-
-| Reason · 原因 | Original PNG bytes · 输入字节 | Store · 原样 | Zstandard | Files · 张 |
-|---|---:|---:|---:|---:|
-| Indexed color · 调色板 | 38,617,279 | 986 | 64 | 1,050 |
-| Grayscale · 灰度 | 378,422 | 6 | 6 | 12 |
-| Interlaced RGB(A) · 交错图 | 3,018,225 | 7 | 1 | 8 |
-| No exact DEFLATE match · 未能复现原压缩数据 | 499,972,523 | 240 | 148 | 388 |
-| Larger image stream · 图像码流更大 | 6,122,839 | 17 | 14 | 31 |
-| Recipe and index costs · 计入还原参数及索引后无收益 | 1,324,910 | 2 | 13 | 15 |
-| Ordinary plan already competitive · 普通存储已不大于候选 | 1,614,644 | 0 | 3 | 3 |
-| **Total · 合计** | **551,048,842** | **1,258** | **249** | **1,507** |
-
-One additional indexed PNG was an exact duplicate. The 388 files without a DEFLATE match accounted for 44.29% of input bytes. Even retaining the original scanline filters, chunk sizes and metadata, Archive needs the same compressed stream to reproduce a PNG byte for byte. The ordinary storage path provides that guarantee.
-
-还有一张调色板图与已有文件重复，已单独去重。388 张未能复现原压缩数据的图片占输入总字节数的 44.29%。即使已记录 PNG 每行的滤波方式、分块长度和元数据，仍需复现原来的压缩码流才能逐字节还原。无法匹配时，Archive 通过普通存储保留原件。
-
-**Example · `photo_kodak/kodim03.png`**
-The original 502,888-byte PNG uses the Sub filter on all 512 rows and a single IDAT chunk. Re-encoding the same 768 × 512 RGB samples with the default libpng writer used a different filter on 507 rows and produced 67 IDAT chunks, totaling 549,670 bytes for the entire file. Both decoded RGB buffers matched byte for byte. MGD1 stored the pixels in a 313,952-byte SHC. Balanced retained all 502,888 source bytes.
-
-这张帽子照片的原 PNG 共 502,888 字节，512 行全部采用 Sub 滤波，图像数据集中在一个 IDAT 块里。把相同的 768 × 512 个 RGB 像素交给 libpng 默认编码器重写，507 行换了滤波方式，图像数据分成 67 个 IDAT 块，整份文件变为 549,670 字节。两份 PNG 解出的 RGB 逐字节相同。MGD1 用 313,952 字节的 SHC 保留画面，Archive 的智能均衡模式保留原来的 502,888 字节。
 
 ## English
 
@@ -127,7 +194,7 @@ This is a suggested manual protocol for performance claims. [The test suite](../
 2. **Hold out test data.** Group duplicates, resizes, crops, panels and composites with their source before splitting training, tuning and final test data. Freeze settings before scoring. Include per-image fitting and dictionary building in encode time, all required side data in output size and any shared model or decoder size in a separate column.
 3. **Compare equivalent outputs.** For SHC and lossless PNG, WebP or JPEG XL, start from the same decoded pixels, use matching alpha handling and verify every channel. For SHPACK, ZIP or 7z use the same included file tree and report any differences in metadata preservation. Keep image and archive results separate.
 4. **Fix conditions.** Record both commits, tool versions, compiler flags, OS, chip, RAM, storage, power mode, memory budget, cache state and exact commands. Use the same machine and output volume. Alternate baseline and candidate order, include one untimed warm-up each, then at least five measured runs with fresh destinations. Report the median and range. Measure cold starts separately.
-5. **Control acceleration.** Compare `shpack pack --cpu --jobs 1` and `--gpu --jobs 1` with other flags fixed, then vary job count. `--jobs` controls parallel image tasks. Each task can use additional threads. Log actual Metal training and delta counts where available. Measure optional `--gpu-zstd` separately on builds that support it. For Studio, `turbo` versus `metalfit` changes the codec too. Attribute that result to the whole mode.
+5. **Control acceleration.** Compare `shpack pack --cpu --jobs 1` and `--gpu --jobs 1` with other flags fixed, then vary job count. `--jobs` controls parallel image tasks. Each task can use additional threads. Log actual GPU training and delta counts where available. Measure optional `--gpu-zstd` separately on builds that support it. For Studio, `turbo` versus `metalfit` changes the codec too. Attribute that result to the whole mode.
 
 ### Measure and verify
 
@@ -146,7 +213,7 @@ This is a suggested manual protocol for performance claims. [The test suite](../
 2. **隔离测试数据** — 将原图与重复图、缩放版、裁剪版、分图、合成图分为同一组，再按组划分训练集、调参集和最终测试集。评分前固定参数。逐图训练与建字典时间计入编码，解码所需的附加数据计入产物大小，共用模型或解码器大小另列。
 3. **统一还原目标** — SHC 与无损 PNG、WebP、JPEG XL 比较时从相同像素出发，统一透明度处理，检查全部通道。SHPACK 与 ZIP、7z 比较时使用完全相同的归档目录树，并注明元数据保留差异。单图与归档分表报告。
 4. **固定环境** — 记录两个提交、工具版本、编译参数、系统、芯片、内存、存储、电源模式、内存预算、缓存状态和完整命令。在同一机器和输出卷交替运行基线与候选版本。各预热一次后，至少各测五次，每次使用全新输出路径。报告中位数与范围，冷启动单列。
-5. **控制加速变量** — 固定其他参数，先比较 `shpack pack --cpu --jobs 1` 与 `--gpu --jobs 1`，再改变并行数。`--jobs` 控制图片任务数，内部线程另计。尽量记录实际发生的 Metal 训练与跨图差值计算次数。支持 `--gpu-zstd` 的构建另测该选项。Studio 的 `turbo` 与 `metalfit` 同时改变了编码算法，只能比较整个模式的效果。
+5. **控制加速变量** — 固定其他参数，先比较 `shpack pack --cpu --jobs 1` 与 `--gpu --jobs 1`，再改变并行数。`--jobs` 控制图片任务数，内部线程另计。尽量记录实际发生的 GPU 训练与跨图差值计算次数。支持 `--gpu-zstd` 的构建另测该选项。Studio 的 `turbo` 与 `metalfit` 同时改变了编码算法，只能比较整个模式的效果。
 
 ### 测量与校验
 

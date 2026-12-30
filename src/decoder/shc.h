@@ -18,7 +18,9 @@ enum shc_status {
     SHC_OUT_OF_MEMORY = 8
 };
 
-#if defined(__GNUC__)
+#if defined(_WIN32) && defined(SHC_BUILD_DLL)
+#define SHC_API __declspec(dllexport)
+#elif defined(__GNUC__)
 #define SHC_API __attribute__((visibility("default")))
 #else
 #define SHC_API

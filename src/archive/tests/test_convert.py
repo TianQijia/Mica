@@ -1,4 +1,5 @@
-"""Standalone temporary format fixtures. Requires macOS, Pillow and C++ tools."""
+"""Pillow fixtures for macOS ImageIO or a CMake-built Windows WIC reader."""
+import os
 import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,19 +11,84 @@ lib = here.parent
 
 
 def build(exe):
+    if "MICA_TEST_CONVERT" in os.environ:
+        return Path(os.environ["MICA_TEST_CONVERT"])
     webp, png, jpg = (Path(sp.check_output(["brew", "--prefix", p], text=True).strip())
                       for p in ("webp", "libpng", "jpeg-turbo"))
     sp.run(["clang++", "-std=c++17", "-Os", "-Wall", "-Wextra", "-Werror", "-fobjc-arc",
             f"-I{webp}/include", f"-I{png}/include", f"-I{jpg}/include",
-            lib/"convert.mm", here/"test_convert.cpp", lib.parent/"decoder/libshc.a",
+            lib/"convert.cpp", lib/"imageio.mm", here/"test_convert.cpp", lib.parent/"decoder/libshc.a",
             webp/"lib/libwebp.a", webp/"lib/libsharpyuv.a", png/"lib/libpng.a",
             "-lz", "-framework", "Foundation", "-framework", "ImageIO", "-framework",
             "CoreGraphics", "-Wl,-dead_strip", "-o", exe], check=True)
+    return exe
+
+
+def system_formats(source):
+    """Windows can run the core suite even on a host without optional codecs."""
+    if os.name == "nt":
+        if os.environ.get("MICA_TEST_WIC_EXTENSIONS") != "1":
+            return
+        from pillow_heif import register_heif_opener
+        register_heif_opener()
+    for ext in ("heic", "avif"):
+        target = source.with_suffix("." + ext)
+        if os.name == "nt":
+            with Image.open(source) as im:
+                im.save(target)
+        else:
+            sp.run(["sips", "-s", "format", ext, source, "--out", target],
+                   check=True, stdout=sp.DEVNULL)
+        yield target
+
+
+def check_wic_alpha(path, run, reject):
+    # The color conversion of a system codec can differ from Pillow. Compare
+    # colors with WIC reading an opaque twin, alpha with an independent
+    # decoder of the actual file (a lossy HEIC may quantize alpha too).
+    w, h = 97, 67
+    rgb = Image.frombytes("RGB", (w, h), bytes(v for y in range(h) for x in range(w)
+                          for v in (37 if y < 32 else 137, 31 + (x+y) % 20, 201)))
+    ramp = bytes(i % 256 for i in range(w*h))
+    quality = -1 if path.suffix == ".heic" else 100
+    for label, plane in [("clear", bytes(w*h)), ("opaque", b"\xff"*(w*h)),
+                         ("ramp", ramp), ("rotated", ramp)]:
+        options = dict(quality=quality)
+        if label == "rotated":
+            exif = Image.Exif()
+            exif[274] = 6
+            options["exif"] = exif.tobytes()
+        control = path.with_stem("control-"+label)
+        src = path.with_stem("alpha-"+label)
+        rgb.save(control, **options)
+        rgba = rgb.copy()
+        rgba.putalpha(Image.frombytes("L", (w, h), plane))
+        rgba.save(src, **options)
+        reference = run(control, "pixels")
+        decoded = run(src, "pixels")
+        with Image.open(src) as sample:
+            alpha = sample.convert("RGBA").getchannel("A")
+        # WIC can apply an AVIF item rotation to both planes. Only accept
+        # that exact orientation when the opaque control confirms it.
+        if label == "rotated" and reference.size == (h, w) and alpha.size == (w, h):
+            alpha = alpha.transpose(Image.Transpose.ROTATE_270)
+        if label == "ramp":
+            assert len(set(alpha.tobytes())) == 256
+        reference.putalpha(alpha)
+        assert decoded.size == reference.size and decoded.tobytes() == reference.tobytes(), src
+
+    # Malformed high-precision alpha must be rejected before WIC can
+    # reduce it to eight bits.
+    data = path.with_stem("alpha-ramp").read_bytes()
+    mono = b"pixi\0\0\0\0\1\x08"
+    assert mono in data
+    bad = path.with_stem("deep-alpha")
+    bad.write_bytes(data.replace(mono, mono[:-1]+b"\x0a", 1))
+    reject(bad)
 
 
 def exercise(tmp):
-    exe = tmp/"check"
-    build(exe)
+    exe = build(tmp/"check")
     checks = 0
 
     def run(src, mode, ok=True):
@@ -33,7 +99,7 @@ def exercise(tmp):
             raise RuntimeError((src.name, mode, proc.returncode, proc.stderr.decode(errors="replace")))
         if not ok:
             assert proc.stderr
-            return
+            return proc.stderr.decode("utf-8", errors="replace")
         dimensions, buf = proc.stdout.split(b"\n", 1)
         size = tuple(map(int, dimensions.split()))
         return Image.frombytes("RGBA", size, buf)
@@ -99,10 +165,23 @@ def exercise(tmp):
     src=tmp/"unknown.txt"
     src.write_bytes((tmp/"sample.PNG").read_bytes())
     reject(src)
-    for fmt in ("heic", "avif"):
-        src=tmp/f"sample.{fmt}"
-        sp.run(["sips","-s","format",fmt,tmp/"sample.PNG","--out",src],check=True,stdout=sp.DEVNULL)
+    # ISO 21496-1 HDR gain-map HEIF/AVIF (tmap derived item) must be preserved
+    # on both macOS and Windows even when no auxl/auxC box is present.
+    def box(kind, body):
+        return struct.pack(">I", 8 + len(body)) + kind + body
+    for ext, count, infe in (("avif", struct.pack(">IH", 0, 1), b"\x02\0\0\0\0\x01\0\0tmap\0"),
+                             ("heic", struct.pack(">II", 1 << 24, 1), b"\x03\0\0\0\0\0\0\x01\0\0tmap\0")):
+        src = tmp / f"gainmap.{ext}"
+        ftyp = box(b"ftyp", b"avif\0\0\0\0mif1" if ext == "avif" else b"heic\0\0\0\0mif1")
+        iinf = box(b"iinf", count + box(b"infe", infe))
+        src.write_bytes(ftyp + box(b"meta", b"\0\0\0\0" + iinf))
+        # Require the container check specifically. These minimal boxes
+        # would also be rejected by a decoder looking for actual pixels.
+        assert "不支持的附加影像" in run(src, "pixels", False)
+    for src in system_formats(tmp/"sample.PNG"):
         verify(src, rgba=rgba, compare=False)
+        if os.name == "nt":
+            check_wic_alpha(src, run, reject)
     if features.check("avif"):
         src=tmp/"animation.avif"
         rgb.save(src,save_all=True,append_images=[Image.new("RGB",(w,h),"red")],duration=40)

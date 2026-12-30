@@ -1,5 +1,6 @@
 // Mica Studio • AppKit front end. Build with ARC, Cocoa and UniformTypeIdentifiers.
 #import <Cocoa/Cocoa.h>
+#import <Metal/Metal.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <algorithm>
 #include <cmath>
@@ -7,7 +8,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <chrono>
-#include "scores.hpp"
+#include "score_menu.hpp"
 #include "../../archive/convert.hpp"
 #include "../../image_limits.hpp"
 #include <vector>
@@ -52,35 +53,8 @@ static void copyPreview(int w, int h, const unsigned char *rgb, const unsigned c
 
 static NSString *const appName = @"Mica Studio";
 static constexpr CGFloat headH = 73, sideW = 364, footH = 56;
-static constexpr int autoMode = 25;
+static constexpr int autoMode = shmode::Auto;
 static_assert(shscores::count==autoMode);
-static NSString *const scoreGuide =
-    @"34 幅彩稿的历史参考分，FUS1 各项为 100，分数越高越好。打开速度按内存解码计算。"
-    @"\nJPEG XL（8 线程）和 WebP（单线程）采用独立编解码器的测试结果，实际表现取决于图片和设备。"
-    @"\n◆ 表示没有其他可选模式在三项得分都不低于它的同时，至少有一项更高。";
-// The same measured columns are used by the pop-up, its menu and the legend.
-// Explicit figure spaces keep the native plain-text fallback readable, too.
-static NSAttributedString *scoreRow(NSString *name, NSInteger mode) {
-    BOOL heading=mode<0;
-    NSFont *font=[NSFont systemFontOfSize:heading ? 11.5 : 13 weight:NSFontWeightMedium];
-    NSDictionary *attr=@{NSFontAttributeName:font};
-    NSMutableAttributedString *row=[[NSMutableAttributedString alloc] initWithString:name attributes:attr];
-    NSFont *digits=[NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightRegular];
-    NSDictionary *num=@{NSFontAttributeName:heading ? font : digits};
-    CGFloat unit=[@"\u2007" sizeWithAttributes:num].width;
-    for (int j=0;j<3;++j) {
-        NSString *v=heading ? @[@"省空间",@"压缩速度",@"打开速度"][j] :
-            (mode<shscores::count ? [NSString stringWithFormat:@"%d",shscores::points[mode][j]] : @"—");
-        // Right-align up to four digits while leaving room for the pop-up arrow.
-        CGFloat gap=std::max(4.,163+58*j-row.size.width-[v sizeWithAttributes:num].width);
-        NSUInteger n=std::max(1.,floor(gap/unit));
-        NSString *pad=[@"" stringByPaddingToLength:n withString:@"\u2007" startingAtIndex:0];
-        [row appendAttributedString:[[NSAttributedString alloc] initWithString:pad attributes:num]];
-        [row addAttribute:NSKernAttributeName value:@(gap-n*unit) range:NSMakeRange(row.length-1,1)];
-        [row appendAttributedString:[[NSAttributedString alloc] initWithString:v attributes:num]];
-    }
-    return row;
-}
 static NSColor *ink(unsigned rgb) {
     return [NSColor colorWithSRGBRed:((rgb>>16)&255)/255.0 green:((rgb>>8)&255)/255.0
                                blue:(rgb&255)/255.0 alpha:1];
@@ -158,15 +132,8 @@ static BOOL supported(NSURL *url) {
     fill(NSMakeRect(0,h-footH,split,1),0xdcdedb);
     fill(NSMakeRect(split+24,headH+134,sideW-48,1),0xdcdedb);
     fill(NSMakeRect(split+24,headH+291,sideW-48,1),0xdcdedb);
-    NSRect tile = NSMakeRect(23,19,34,35);
-    [ink(0xa64337) setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:tile xRadius:5 yRadius:5] fill];
-    [ink(0xfff5e5) setStroke];
-    NSBezierPath *inner=[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(tile,3,3) xRadius:2 yRadius:2];
-    inner.lineWidth=.8; [inner stroke];
-    NSDictionary *stamp=@{NSFontAttributeName:song(21),NSForegroundColorAttributeName:ink(0xfff6e6)};
-    NSSize s=[@"拾" sizeWithAttributes:stamp];
-    [@"拾" drawAtPoint:NSMakePoint(NSMidX(tile)-s.width/2,NSMidY(tile)-s.height/2) withAttributes:stamp];
+    [[NSImage imageNamed:@"Mica"] drawInRect:NSMakeRect(20,16,40,40) fromRect:NSZeroRect
+        operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
     if (_hovered) {
         [ink(0x365965) setStroke];
         NSBezierPath *outline=[NSBezierPath bezierPathWithRect:NSInsetRect(self.bounds,2,2)];
@@ -312,7 +279,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     NSTextField *_status, *_zoom, *_help, *_placeholder, *_types, *_scoreNote;
     InkButton *_choose, *_execute, *_reveal, *_less, *_more, *_fit, *_real;
     NSURL *_source, *_saved;
-    BOOL _busy, _archive, _fastArchive, _fitting, _terminating;
+    BOOL _busy, _archive, _fastArchive, _fitting, _terminating, _hasMetal;
     NSInteger _encodeMode, _networkMode, _forcedMode;
     CGFloat _scale;
     dispatch_queue_t _worker;
@@ -367,6 +334,8 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
 }
 - (void)applicationWillFinishLaunching:(NSNotification *)note {
     _worker=dispatch_queue_create("io.github.tianqijia.mica.studio.codec",DISPATCH_QUEUE_SERIAL);
+    id<MTLDevice> device=MTLCreateSystemDefaultDevice();
+    _hasMetal=device.hasUnifiedMemory && [device newCommandQueue]!=nil;
     _encodeMode=autoMode; _networkMode=1; _forcedMode=-1; _scale=1; _fitting=YES;
     [self buildMenu];
     NSRect screen=NSScreen.mainScreen.visibleFrame;
@@ -429,7 +398,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     _mode=[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     _mode.autoenablesItems=NO;
     _mode.usesItemFromMenu=YES;
-    _scoreNote=label(_page,@"34 幅彩稿 · 历史参考分 · FUS1 = 100 · ◆ 帕累托前沿",11,0x52696c);
+    _scoreNote=label(_page,scoreLegend,11,0x52696c);
     _scoreNote.toolTip=scoreGuide;
     _mode.target=self; _mode.action=@selector(modeChanged:); [_page addSubview:_mode];
     _hint=label(_page,@"",13,0x617171); _hint.maximumNumberOfLines=3;
@@ -527,25 +496,12 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
 - (void)toggleZoom:(id)sender { if (_fitting) [self actual:sender]; else [self fit:sender]; }
 
 - (void)configureModes {
-    NSArray *modes=@[@"PYM1  ·  并行神经网络（Metal）",@"PYM1  ·  并行神经网络（CPU）",
-                     @"CHR1  ·  高压缩彩稿（CPU）",@"DEN1  ·  快速线稿（CPU）",
-                     @"CXM  ·  深度彩稿（CPU）",@"PYF1  ·  8 路神经网络（Metal）",
-                     @"PYF1  ·  8 路神经网络（CPU）",@"TUR1  ·  极速（CPU 8 线程）",
-                     @"FIT1  ·  快速拟合（CPU）",@"PRI1  ·  分区选优（CPU）",
-                     @"PRO1  ·  扫描选优",
-                     @"FUS1  ·  智能无损",@"DIC1  ·  动态字典",
-                     @"QCH1  ·  均衡回归",@"QCH1  ·  精细回归",@"QCH1  ·  快速回归",@"归档  ·  双路选优（慢速解码）",
-                     @"MGD1  ·  Metal 逐图训练",@"VIV1  ·  轻量逐图训练",@"HUE1  ·  快速色彩拟合",@"SPD1  ·  CPU 轻量拟合",
-                     @"JXL1  ·  JPEG XL 极速（e1）",@"JXL1  ·  JPEG XL 快速（e3）",
-                     @"JXL1  ·  JPEG XL 高压缩（e7）",@"WBP1  ·  WebP 无损（z4）",@"自动选优（默认）"];
+    if (!_hasMetal) {
+        _networkMode=shmode::PyramidCPU;
+        const auto& preferred=shmode::get(int(_encodeMode));
+        if (preferred.gpu()) _encodeMode=preferred.cpuAlternative();
+    }
     [_mode removeAllItems];
-    NSArray<NSString *> *shortNames=@[
-        @"PYM1 · 网络 Metal",@"PYM1 · 网络 CPU",@"CHR1 · 高压彩稿",@"DEN1 · 快速线稿",
-        @"CXM · 深度彩稿",@"PYF1 · 8 路 Metal",@"PYF1 · 8 路 CPU",@"TUR1 · 极速",
-        @"FIT1 · 快速拟合",@"PRI1 · 分区选优",@"PRO1 · 扫描选优",@"FUS1 · 智能无损",
-        @"DIC1 · 动态字典",@"QCH1 · 均衡回归",@"QCH1 · 精细回归",@"QCH1 · 快速回归",
-        @"归档 · 双路选优",@"MGD1 · 逐图训练",@"VIV1 · 轻量训练",@"HUE1 · 色彩拟合",@"SPD1 · 轻量 CPU",
-        @"JPEG XL · 极速 e1",@"JPEG XL · 快速 e3",@"JPEG XL · 高压缩 e7",@"WebP · 无损 z4",@"自动选优 · 默认"];
     _scoreNote.hidden=_archive;
     if (!_archive) {
         NSAttributedString *head=scoreRow(@"FUS1 = 100 · 越高越好",-1);
@@ -554,32 +510,18 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         _mode.lastItem.tag=-2;
         _mode.lastItem.enabled=NO;_mode.menu.autoenablesItems=NO;
     }
-    // Menu order is independent of the stable sh_run mode numbers.
-    for (NSInteger i : {autoMode,11,21,22,23,24,18,19,17,20,7,16,12,13,14,15,2,10,8,9,3,4,5,6,0,1}) {
-        if (_archive && (_forcedMode>=0 ? i!=_forcedMode : i>1)) continue;
-        // The stream selects PYM1 or PYF1. Its menu tags only select the device.
-        NSInteger titleIndex=(_archive && _fastArchive && i<2) ? i+5 : i;
-        NSString *full=modes[titleIndex];
-        NSString *shortName=shortNames[i];
-        if(i<shscores::count && shscores::front[i])shortName=[@"◆ " stringByAppendingString:shortName];
-        NSAttributedString *row=_archive ? nil : scoreRow(shortName,i);
-        [_mode addItemWithTitle:row ? row.string : full];
-        NSMenuItem *item=_mode.lastItem;
-        item.tag=i;
-        if (row) {
-            item.attributedTitle=row;
-            NSString *description=full;
-            if (i<shscores::count) {
-                const int *s=shscores::points[i];
-                description=[NSString stringWithFormat:@"%@　省空间 %d，压缩速度 %d，打开速度 %d%@",
-                             full,s[0],s[1],s[2],shscores::front[i]?@" · 前沿":@""];
-                item.toolTip=[description stringByAppendingFormat:@"\n%@",scoreGuide];
-            } else {
-                description=[full stringByAppendingString:@"　按当前图像试压选取，没有固定参考分。"];
-                item.toolTip=description;
-            }
-            item.accessibilityLabel=description;
+    for(const auto& choice:shmode::choices){
+        if(!_archive){
+            if(_hasMetal || !choice.gpu())appendScoreMode(_mode,choice);
+            continue;
         }
+        const NSInteger id=choice.id;
+        if(_forcedMode>=0 ? id!=_forcedMode : id>1)continue;
+        if(_forcedMode<0 && !_hasMetal && id==shmode::PyramidGPU)continue;
+        const auto& decoder=shmode::get(_fastArchive && id<2 ? id+5 : id);
+        // Trained streams carry their weights and are always decoded on CPU.
+        NSString *name=decoder.trained() ? [@(decoder.label) stringByAppendingString:@" · CPU 解码"] : modeTitle(decoder,NO);
+        [_mode addItemWithTitle:name];_mode.lastItem.tag=id;
     }
     [_mode selectItemWithTag:_archive ? (_forcedMode>=0 ? _forcedMode : _networkMode) : _encodeMode];
     if (_archive) _modeHead.stringValue=@"解压方式";
@@ -596,12 +538,16 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         _hint.stringValue=@"FUS1 智能无损。自动重建字典并校验像素，适合日常快速打开。";
     else if (_archive && _forcedMode==7)
         _hint.stringValue=@"TUR1 档案使用 CPU 进行 8 线程解压，结果另存为 PNG。";
+    else if (_archive && _forcedMode<0 && !_hasMetal)
+        _hint.stringValue=@"Metal 不可用，已使用 CPU 预览。还原为 PNG 也使用 CPU。";
     else if (_archive) _hint.stringValue=_forcedMode>=0 ?
         @"已根据档案格式选择 CPU 解码。还原后会另存为 PNG。" :
         @"同一神经网络档案可在 Metal 与 CPU 间切换。切换时将重新解码预览。";
+    else if (!_hasMetal && _mode.selectedTag==autoMode)
+        _hint.stringValue=@"Metal 不可用，仅显示 CPU 选项。试压体积相差 2% 以内时选编码更快的方式，保存前逐像素复核。";
     else _hint.stringValue=@[
         @"使用 Metal 加速神经网络。生成的 PYM1 档案也能在 CPU 上解压。",
-        @"使用与 Metal 版相同的 PYM1 网络，适合没有可用图形加速的设备。",
+        @"使用 CPU 运行 PYM1 网络，生成的档案也可在支持 Metal 的设备上打开。",
         @"优先节省彩稿的存储空间，适合归档。处理时间较长。",
         @"适合轮廓清晰、留白较多的线稿。使用 CPU 处理。",
         @"使用 CPU 深入分析彩稿中的纹理与色彩，处理时间较长。",
@@ -616,7 +562,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         @"并行分析相邻笔触和颜色关系，平衡彩稿大小与处理速度。",
         @"使用更多邻域信息和更少的分区，偏重体积，适合归档高细节彩稿。",
         @"简化预测模型，用更少计算量处理彩色插画。",
-        @"优先节省空间。精细回归档案打开较慢，日常看图推荐 FUS1。",
+        @"比较 FUS1 和 QCH1 精细的体积，保存较小的码流。优先速度可选 TUR1。",
         @"GPU 三轮拟合，CPU 整数解码。适合希望进一步缩小体积的彩稿。",
         @"Metal 两轮拟合，用四个邻近颜色预测笔触。CPU 整数解码，优先提高速度。",
         @"Metal 两轮拟合，对相近颜色加权。CPU 整数解码，兼顾体积与速度。",
@@ -640,7 +586,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
 }
 - (void)updateControls {
     BOOL ready=_canvas.picture!=nil;
-    _choose.enabled=!_busy; _mode.enabled=!_busy && _forcedMode<0;
+    _choose.enabled=!_busy; _mode.enabled=!_busy && _mode.numberOfItems>1;
     _execute.enabled=ready && !_busy;
     _less.enabled=_more.enabled=_real.enabled=_fit.enabled=ready;
     _reveal.hidden=_saved==nil; _reveal.enabled=!_busy;
@@ -740,19 +686,29 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     [self report:preview ? @"正在读取图像数据。" : @"正在本机处理，可以继续缩放和查看画面。"
           status:preview ? @"正在生成预览…" : (_archive ? @"正在解压…" : @"正在压缩…") error:NO];
     [self updateControls]; [self layoutWindow];
-    int selected=_archive && _forcedMode>=0 ? 1 : (int)_mode.selectedTag;
+    int selected=_archive && (_forcedMode>=0 || !_hasMetal) ? shmode::PyramidCPU : (int)_mode.selectedTag;
     NSURL *source=_source;
     BOOL archive=_archive;
     dispatch_async(_worker, ^{ @autoreleasepool {
         NSString *inputBytes=preview ? fileSize(source) : nil;
         char message[8192]={};
         int rc=1;
+        BOOL cpuRetry=NO;
         NSImage *image=nil;
         NSBitmapImageRep *thumb=nil;
         @try {
             if (preview) {
                 PreviewPair pair;
                 rc=sh_preview(source.fileSystemRepresentation,selected,copyPair,&pair,message,sizeof(message));
+                // Device initialization or inference can still fail after an
+                // initial Metal probe. Only accept a fully verified CPU retry.
+                if (rc && archive && selected==shmode::PyramidGPU) {
+                    char retry[sizeof(message)]={};
+                    if (!sh_preview(source.fileSystemRepresentation,shmode::PyramidCPU,copyPair,&pair,retry,sizeof(retry))) {
+                        memcpy(message,retry,sizeof(message));
+                        rc=0; cpuRetry=YES;
+                    }
+                }
                 PreviewFrame& frame=pair.full;
                 thumb=pair.thumbnail.bitmap;
                 if (!rc && frame.bitmap) {
@@ -780,6 +736,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         if (!rc && !preview) detail=[detail stringByAppendingFormat:@"\n\n%@  ·  %@",destination.lastPathComponent,fileSize(destination)];
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_busy=NO;self->_previewing=NO;
+            if (cpuRetry) self->_hasMetal=NO;
             NSURL *pending=self->_requested;self->_requested=nil;
             if(pending && !self->_terminating && ![pending.path isEqualToString:source.path]){
                 [self displayFile:pending];return;

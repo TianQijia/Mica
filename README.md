@@ -1,42 +1,48 @@
-<img src="assets/stamp.svg" width="56" alt="Mica seal">
+<img src="assets/mica-studio.svg" width="56" alt="Mica Studio"> <img src="assets/mica-archive.svg" width="56" alt="Mica Archive">
 
 # Mica
 
-[中文安装与使用](README.zh-CN.md) · [Download latest release](https://github.com/TianQijia/Mica/releases/latest) · [Build from source](docs/BUILD.md) · [QOI benchmark](#qoi-benchmark)
+[中文安装与使用](README.zh-CN.md) · [Download latest release](https://github.com/TianQijia/Mica/releases/latest) · [Build from source](docs/BUILD.md) · [QOI benchmark](benchmark/)
 
-Mica is a pair of offline Mac tools for lossless images and archives. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Each app runs independently. There is also a standalone command-line download.
+Mica is a pair of offline tools for lossless images and archives on macOS and Windows. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Both have command-line tools.
 
 | Goal | Choose | What comes back |
 |---|---|---|
-| Compress and browse images | Studio 1.5 · <code>shc</code> | A PNG with the same decoded RGB or RGBA pixels and dimensions, including RGB under fully transparent pixels |
-| Preserve the exact original files | Archive 1.4 · <code>shpack</code> | The original bytes and relative paths, including embedded EXIF and ICC data, checked with SHA-256 |
+| Compress and browse images | Studio 1.6 · <code>shc</code> | A PNG with the same decoded RGB or RGBA pixels and dimensions, including RGB under fully transparent pixels |
+| Preserve the exact original files | Archive 1.6 · <code>shpack</code> | The original bytes and relative paths, including embedded EXIF and ICC data, checked with SHA-256 |
 | Read pixels from a native application | [C decoder 1.3](src/decoder/shc.h) | RGB8 or straight RGBA8 in caller-provided memory |
 
 **Choose Archive for backups.** Studio saves decoded pixels to .shc and omits the original container, metadata and color profile. Re-encoding a JPEG as SHC cannot recover detail already lost in the JPEG. Keep the original files and a compatible decoder until you have verified your round trip.
 
 ## Downloads
 
-**Apple silicon · macOS 26 or later.** The GUI labels, built-in help and most runtime messages are in Simplified Chinese. This guide includes the labels to look for. Prebuilt tools require no Homebrew, Python or network connection at runtime.
+Choose a file under **Assets** on the [latest release](https://github.com/TianQijia/Mica/releases/latest). All prebuilt tools work offline. The GUI and most runtime messages are in Simplified Chinese.
 
-Open the [latest release](https://github.com/TianQijia/Mica/releases/latest) and choose a file under **Assets**. The asterisk stands for the version and platform.
+| System | File | Contents |
+|---|---|---|
+| Windows 10 (1903+) or 11, x64 | `Mica-*-Windows-x64.zip` | Recommended. Studio, Archive, both CLIs and the 64-bit C decoder SDK |
+| Windows 10 (1903+) or 11, x86 with SSE2 | `Mica-*-Windows-x86.zip` | Both apps and CLIs with the 32-bit C decoder SDK |
+| Apple silicon, macOS 26+ | `Mica-*-macOS-arm64.pkg` | Combined installer for both apps |
+| Apple silicon, macOS 26+ | `Mica-Studio-*.zip` or `Mica-Archive-*.zip` | Individual apps |
+| Apple silicon, macOS 26+ | `Mica-CLI-*.zip` | Standalone shc and shpack with third-party notices |
 
-| Download | Contents |
-|---|---|
-| `Mica-Studio-*.zip` | Image viewer, encoder and decoder |
-| `Mica-Archive-*.zip` | Create, inspect, optimize and extract .shpack files |
-| `Mica-*.pkg` | Installs the two GUI apps in /Applications. Leaves your shell settings unchanged |
-| `Mica-CLI-*.zip` | Native shc and shpack executables with third-party notices |
-| `SHA256SUMS.txt` | SHA-256 hashes for the four downloads |
+**Windows** users should extract the whole ZIP. Open `Mica Studio.exe` or `Mica Archive.exe`. Both ZIPs include the command-line tools `shc.exe` and `shpack.exe`. Keep them next to the apps. Run `.\shc.exe --devices` in PowerShell to list adapters. See [Windows usage and builds](docs/WINDOWS.md).
 
-**Signing status.** The apps and executables are ad hoc signed. The PKG is unsigned. This release has no Developer ID signature or Apple notarization. Gatekeeper may block downloaded software. Check the [Apple guidance](https://support.apple.com/en-us/102445) and use a local [source build](docs/BUILD.md) if needed. Use the checksum to check file integrity. Publisher identity requires a trusted signature.
+**Integrity and signing.** `SHA256SUMS.txt` covers all six packages. Windows executables and the Mac PKG are unsigned. Mac apps and executables use ad hoc signatures without Apple notarization. Checksums verify file contents only. See [Apple guidance](https://support.apple.com/en-us/102445) for Gatekeeper messages, or [build from source](docs/BUILD.md).
 
-## Install and use the GUI
+## Use the macOS apps
 
 1. Download the desired app ZIP and expand it in Finder. Drag the entire **Mica Studio.app** or **Mica Archive.app** to Applications. To install both, you can instead use the combined PKG and follow Installer. Choose one installation method.
 2. In **Studio**, drop a still image onto the window or press ⌘O. Keep **自动选优** (Auto) or choose a codec and click **压缩为 SHC…** to save. Open a .shc and click **还原为 PNG…** to export. Arrow keys and the left thumbnail strip navigate the folder.
 3. In **Archive**, drop a folder onto the window or choose **新建归档**. Select **智能均衡** for everyday use and save a new .shpack. Open the package and use **校验** to verify, **提取此项** to extract a selection, or **全部解压** to restore the full tree. **优化** writes a separate archive and keeps the original.
 
-### JPEG XL and WebP
+## Choosing a codec
+
+Studio and Archive share 26 choices. [Windows](benchmark/2026-12-30-windows-x64-rtx5060/menu.md) and [Mac](benchmark/2026-12-30-macos-m4/menu.md) each use their own QOI measurements. Windows x86, x64 and all adapters share the Windows x64 results. Higher is better for size, encoding speed and decoding speed, with FUS1 set to 100. ◆ marks the platform’s Pareto frontier on 2,843 images. An asterisk marks a 13-image sample. A dash indicates Auto or no local measurement. [Compare both platforms](benchmark/summary.md).
+
+TUR1, SPD1, dual selection, JPEG XL and WebP run on the CPU. MGD1, HUE1 and VIV1 use GPU training. PYM1 and PYF1 offer both CPU and GPU implementations. CPU-only systems have 21 options. Archive supports GPU assistance for cross-image differences and optional Zstandard matching. Archives can be decoded on the CPU.
+
+### Pixel codecs
 
 Open a single-frame 8-bit **.jxl** or **.webp** in either app or CLI. Studio offers lossless JPEG XL and WebP in **压缩方式**. In Archive choose **像素编码** when creating or optimizing a package. These settings control the image stream inside `.shc` or `.shpack`. Studio exports PNG, while Archive restores the exact original files, including images it stores as ordinary data.
 
@@ -45,13 +51,23 @@ Open a single-frame 8-bit **.jxl** or **.webp** in either app or CLI. Studio off
 | Automatic | `auto` (default) | `auto` (default) |
 | JPEG XL, fastest / balanced / compact | `jxl1` / `jxl` / `jxl7` | `jxl1` / `jxl` / `jxl7` |
 | WebP lossless z4, up to 16,383 px per side | `webp` | `webp` |
-| FUS1 / SPD1 | `fusion` / `speed` | `fusion` / `speed` |
+| TUR1 / SPD1 / dual selection | `turbo` / `speed` / `archive` | `turbo` / `speed` / `archive` |
+| FUS1 / DIC1 | `fusion` / `dict` | `fusion` / `dict` |
+| MGD1 / VIV1 / HUE1 | `gpufit` / `vivid` / `hue` | `gpufit` / `vivid` / `hue` |
 
-Studio samples up to 65,536 pixels with FUS1, JPEG XL e1/e3 and WebP. Among verified samples within 2% of the smallest, it picks the fastest encoder. The estimate can differ from the full-image result. Archive’s balanced mode reuses sample decisions for similar inputs and checks the final cost of preserving the original file. `--fast` skips image transcoding. `--max` can try additional encoders, including e7, within a time budget.
+Run `shpack --codecs` for the full list. Studio samples up to 65,536 pixels with TUR1, SPD1, FUS1, JPEG XL e1/e3 and WebP. Among verified samples within 2% of the smallest, it picks the fastest encoder.
 
-**Compatibility.** Existing files still open. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `--fast`.
+| Archive preset | Flag | Automatic policy |
+|---|---|---|
+| Fast · 极致快速 | `--fast` | Store original data in blocks without transcoding |
+| **Balanced · 智能均衡** | Default | Compare combined encoding and decoding time for SPD1, FUS1, DIC1, HUE1, VIV1 and TUR1 on verified samples |
+| Maximum · 极致压图 | `--max` | Start with dual selection between FUS1 and QCH1 Fine, then spend the extra trial budget |
 
-## Install the CLI
+The last two presets allow manual overrides with `--codec`. Archive can choose ordinary storage after including reconstruction costs.
+
+**Compatibility.** Existing files still open. New streams such as TUR1 and QCH1 require Archive 1.6 even when wrapped in IMG1. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `shpack pack --fast`. Optimizing a package can retain its existing streams.
+
+## Install the macOS CLI
 
 Download the CLI ZIP and SHA256SUMS.txt to Downloads. From Terminal, verify the ZIP and install the two executables for your own account. Keep the original ZIP for the checksum step. The commands extract it into a fresh temporary directory.
 
@@ -80,7 +96,7 @@ For future zsh sessions, add the export line above once to ~/.zshrc. If you inst
 
 ## First round trip
 
-Run from a directory containing a file named drawing.png. These commands create a fresh output directory and leave your input unchanged.
+For Windows, use the [PowerShell examples](docs/WINDOWS.md). On macOS, run these commands from a directory containing drawing.png. These commands create a fresh output directory and leave your input unchanged.
 
 ~~~sh
 out="$(mktemp -d)"
@@ -99,9 +115,9 @@ cmp drawing.png "$out/restored/drawing.png"
 
 - The last command succeeds silently when the two files are byte-identical. For a folder, supply its path in place of drawing.png to shpack pack. A single input folder contributes its contents as the archive root.
 - **shc info** checks the SHC structure and file checksums without decoding pixels. **shc verify** also decodes and checks every color and alpha sample.
-- Existing output paths are refused. New archives skip Finder's .DS_Store files. Optimization retains all existing entries. Archive preserves basic file and directory permissions, empty directories and relative names. Symlinks, file timestamps, ACLs, extended attributes and resource forks are outside its scope.
-- Default packing balances size and time. Use **--fast** to skip ordinary image transcoding, or **--max --budget 60** to spend up to 60 seconds on additional trials. A running trial may finish after this budget. Normal processing and verification take additional time.
-- Run **shc --formats** or **shpack --formats** to list the shared still-image formats. **--limits** reports the current memory budget. With enough memory, both tools handle 16K UHD and 16,384 × 16,384 images. Bounds are 32,768 per side, 268,435,456 total pixels and 512 MiB per input image. Archive can keep larger files as ordinary data. Use a current reader for large images.
+- Existing output paths are refused. New archives skip Finder's .DS_Store files. Optimization retains all existing entries. Archive preserves empty directories and relative names. macOS retains basic permission bits, while Windows maps the read-only attribute. Symlinks, file timestamps, ACLs, extended attributes and resource forks are outside its scope.
+- **--max --budget 60** allows 60 seconds for additional trials. A running trial may finish after this budget. Normal processing and verification take additional time.
+- Run **shc --formats** or **shpack --formats** to list the shared still-image formats. **--limits** reports the current memory budget. With enough memory, Windows x64 and Apple silicon support 16K UHD and 16,384 × 16,384 images. Limits are 32,768 pixels per side, 268,435,456 total pixels and 512 MiB per input image. The x86 image budget is capped at 1,024 MiB and permits fewer pixels. Archive can keep larger files as ordinary data.
 
 For example, to give Studio a WebP image and try JPEG XL e3, or to use WebP inside an archive of a drawing, run the following with your own inputs. Both commands create new files.
 
@@ -125,62 +141,6 @@ shpack verify "$out/level1/art.shpack"
 shpack unpack "$out/level1/art.shpack" "$out/level2"
 cmp drawing.png "$out/level2/drawing.png"
 ~~~
-
-## QOI benchmark
-
-**Mica 1.1.0 · Apple M4 · 32 GiB · macOS 26.5.2 · one pass**
-
-The [QOI Benchmark Suite](https://qoiformat.org/benchmark/) is our standard image corpus. Its [source tar](https://qoiformat.org/benchmark/qoi_benchmark_suite.tar) contains 2,848 PNGs in 13 groups. The lossless image and archive tests use the same **2,843 images** (1,278,278,638 pixels). We excluded three files with invalid endings or checksums, one 16-bit image and one image too tall for WebP.
-
-**bpp** is total output bits divided by total pixels. Lower means less space. **H₀** is the zero-order entropy of the output bytes in bits per byte. It describes byte frequencies and does not rank compression quality.
-
-### Lossless images
-
-Mean time per image in each codec’s native memory layout. All 14 lossless modes reproduced every pixel, including hidden RGB. Studio entries are limited to the nine modes on its earlier illustration frontier. Standard formats use complete files. Studio rows include SHC headers, checksums and alpha. **◆** marks the Pareto frontier for total size, mean encode time and mean decode time in this run. Close times may change across runs.
-
-| Format or SHC mode | Encode ms | Decode ms | KiB/image | Total MiB | bpp | H₀ |
-|---|---:|---:|---:|---:|---:|---:|
-| PNG · libpng | 52.029 | 2.671 | 383.28 | 1,064.12 | 6.983 | 7.99393 |
-| ◆ JPEG XL e1 | 0.554 | 1.873 | 341.49 | 948.09 | 6.222 | 7.89824 |
-| ◆ JPEG XL e3 | 10.982 | 5.663 | 288.41 | 800.74 | 5.255 | 7.99983 |
-| ◆ JPEG XL e7 | 68.650 | 9.028 | 253.39 | 703.52 | 4.617 | 7.99967 |
-| ◆ WebP z4 | 83.210 | 3.424 | 273.42 | 759.12 | 4.982 | 7.99596 |
-| ◆ VIV1 | 12.016 | 8.393 | 259.52 | 720.52 | 4.728 | 7.99393 |
-| ◆ HUE1 | 11.888 | 8.486 | 258.77 | 718.43 | 4.715 | 7.99380 |
-| ◆ MGD1 | 18.566 | 11.558 | 254.30 | 706.04 | 4.633 | 7.99393 |
-| ◆ TUR1 | 9.893 | 9.020 | 261.16 | 725.07 | 4.758 | 7.99990 |
-| QCH1 Fast | 53.050 | 52.002 | 255.55 | 709.51 | 4.656 | 7.99988 |
-| ◆ QCH1 Balanced | 108.487 | 108.543 | 251.01 | 696.89 | 4.573 | 7.99989 |
-| QCH1 Fine | 234.052 | 234.858 | 248.61 | 690.23 | 4.530 | 7.99989 |
-| ◆ SHC Archive | 198.178 | 182.986 | 242.67 | 673.75 | 4.421 | 7.99990 |
-| CHR1 | 975.462 | 963.863 | 245.69 | 682.13 | 4.476 | 7.99990 |
-
-**When size is close.** JPEG XL e7 and MGD1 finished within 0.36% of one another. MGD1 encoded 3.70× as fast, while JPEG XL e7 decoded 1.28× as fast. The smallest overall was Studio’s single-image `archive` mode. It stored 1,500 images as QCH1 Fine and 1,343 as FUS1.
-
-### Ordinary JPEG · lossy reference
-
-These rows cover the same **2,127 opaque images**. JPEG quality 75 with 4:2:0 subsampling reached 32.79 dB RGB PSNR. It is excluded from the lossless comparison.
-
-| Format or SHC mode | Encode ms | Decode ms | KiB/image | Total MiB | bpp | H₀ |
-|---|---:|---:|---:|---:|---:|---:|
-| JPEG Q75 · 4:2:0 | 0.567 | 0.574 | 49.61 | 103.05 | 1.054 | 7.95404 |
-| PNG · libpng | 48.488 | 2.463 | 373.40 | 775.62 | 7.932 | 7.99129 |
-| JPEG XL e3 | 9.144 | 4.550 | 285.69 | 593.43 | 6.069 | 7.99983 |
-| WebP z4 | 72.853 | 3.285 | 271.46 | 563.86 | 5.766 | 7.99536 |
-| TUR1 | 8.703 | 8.620 | 258.48 | 536.91 | 5.491 | 7.99995 |
-| MGD1 | 18.164 | 11.502 | 254.04 | 527.67 | 5.396 | 7.99434 |
-
-### Mica Archive · byte-exact SHPACK
-
-The original PNGs total **1,076.56 MiB**. Each mode packed one folder tree. After extraction, all 2,843 file paths and SHA-256 hashes matched the originals. The sizes include the index and footer. Times include CLI startup, I/O and built-in checks, with five image tasks. Per-image times divide wall time by file count.
-
-| SHPACK mode | Pack / unpack s | Pack / unpack ms per file | KiB/file | MiB | Saved | bpp | H₀ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Fast | 1.77 / 1.13 | 0.621 / 0.396 | 385.26 | 1,069.63 | 0.64% | 7.019 | 7.99464 |
-| Balanced | 181.64 / 107.36 | 63.889 / 37.761 | 315.01 | 874.58 | 18.76% | 5.739 | 7.99476 |
-| Maximum · 60 s extra trials | 239.71 / 108.30 | 84.315 / 38.093 | 308.73 | 857.15 | 20.38% | 5.625 | 7.99489 |
-
-[Reproduce on another Mac](docs/BENCHMARK.md) · [Image results and P95](docs/benchmarks/qoi-m4-images.csv) · [All groups](docs/benchmarks/qoi-m4-groups.csv) · [Archive results](docs/benchmarks/qoi-m4-archive.csv)
 
 ## Development and notices
 

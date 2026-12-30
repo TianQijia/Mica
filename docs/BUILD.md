@@ -1,10 +1,12 @@
 # Building Mica · 构建 Mica
 
-[English installation](../README.md) · [中文安装](../README.zh-CN.md)
+[English installation](../README.md) · [中文安装](../README.zh-CN.md) · [Windows x86 / x64](WINDOWS.md)
 
-## English
+**Windows** uses [build-windows.py](../scripts/build-windows.py) with LLVM-MinGW and CMake. See [Windows instructions · Windows 构建与打包](WINDOWS.md) for the prerequisites, test commands and portable ZIPs.
 
-Mica 1.1.0 builds Studio 1.5, Archive 1.4 and the native SHC decoder 1.3. Use an Apple silicon Mac with macOS 26 or newer, the macOS 26 SDK, Apple Clang, the Apple command line tools and Homebrew. Packaging and test fixtures use Python 3.11+ and a recent Pillow with WebP, TIFF and animation support. Release binaries run without these development packages.
+## macOS · English
+
+Mica 1.2.0 builds Studio 1.6, Archive 1.6 and the native SHC decoder 1.3. Use an Apple silicon Mac with macOS 26 or newer, the macOS 26 SDK, Apple Clang, the Apple command line tools and Homebrew. Packaging and test fixtures use Python 3.11+ and a recent Pillow with WebP, TIFF and animation support. Release binaries run without these development packages.
 
 ~~~sh
 git clone https://github.com/TianQijia/Mica.git
@@ -33,9 +35,9 @@ On first use, [build-jxl.sh](../scripts/build-jxl.sh) downloads libjxl 0.13.0, H
 - Both `libshc.a` and `libshc.dylib` include the JPEG XL and WebP codecs. A static client can compile [example.c](../src/decoder/example.c) as C, then link its object with `clang++`, `src/decoder/libshc.a`, `-lz` and `-Wl,-dead_strip`. See [shc.h](../src/decoder/shc.h) for the C ABI and [architecture](ARCHITECTURE.md) for stream compatibility.
 - The desktop builds use local ad hoc signatures. Distributing a Developer ID signed and notarized installer requires the publisher's own credentials.
 
-## 中文
+## macOS · 中文
 
-Mica 1.1.0 包含 Studio 1.5、Archive 1.4 和原生 SHC 解码库 1.3。开发环境需要 Apple 芯片 Mac、macOS 26 或以上、macOS 26 SDK、Apple Clang、Apple 命令行工具及 Homebrew。打包和测试使用 Python 3.11 以上及支持 WebP、TIFF 和动画图片的新版 Pillow。运行发行版无需这些开发依赖。
+Mica 1.2.0 包含 Studio 1.6、Archive 1.6 和原生 SHC 解码库 1.3。开发环境需要 Apple 芯片 Mac、macOS 26 或以上、macOS 26 SDK、Apple Clang、Apple 命令行工具及 Homebrew。打包和测试使用 Python 3.11 以上及支持 WebP、TIFF 和动画图片的新版 Pillow。运行发行版无需这些开发依赖。
 
 在终端依次执行上方命令，即可下载、编译、测试并打包。
 

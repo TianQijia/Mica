@@ -1,4 +1,4 @@
-// Standalone SHC C ABI. No files, model paths, AppKit, Metal or image encoders
+// Standalone SHC C ABI. No files, model paths, desktop UI, GPU or image encoders
 // are needed to reconstruct RGB or straight RGBA pixels. Zero-copy input and caller-owned output.
 #include "shc.h"
 #include "../image_limits.hpp"
@@ -12,7 +12,7 @@
 #include "../image/native/learn.hpp"
 
 // Some shared translation units also contain the *encoder*. A call to their
-// private Metal training entry point must fail closed in a decoder-only build.
+// private GPU training entry point must fail closed in a decoder-only build.
 // This function is unreachable from the ABI entry points and dead-stripped.
 int shlearn::fit(const Bins&, Weight*, int, double&) { return 1; }
 
@@ -29,7 +29,7 @@ extern "C" {
 
 namespace {
 // An archive-mode file carries the winning stream's own signature. The CPU
-// and Metal variants use the same bitstream, as do the QCH1 effort presets.
+// and GPU variants use the same bitstream, as do the QCH1 effort presets.
 struct Codec {
     const char* tag;
     Decode* run;

@@ -2,15 +2,12 @@
 // training image is needed by the decoder. The GPU returns quantized Q10.
 #import <Metal/Metal.h>
 #import <Foundation/Foundation.h>
-#include "learn.hpp"
+#include "learn_plan.hpp"
 #include <cstdio>
 #include <cstring>
 #include <mutex>
 namespace shlearn {
 namespace {
-constexpr int chunk=128;
-struct Job {uint32_t first,n,model;};
-struct Span {uint32_t start,count;};
 std::mutex gate;
 id<MTLDevice> device;
 id<MTLCommandQueue> queue;
@@ -63,9 +60,12 @@ kernel void solve_fit(const device float* sums [[buffer(0)]],
     const uint r=lane&15;
     float row[17];
     for(uint c=0;c<17;c++){
-        float s=r==c ? 64.0f : 0.0f;
+        float s=0.0f;
         const uint at=min(r,c)*17+max(r,c);
         for(uint t=0;t<range.y;++t)s+=sums[(range.x+t)*272+at];
+        // Match the D3D11 solver. A fixed ridge can round away when the
+        // diagonal is large, especially with dependent feature columns.
+        if(r==c)s+=max(64.0f,s*1e-5f);
         row[c]=s;
     }
     for(ushort pivot=0;pivot<16;pivot++){
@@ -76,7 +76,11 @@ kernel void solve_fit(const device float* sums [[buffer(0)]],
             row[c]=r==pivot ? val : row[c]-k*val;
         }
     }
-    if(lane<16)coeff[group*16+lane]=short(rint(clamp(row[16]*1024.0f,-3072.0f,3072.0f)));
+    if(lane<16){
+        const float scaled=row[16]*1024.0f;
+        // Signal invalid results before clamp can turn them into valid Q10.
+        coeff[group*16+lane]=isfinite(scaled) ? short(rint(clamp(scaled,-3072.0f,3072.0f))) : short(4096);
+    }
 }
 )METAL";
 bool ready(){
@@ -84,7 +88,9 @@ bool ready(){
     device=MTLCreateSystemDefaultDevice();
     if(!device)return false;
     queue=[device newCommandQueue]; NSError *err=nil;
-    id<MTLLibrary> library=[device newLibraryWithSource:[NSString stringWithUTF8String:src] options:nil error:&err];
+    MTLCompileOptions *options=[MTLCompileOptions new];
+    options.mathMode=MTLMathModeSafe; // Keep the non-finite check meaningful.
+    id<MTLLibrary> library=[device newLibraryWithSource:[NSString stringWithUTF8String:src] options:options error:&err];
     if(!library){std::fprintf(stderr,"Metal training: %s\n",err.localizedDescription.UTF8String);return false;}
     reducePSO=[device newComputePipelineStateWithFunction:[library newFunctionWithName:@"accumulate_fit"] error:&err];
     solvePSO=[device newComputePipelineStateWithFunction:[library newFunctionWithName:@"solve_fit"] error:&err];
@@ -98,27 +104,17 @@ int fit(const Bins& data,Weight* result,int rounds,double& gpuMS){
     std::lock_guard<std::mutex> lock(gate);
     @autoreleasepool {
         if(!ready()||!result||rounds<1)return 1;
-        std::vector<Job> jobs;
-        Span spans[contexts];unsigned total=0;
-        for(unsigned i=0;i<contexts;i++){
-            const unsigned count=unsigned(data[i].size());
-            spans[i]={unsigned(jobs.size()),(count+chunk-1)/chunk};
-            for(unsigned k=0;k<count;k+=chunk)
-                jobs.push_back({total+k,std::min(unsigned(chunk),count-k),i});
-            total+=count;
-        }
-        if(total==0 || total>2000000)return 2;
+        const Plan plan(data);
+        if(!plan.total)return 2;
+        const auto& jobs=plan.jobs;
         const auto shared=MTLResourceStorageModeShared;
-        id<MTLBuffer> rows=[device newBufferWithLength:total*sizeof(Row) options:shared];
-        id<MTLBuffer> ranges=[device newBufferWithBytes:spans length:sizeof(spans) options:shared];
+        id<MTLBuffer> rows=[device newBufferWithLength:plan.total*sizeof(Row) options:shared];
+        id<MTLBuffer> ranges=[device newBufferWithBytes:plan.spans length:sizeof(plan.spans) options:shared];
         id<MTLBuffer> tasks=[device newBufferWithBytes:jobs.data() length:sizeof(Job)*jobs.size() options:shared];
         id<MTLBuffer> table=[device newBufferWithLength:contexts*sizeof(Weight) options:shared];
         id<MTLBuffer> sums=[device newBufferWithLength:jobs.size()*272*sizeof(float) options:MTLResourceStorageModePrivate];
         if(!rows||!ranges||!tasks||!table||!sums)return 3;
-        auto* dst=static_cast<Row*>(rows.contents);
-        for(auto& bin:data)if(!bin.empty()){
-            std::memcpy(dst,bin.data(),bin.size()*sizeof(Row));dst+=bin.size();
-        }
+        Plan::copyRows(data,rows.contents);
         id<MTLCommandBuffer> cmd=[queue commandBuffer];
         if(!cmd)return 4;
         for(unsigned pass=0;pass<unsigned(rounds);pass++){
@@ -140,7 +136,9 @@ int fit(const Bins& data,Weight* result,int rounds,double& gpuMS){
         [cmd commit];[cmd waitUntilCompleted];
         if(cmd.status!=MTLCommandBufferStatusCompleted)return 7;
         gpuMS=1000.*(cmd.GPUEndTime-cmd.GPUStartTime);
-        std::memcpy(result,table.contents,contexts*sizeof(Weight));return 0;
+        const auto* coeff=static_cast<const int16_t*>(table.contents);
+        for(unsigned i=0;i<contexts*16;++i)if(coeff[i]<-3072||coeff[i]>3072)return 8;
+        std::memcpy(result,coeff,contexts*sizeof(Weight));return 0;
     }
 }
 }

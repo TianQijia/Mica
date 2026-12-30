@@ -13,6 +13,7 @@
 #undef chr_encode
 #undef chr_decode
 #undef chr_free
+#include "codec_progress.hpp"
 #include <atomic>
 #include <memory>
 #include <thread>
@@ -79,8 +80,22 @@ template<int N> struct alignas(64) QFilter {
     }
 };
 
+// A dual trial can spend most of its time in QCH1. Capture the caller's
+// callback before dispatching the strips, which join before the call returns.
+struct QcRows {
+    int total;
+    shp::CodecProgress* sink=shp::currentCodecProgress;
+    std::atomic<int> done{0};
+    void completed(int y,int height) {
+        if(!sink || (y%8 && y!=height))return;
+        const int rows=y%8?y%8:8;
+        const int count=done.fetch_add(rows,std::memory_order_relaxed)+rows;
+        sink->send("QCH1",double(count)/total);
+    }
+};
+
 template<int N,int Radius,bool Dual,class IO>
-void qcProcess(IO& io,int width,int height,const uint8_t* src,uint8_t* dst) {
+void qcProcess(IO& io,int width,int height,const uint8_t* src,uint8_t* dst,QcRows& rows) {
     const int d=width+8;
     const size_t len=size_t(d)*(height+8);
     std::vector<int16_t> green(len),red(len),ch(len),err(len);
@@ -91,7 +106,7 @@ void qcProcess(IO& io,int width,int height,const uint8_t* src,uint8_t* dst) {
         auto coder=std::make_unique<Coder>();
         std::fill(ch.begin(),ch.end(),0);
         std::fill(err.begin(),err.end(),0);
-        for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+        for(int y=0;y<height;rows.completed(++y,height))for(int x=0;x<width;++x){
             const int pos=3*(y*width+x)+order[c],k=(y+4)*d+x+4;
             const auto *a=ch.data()+k,*e=err.data()+k,*g=green.data()+k,*r=red.data()+k;
             const int l=a[-1],t=a[-d],ul=a[-d-1],ur=a[-d+1];
@@ -158,10 +173,10 @@ void qcProcess(IO& io,int width,int height,const uint8_t* src,uint8_t* dst) {
 }
 
 template<class IO>
-void qcBand(IO& io,int mode,int w,int h,const uint8_t* src,uint8_t* dst) {
-    if(mode==0)qcProcess<16,2,true>(io,w,h,src,dst);
-    if(mode==1)qcProcess<24,3,true>(io,w,h,src,dst);
-    if(mode==2)qcProcess<12,2,false>(io,w,h,src,dst);
+void qcBand(IO& io,int mode,int w,int h,const uint8_t* src,uint8_t* dst,QcRows& rows) {
+    if(mode==0)qcProcess<16,2,true>(io,w,h,src,dst,rows);
+    if(mode==1)qcProcess<24,3,true>(io,w,h,src,dst,rows);
+    if(mode==2)qcProcess<12,2,false>(io,w,h,src,dst,rows);
 }
 }
 
@@ -172,11 +187,12 @@ extern "C" int qc_encode(int mode,int threads,int w,int h,const uint8_t* rgb,uin
     try {
         const int count=stripCount(mode,w,h);
         std::vector<Encoder> result(count);
+        QcRows rows{3*h};
         if(!qcDispatch(count,threads,[&](int i){
             const int y=i*h/count,height=(i+1)*h/count-y;
             auto& io=result[i];
             io.bytes.reserve(size_t(w)*height*5/4+32);
-            qcBand(io,mode,w,height,rgb+3*size_t(y)*w,nullptr);
+            qcBand(io,mode,w,height,rgb+3*size_t(y)*w,nullptr,rows);
             io.finish();
         }))return 2;
         size_t total=qcFixed+count*4;
@@ -213,10 +229,11 @@ extern "C" int qc_decode(int threads,const uint8_t* src,size_t size,int w,int h,
         offsets[i+1]=offsets[i]+n;
     }
     if(offsets[count]!=size)return 1;
+    QcRows rows{3*h};
     return qcDispatch(count,threads,[&](int i){
         const int y=i*h/count,height=(i+1)*h/count-y;
         Decoder io(src+offsets[i],offsets[i+1]-offsets[i]);
-        qcBand(io,mode,w,height,nullptr,rgb+3*size_t(y)*w);
+        qcBand(io,mode,w,height,nullptr,rgb+3*size_t(y)*w,rows);
         if(io.p!=io.end||io.value!=0)throw 1;
     })?0:3;
 }

@@ -74,6 +74,7 @@ template<class IO>struct Work{
     std::vector<int16_t> logits;
     std::vector<int> offsets;
     std::vector<B> predictions;
+    shp::CodecWork progress{"PYF1",w,h};
     int n=0,c=0,pass=0,step=0;
     Work(int width,int height,const B* input,B* output):w(width),h(height),src(input),dst(output),
         f(Cap*48),logits(Cap*32),offsets(Cap),predictions(Cap){}
@@ -95,8 +96,8 @@ template<class IO>struct Work{
                 }
             }
         });
-#ifdef SH_METAL
-        if(gpu && pass && metal_eval(f.data(),logits.data(),n)!=0)throw 2;
+#if defined(SH_METAL) || defined(SH_D3D11)
+        if(gpu && pass && shpyr::eval(f.data(),logits.data(),n)!=0)throw 2;
 #endif
         int error[Lanes]={};
         for_lanes([&](int lane){
@@ -110,6 +111,7 @@ template<class IO>struct Work{
             }catch(...){error[lane]=1;}
         });
         for(int e:error)if(e)throw 1;
+        progress.advance(n);
         n=0;
     }
 };

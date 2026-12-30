@@ -1,0 +1,12 @@
+{
+  "sample": {
+    "part": "sample",
+    "system": "Darwin",
+    "arch": "arm64",
+    "revision": "12dc1b8f96e26757eecfc9cac6bed9262ae54623",
+    "run_id": "52731484349",
+    "worker_sha256": "ee2edbc03546667e395e6f55d646c83260eaf2faaf4cc50fd402f1d223dcdebe",
+    "shpack_sha256": "87f44eaef79701024037606b104dbc2f6e390afc017c242579b57e44c7c64a58",
+    "tar_sha256": "00166f555ca760e23647025e46d9b046e03cd2e22869d4ecb496edc527cd0d7d"
+  }
+}

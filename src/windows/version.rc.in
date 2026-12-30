@@ -1,0 +1,22 @@
+#include <winver.h>
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @mica_number@,0
+ PRODUCTVERSION @mica_number@,0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE @type@
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "@description@ (@mica_arch@)"
+            VALUE "FileVersion", "@mica_version@"
+            VALUE "ProductName", "Mica"
+            VALUE "ProductVersion", "@mica_version@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

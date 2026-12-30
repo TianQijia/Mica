@@ -92,6 +92,7 @@ def main():
         scratch = Path(d)
         outputs = scratch / "uploads"
         outputs.mkdir()
+        icons = set()
         for label, app in APPS.items():
             verify(app)
             resources = app / "Contents/Resources"
@@ -106,10 +107,15 @@ def main():
             if not all(marker in notices for marker in required):
                 raise ValueError(f"Incomplete third-party notices in {app.name}. Run make build.")
             meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            icon = resources / meta["CFBundleIconFile"]
+            run("iconutil", "-c", "iconset", icon, "-o", scratch / f"{label}.iconset")
+            icons.add(icon.read_bytes())
             version = meta["CFBundleShortVersionString"]
             name = f"Mica-{label}-{version}-{ARCH}.zip"
             recovered = zip_tree(app, outputs / name, scratch / "unpacked")
             verify(recovered)
+        if len(icons) != len(APPS):
+            raise ValueError("Studio and Archive must use distinct icons")
         cli = scratch / "Mica-CLI"
         cli.mkdir()
         for command in ("shc", "shpack"):

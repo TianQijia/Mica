@@ -7,7 +7,9 @@ export SHPACK_CLI="$PWD/build/bin/shpack"
 export PYTHONDONTWRITEBYTECODE=1
 cmp <("$SHC_CLI" --formats) <("$SHPACK_CLI" --formats)
 cmp "$SHPACK_CLI" "src/archive/Mica Archive.app/Contents/MacOS/shpack"
-for t in test_convert test_parity test_shc test_optimize test_nested test_archive_edges; do
+python3 -B scripts/benchmarks/menu_scores.py --check
+python3 -B scripts/benchmarks/summary.py --check
+for t in test_convert test_parity test_menu test_shc test_optimize test_nested test_archive_edges; do
     python3 "src/archive/tests/$t.py"
 done
 for t in test_predict test_formats test_jpeg_exact test_gpu; do
@@ -17,6 +19,9 @@ if [[ "$*" == *--large* ]]; then python3 src/archive/tests/test_large_images.py;
 
 work=$(mktemp -d -t mica-tests)
 trap 'rm -r "$work"' EXIT
+clang++ -std=c++17 -O3 -ffp-contract=off -Wall -Wextra -Werror \
+    src/archive/tests/test_mgd.cpp src/decoder/libshc.a -lz -Wl,-dead_strip -o "$work/test_mgd"
+"$work/test_mgd"
 HOME="$work" ./scripts/install-cli.sh --bin-dir "$work/cli" >/dev/null
 [[ -x "$work/cli/shc" && -x "$work/cli/shpack" ]]
 HOME="$work" ./scripts/install-cli.sh --apps-dir "$PWD/src" --bin-dir "$work/studio" >/dev/null

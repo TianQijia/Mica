@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Benchmark shc on the local PNG corpus from https://qoiformat.org/benchmark/.
 
-Compare the nine historical Studio frontier modes on one image per group
+Compare the default Studio candidates on one image per group
   benchmark_qoi.py /path/qoi_benchmark_suite.tar --per-group 1
 
 Measure all eligible images after a warm-up
@@ -29,16 +29,33 @@ from time import perf_counter
 
 from PIL import Image, __version__ as pillow_version
 
-SHC = Path(__file__).resolve().parents[1] / "build/bin/shc"
+BUILD = Path(__file__).resolve().parents[1] / "build"
+BIN = BUILD / ("windows-x64/bin" if os.name == "nt" else "bin")
+EXE = ".exe" if os.name == "nt" else ""
+SHC = BIN / ("shc" + EXE)
 
-# The nine ◆ choices in the original 34-illustration menu. Keep the input
-# shortlist independent of the frontier calculated from a new data set.
-FRONTIER = "vivid hue metalfit turbo archive quick quality light chroma".split()
+# The common benchmark covers all fixed modes with full QOI measurements.
+# The remaining six predictors can be included with --menu in benchmark-images.
+CANDIDATES = ("vivid hue metalfit turbo speed fusion archive quick quality light chroma "
+              "fitted prism pro dict jxl1 jxl jxl7 webp").split()
 
 
 def environment():
     # Record the model and memory for cross-machine comparisons. No hostname,
     # serial number, user name or absolute filesystem paths are included.
+    if os.name == "nt":
+        import ctypes
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+            chip = winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
+        kib = ctypes.c_ulonglong()
+        if not ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kib)):
+            raise ctypes.WinError()
+        return dict(chip=chip, cores=os.cpu_count(), memory_bytes=kib.value * 1024,
+                    machine=platform.machine(), windows=platform.version(),
+                    gpu_selector=os.environ.get("MICA_GPU", "auto"),
+                    python=platform.python_version(), pillow=pillow_version)
     def sysctl(key):
         return subprocess.check_output(["sysctl", "-n", key], text=True).strip()
     return dict(chip=sysctl("machdep.cpu.brand_string"), model=sysctl("hw.model"),
@@ -117,19 +134,44 @@ def select(tar, limit, webp):
     return selected
 
 
+def windows_peak(process):
+    # Use the child handle while it remains valid after wait(). Querying the
+    # final process counters includes short-lived peaks, without polling.
+    import ctypes as c
+    from ctypes import wintypes as win
+
+    class Counters(c.Structure):
+        _fields_ = [("cb", win.DWORD), ("PageFaultCount", win.DWORD),
+                    ("PeakWorkingSetSize", c.c_size_t), ("unused", c.c_size_t * 7)]
+
+    counters = Counters()
+    query = c.WinDLL("psapi", use_last_error=True).GetProcessMemoryInfo
+    query.argtypes = [win.HANDLE, c.POINTER(Counters), win.DWORD]
+    query.restype = win.BOOL
+    if not query(int(process._handle), c.byref(counters), c.sizeof(counters)):
+        raise c.WinError(c.get_last_error())
+    return counters.PeakWorkingSetSize
+
+
 def timed(*command):
     # wait4 gives the peak RSS for this invocation, without timing a shell or
     # including previous subprocesses in the peak. Darwin reports bytes.
     with TemporaryFile() as log:
         start = perf_counter()
         with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=log) as p:
-            _, status, usage = os.wait4(p.pid, 0)
-            elapsed = perf_counter() - start
-            p.returncode = os.waitstatus_to_exitcode(status)
+            if os.name == "nt":
+                p.wait()
+                elapsed = perf_counter() - start
+                peak = windows_peak(p)
+            else:
+                _, status, usage = os.wait4(p.pid, 0)
+                elapsed = perf_counter() - start
+                p.returncode = os.waitstatus_to_exitcode(status)
+                peak = usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
         if p.returncode:
             log.seek(0)
             raise ValueError(f"{command[1]} exited {p.returncode} {log.read().decode(errors='replace').strip()}")
-        return elapsed, usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+        return elapsed, peak
 
 
 def measure(shc, src, mode, size, rgba):
@@ -162,13 +204,13 @@ def report(totals):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("tar", type=Path, nargs="?", default=SHC.parents[1] / "benchmarks/qoi_benchmark_suite.tar",
+    parser.add_argument("tar", type=Path, nargs="?", default=BUILD / "benchmarks/qoi_benchmark_suite.tar",
                         help="local qoi_benchmark_suite.tar")
     sample = parser.add_mutually_exclusive_group()
     sample.add_argument("--per-group", type=positive, default=1, help="first N eligible PNGs by path (default 1)")
     sample.add_argument("--all", action="store_true", help="all supported images")
-    parser.add_argument("--modes", nargs="+", default=FRONTIER,
-                        help="shc pack modes, defaulting to the nine historical frontier modes")
+    parser.add_argument("--modes", nargs="+", default=CANDIDATES,
+                        help="shc pack modes, defaulting to the common Studio candidates")
     parser.add_argument("--runs", type=positive, default=1, help="measured rounds per image")
     parser.add_argument("--warmup", action="store_true", help="one extra unreported round per image")
     parser.add_argument("--csv", type=Path, help="new CSV for per-image results")
