@@ -1,6 +1,6 @@
 # QOI benchmark · 历次实测
 
-[Reproduce a run · 复测指南](../docs/BENCHMARK.md) · [Mica](../README.md) · [中文首页](../README.zh-CN.md)
+[Run on GitHub · 云端运行](https://github.com/TianQijia/Mica/actions/workflows/build.yml) · [Reproduce a run · 复测指南](../docs/BENCHMARK.md) · [Mica](../README.md) · [中文首页](../README.zh-CN.md)
 
 | Date · 日期 | System · 平台 | Reports · 报告 | Data · 数据 |
 |---|---|---|---|

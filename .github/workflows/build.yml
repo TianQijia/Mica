@@ -7,13 +7,29 @@ on:
         type: boolean
         default: false
   workflow_dispatch:
+    inputs:
+      benchmark:
+        description: QOI benchmark (off runs the normal build and tests)
+        type: choice
+        default: 'off'
+        options: ['off', sample, full]
+      platform:
+        description: Platforms for the QOI benchmark
+        type: choice
+        default: both
+        options: [both, windows, macos]
 
 permissions:
   contents: read
 
+env:
+  # Callers from Test Mica and Release Mica have no benchmark inputs.
+  QOI: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark || 'off' }}
+
 jobs:
   build:
     name: macOS arm64
+    if: inputs.platform != 'windows' || inputs.benchmark == 'off'
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -44,9 +60,23 @@ jobs:
           python3 -m pip install --only-binary=:all: 'Pillow==11.3.0'
       - name: Build both apps, CLIs and decoder
         run: make build
+      - name: Build the in-memory QOI worker
+        if: env.QOI != 'off'
+        run: make benchmark-tools
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.QOI != 'off'
+        with:
+          name: qoi-tools-macos
+          path: |
+            build/bin/mica-bench
+            build/bin/shpack
+          if-no-files-found: error
+          retention-days: 1
       - name: Test image and archive round trips
+        if: env.QOI == 'off'
         run: make test
       - name: Package, expand and check downloads
+        if: env.QOI == 'off'
         run: |
           make package
           cd "dist/$(cat VERSION)"
@@ -74,6 +104,7 @@ jobs:
 
   windows:
     name: Windows x86 and x64
+    if: inputs.platform != 'macos' || inputs.benchmark == 'off'
     runs-on: windows-2025
     timeout-minutes: 60
     env:
@@ -90,7 +121,20 @@ jobs:
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r scripts/windows-requirements.txt
       - name: Build, test both architectures and validate the portable ZIPs
+        if: env.QOI == 'off'
         run: .\.venv\Scripts\python.exe scripts/build-windows.py --arch both --test --package
+      - name: Build the Windows x64 QOI tools
+        if: env.QOI != 'off'
+        run: .\.venv\Scripts\python.exe scripts/build-windows.py --arch x64 --benchmark
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.QOI != 'off'
+        with:
+          name: qoi-tools-windows
+          path: |
+            build/windows-x64/bin/mica-bench.exe
+            build/windows-x64/bin/shpack.exe
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.publish
         with:
@@ -101,3 +145,103 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+
+  qoi:
+    name: QOI / ${{ matrix.platform }} / ${{ matrix.part }}
+    needs: [build, windows]
+    # A single-platform dispatch intentionally skips the other build. Check
+    # the selected jobs explicitly instead of the default success() gate.
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (inputs.benchmark == 'sample' || inputs.benchmark == 'full') &&
+      (inputs.platform == 'windows' || needs.build.result == 'success') &&
+      (inputs.platform == 'macos' || needs.windows.result == 'success')
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'both' && '["macos","windows"]' || format('["{0}"]', inputs.platform)) }}
+        part: ${{ fromJSON(inputs.benchmark == 'full' && '["standard","studio","chroma"]' || '["sample"]') }}
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-26' || 'windows-2025' }}
+    timeout-minutes: ${{ matrix.part == 'sample' && 30 || 355 }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the image fixture dependency
+        run: |
+          python -m pip install --only-binary=:all: 'Pillow==11.3.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qoi-tools-${{ matrix.platform }}
+          path: qoi-bin
+      - name: Restore executable permissions after artifact extraction
+        if: runner.os == 'macOS'
+        run: chmod +x qoi-bin/mica-bench qoi-bin/shpack
+      - name: Run the selected QOI measurements
+        run: python -B -u scripts/benchmarks/hosted.py run --part ${{ matrix.part }} --bin qoi-bin --output qoi-output
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qoi-part-${{ matrix.platform }}-${{ matrix.part }}
+          path: qoi-output/
+          if-no-files-found: error
+          retention-days: 2
+
+  qoi-report:
+    name: Collect QOI results
+    needs: qoi
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      needs.qoi.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Every part writes files with the same names. Preserve one directory
+      # per artifact, grouped by platform, for the collector to validate.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.platform != 'windows'
+        with:
+          pattern: qoi-part-macos-*
+          path: parts/macos
+          merge-multiple: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.platform != 'macos'
+        with:
+          pattern: qoi-part-windows-*
+          path: parts/windows
+          merge-multiple: false
+      - name: Check the measurements and write the run summary
+        env:
+          SELECTED: ${{ inputs.platform }}
+        run: |
+          for platform in macos windows; do
+            if [[ "$SELECTED" != both && "$SELECTED" != "$platform" ]]; then continue; fi
+            python -B scripts/benchmarks/hosted.py collect --kind "$QOI" \
+              --input "parts/$platform" --output "result-$platform"
+            cat "result-$platform/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.platform != 'windows'
+        with:
+          name: qoi-macos-${{ env.QOI }}-${{ github.sha }}-${{ github.run_id }}
+          path: result-macos/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.platform != 'macos'
+        with:
+          name: qoi-windows-${{ env.QOI }}-${{ github.sha }}-${{ github.run_id }}
+          path: result-windows/
+          if-no-files-found: error
+          retention-days: 30

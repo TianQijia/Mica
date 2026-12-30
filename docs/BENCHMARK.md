@@ -2,6 +2,31 @@
 
 [Run index · 历次实测](../benchmark/) · [Build · 构建](BUILD.md) · [Architecture · 架构](ARCHITECTURE.md) · [中文](#中文)
 
+## Run on GitHub · 在 GitHub 上运行
+
+Open [Actions → Build Mica](https://github.com/TianQijia/Mica/actions/workflows/build.yml). Choose **Run workflow** and select the ref, benchmark size and platform. See [GitHub's manual run instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) for account permissions. No local corpus or compilation is required.
+
+打开 [Actions → Build Mica](https://github.com/TianQijia/Mica/actions/workflows/build.yml)，点击 **Run workflow**，选分支、测试规模和平台。GitHub 机器负责下载、校验输入、编译和计时，本机不需要准备数据。普通提交、PR 和发布标签不会启动这项测试。
+
+| Input · 选项 | Effect · 作用 |
+|---|---|
+| `benchmark=off` | Normal build, tests and package checks · 默认执行常规构建、测试和打包检查 |
+| `benchmark=sample` | First eligible PNG in each of 13 groups · 每组第一张合格图片，共 13 张 |
+| `benchmark=full` | All 2,843 eligible PNGs, split by codec to fit [hosted job limits](https://docs.github.com/en/actions/reference/limits) · 全量 2,843 张，按编码器分组运行，可能耗时数小时 |
+| `platform=windows`, `macos`, `both` | Windows x64, macOS arm64 or both · 选择一端或两端，仅影响基准测试 |
+
+~~~sh
+gh workflow run build.yml --ref main -f benchmark=sample -f platform=both
+~~~
+
+The **Summary** tab shows the CPU model, image metrics and archive totals. Under **Artifacts**, download the final `qoi-windows-…` or `qoi-macos-…` ZIP. Each contains `SUMMARY.md`, all three CSV tables, the raw `trials.csv`, both JSON reports and `jobs.json` with the source revision and executable hashes. Save wanted runs before the configured 30-day retention expires. The workflow never commits results or adds them to public releases.
+
+在 **Summary** 查看处理器、单图和归档结果。在 **Artifacts** 下载 `qoi-windows-…` 或 `qoi-macos-…` 最终 ZIP。每份包含摘要、三张汇总表、逐图 CSV、两份 JSON 报告及记录提交和程序散列的 `jobs.json`。配置保留 30 天。要长期保存，可把结果整理到[历次实测](../benchmark/)，工作流不会自行提交或发布。
+
+Hosted measurements use CPU codecs only. The full run separates standard formats and archives, Studio codecs, and CHR1 into three jobs per platform. Jobs share one build and checked input manifest, but their CPUs and background loads may differ. The collector recalculates the lossless frontier across the completed modes. Use the local protocol below to test GPU fitting and device-specific performance.
+
+云端固定使用 CPU，完整测试在每个平台分三组运行，分别负责标准格式与归档、Studio 其他 CPU 档位和 CHR1。各组使用同一份构建及输入清单，处理器和负载可能不同。汇总时重新计算无损档位的前沿。需要测 MGD1、VIV1、HUE1 训练或指定显卡时，请使用下方本机方案。
+
 ## QOI Benchmark Suite
 
 The default image corpus is the [QOI Benchmark Suite](https://qoiformat.org/benchmark/). The [public tar](https://qoiformat.org/benchmark/qoi_benchmark_suite.tar) is 1,147,070,464 bytes. It contains 2,848 PNGs in 13 groups, plus directories and other files. Keep one local copy for repeat runs. The scripts read regular PNG members directly and never execute files from the suite.
