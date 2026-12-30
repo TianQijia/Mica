@@ -20,8 +20,8 @@ Choose a file under **Assets** on the [latest release](https://github.com/TianQi
 
 | System | File | Contents |
 |---|---|---|
-| Windows 10 / 11, 64-bit | `Mica-*-Windows-x64.zip` | Recommended. Studio, Archive, both CLIs and the 64-bit C decoder SDK |
-| Windows, 32-bit processes | `Mica-*-Windows-x86.zip` | Both apps and CLIs with the 32-bit C decoder SDK |
+| Windows 10 (1903+) or 11, x64 | `Mica-*-Windows-x64.zip` | Recommended. Studio, Archive, both CLIs and the 64-bit C decoder SDK |
+| Windows 10 (1903+) or 11, x86 with SSE2 | `Mica-*-Windows-x86.zip` | Both apps and CLIs with the 32-bit C decoder SDK |
 | Apple silicon, macOS 26+ | `Mica-*-macOS-arm64.pkg` | Combined installer for both apps |
 | Apple silicon, macOS 26+ | `Mica-Studio-*.zip` or `Mica-Archive-*.zip` | Individual apps |
 | Apple silicon, macOS 26+ | `Mica-CLI-*.zip` | Standalone shc and shpack with third-party notices |
@@ -81,7 +81,7 @@ For future zsh sessions, add the export line above once to ~/.zshrc. If you inst
 
 ## First round trip
 
-Run from a directory containing a file named drawing.png. These commands create a fresh output directory and leave your input unchanged.
+For Windows, use the [PowerShell examples](docs/WINDOWS.md). On macOS, run these commands from a directory containing drawing.png. These commands create a fresh output directory and leave your input unchanged.
 
 ~~~sh
 out="$(mktemp -d)"
@@ -100,9 +100,9 @@ cmp drawing.png "$out/restored/drawing.png"
 
 - The last command succeeds silently when the two files are byte-identical. For a folder, supply its path in place of drawing.png to shpack pack. A single input folder contributes its contents as the archive root.
 - **shc info** checks the SHC structure and file checksums without decoding pixels. **shc verify** also decodes and checks every color and alpha sample.
-- Existing output paths are refused. New archives skip Finder's .DS_Store files. Optimization retains all existing entries. Archive preserves basic file and directory permissions, empty directories and relative names. Symlinks, file timestamps, ACLs, extended attributes and resource forks are outside its scope.
+- Existing output paths are refused. New archives skip Finder's .DS_Store files. Optimization retains all existing entries. Archive preserves empty directories and relative names. macOS retains basic permission bits, while Windows maps the read-only attribute. Symlinks, file timestamps, ACLs, extended attributes and resource forks are outside its scope.
 - Default packing balances size and time. Use **--fast** to skip ordinary image transcoding, or **--max --budget 60** to spend up to 60 seconds on additional trials. A running trial may finish after this budget. Normal processing and verification take additional time.
-- Run **shc --formats** or **shpack --formats** to list the shared still-image formats. **--limits** reports the current memory budget. With enough memory, both tools handle 16K UHD and 16,384 × 16,384 images. Bounds are 32,768 per side, 268,435,456 total pixels and 512 MiB per input image. Archive can keep larger files as ordinary data. Use a current reader for large images.
+- Run **shc --formats** or **shpack --formats** to list the shared still-image formats. **--limits** reports the current memory budget. With enough memory, Windows x64 and Apple silicon support 16K UHD and 16,384 × 16,384 images. Limits are 32,768 pixels per side, 268,435,456 total pixels and 512 MiB per input image. The x86 image budget is capped at 1,024 MiB and permits fewer pixels. Archive can keep larger files as ordinary data.
 
 For example, to give Studio a WebP image and try JPEG XL e3, or to use WebP inside an archive of a drawing, run the following with your own inputs. Both commands create new files.
 

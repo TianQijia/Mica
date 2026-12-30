@@ -1622,7 +1622,7 @@ void usage(){
           "  shpack optimize IN.shpack OUT.shpack [--codec MODE] [--fast|--max [--budget SEC]] [--cpu|--gpu] [--progress]\n"
           "  shpack list [--tsv] FILE.shpack\n  shpack info FILE.shpack\n  shpack verify [--progress] FILE.shpack\n"
           "  shpack unpack [--progress] FILE.shpack NEWDIR [单个条目或目录]\n"
-          "  图片上限按可用内存和预计峰值调整，支持 16K。内存不足时打包保留原文件。\n"
+          "  64 位版本在内存充足时支持 16K。用 --limits 查看实际预算。内存不足时打包保留原文件。\n"
           "  默认智能均衡。--max 极致优化，额外试压预算 1–86400 秒，默认 60 秒。--fast 极致快速。\n"
           "  --codec auto|fusion|speed|gpufit|jxl1|jxl|jxl7|webp  仅用于可重编码图片。--fast 不进行试压。\n"
           "  自动均衡按组试压，预计体积差在 2% 内选编码更快的。--max 优先最小体积。\n"

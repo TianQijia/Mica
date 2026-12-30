@@ -20,8 +20,8 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 
 | 系统 | 下载文件 | 内容 |
 |---|---|---|
-| Windows 10 / 11，64 位 | `Mica-*-Windows-x64.zip` | 推荐。Studio、Archive、两个命令行程序和 64 位 C 解码 SDK |
-| Windows，32 位应用 | `Mica-*-Windows-x86.zip` | 同一套工具及 32 位 C 解码 SDK |
+| Windows 10（1903 起）或 11，64 位 | `Mica-*-Windows-x64.zip` | 推荐。Studio、Archive、两个命令行程序和 64 位 C 解码 SDK |
+| Windows 10（1903 起）或 11，32 位应用，需 SSE2 | `Mica-*-Windows-x86.zip` | 同一套工具及 32 位 C 解码 SDK |
 | Apple 芯片 Mac，macOS 26+ | `Mica-*-macOS-arm64.pkg` | 同时安装两个图形应用 |
 | 同上 | `Mica-Studio-*.zip`、`Mica-Archive-*.zip` | 按需下载单个应用 |
 | 同上 | `Mica-CLI-*.zip` | 可独立使用的 shc、shpack 和第三方声明 |
@@ -83,7 +83,7 @@ shpack --version
 
 ## 第一次压缩与还原
 
-进入含 drawing.png 的目录。以下命令会建立新的临时输出目录，保留原图。
+Windows 请参阅 [PowerShell 示例](docs/WINDOWS.md)。在 macOS 上，进入含 drawing.png 的目录后执行下列命令，输出会写入新建的临时目录，保留原图。
 
 ~~~sh
 out="$(mktemp -d)"
@@ -102,9 +102,9 @@ cmp drawing.png "$out/restored/drawing.png"
 
 - 最后的 cmp 在文件字节一致时静默成功。打包文件夹时，把 shpack pack 的输入换成文件夹路径即可。单选一个目录时，其内部条目位于归档根目录。
 - **shc info** 检查 SHC 档案结构和文件校验值，无需解码像素。**shc verify** 还会解码并校验颜色和透明通道。
-- 目标文件和输出目录必须尚不存在。新建归档自动忽略各级 .DS_Store 文件，优化已有包时保留全部条目。支持空目录及文件和目录的基础权限位。符号链接、文件系统时间、ACL、扩展属性及资源分支不随归档保存。
+- 目标文件和输出目录必须尚不存在。新建归档自动忽略各级 .DS_Store 文件，优化已有包时保留全部条目。两端均保留空目录及相对路径。macOS 保留基础权限位，Windows 映射只读属性。符号链接、文件系统时间、ACL、扩展属性及资源分支不随归档保存。
 - 默认使用「智能均衡」。**--fast** 跳过普通图片重编码。**--max --budget 60** 选择「极致优化」，给额外试压 60 秒。已经开始的单次试压会跑完，基础处理和校验也会占用时间。
-- 用 **shc --formats** 或 **shpack --formats** 查看支持的静态图片格式。用 **--limits** 查询实时内存预算。内存充足时，两个工具均支持 16K UHD 及 16,384 × 16,384 方图。单边最多 32,768 像素，总计最多 268,435,456 像素，单张输入图片最多 512 MiB。更大的文件可按普通文件归档。大图建议使用新版阅读器。
+- 用 **shc --formats** 或 **shpack --formats** 查看支持的静态图片格式。用 **--limits** 查询实时内存预算。内存充足时，Windows x64 和 Apple 芯片 Mac 支持 16K UHD 及 16,384 × 16,384 方图。单边最多 32,768 像素，总计最多 268,435,456 像素，单张输入图片最多 512 MiB。x86 图像预算最多 1,024 MiB，可处理的像素数更少。更大的文件可按普通文件归档。
 
 换成自己的输入文件，就可以试试用 JPEG XL e3 压缩 WebP 图片，或在打包 BMP 时指定 WebP。用 `shpack info` 可查看最终采用的编码。
 

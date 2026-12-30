@@ -10,8 +10,9 @@
 #endif
 
 #ifdef _WIN32
-// MinGW: clang -municode example.c shc.lib -o example.exe
-// MSVC:  cl example.c shc.lib
+// x86: i686-w64-mingw32-clang -municode example.c shc.lib -o example.exe
+// x64: x86_64-w64-mingw32-clang -municode example.c shc.lib -o example.exe
+// MSVC (matching developer prompt): cl example.c shc.lib
 int wmain(int argc, wchar_t **argv) {
     _setmode(_fileno(stdout),_O_BINARY);
     int rgba = argc == 3 && wcscmp(argv[2], L"--rgba") == 0;

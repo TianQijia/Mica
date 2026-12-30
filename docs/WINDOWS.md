@@ -13,7 +13,14 @@
 
 Studio 保留解码后的 RGB 或非预乘 RGBA 像素，包括透明处的 RGB。它不保留原始容器、EXIF 或 ICC。**需要还原源文件时用 Archive。** 归档包含相对路径、空目录、文件内容和 SHA-256。Windows 将基本权限映射为只读属性，不保留 ACL、时间戳、备用数据流或其他扩展属性。新归档跳过 `.DS_Store` 文件。
 
-在 `decoder` 目录中，可用对应位宽的 Visual Studio 开发者命令提示符执行 `cl example.c shc.lib`，或用 LLVM-MinGW 执行 `clang -municode example.c shc.lib -o example.exe`。示例使用宽字符文件名，向标准输出写入原始像素。可在 `cmd.exe` 中运行 `example.exe image.shc --rgba > pixels.rgba` 保存二进制结果。
+在 `decoder` 目录中，用对应位宽的 Visual Studio 开发者命令提示符执行 `cl example.c shc.lib`。如果用 LLVM-MinGW，按 SDK 位宽选择编译器。
+
+| SDK | LLVM-MinGW |
+|---|---|
+| x86 | `i686-w64-mingw32-clang -municode example.c shc.lib -o example.exe` |
+| x64 | `x86_64-w64-mingw32-clang -municode example.c shc.lib -o example.exe` |
+
+示例使用宽字符文件名，向标准输出写入原始像素。可在 `cmd.exe` 中运行 `example.exe image.shc --rgba > pixels.rgba` 保存二进制结果。
 
 ## 选择显卡
 
@@ -79,6 +86,6 @@ $env:SHPACK_CLI = "$PWD\build\windows-x64\bin\shpack.exe"
 
 ## English quick start
 
-Use the **x64** ZIP on 64-bit Windows, or **x86** for a 32-bit process. Extract the whole folder. Keep `shc.exe` beside Studio and `shpack.exe` beside Archive. Studio stores decoded pixels and exports PNG. Archive preserves original bytes and relative paths. The separate `decoder` directory contains a CPU-only C SDK for the matching architecture.
+Use Windows 10 (1903+) or 11. Choose the **x64** ZIP on 64-bit Windows, or **x86** for a 32-bit process with SSE2. Extract the whole folder. Keep `shc.exe` beside Studio and `shpack.exe` beside Archive. Studio stores decoded pixels and exports PNG. Archive preserves original bytes and relative paths. The separate `decoder` directory contains a CPU-only C SDK for the matching architecture.
 
 Choose a GPU-labelled Studio mode or enable GPU trials in Archive. For the CLI, run `.\shc.exe --devices` and set `MICA_GPU` to `auto`, `nvidia`, `intel`, `cpu` or a listed index. HEIC, HEIF and AVIF depend on the installed Windows codecs. Studio reads a separate 8-bit straight alpha plane when present. It refuses conversion if Windows cannot supply that plane. Archive can still preserve the original file. The PowerShell commands above build, test and package both architectures locally.
