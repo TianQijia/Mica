@@ -92,6 +92,7 @@ template<class IO>struct Tiles{
     std::vector<int16_t> logits;
     std::vector<int> positions;
     std::vector<B> predictions;
+    shp::CodecWork progress{"PYM1",w,h};
     int n=0;
     Tiles(int width,int height,const B* input,B* output,IO& io):
      w(width),h(height),src(input),dst(output),stream{io},
@@ -117,6 +118,7 @@ template<class IO>struct Tiles{
             int real=stream.from_counts(counts,predictions[i],IO::writing?src[a]:0);
             if constexpr(!IO::writing)dst[a]=B(real);
         }
+        progress.advance(n);
         n=0;
     }
 };

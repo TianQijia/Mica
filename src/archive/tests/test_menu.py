@@ -18,8 +18,36 @@ MODES = {
 GPU = {"hue", "vivid", "gpufit", "fastgpu", "gpu"}
 
 
+def check_palette(root):
+    # This smooth ramp fits in a palette, but QCH1 Fine predicts it much
+    # better. A palette alone cannot justify skipping the second encoder.
+    source = root / "ramp.bmp"
+    image = Image.new("RGB", (64, 64))
+    image.putdata([(x+y, (x+y)//2, (x+y)//4) for y in range(64) for x in range(64)])
+    image.save(source)
+    streams = {}
+    for mode in ("fusion", "quality", "archive"):
+        dest = root / ("ramp-" + mode + ".shc")
+        call(SHC, "pack", mode, source, dest)
+        streams[mode] = dest.read_bytes()
+    assert len(streams["quality"]) < len(streams["fusion"])
+    assert streams["archive"] == streams["quality"]
+    package = root / "ramp.shpack"
+    call(PACK, "pack", "--cpu", "--codec", "archive", "--force-shc", package, source)
+    record, = json.loads(call(PACK, "info", package))["entries"]
+    assert record["codec"] == "QCH1" and record["stored"] == len(streams["quality"])
+    call(PACK, "unpack", package, root / "ramp")
+    assert (root / "ramp" / source.name).read_bytes() == source.read_bytes()
+
+
 def check(root):
-    gpu = b"gpufit" in call(PACK, "--gpu-features").split()
+    check_palette(root)
+    features = set(call(PACK, "--gpu-features").decode().split())
+    gpu = "gpufit" in features
+    if gpu:
+        assert features - {"gpu-zstd"} == GPU | {"delta"}
+    else:
+        assert not features
     names = [line.split()[0] for line in call(PACK, "--codecs").decode().splitlines()
              if line.startswith("  ") and line.split()[0] in MODES and " / " not in line]
     assert names == list(MODES), names
@@ -56,6 +84,8 @@ def check(root):
         call(PACK, "unpack", package, out)
         for src in (bmp, tiff):
             assert (out/src.name).read_bytes() == src.read_bytes()
+    assert (root/"archive.shc").read_bytes() == min(
+        ((root/(mode+".shc")).read_bytes() for mode in ("fusion","quality")), key=len)
     for name, flags in [("fast", ["--fast"]), ("balanced", []), ("max", ["--max", "--budget", "1"])]:
         package = root/(name+".shpack")
         events = []

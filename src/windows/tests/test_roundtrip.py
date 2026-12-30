@@ -66,7 +66,7 @@ def test(folder, writer, reader, devices):
             assert not features
             print(f"SKIP {gpu}, no active hardware")
             continue
-        assert set(features) == {b"gpufit", b"delta", b"gpu-zstd"}
+        assert set(features) == {key.encode() for key in GPU} | {b"delta", b"gpu-zstd"}
         for mode in GPU:
             stream = roundtrip(mode, gpu)
             if mode in ("gpu", "fastgpu"):

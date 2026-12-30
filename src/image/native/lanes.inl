@@ -74,6 +74,7 @@ template<class IO>struct Work{
     std::vector<int16_t> logits;
     std::vector<int> offsets;
     std::vector<B> predictions;
+    shp::CodecWork progress{"PYF1",w,h};
     int n=0,c=0,pass=0,step=0;
     Work(int width,int height,const B* input,B* output):w(width),h(height),src(input),dst(output),
         f(Cap*48),logits(Cap*32),offsets(Cap),predictions(Cap){}
@@ -110,6 +111,7 @@ template<class IO>struct Work{
             }catch(...){error[lane]=1;}
         });
         for(int e:error)if(e)throw 1;
+        progress.advance(n);
         n=0;
     }
 };

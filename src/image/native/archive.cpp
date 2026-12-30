@@ -11,11 +11,12 @@ extern "C" int arc_encode(int mode,int t,int w,int h,const uint8_t* src,uint8_t*
     if(!out||!bytes||!src||mode)return 1;
     *out=nullptr;*bytes=0;
     uint8_t *a=nullptr,*b=nullptr;size_t m=0,n=0;
-    if(fus_encode(0,t,w,h,src,&a,&m))return 2;
-    // A palette or white-background sketch already uses a dedicated model.
-    const bool specialized=m>=20 && a[4]==0 && (a[16]==1||a[16]==2);
-    if(!specialized&&qc_encode(1,t,w,h,src,&b,&n)){fus_free(a);return 2;}
-    if(b&&n<m){fus_free(a); *out=b;*bytes=n;}
+    // Even a specialized FUS1 palette or sketch can lose to QCH1 Fine.
+    // Keep the other encoder's output if one reaches a resource limit.
+    const bool fusion=!fus_encode(0,t,w,h,src,&a,&m)&&a&&m;
+    const bool fine=!qc_encode(1,t,w,h,src,&b,&n)&&b&&n;
+    if(!fusion&&!fine){fus_free(a);qc_free(b);return 2;}
+    if(fine&&(!fusion||n<m)){fus_free(a); *out=b;*bytes=n;}
     else{qc_free(b); *out=a;*bytes=m;}
     return 0;
 }

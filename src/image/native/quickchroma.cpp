@@ -13,7 +13,7 @@
 #undef chr_encode
 #undef chr_decode
 #undef chr_free
-#include "../../archive/codec_progress.hpp"
+#include "codec_progress.hpp"
 #include <atomic>
 #include <memory>
 #include <thread>

@@ -39,6 +39,7 @@ Text storage(Text kind) {
     if(kind==L"tiles")return L"跨图词典";
     if(kind==L"SHC-JGR1")return L"JPEG 九宫格";
     if(kind==L"SHC-JPG1")return L"JPEG 系数";
+    if(kind==L"SHC-SHC1")return L"SHC1 · CXM";
     return kind;
 }
 // Consume only shpack's machine listing. The CLI owns all archive parsing,

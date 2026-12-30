@@ -896,8 +896,14 @@ struct Writer:Index{
             require(!ZSTD_isError(bytes),"图片修正数据编码失败");
             residual.resize(bytes);append(data,residual);sealFrame(data,a.file);
             Bytes().swap(residual);a.p.reset();
-            progress.step(rows.size(),e.name,"校验原始图片",.9);
-            require(readExtended(data,e)==a.file,"原图回读不一致");
+            progress.step(rows.size(),e.name,"校验原始图片",.9,true);
+            {
+                CodecProgress verify([&](const char* stage,double f){
+                    const auto detail=string("校验原始图片 · ")+stage+" · "+std::to_string(int(100*f))+"%";
+                    progress.step(rows.size(),e.name,detail.c_str(),.9+.08*f);
+                });
+                require(readExtended(data,e)==a.file,"原图回读不一致");
+            }
             if(selectPayload(e,data,false,a.file))++extended;
             return;
         }
@@ -1647,7 +1653,7 @@ void usage(){
     std::cout<<"Mica Archive 1.6 · .shpack\n"
           "  shpack --formats | --codecs | --limits | --gpu-features\n"
 #ifdef _WIN32
-          "  shpack --devices   列出 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|intel|cpu|设备编号\n"
+          "  shpack --devices   列出 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|amd|intel|cpu|设备编号\n"
 #endif
           "  shpack pack [--codec MODE] [--progress] [--fast|--max [--budget SEC]|--force-shc] [--cpu|--gpu] [--gpu-zstd] [--independent|--no-dict|--dict-only] OUT.shpack PATH...\n"
           "  shpack optimize IN.shpack OUT.shpack [--codec MODE] [--fast|--max [--budget SEC]] [--cpu|--gpu] [--progress]\n"
@@ -1678,7 +1684,8 @@ int main(int argc,char** argv){
             // The AppKit client asks its bundled CLI which optional paths
             // are built and have a usable device. CPU-only builds return no tokens.
             if(*gpuDevice()){
-                std::cout<<"gpufit delta";
+                for(auto& m:shmode::choices)if(m.gpu())std::cout<<m.command<<" ";
+                std::cout<<"delta";
 #if defined(SHP_ZSTD_METAL) || defined(SHP_ZSTD_D3D11)
                 std::cout<<" gpu-zstd";
 #endif

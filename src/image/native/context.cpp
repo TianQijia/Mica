@@ -1,5 +1,6 @@
 // Pixel-conditional neural entropy model. Each input is derived from earlier
 // reconstructed pixels or completely decoded earlier colour planes.
+#include "codec_progress.hpp"
 #include <cstdint>
 #include <cstring>
 #include <cstdlib>
@@ -7,6 +8,7 @@
 #include <vector>
 #include <array>
 #include <cmath>
+#include <type_traits>
 namespace {
 using U=uint32_t;using B=uint8_t;
 constexpr int F=48;
@@ -29,10 +31,12 @@ inline int symbol(int p,int x){
 }
 inline int nbits(int sym){return sym>16&&sym<27?((sym+1)>>1)-6:0;}
 struct Cell{int16_t v=0,e=0;};
+struct Census;
 template<bool Dec,class Fn>
 void loop(int w,int h,const B* src,B* out,Fn& fn){
     int stride=w+4;
     std::vector<Cell> line(stride*3);
+    shp::CodecWork rows("CXM",w,h);
     const int order[]={1,0,2};
     const B* source=Dec ? out:src;
     for(int c=0;c<3;c++){
@@ -76,6 +80,7 @@ void loop(int w,int h,const B* src,B* out,Fn& fn){
                 if(Dec)out[idx+ch]=B(value);
                 l0[x]={int16_t(value-g),int16_t(value-p)};
             }
+            if constexpr(!std::is_same_v<Fn,Census>)rows.advance(w);
         }
     }
 }
