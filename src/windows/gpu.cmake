@@ -29,7 +29,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_LIST_DIR}/../image/native/pyramid.cpp")
     target_compile_definitions(test_gpu_windows PRIVATE SH_D3D11)
     target_link_libraries(test_gpu_windows PRIVATE mica_gpu)
-    foreach(card auto nvidia intel cpu invalid)
+    foreach(card auto nvidia amd intel cpu invalid)
         add_test(NAME d3d11_${card} COMMAND test_gpu_windows ${card})
         set_tests_properties(d3d11_${card} PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../.."

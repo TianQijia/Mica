@@ -69,6 +69,29 @@ void checkTraining() {
         }
         std::printf("IRLS %d passes, GPU %.3f ms\n",pass+1,gpuMs);
     }
+    // Large collinear context whose normal-equation diagonal exceeds 2^30
+    // (where a fixed +64.0 ridge vanishes in float32). Must remain finite
+    // and accurate instead of blowing up to saturated -3072 weights.
+    shlearn::Bins collinear;
+    collinear[0].reserve(4000);
+    for (unsigned i=0;i<4000;++i) {
+        shlearn::Row row{};
+        const int16_t a=int16_t((i%2 ? 1 : -1)*(1000+(i%7)*300));
+        const int16_t b=int16_t(((i/3)%2 ? 1 : -1)*(800+(i%5)*250));
+        row.x[0]=a;
+        row.x[1]=b;
+        row.x[2]=int16_t(a+b);
+        row.x[3]=int16_t(a-b);
+        row.target=int16_t(a/2);
+        row.activity=0;
+        collinear[0].push_back(row);
+    }
+    shlearn::Weight cw[shlearn::contexts]{};
+    double cMs=-1;
+    need(shlearn::fit(collinear,cw,3,cMs)==0,"collinear training failed");
+    // Predicted delta for (a=1000, b=800) must closely match target = 500.
+    const double pred=(1000.*cw[0].w[0]+800.*cw[0].w[1]+1800.*cw[0].w[2]+200.*cw[0].w[3])/1024.;
+    need(std::abs(pred-500.)<20.,"collinear prediction diverged");
 }
 
 void checkNeural(const Bytes& model) {
@@ -148,6 +171,11 @@ void checkArchive() {
             need(!frame.empty() && frame.size()<n/4,"expected long Zstandard matches");
         }
     }
+    // Guard invalid/out-of-bounds configs cleanly without throwing private exceptions.
+    const Bytes tiny(16,1);
+    need(!shp::zstdgpu::matches(tiny,{0,2048,6,48},[](const uint32_t*){return true;}),"accepted zero-length match");
+    need(!shp::zstdgpu::matches(tiny,{32,2048,6,48},[](const uint32_t*){return true;}),"accepted short input");
+    need(!shp::zstdgpu::matches(tiny,{65536u*256u,2048,6,48},[](const uint32_t*){return true;}),"accepted oversized dispatch");
     // Zero-padded tail of a second dispatch and an isolated byte change.
     Bytes rgb((48u<<20)+3,42),prediction=rgb;
     prediction.back()=43;
@@ -155,6 +183,9 @@ void checkArchive() {
     need(shp::gpuDelta(rgb,prediction,changed) && changed,"delta across chunks failed");
     need(prediction.back()==255 &&
         std::all_of(prediction.begin(),prediction.end()-1,[](uint8_t b){return b==0;}),"delta mismatch");
+    // Exercise Zstd matching again after 48 MiB gpuDelta expanded output[0]
+    // to verify right-sized UAV clearing preserves scalar parity.
+    scalar::checkMatches();
     std::puts("verified GPU Zstandard and chunked delta");
 }
 
@@ -181,6 +212,7 @@ int main(int argc,char** argv) try {
     }
     const auto eligible=[&](const auto& a) {
         return choice=="auto" || (choice=="nvidia" && a.vendor==0x10de)
+            || (choice=="amd" && a.vendor==0x1002)
             || (choice=="intel" && a.vendor==0x8086) || choice==std::to_string(a.index);
     };
     if (std::none_of(cards.begin(),cards.end(),eligible)) return 77;

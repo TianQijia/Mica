@@ -137,7 +137,7 @@ def build(arch, jobs, test, benchmark=False):
 def cross_check(writer, reader):
     src = BUILD / ("windows-" + writer) / "bin"
     dst = BUILD / ("windows-" + reader) / "bin"
-    devices = ["--gpu", "nvidia", "--gpu", "intel"]
+    devices = ["--gpu", "nvidia", "--gpu", "amd", "--gpu", "intel"]
     run(sys.executable, "-X", "utf8", ROOT / "src/windows/tests/test_roundtrip.py",
         src, "--reader", dst, *devices)
     run(sys.executable, "-X", "utf8", ROOT / "src/archive/tests/test_windows_archive.py",
