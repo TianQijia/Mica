@@ -26,7 +26,7 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 | 同上 | `Mica-Studio-*.zip`、`Mica-Archive-*.zip` | 按需下载单个应用 |
 | 同上 | `Mica-CLI-*.zip` | 可独立使用的 shc、shpack 和第三方声明 |
 
-**Windows** 请完整解压并保留同目录的命令行程序。双击 `Mica Studio.exe` 或 `Mica Archive.exe` 即可使用。选择带 GPU 标记的方式可指定 NVIDIA 或 Intel 核显。见 [Windows 使用与构建](docs/WINDOWS.md)。
+**Windows** 请完整解压，双击 `Mica Studio.exe` 或 `Mica Archive.exe`。两个 ZIP 均含命令行工具 `shc.exe` 和 `shpack.exe`，请保留在应用同一目录。在 PowerShell 中运行 `.\shc.exe --devices` 可列出显卡。见 [Windows 使用与构建](docs/WINDOWS.md)。
 
 **完整性与签名**　`SHA256SUMS.txt` 列出六个包的摘要。Windows 程序和 macOS 安装包未签名，Mac 应用与可执行文件使用本机临时签名，未经 Apple 公证。摘要只能校验文件内容。遇到 Gatekeeper 提示时请参阅 [Apple 说明](https://support.apple.com/zh-cn/102445)，也可[从源码构建](docs/BUILD.md)。
 
@@ -35,6 +35,12 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 1. 在访达中解压需要的 ZIP，把完整的 **Mica Studio.app** 或 **Mica Archive.app** 拖入「应用程序」。如需同时安装两个应用，也可以直接打开双应用 PKG 按提示安装。两种方法任选一种。
 2. **Studio** 支持拖入静态图片或按 ⌘O 打开。保留默认的「自动选优」或手选编码，点击「压缩为 SHC…」。打开 .shc 后可点击「还原为 PNG…」。方向键和左侧缩略栏可切换同目录图片。
 3. **Archive** 支持拖入文件夹或点击「新建归档」。日常选择「智能均衡」后另存为 .shpack。打开归档可选择「校验」「提取此项」或「全部解压」。「优化」会另存新包，原包保留。
+
+## 如何选择编码
+
+两端 Studio 都显示 34 幅彩稿的历史参考分，依次为省空间、压缩速度和打开速度。FUS1 三项均为 100，越高越好。◆ 标出帕累托前沿。自动选优没有固定分数。[QOI 实测](benchmark/)使用另一套图片。
+
+Archive 中的 JPEG XL、WebP、FUS1 和 SPD1 用 CPU 编码。Windows 的 NVIDIA 或 Intel 显卡、Mac 的 Metal 可辅助计算跨图差值，也可单独试压 Zstandard 数据块。MGD1 采用 GPU 训练。压大目录时，极致快速会跳过图片重编码。均衡和优化模式会显示当前文件及处理阶段，包括逐字节核对 PNG 原编码的进度。
 
 ### JPEG XL 和 WebP
 

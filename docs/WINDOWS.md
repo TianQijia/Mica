@@ -35,6 +35,10 @@ Windows 使用 Direct3D 11 计算着色器，需要硬件功能级别 11.0 或�
 | `shpack pack --codec gpufit` | 适合重编码的图片可用 MGD1。归档仍会比较保留原件的成本 | CPU 还原并检查原始字节 |
 | `shpack pack --gpu-zstd` | 对 256 KiB 至 2 MiB 的普通数据块查找匹配。CPU 生成并回读标准 Zstandard 帧 | CPU 解压 |
 
+**像素编码和辅助设备可以分开选择。** Archive 中标明 CPU 的 JPEG XL、WebP、FUS1 和 SPD1 档位始终由 CPU 编码。此时选择的显卡仅用于适合的跨图差值计算，以及手动勾选的数据块试压。自动选优可以试用 MGD1，手选 MGD1 则需要可用的 GPU。极致快速跳过图片重编码和跨图差值，只有勾选数据块试压时才用显卡。运行 `shpack --gpu-features` 可查看当前设备支持的操作。
+
+**大图进度**　例如，状态栏显示“核对 PNG 3/8 · 42%”时，程序正在用第三套候选参数核对原图的压缩数据。这里的百分比只指这一轮核对。右侧显示整包进度和已用时间。图片像素数、输入压缩方式、试压档位和内存预算都会影响耗时。只需尽快保存原件时，选“极致快速”或使用 `shpack pack --fast`。
+
 在 PowerShell 中，可用 `MICA_GPU` 对当前会话的命令行工具指定 `auto`、`nvidia`、`intel`、`cpu` 或 `--devices` 显示的设备编号。`[active]` 表示该进程选中的设备，实际计算由编码模式决定。原有 `metal`、`fastmetal`、`metalfit` 名称分别兼容 `gpu`、`fastgpu`、`gpufit`。图形界面以窗口内的设备选择为准。
 
 ~~~powershell

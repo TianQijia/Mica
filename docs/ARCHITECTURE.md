@@ -42,6 +42,8 @@ Each 16-byte header has a four-byte tag followed by three little-endian 32-bit w
 
 ### Automatic and manual selection
 
+The AppKit and Win32 menus use [one score table and Pareto calculation](../src/image/native/scores.hpp), keyed by the stable Studio mode IDs. The historical 34-illustration set uses FUS1 as its reference. To update the scores on both platforms, compare the full set of modes against the same reference corpus and verify both menus. The [QOI reports](../benchmark/) cover a separate shortlist.
+
 [choice.hpp](../src/image/native/choice.hpp) samples up to 65,536 RGB pixels. It uses the whole image when it fits and otherwise takes four regions without rescaling. Each candidate must decode back to the sample. If the smallest verified stream has `n` bytes, the fastest encoder among candidates up to `n + floor(n/50)` bytes wins. This 2% rule applies to the **sample**. Timing can change the choice between runs, and full-image sizes can rank differently.
 
 | Operation | How the codec is chosen |
@@ -52,6 +54,10 @@ Each 16-byte header has a four-byte tag followed by three little-endian 32-bit w
 | Manual selection | Studio uses the selected mode. For eligible images, Archive `pack` and `optimize` accept `--codec` followed by `fusion`, `speed`, `gpufit`, `jxl1`, `jxl`, `jxl7` or `webp`. Archive can still reuse existing data or choose ordinary storage. `--fast` disables manual pixel selection. |
 
 ### Reading the archive path
+
+The [MGD1 predictor](../src/image/native/graph.cpp) keeps the five sample rows needed by its vertical neighborhood within each strip. Cross-plane residuals remain available. A [fixed-fitter test](../src/archive/tests/test_mgd.cpp) compares training samples and encoded bytes against the previous full-plane implementation.
+
+Archive accounts for cached parents and work in flight when choosing image dependencies. For an eligible PNG the ordinary packer can reuse the validated RGBA input, check each reconstructed filter row against the inflated source and compare the full original byte stream. [Progress events](../src/archive/progress.hpp) report actual work per file, including candidate checks and replayed PNG output. The time shown in each app is independent of the estimated overall percentage.
 
 SHPACK1 stores blocks of up to 2 MiB and a compressed index near the end. Ordinary files can use raw or Zstandard blocks. Identical files can share an earlier entry. Layer, tile and JPEG grid references also point to earlier entries, keeping dependencies acyclic. A nested `.shpack` is restored as a file. Extract each level separately.
 
@@ -106,6 +112,8 @@ Studio 1.6 和 Archive 1.5 均支持单帧 WebP 和 JPEG XL。WebP 输入可为�
 
 ### 自动与手动选择
 
+AppKit 和 Win32 的下拉框按固定的 Studio 模式编号读取[同一张评分表和前沿计算结果](../src/image/native/scores.hpp)。历史参考分使用 34 幅彩稿，以 FUS1 为基准。更新时应在同一组图片上完整测试各档位，并核对两端菜单。[QOI 实测](../benchmark/)另有候选范围。
+
 [choice.hpp](../src/image/native/choice.hpp) 最多取 65,536 个 RGB 像素试压。小图使用整图，大图从四个区域取样，保持原始分辨率。候选码流须先回读并核对样本。若通过验证的最小码流为 `n` 字节，则在不超过 `n + floor(n/50)` 字节的候选中选择编码最快的方案。2% 规则针对**试压样本**。计时变化可能影响选择，整图体积排序也可能与样本不同。
 
 | 操作 | 选择方式 |
@@ -116,6 +124,10 @@ Studio 1.6 和 Archive 1.5 均支持单帧 WebP 和 JPEG XL。WebP 输入可为�
 | 手动选择 | Studio 使用指定模式。Archive 的 `pack` 和 `optimize` 可用 `--codec` 指定 `fusion`、`speed`、`gpufit`、`jxl1`、`jxl`、`jxl7` 或 `webp`。只对适合重编码的图片试用，仍可复用已有数据或采用普通存储。`--fast` 禁用手动像素编码。 |
 
 ### 归档流程
+
+[MGD1 预测器](../src/image/native/graph.cpp)在每个条带内只保留纵向预测需要的五行样本，同时保留跨通道残差。[固定拟合器测试](../src/archive/tests/test_mgd.cpp)核对训练样本与输出码流，确保与旧版整幅缓存实现一致。
+
+Archive 在选择跨图依赖时将缓存父图和并发预读计入预算。常规打包可以复用已校验的 PNG 像素，将重建的每一行滤波数据与原图解压后的内容比对，再核对完整原始文件。[进度事件](../src/archive/progress.hpp)按文件记录实际处理阶段，包括候选编码试压、回读与 PNG 压缩流核对。界面上的已用时间独立于整包百分比。
 
 SHPACK1 将数据分为最大 2 MiB 的块，在包尾附近保存压缩索引。普通文件可按块原样保存或用 Zstandard 压缩。重复文件可引用先前条目。图层、像素块和 JPEG 九宫格也只引用更早的条目，防止循环依赖。嵌套的 `.shpack` 会还原为文件，需要逐层解包。
 

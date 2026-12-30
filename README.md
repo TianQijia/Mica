@@ -26,7 +26,7 @@ Choose a file under **Assets** on the [latest release](https://github.com/TianQi
 | Apple silicon, macOS 26+ | `Mica-Studio-*.zip` or `Mica-Archive-*.zip` | Individual apps |
 | Apple silicon, macOS 26+ | `Mica-CLI-*.zip` | Standalone shc and shpack with third-party notices |
 
-**Windows** users should extract the whole ZIP and keep both CLIs next to the apps. Open `Mica Studio.exe` or `Mica Archive.exe`. Select a GPU-labelled mode to choose an NVIDIA or Intel adapter. See [Windows usage and builds](docs/WINDOWS.md).
+**Windows** users should extract the whole ZIP. Open `Mica Studio.exe` or `Mica Archive.exe`. Both ZIPs include the command-line tools `shc.exe` and `shpack.exe`. Keep them next to the apps. Run `.\shc.exe --devices` in PowerShell to list adapters. See [Windows usage and builds](docs/WINDOWS.md).
 
 **Integrity and signing.** `SHA256SUMS.txt` covers all six packages. Windows executables and the Mac PKG are unsigned. Mac apps and executables use ad hoc signatures without Apple notarization. Checksums verify file contents only. See [Apple guidance](https://support.apple.com/en-us/102445) for Gatekeeper messages, or [build from source](docs/BUILD.md).
 
@@ -35,6 +35,12 @@ Choose a file under **Assets** on the [latest release](https://github.com/TianQi
 1. Download the desired app ZIP and expand it in Finder. Drag the entire **Mica Studio.app** or **Mica Archive.app** to Applications. To install both, you can instead use the combined PKG and follow Installer. Choose one installation method.
 2. In **Studio**, drop a still image onto the window or press ⌘O. Keep **自动选优** (Auto) or choose a codec and click **压缩为 SHC…** to save. Open a .shc and click **还原为 PNG…** to export. Arrow keys and the left thumbnail strip navigate the folder.
 3. In **Archive**, drop a folder onto the window or choose **新建归档**. Select **智能均衡** for everyday use and save a new .shpack. Open the package and use **校验** to verify, **提取此项** to extract a selection, or **全部解压** to restore the full tree. **优化** writes a separate archive and keeps the original.
+
+## Choosing a codec
+
+Studio on both platforms shows historical reference scores for space savings, encoding speed and opening speed on 34 illustrations. FUS1 scores 100 in each column. Higher is better. ◆ marks the Pareto frontier. Automatic selection has no fixed score. [QOI results](benchmark/) use a different collection of images.
+
+Archive uses the CPU for JPEG XL, WebP, FUS1 and SPD1. An NVIDIA or Intel GPU on Windows, or Metal on Mac, can assist with cross-image differences and optional Zstandard matching. MGD1 uses GPU training. For a large directory, Fast skips pixel re-encoding. Balanced and Maximum show the current file and work stage, including attempts to reconstruct a PNG byte for byte.
 
 ### JPEG XL and WebP
 

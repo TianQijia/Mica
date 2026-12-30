@@ -49,6 +49,7 @@ def test(folder, writer, reader, devices):
         return stream
 
     reference = {mode: roundtrip(mode, "cpu") for mode in CPU}
+    assert not run(writer / "shpack.exe", "--gpu-features", device="cpu").strip()
     assert run(c_api, folder / "样本 cpu-fusion.shc") == image.convert("RGB").tobytes()
     before = src.read_bytes()
     run(encode, "pack", "auto", src, src, success=False)
@@ -60,9 +61,12 @@ def test(folder, writer, reader, devices):
     for gpu in devices:
         listing = run(encode, "--devices", device=gpu)
         assert listing == run(writer / "shpack.exe", "--devices", device=gpu)
+        features = run(writer / "shpack.exe", "--gpu-features", device=gpu).split()
         if not re.search(rb"^\d+\s+.+ \[active\]$", listing, re.MULTILINE):
+            assert not features
             print(f"SKIP {gpu}, no active hardware")
             continue
+        assert set(features) == {b"gpufit", b"delta", b"gpu-zstd"}
         for mode in GPU:
             stream = roundtrip(mode, gpu)
             if mode in ("gpu", "fastgpu"):
