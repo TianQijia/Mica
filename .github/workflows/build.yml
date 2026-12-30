@@ -66,8 +66,38 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.publish
         with:
-          name: mica-release
+          name: mica-macos
           path: dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows x86 and x64
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install build and fixture tools
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r scripts/windows-requirements.txt
+      - name: Build, test both architectures and validate the portable ZIPs
+        run: .\.venv\Scripts\python.exe scripts/build-windows.py --arch both --test --package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.publish
+        with:
+          name: mica-windows
+          path: |
+            dist/windows/*.zip
+            dist/windows/SHA256SUMS.txt
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
