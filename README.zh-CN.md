@@ -1,40 +1,36 @@
-<img src="assets/stamp.svg" width="56" alt="Mica 印章">
+<img src="assets/mica-studio.svg" width="56" alt="Mica Studio"> <img src="assets/mica-archive.svg" width="56" alt="Mica Archive">
 
 # Mica · 云母
 
-[English](README.md) · [下载最新稳定版](https://github.com/TianQijia/Mica/releases/latest) · [从源码构建](docs/BUILD.md) · [QOI 基准](#qoi-基准)
+[English](README.md) · [下载最新稳定版](https://github.com/TianQijia/Mica/releases/latest) · [从源码构建](docs/BUILD.md) · [QOI 基准](benchmark/)
 
 Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用于压缩和浏览单张图片，**Mica Archive** 用于打包文件夹并逐字节恢复原件。两款应用均有独立的命令行工具。
 
 | 需求 | 推荐工具 | 还原内容 |
 |---|---|---|
-| 压缩或浏览单张图片 | Studio 1.5 · shc | 输出 PNG，保留解码后的 RGB 或 RGBA 像素、尺寸及全透明位置的 RGB |
-| 保存原始图片、文档和目录 | Archive 1.4 · shpack | 原文件名、相对路径、完整文件字节和文件内的 EXIF、ICC 等元数据，逐文件核对 SHA-256 |
+| 压缩或浏览单张图片 | Studio 1.6 · shc | 输出 PNG，保留解码后的 RGB 或 RGBA 像素、尺寸及全透明位置的 RGB |
+| 保存原始图片、文档和目录 | Archive 1.5 · shpack | 原文件名、相对路径、完整文件字节和文件内的 EXIF、ICC 等元数据，逐文件核对 SHA-256 |
 | 在自己的程序中解码 SHC | [C 解码库 1.3](src/decoder/shc.h) | 在调用方的缓冲区返回 RGB8 或非预乘 RGBA8 |
 
 **需要保留原始文件时请选择 Archive。** Studio 生成的 .shc 保存解码后的像素，省略源文件容器、色彩配置及元数据。JPEG 先前已损失的画面细节无法恢复。重要文件建议保留原件和兼容的解码工具，先实际解压并校验。
 
-## Windows x64 和 x86
+## 下载与安装
 
-参阅 [Windows 使用与构建](docs/WINDOWS.md)。64 位电脑推荐 x64，另提供 32 位 x86 构建。解压便携包后，直接运行 `Mica Studio.exe` 或 `Mica Archive.exe`，保留同目录的 `shc.exe` 和 `shpack.exe`。在带 GPU 标记的压缩方式下可以选 NVIDIA 或 Intel 核显。命令行运行 `.\shc.exe --devices` 查看本机设备。
+打开[最新稳定版](https://github.com/TianQijia/Mica/releases/latest)，在 **Assets** 选择对应系统的文件。预编译程序可以离线运行。
 
-## macOS 下载
+| 系统 | 下载文件 | 内容 |
+|---|---|---|
+| Windows 10 / 11，64 位 | `Mica-*-Windows-x64.zip` | 推荐。Studio、Archive、两个命令行程序和 64 位 C 解码 SDK |
+| Windows，32 位应用 | `Mica-*-Windows-x86.zip` | 同一套工具及 32 位 C 解码 SDK |
+| Apple 芯片 Mac，macOS 26+ | `Mica-*-macOS-arm64.pkg` | 同时安装两个图形应用 |
+| 同上 | `Mica-Studio-*.zip`、`Mica-Archive-*.zip` | 按需下载单个应用 |
+| 同上 | `Mica-CLI-*.zip` | 可独立使用的 shc、shpack 和第三方声明 |
 
-适用于 **Apple 芯片 Mac，macOS 26 或更高版本**。界面、内置帮助及大部分运行提示使用简体中文。预编译程序运行时无需 Homebrew、Python 或网络连接。
+**Windows** 请完整解压并保留同目录的命令行程序。双击 `Mica Studio.exe` 或 `Mica Archive.exe` 即可使用。选择带 GPU 标记的方式可指定 NVIDIA 或 Intel 核显。见 [Windows 使用与构建](docs/WINDOWS.md)。
 
-打开[最新稳定版](https://github.com/TianQijia/Mica/releases/latest)，在 **Assets** 中选择文件。星号代表版本号和平台。
+**完整性与签名**　`SHA256SUMS.txt` 列出六个包的摘要。Windows 程序和 macOS 安装包未签名，Mac 应用与可执行文件使用本机临时签名，未经 Apple 公证。摘要只能校验文件内容。遇到 Gatekeeper 提示时请参阅 [Apple 说明](https://support.apple.com/zh-cn/102445)，也可[从源码构建](docs/BUILD.md)。
 
-| 下载 | 包内内容 |
-|---|---|
-| `Mica-Studio-*.zip` | 单图压缩、还原、同文件夹浏览 |
-| `Mica-Archive-*.zip` | 新建、查看、校验、优化和解压 .shpack |
-| `Mica-*.pkg` | 将两个图形应用装到 /Applications，保留原终端配置 |
-| `Mica-CLI-*.zip` | 包含 shc、shpack 和第三方声明，可脱离图形应用运行 |
-| `SHA256SUMS.txt` | 以上四份文件的 SHA-256 摘要 |
-
-**签名说明。** 应用和可执行文件仅用本机临时签名，PKG 未签名。此版本没有 Developer ID 签名或 Apple 公证，macOS 可能拦截下载的应用或安装包。请参阅 [Apple 官方说明](https://support.apple.com/zh-cn/102445)，也可以[自行从源码构建](docs/BUILD.md)。摘要可用于核验文件完整性，开发者身份需通过可信签名核验。
-
-## 图形界面安装与使用
+## macOS 图形界面安装与使用
 
 1. 在访达中解压需要的 ZIP，把完整的 **Mica Studio.app** 或 **Mica Archive.app** 拖入「应用程序」。如需同时安装两个应用，也可以直接打开双应用 PKG 按提示安装。两种方法任选一种。
 2. **Studio** 支持拖入静态图片或按 ⌘O 打开。保留默认的「自动选优」或手选编码，点击「压缩为 SHC…」。打开 .shc 后可点击「还原为 PNG…」。方向键和左侧缩略栏可切换同目录图片。
@@ -50,12 +46,13 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 | JPEG XL 极速 e1 / 快速 e3 / 高压缩 e7 | `jxl1` / `jxl` / `jxl7` | `jxl1` / `jxl` / `jxl7` |
 | WebP 无损 z4，单边最多 16,383 像素 | `webp` | `webp` |
 | FUS1 / SPD1 | `fusion` / `speed` | `fusion` / `speed` |
+| MGD1 逐图训练 | `gpufit` | `gpufit` |
 
 Studio 默认拿最多 65,536 个像素，让 FUS1、JPEG XL e1/e3 和 WebP 试压。通过像素校验且体积在最小值 2% 以内的候选里，谁编码快就选谁。抽样结果可能和整图不同。Archive 的「智能均衡」会让同类图片复用试压结果，再比较保留原文件所需的实际开销。「极致快速」跳过普通图片重编码。「极致优化」可在预算内多试几种编码，包括 e7。
 
 **版本兼容**　新版能打开旧文件。含 JXL1 或 WBP1 码流的单图需要 Studio 1.5 或解码库 1.3，含这些码流的归档需要 Archive 1.4。给旧版用户分享单图时可以用 `shc pack fusion`。要转给旧版 Archive，可先解出原件，再用 `--fast` 重新打包。
 
-## 命令行安装
+## macOS 命令行安装
 
 把独立 CLI ZIP 和 SHA256SUMS.txt 下载到「下载」目录，保留原始 ZIP。在终端执行以下命令，先核对下载文件。
 
@@ -131,62 +128,6 @@ shpack verify "$out/level1/art.shpack"
 shpack unpack "$out/level1/art.shpack" "$out/level2"
 cmp drawing.png "$out/level2/drawing.png"
 ~~~
-
-## QOI 基准
-
-**Mica 1.1.0 · Apple M4 · 32 GiB · macOS 26.5.2 · 单轮实测**
-
-Mica 采用 [QOI Benchmark Suite](https://qoiformat.org/benchmark/) 作为固定图片基准。[原始数据包](https://qoiformat.org/benchmark/qoi_benchmark_suite.tar)包含 13 组共 2,848 张 PNG。单图和归档用同一批 **2,843 张图**，共 1,278,278,638 像素。排除了 3 张结尾或校验异常的图、1 张 16 位图和 1 张高度超过 WebP 上限的图。
-
-**bpp** 是成品总位数除以总像素数，越低越省空间。**H₀** 是压缩后字节的零阶熵，单位为比特/字节。它描述字节分布，不能单独用来判断压缩效果。
-
-### 无损单图
-
-按各编码器的原生内存布局统计每张图的平均耗时。14 种无损方案均逐像素还原，含透明位置的 RGB。Studio 只列出此前插画测试中位于帕累托前沿的 9 档。标准格式计完整文件，Studio 档位计入 SHC 头、校验及透明度。**◆** 标出本轮在总体积、平均编码和平均解码三项上的帕累托前沿。接近的耗时可能随复测变化。
-
-| 格式或 SHC 档位 | 编码 ms | 解码 ms | KiB/张 | 总计 MiB | bpp | H₀ |
-|---|---:|---:|---:|---:|---:|---:|
-| PNG · libpng | 52.029 | 2.671 | 383.28 | 1,064.12 | 6.983 | 7.99393 |
-| ◆ JPEG XL e1 | 0.554 | 1.873 | 341.49 | 948.09 | 6.222 | 7.89824 |
-| ◆ JPEG XL e3 | 10.982 | 5.663 | 288.41 | 800.74 | 5.255 | 7.99983 |
-| ◆ JPEG XL e7 | 68.650 | 9.028 | 253.39 | 703.52 | 4.617 | 7.99967 |
-| ◆ WebP z4 | 83.210 | 3.424 | 273.42 | 759.12 | 4.982 | 7.99596 |
-| ◆ VIV1 | 12.016 | 8.393 | 259.52 | 720.52 | 4.728 | 7.99393 |
-| ◆ HUE1 | 11.888 | 8.486 | 258.77 | 718.43 | 4.715 | 7.99380 |
-| ◆ MGD1 | 18.566 | 11.558 | 254.30 | 706.04 | 4.633 | 7.99393 |
-| ◆ TUR1 | 9.893 | 9.020 | 261.16 | 725.07 | 4.758 | 7.99990 |
-| QCH1 快速 | 53.050 | 52.002 | 255.55 | 709.51 | 4.656 | 7.99988 |
-| ◆ QCH1 均衡 | 108.487 | 108.543 | 251.01 | 696.89 | 4.573 | 7.99989 |
-| QCH1 精细 | 234.052 | 234.858 | 248.61 | 690.23 | 4.530 | 7.99989 |
-| ◆ SHC 双路选优 | 198.178 | 182.986 | 242.67 | 673.75 | 4.421 | 7.99990 |
-| CHR1 | 975.462 | 963.863 | 245.69 | 682.13 | 4.476 | 7.99990 |
-
-**体积相近时怎么选**　JPEG XL e7 与 MGD1 的总体积只差 0.36%。本轮 MGD1 的编码速度是 e7 的 3.70 倍，e7 的解码速度是 MGD1 的 1.28 倍。体积最小的是 Studio 单图的「双路选优」，其中 1,500 张用了 QCH1 精细，1,343 张用了 FUS1。
-
-### 普通 JPEG · 有损对照
-
-下表统一使用 **2,127 张不透明图片**。普通 JPEG 采用质量 75 和 4:2:0 色度抽样，RGB 峰值信噪比为 32.79 dB。有损 JPEG 不参与无损排名。
-
-| 格式或 SHC 档位 | 编码 ms | 解码 ms | KiB/张 | 总计 MiB | bpp | H₀ |
-|---|---:|---:|---:|---:|---:|---:|
-| JPEG Q75 · 4:2:0 | 0.567 | 0.574 | 49.61 | 103.05 | 1.054 | 7.95404 |
-| PNG · libpng | 48.488 | 2.463 | 373.40 | 775.62 | 7.932 | 7.99129 |
-| JPEG XL e3 | 9.144 | 4.550 | 285.69 | 593.43 | 6.069 | 7.99983 |
-| WebP z4 | 72.853 | 3.285 | 271.46 | 563.86 | 5.766 | 7.99536 |
-| TUR1 | 8.703 | 8.620 | 258.48 | 536.91 | 5.491 | 7.99995 |
-| MGD1 | 18.164 | 11.502 | 254.04 | 527.67 | 5.396 | 7.99434 |
-
-### Mica Archive · 逐字节还原
-
-原始 PNG 共 **1,076.56 MiB**。各模式将整个目录打成一个包，解压后 2,843 个文件的路径和 SHA-256 全部匹配。体积包含索引与包尾。使用 5 个并行图片任务，计时包含命令行启动、读写和内建校验。每张的平均耗时和大小均按整包数据除以文件数计算。
-
-| 归档模式 | 打包 / 解包 s | 打包 / 解包 ms/张 | KiB/张 | 整包 MiB | 节省 | bpp | H₀ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 极致快速 | 1.77 / 1.13 | 0.621 / 0.396 | 385.26 | 1,069.63 | 0.64% | 7.019 | 7.99464 |
-| 智能均衡 | 181.64 / 107.36 | 63.889 / 37.761 | 315.01 | 874.58 | 18.76% | 5.739 | 7.99476 |
-| 极致优化 · 60 秒额外试压 | 239.71 / 108.30 | 84.315 / 38.093 | 308.73 | 857.15 | 20.38% | 5.625 | 7.99489 |
-
-[换机复测方法](docs/BENCHMARK.md) · [单图完整指标与 P95](docs/benchmarks/qoi-m4-images.csv) · [分组结果](docs/benchmarks/qoi-m4-groups.csv) · [归档明细](docs/benchmarks/qoi-m4-archive.csv)
 
 ## 开发与声明
 

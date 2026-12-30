@@ -1,6 +1,6 @@
 # Mica for Windows · Windows 使用与构建
 
-**日常使用选 x64。** 64 位 Windows 请解压 `Mica-1.1.0-Windows-x64.zip`。需要运行 32 位程序或接入 32 位应用时选 `Mica-1.1.0-Windows-x86.zip`。两版使用同一套 SHC、SRA1 和 SHPACK1 格式，可以互相读写。
+**日常使用选 x64。** 64 位 Windows 请解压 `Mica-1.2.0-Windows-x64.zip`。需要运行 32 位程序或接入 32 位应用时选 `Mica-1.2.0-Windows-x86.zip`。两版使用同一套 SHC、SRA1 和 SHPACK1 格式，可以互相读写。
 
 目标系统为 Windows 10 1903 及以上或 Windows 11。x86 需要支持 SSE2 的处理器。运行时无需安装 Python、CUDA、oneAPI 或编译工具。压缩包没有签名，解压整个文件夹后使用。校验文件 `SHA256SUMS.txt` 与 ZIP 放在同一发布目录。
 
@@ -52,7 +52,8 @@ Remove-Item Env:MICA_GPU
 ## 图片与路径限制
 
 - `shc --formats` 和 `shpack --formats` 列出相同的候选扩展名。PNG、JPEG、WebP、JPEG XL 和常见 BMP 使用共用读取器。GIF、TIFF、部分 BMP、HEIC、HEIF 和 AVIF 通过 Windows Imaging Component 读取。HEIF 系列是否可用取决于系统安装的 HEIF、HEVC 或 AV1 扩展及图片特性。
-- Studio 接受支持的单帧 8 位图像，拒绝动画、高位深、局部画面 GIF，以及用附加影像存储透明度等信息的 HEIC、HEIF 和 AVIF。Windows 的系统解码器可能忽略这些信息。Archive 可以把这些文件按原始数据保存。
+- Studio 可读取单帧 8 位 HEIC、HEIF 和 AVIF 的独立透明通道。对于非预乘的透明图，程序向系统分别请求颜色和透明度，合并后再编码。若系统未提供所需的透明平面，Studio 会明确报错，避免把半透明或透明区域保存成不透明。
+- 目前不支持动画、高位深、局部画面 GIF、预乘透明度，以及含不支持的深度图或增益图的 HEIF 文件。可用 Archive 原样归档这些文件。
 - 图像格式上限为单边 32,768、总计 268,435,456 像素，图片输入和 SHC 文件各不超过 512 MiB。x64 会根据可用物理内存、提交额度和地址空间调整预算。x86 的图像工作预算最多 1,024 MiB，扣除保留空间和文件缓冲后通常低于 2,936 万像素。用 `--limits` 查看实时值，`SHC_MEMORY_BUDGET_MIB` 只能下调预算。普通归档文件按块读写，支持超过 4 GiB 的偏移。
 - CLI 使用 Unicode 路径和 UTF-8 输出。目录树不跟随符号链接或重解析点。来自其他平台的归档可能含 Windows 保留名、末尾空格或大小写冲突，解压会报错并撤销暂存，不会自作主张改名或覆盖已有内容。
 
@@ -80,4 +81,4 @@ $env:SHPACK_CLI = "$PWD\build\windows-x64\bin\shpack.exe"
 
 Use the **x64** ZIP on 64-bit Windows, or **x86** for a 32-bit process. Extract the whole folder. Keep `shc.exe` beside Studio and `shpack.exe` beside Archive. Studio stores decoded pixels and exports PNG. Archive preserves original bytes and relative paths. The separate `decoder` directory contains a CPU-only C SDK for the matching architecture.
 
-Choose a GPU-labelled Studio mode or enable GPU trials in Archive. For the CLI, run `.\shc.exe --devices` and set `MICA_GPU` to `auto`, `nvidia`, `intel`, `cpu` or a listed index. HEIC and AVIF decoding depends on the installed Windows codecs. The PowerShell commands above build, test and package both architectures locally.
+Choose a GPU-labelled Studio mode or enable GPU trials in Archive. For the CLI, run `.\shc.exe --devices` and set `MICA_GPU` to `auto`, `nvidia`, `intel`, `cpu` or a listed index. HEIC, HEIF and AVIF depend on the installed Windows codecs. Studio reads a separate 8-bit straight alpha plane when present. It refuses conversion if Windows cannot supply that plane. Archive can still preserve the original file. The PowerShell commands above build, test and package both architectures locally.

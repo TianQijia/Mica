@@ -1,5 +1,25 @@
 # Release history · 版本记录
 
+## v1.2.0
+
+**Windows x86 / x64 · macOS 26+ on Apple silicon · Studio 1.6 · Archive 1.5 · SHC decoder 1.3**
+
+- Windows portable ZIPs include both native desktop apps, both CLIs and a matching C decoder SDK. Use x64 on 64-bit Windows. Keep the executables together after extraction.
+- The Windows and Mac builds share the codecs, file formats and verification code. Windows adds Direct3D 11 compute for supported NVIDIA and Intel GPUs with a CPU fallback. Mac keeps Metal.
+- Windows can read a separate 8-bit straight alpha plane in HEIC, HEIF and AVIF with compatible system codecs. When the declared alpha plane is unavailable, Studio stops conversion. Archive can still preserve the original file.
+- Studio uses a single cloud icon and Archive uses three stacked clouds on both platforms. Both apps reject incomplete GIF canvases and use less memory for large BMPs. [QOI results](https://github.com/TianQijia/Mica/tree/v1.2.0/benchmark) now have a separate directory for each run.
+
+[Installation and usage](https://github.com/TianQijia/Mica/blob/v1.2.0/README.md) · [Library credits](https://github.com/TianQijia/Mica/blob/v1.2.0/THIRD-PARTY.md)
+
+- Windows 提供 x86 和 x64 便携包，各含两款桌面应用、命令行工具和相应位宽的 C 解码 SDK。64 位系统优先选 x64，解压后保留目录结构。
+- Windows 与 Mac 共用编解码算法、文件格式和校验代码。Windows 可选择支持 Direct3D 11 计算的 NVIDIA 或 Intel 显卡，也可回退到 CPU。Mac 继续使用 Metal。
+- Windows 可通过兼容的系统解码器读取 HEIC、HEIF、AVIF 的独立 8 位非预乘透明通道。若无法取得文件声明的透明通道，Studio 会停止转换，Archive 仍能保存原件。
+- 两端统一使用云朵图标，Studio 是单朵云，Archive 是三朵叠云。修复局部帧 GIF 误读并降低大幅 BMP 的内存占用。[QOI 实测](https://github.com/TianQijia/Mica/tree/v1.2.0/benchmark)按轮次独立存放。
+
+[中文安装与使用](https://github.com/TianQijia/Mica/blob/v1.2.0/README.zh-CN.md) · [Windows 说明](https://github.com/TianQijia/Mica/blob/v1.2.0/docs/WINDOWS.md)
+
+Windows binaries and the Mac PKG are unsigned. Mac apps and CLIs use ad hoc signatures without Apple notarization. Windows 程序和 Mac 安装包未签名。Mac 应用与命令行程序使用本机临时签名，未经 Apple 公证。
+
 ## v1.1.0
 
 **macOS 26+ · Apple silicon · Studio 1.5 · Archive 1.4 · libshc 1.3**
