@@ -1,6 +1,8 @@
-.PHONY: build test test-gui test-large package release
+.PHONY: build test test-gui test-large package release benchmark-tools
 build:
 	./scripts/build.sh
+benchmark-tools:
+	./src/image/build-mac.sh --benchmark
 test:
 	./scripts/test.sh
 test-gui:
