@@ -8,9 +8,9 @@ Mica 自有代码和文档采用 [MIT 许可证](LICENSE)。再分发时请保�
 
 ## Linked libraries · 链接库
 
-Mica 1.2.0 links JPEG XL and WebP into Studio 1.6, Archive 1.5 and the SHC decoder 1.3. The [JPEG XL build](scripts/build-jxl.sh) pins libjxl, Highway, Brotli and skcms. The [PNG reconstruction build](src/archive/build-zng.sh) pins zlib-ng. Both scripts check the source archives against fixed SHA-256 digests. Homebrew versions in the table describe the local validation host and may differ on CI. For a particular download, see its `THIRD-PARTY.txt` and [release build log](https://github.com/TianQijia/Mica/actions/workflows/release.yml).
+Mica 1.2.0 links JPEG XL and WebP into Studio 1.6, Archive 1.6 and the SHC decoder 1.3. The [JPEG XL build](scripts/build-jxl.sh) pins libjxl, Highway, Brotli and skcms. The [PNG reconstruction build](src/archive/build-zng.sh) pins zlib-ng. Both scripts check the source archives against fixed SHA-256 digests. Homebrew versions in the table describe the local validation host and may differ on CI. For a particular download, see its `THIRD-PARTY.txt` and [release build log](https://github.com/TianQijia/Mica/actions/workflows/release.yml).
 
-Mica 1.2.0 的 Studio 1.6、Archive 1.5 和 SHC 解码库 1.3 均内置 JPEG XL 和 WebP 相关库。[JPEG XL 构建脚本](scripts/build-jxl.sh)固定 libjxl、Highway、Brotli 和 skcms 的来源版本，[PNG 重建构建脚本](src/archive/build-zng.sh)固定 zlib-ng 的版本。两个脚本都核对源码包的 SHA-256。表中 Homebrew 库的版本来自本地验证环境，云端构建可能不同。各下载包的实际版本和声明见包内 `THIRD-PARTY.txt` 及相应的[发布构建日志](https://github.com/TianQijia/Mica/actions/workflows/release.yml)。
+Mica 1.2.0 的 Studio 1.6、Archive 1.6 和 SHC 解码库 1.3 均内置 JPEG XL 和 WebP 相关库。[JPEG XL 构建脚本](scripts/build-jxl.sh)固定 libjxl、Highway、Brotli 和 skcms 的来源版本，[PNG 重建构建脚本](src/archive/build-zng.sh)固定 zlib-ng 的版本。两个脚本都核对源码包的 SHA-256。表中 Homebrew 库的版本来自本地验证环境，云端构建可能不同。各下载包的实际版本和声明见包内 `THIRD-PARTY.txt` 及相应的[发布构建日志](https://github.com/TianQijia/Mica/actions/workflows/release.yml)。
 
 | Library · 库 | Where used · 用途 | Upstream notices · 上游声明 |
 |---|---|---|

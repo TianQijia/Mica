@@ -163,7 +163,7 @@ def still_codecs(folder):
             if mode in ("fusion", "jxl1", "jxl", "webp"):
                 sizes[mode] = len(inner)
             if mode == "auto":
-                assert inner[:4] in {b"FUS1", b"JXL1", b"WBP1"}
+                assert inner[:4] in {b"FUS1", b"TUR1", b"SPD1", b"JXL1", b"WBP1"}
                 assert len(inner)*50 <= min(sizes.values())*51
 
     # Test archive root and IMG1 records, including each JPEG XL effort.

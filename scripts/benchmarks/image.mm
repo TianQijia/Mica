@@ -20,6 +20,10 @@ constexpr const char* modeNames[]={
     "light","archive","metalfit","vivid","hue","speed","jxl1","jxl","jxl7","webp","auto"
 };
 static_assert(std::size(modeNames)==modeCount);
+static_assert([]{
+    for(int i=0;i<modeCount;++i)if(shmode::parse(modeNames[i])!=i)return false;
+    return true;
+}());
 
 struct Raster {
     Image im;

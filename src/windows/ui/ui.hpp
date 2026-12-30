@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include "../../image/native/scores.hpp"
 #include <commctrl.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -36,16 +37,8 @@ Paths pick(HWND owner,const wchar_t* title,const COMDLG_FILTERSPEC& filter,
 Path save(HWND owner,const wchar_t* title,const COMDLG_FILTERSPEC& filter,
           const wchar_t* ext,const Path& suggestion);
 
-struct Mode {const wchar_t* label;const wchar_t* command;};
-inline constexpr Mode codecs[]={
-    {L"自动选优",L"auto"},
-    {L"FUS1 · 动态字典",L"fusion"},
-    {L"SPD1 · 轻量拟合",L"speed"},
-    {L"JPEG XL · 极速 e1",L"jxl1"},
-    {L"JPEG XL · 快速 e3",L"jxl"},
-    {L"JPEG XL · 高压缩 e7",L"jxl7"},
-    {L"WebP · 无损 z4",L"webp"}
-};
+inline constexpr const wchar_t* scoreColumns[]={L"省空间",L"压缩速度",L"打开速度"};
+inline constexpr wchar_t scoreLegend[]=L"QOI · M4 · 2,843 张 · ◆ 前沿 · * 13 张抽样";
 
 inline void add(HWND box,const wchar_t* label) {
     SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(label));
@@ -87,6 +80,14 @@ protected:
     HWND button(int id,const wchar_t* text,bool primary=false);
     HWND combo(int id);
     void deviceCombo(int id);
+    HWND codec=nullptr;
+    std::vector<shmode::Choice> modes;
+    const shmode::Choice& selectedMode()const{return modes.at(selection(codec));}
+    void scoreMenu(int id);
+    void layoutScores();
+    void drawScore(const DRAWITEMSTRUCT& item);
+    void useCpuAlternative();
+
     enum Face {Body,Small,Bold,Heading,Title,FaceCount};
     void text(HDC dc,const Text& s,RECT r,Face font=Body,COLORREF color=ink,UINT align=DT_LEFT);
     void placeholder(HDC dc,bool archive,const Text& heading,const Text& hint);

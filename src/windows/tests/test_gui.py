@@ -210,33 +210,53 @@ class App:
         return report
 
 
-def studio_scores(ui):
-    # Query the native strings used by keyboard navigation and accessibility.
-    picker = ui.item(110)
-    has_gpu = message(ui.item(111), 0x146) > 2
+def menu_rows(ui, ident, has_gpu):
+    # Both applications expose the scores to keyboard and screen-reader users.
+    picker = ui.item(ident)
     count = message(picker, 0x146)  # CB_GETCOUNT
     assert count == (26 if has_gpu else 21)
     assert message(picker, 0x147) == 0  # CB_GETCURSEL
     rows = []
     for index in range(count):
-        ui.choose(110, index)
+        ui.choose(ident, index)
         label = text(picker)
         assert all(col in label for col in ("省空间", "压缩速度", "打开速度")), label
-        assert bool(ui.ready(111)) == ("GPU" in label), label
+        if ident == 110:
+            assert bool(ui.ready(111)) == ("GPU" in label), label
+        else:
+            assert bool(ui.ready(207)) == has_gpu
         rows.append(label)
     assert rows[0].startswith("自动选优") and rows[0].count("—") == 3 and "◆" not in rows[0]
-    assert sum("◆" in label for label in rows) == (12 if has_gpu else 9)
-    for title, values, front in [("FUS1", (100, 100, 100), False), ("极速 e1", (61, 1852, 418), True),
-                                 ("QCH1 · 精细", (112, 5, 3), True), ("双路归档", (112, 5, 3), True)]:
+    assert sum("◆" in label for label in rows) == (9 if has_gpu else 7)
+    assert sum("* 13" in label for label in rows) == (6 if has_gpu else 4)
+    for title, values, front in [("FUS1", (100, 100, 100), False), ("TUR1", (97, 152, 99), True),
+                                 ("SPD1", (100, 138, 102), True), ("双路选优", (104, 8, 5), True)]:
         row, = (label for label in rows if title in label)
         assert ("◆" in row) == front, row
         assert f"省空间 {values[0]}  压缩速度 {values[1]}  打开速度 {values[2]}" in row, row
+    ui.choose(ident, 0)
+    return rows
+
+
+def choose_mgd(ui, ident):
+    for index in range(message(ui.item(ident), 0x146)):
+        ui.choose(ident, index)
+        if "MGD1" in text(ui.item(ident)):
+            return
+    raise AssertionError("missing MGD1 on GPU device")
+
+
+def studio_scores(ui):
+    has_gpu = message(ui.item(111), 0x146) > 2
+    picker = ui.item(110)
+    rows = menu_rows(ui, 110, has_gpu)
     if has_gpu:
         for mode in ("PYF1", "PYM1"):
             ui.choose(110, next(i for i, label in enumerate(rows) if mode in label and "GPU" in label))
             ui.choose(111, message(ui.item(111), 0x146) - 1)
             assert mode in text(picker) and "CPU" in text(picker)
     ui.choose(110, 0)
+    return rows
 
 
 def studio_test(exe, source, image):
@@ -247,7 +267,7 @@ def studio_test(exe, source, image):
     with App(exe, source.as_posix()) as ui:
         ui.until(lambda: ui.ready(112), "image preview")
         ui.resize([101, 102, 103, 106, 107, 108, 109, 110, 111, 112, 4001])
-        studio_scores(ui)
+        rows = studio_scores(ui)
         direction = 102 if ui.ready(102) else 103
         ui.click(direction)
         ui.until(lambda: ui.ready(112) and neighbour.name in text(ui.hwnd), "sibling image")
@@ -257,11 +277,11 @@ def studio_test(exe, source, image):
         ui.click(108)
         ui.click(109)
         if message(ui.item(111), 0x146) > 2:  # CB_GETCOUNT
-            ui.choose(110, 1)
+            choose_mgd(ui, 110)
             ui.choose(111, 1)
             assert "GPU" in text(ui.item(110))
             ui.choose(111, message(ui.item(111), 0x146) - 1)
-            assert "CPU" in text(ui.item(110)) and not enabled(ui.item(111))
+            assert "自动选优" in text(ui.item(110)) and not enabled(ui.item(111))
         ui.dialog(112, cancel=True)
         assert not compressed.exists()
         ui.dialog(112)
@@ -280,21 +300,24 @@ def studio_test(exe, source, image):
         ui.until(lambda: ui.ready(4001), "broken SHC error")
         assert not ui.ready(112)
     print("PASS Studio preview, resizing, controls, cancellation, SHC, RGBA and damaged input")
+    return rows
 
 
-def archive_devices(ui):
+def archive_devices(ui, rows):
     cpu = message(ui.item(207), 0x146) - 1  # CB_GETCOUNT, last entry is CPU
     has_gpu = cpu > 1
-    for idx in range(1, 7):  # FUS1, SPD1, the three JXL presets and WebP
-        ui.choose(206, idx)
-        assert "CPU" in text(ui.item(206)) and bool(ui.ready(207)) == has_gpu
+    assert message(ui.item(204), 0x146) == 3 and "智能均衡" in text(ui.item(204))
+    assert menu_rows(ui, 206, has_gpu) == rows
+    assert ui.ready(206) and not visible(ui.item(205))
+    ui.choose(206, next(i for i, row in enumerate(rows) if "TUR1" in row))
+    assert "TUR1" in text(ui.item(206)) and "CPU" in text(ui.item(206))
     if has_gpu:
         ui.choose(207, 1)
         assert "CPU" in text(ui.item(206)) and ui.ready(208)
-        ui.choose(206, message(ui.item(206), 0x146) - 1)
+        choose_mgd(ui, 206)
         assert "GPU" in text(ui.item(206))
     selection = text(ui.item(206)), text(ui.item(207))
-    ui.choose(204, 2)  # Fast skips the pixel codec, only Zstd can use a GPU.
+    ui.choose(204, 0)  # Fast skips the pixel codec, only Zstd can use a GPU.
     assert not visible(ui.item(206)) and not visible(ui.item(207))
     assert bool(ui.ready(208)) == has_gpu
     if has_gpu:
@@ -302,22 +325,22 @@ def archive_devices(ui):
         assert ui.ready(207) and text(ui.item(207)) == selection[1]
         message(ui.item(208), 0xF5)
         assert not visible(ui.item(207))
-    ui.choose(204, 0)
+    ui.choose(204, 1)
     assert selection == (text(ui.item(206)), text(ui.item(207)))
     if has_gpu:
         ui.choose(207, cpu)
         assert "GPU" not in text(ui.item(206)) and not enabled(ui.item(208))
-        ui.choose(204, 2)
+        ui.choose(204, 0)
         assert ui.ready(208)
         message(ui.item(208), 0xF5)
         assert ui.ready(207) and "CPU" not in text(ui.item(207))
         ui.choose(207, cpu)
         assert not visible(ui.item(207)) and not message(ui.item(208), 0xF0)  # BM_GETCHECK
-        ui.choose(204, 0)
+        ui.choose(204, 1)
     ui.choose(206, 0)
 
 
-def archive_test(exe, folder):
+def archive_test(exe, folder, rows):
     packed = folder.with_suffix(".shpack")
     target = folder.parent / ("目标 " + uuid.uuid4().hex)
     target.mkdir()
@@ -325,17 +348,18 @@ def archive_test(exe, folder):
     partial.mkdir()
     with App(exe, folder) as ui:
         ui.until(lambda: ui.ready(215), "input selection")
-        archive_devices(ui)
-        ui.choose(204, 1)
+        archive_devices(ui, rows)
+        ui.choose(204, 2)
+        assert "极致压图" in text(ui.item(204))
         change(ui.item(205), "0")
         ui.click(215)
         assert not packed.exists() and ui.ready(4001)
-        ui.choose(204, 0)
+        ui.choose(204, 1)
         ui.dialog(215)
         ui.until(lambda: ui.ready(213) and packed.exists(), "archive creation")
-        ui.choose(204, 1)
+        ui.choose(204, 2)
         ui.resize([201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 212, 213, 214, 215])
-        ui.choose(204, 0)
+        ui.choose(204, 1)
         ui.click(213)
         ui.until(lambda: ui.ready(4001) and ui.ready(213), "archive verification")
         ui.dialog(214)
@@ -368,6 +392,7 @@ def archive_test(exe, folder):
         ui.until(lambda: ui.ready(4001), "broken archive error")
         assert not ui.ready(213) and not ui.ready(215)
     print("PASS Archive budget, creation, verification, optimization, search, partial/full extraction and damaged input")
+    return rows
 
 
 def gpu_test(studio, archive, scratch):
@@ -387,7 +412,7 @@ def gpu_test(studio, archive, scratch):
             print("SKIP no hardware adapters available")
             return
         for index in adapters:
-            ui.choose(110, 1)  # MGD1
+            choose_mgd(ui, 110)  # MGD1
             ui.choose(111, index)
             ui.dialog(112)
             dest = bmp.with_suffix(".shc")
@@ -399,7 +424,7 @@ def gpu_test(studio, archive, scratch):
     for index in adapters:
         with App(archive, source) as ui:
             ui.until(lambda: ui.ready(215), "GPU archive inputs")
-            ui.choose(206, message(ui.item(206), 0x146) - 1)  # MGD1
+            choose_mgd(ui, 206)  # MGD1
             ui.choose(207, index)
             message(ui.item(208), 0xF1, 1)  # BM_SETCHECK for GPU Zstd
             ui.dialog(215)
@@ -432,8 +457,8 @@ if __name__ == "__main__":
             image.save(source)
             (folder / "资料.txt").write_text("Mica Windows", encoding="utf-8")
             (folder / "空目录").mkdir()
-            studio_test(args.studio, source, image)
-            archive_test(args.archive, folder)
+            rows = studio_test(args.studio, source, image)
+            archive_test(args.archive, folder, rows)
             if args.gpu:
                 gpu_test(args.studio, args.archive, Path(tmp))
     finally:

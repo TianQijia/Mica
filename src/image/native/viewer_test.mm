@@ -84,8 +84,10 @@ int main(int argc,const char** argv){@autoreleasepool {
             errors++;
         }
         if(i<shscores::count){
-            if([item.title hasPrefix:@"◆"]!=shscores::front[i])++errors;
-            for(int score:shscores::points[i])
+            if([item.title hasPrefix:@"◆"]!=shscores::table[i].front ||
+               [item.title hasPrefix:@"*"]!=shscores::table[i].sample ||
+               ![item.representedObject isEqual:@(shmode::get(int(i)).command)])++errors;
+            for(int score:shscores::table[i].points)
                 if(![item.title containsString:[NSString stringWithFormat:@"%d",score]])++errors;
         }
     }

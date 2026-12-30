@@ -86,27 +86,29 @@ Path destination(const Path& folder,const Path& archive) {
 }
 
 class Archive final:public Window {
-    HWND openBtn,filesBtn,foldersBtn,method,budget,codec,gpuZstd,search,selectionBtn,
+    HWND openBtn,filesBtn,foldersBtn,method,budget,gpuZstd,search,selectionBtn,
          clear,list,verify,optimize,saveBtn;
     Contents contents;
     std::vector<size_t> visible;
     bool loaded()const{return contents.loaded();}
     bool empty()const{return !loaded()&&contents.rows.empty();}
-    bool maximum()const{return selection(method)==1;}
-    bool fast()const{return selection(method)==2;}
-    bool trained()const{return selection(codec)==int(std::size(codecs));}
+    enum PackMode {Fast, Smart, Maximum};
+    bool maximum()const{return selection(method)==Maximum;}
+    bool fast()const{return selection(method)==Fast;}
     bool gpuBlocks()const{return SendMessageW(gpuZstd,BM_GETCHECK,0,0)==BST_CHECKED;}
     bool fastCpu()const{return fast()&&!gpuBlocks();}
     const wchar_t* deviceRole()const {
         if(fast())return L"试压设备";
-        if(trained())return L"训练设备";
+        if(selectedMode().trained())return L"训练设备";
+        if(selectedMode().gpu())return L"网络设备";
         return selection(codec)==0?L"计算设备":L"辅助设备";
     }
     const wchar_t* deviceHint()const {
         if(fast())return gpuBlocks()?L"GPU 仅试压普通数据块。":L"快速模式按普通文件存储。";
         if(device()==L"cpu")return L"当前所有操作使用 CPU。";
-        if(trained())return L"MGD1 用 GPU 训练，CPU 解码。";
-        if(selection(codec)==0)return L"符合条件的图片可用 GPU 训练。";
+        if(selectedMode().trained())return L"GPU 逐图训练，CPU 编码和解码。";
+        if(selectedMode().gpu())return L"GPU 运行网络，支持 CPU 解码。";
+        if(selection(codec)==0)return maximum()?L"符合条件的图片可用 GPU 训练。":L"HUE1、VIV1 用 GPU 训练，CPU 解码。";
         return gpuBlocks()?L"GPU 仅辅助跨图差值和数据块试压。":L"GPU 仅可辅助跨图差值。";
     }
     int selected()const{return ListView_GetNextItem(list,-1,LVNI_SELECTED);}
@@ -131,16 +133,12 @@ class Archive final:public Window {
             ListView_InsertColumn(list,i,&col);
         }
         method=combo(Method);
-        for(auto label:{L"智能均衡",L"极致优化",L"极致快速"})add(method,label);
-        select(method,0);
+        for(auto label:shmode::presets)add(method,wide(label).c_str());
+        select(method,Smart);
         budget=control(WC_EDITW,L"60",Budget,ES_NUMBER|ES_RIGHT,WS_EX_CLIENTEDGE);
         SendMessageW(budget,EM_SETLIMITTEXT,5,0);
-        codec=combo(Codec);
-        add(codec,codecs[0].label);
-        for(size_t i=1;i<std::size(codecs);i++)add(codec,(Text(L"CPU · ")+codecs[i].label).c_str());
         deviceCombo(Device);
-        if(hasGpu())add(codec,L"MGD1 · GPU 逐图训练");
-        select(codec,0);
+        scoreMenu(Codec);
         gpuZstd=control(L"BUTTON",L"用 GPU 试压 Zstandard 数据块",GpuZstd,BS_AUTOCHECKBOX);
         verify=button(Verify,L"校验归档");
         optimize=button(Optimize,L"优化另存…");
@@ -148,6 +146,7 @@ class Archive final:public Window {
         report(L"添加文件或文件夹后可打包。拖入单个 .shpack 文件可查看内容。");
     }
     void layout()override {
+        layoutScores();
         const int row=(top-36)/2;
         place(openBtn,width-142,row,120,36);
         place(foldersBtn,width-272,row,120,36);
@@ -156,7 +155,7 @@ class Archive final:public Window {
         if(compact()){
             place(method,x+70,top+8,maximum()?95:field-70,200);
             place(budget,x+174,top+8,64,27);
-            place(codec,x+70,top+42,field-70,270);
+            place(codec,x,top+42,field,290);
             place(devices,x+70,top+76,field-70,200);
             place(gpuZstd,x,top+108,field,26);
             place(verify,x,bottom-79,132,30);
@@ -221,7 +220,10 @@ class Archive final:public Window {
         const int x=split+pad;
         text(dc,loaded()?L"优化方式":L"打包方式",rect(x,top+(compact()?10:16),field,24),Bold);
         if(maximum())text(dc,L"秒",rect(x+(compact()?245:222),top+(compact()?10:44),24,24));
-        text(dc,L"像素编码",rect(x,top+(compact()?44:79),field,24),Bold);
+        if(!compact()||fast())text(dc,L"像素编码",rect(x,top+(compact()?44:79),field,24),Bold);
+        if(!fast()&&!compact())for(int i=0;i<3;i++)
+            text(dc,scoreColumns[i],rect(x+field-23-(3-i)*57,top+79,57,24),Small,muted,DT_RIGHT);
+
         text(dc,deviceRole(),rect(x,top+(compact()?78:141),field,24),Bold);
         if(fast()){
             const int indent=compact()?70:0;
@@ -231,10 +233,11 @@ class Archive final:public Window {
         const int note=top+(compact()?139:235);
         const int room=bottom-(compact()?79:105)-note;
         if(room>24)text(dc,deviceHint(),rect(x,note,field,22),Small,muted);
-        if(room>47)text(dc,maximum()?L"额外试压时间可设为 1 至 86400 秒。":
-             L"保留原始字节与路径。",rect(x,note+23,field,22),Small,muted);
-        if(room>70)text(dc,loaded()?L"优化会另存一个新包。":L"保存时先校验数据块，再发布归档。",
-            rect(x,note+46,field,22),Small,muted);
+        const auto hint=fast()?L"只压缩文件数据块。":selection(codec)!=0?L"手选像素编码优先。":
+            maximum()?L"双路选优，预算限制额外试压。":L"抽样选择编解码合计最快的方案。";
+        if(room>47)text(dc,hint,rect(x,note+23,field,22),Small,muted);
+        if(room>70&&!fast())text(dc,scoreLegend,rect(x,note+46,field,22),Small,muted);
+        if(room>93)text(dc,L"新增编码需 Archive 1.6 解压。",rect(x,note+69,field,22),Small,muted);
     }
 
     void filter() {
@@ -348,7 +351,7 @@ class Archive final:public Window {
             args.insert(args.end(),{L"--max",L"--budget",seconds});
         }
         if(fast())args.push_back(L"--fast");
-        else args.insert(args.end(),{L"--codec",trained()?L"gpufit":codecs[selection(codec)].command});
+        else if(selectedMode().id!=shmode::Auto)args.insert(args.end(),{L"--codec",wide(selectedMode().command)});
         const Text engine=fastCpu()?L"cpu":device();
         if(engine==L"cpu")args.push_back(L"--cpu");
         else if(gpuBlocks())args.push_back(L"--gpu-zstd");
@@ -390,12 +393,16 @@ class Archive final:public Window {
         else append(std::move(files));
     }
     void action(int id,int event)override {
+        if(id==Codec&&event==CBN_DROPDOWN&&selection(codec)<10){
+            PostMessageW(codec,CB_SETTOPINDEX,0,0);
+            return;
+        }
         if(((id==Method||id==Device||id==Codec)&&event==CBN_SELCHANGE)||
            (id==GpuZstd&&event==BN_CLICKED)){
             if(id==GpuZstd&&gpuBlocks()&&device()==L"cpu")select(devices,0);
-            if(trained()&&device()==L"cpu"){
+            if(!fast()&&selectedMode().gpu()&&device()==L"cpu"){
                 if(id==Codec)select(devices,0);
-                else select(codec,0);
+                else useCpuAlternative();
             }
             if(device()==L"cpu")SendMessageW(gpuZstd,BM_SETCHECK,BST_UNCHECKED,0);
             layout();refresh();return;

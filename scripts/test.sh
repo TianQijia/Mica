@@ -7,7 +7,8 @@ export SHPACK_CLI="$PWD/build/bin/shpack"
 export PYTHONDONTWRITEBYTECODE=1
 cmp <("$SHC_CLI" --formats) <("$SHPACK_CLI" --formats)
 cmp "$SHPACK_CLI" "src/archive/Mica Archive.app/Contents/MacOS/shpack"
-for t in test_convert test_parity test_shc test_optimize test_nested test_archive_edges; do
+python3 -B scripts/benchmarks/menu_scores.py --check
+for t in test_convert test_parity test_menu test_shc test_optimize test_nested test_archive_edges; do
     python3 "src/archive/tests/$t.py"
 done
 for t in test_predict test_formats test_jpeg_exact test_gpu; do

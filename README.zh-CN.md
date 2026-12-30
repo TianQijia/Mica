@@ -9,7 +9,7 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 | 需求 | 推荐工具 | 还原内容 |
 |---|---|---|
 | 压缩或浏览单张图片 | Studio 1.6 · shc | 输出 PNG，保留解码后的 RGB 或 RGBA 像素、尺寸及全透明位置的 RGB |
-| 保存原始图片、文档和目录 | Archive 1.5 · shpack | 原文件名、相对路径、完整文件字节和文件内的 EXIF、ICC 等元数据，逐文件核对 SHA-256 |
+| 保存原始图片、文档和目录 | Archive 1.6 · shpack | 原文件名、相对路径、完整文件字节和文件内的 EXIF、ICC 等元数据，逐文件核对 SHA-256 |
 | 在自己的程序中解码 SHC | [C 解码库 1.3](src/decoder/shc.h) | 在调用方的缓冲区返回 RGB8 或非预乘 RGBA8 |
 
 **需要保留原始文件时请选择 Archive。** Studio 生成的 .shc 保存解码后的像素，省略源文件容器、色彩配置及元数据。JPEG 先前已损失的画面细节无法恢复。重要文件建议保留原件和兼容的解码工具，先实际解压并校验。
@@ -38,11 +38,11 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 
 ## 如何选择编码
 
-两端 Studio 都显示 34 幅彩稿的历史参考分，依次为省空间、压缩速度和打开速度。FUS1 三项均为 100，越高越好。◆ 标出帕累托前沿。自动选优没有固定分数。[QOI 实测](benchmark/)使用另一套图片。
+Studio 与 Archive 在 macOS 和 Windows 共用 26 项菜单和 [M4 单图参考分](benchmark/2026-12-30-macos-m4/menu.md)。25 个固定档位按省空间、压缩速度、打开速度打分，FUS1 为 100，越高越好。◆ 标出 2,843 张全量实测的帕累托前沿，\* 表示 13 张抽样。自动选优没有固定分数。
 
-Archive 中的 JPEG XL、WebP、FUS1 和 SPD1 用 CPU 编码。Windows 的 NVIDIA 或 Intel 显卡、Mac 的 Metal 可辅助计算跨图差值，也可单独试压 Zstandard 数据块。MGD1 采用 GPU 训练。压大目录时，极致快速会跳过图片重编码。均衡和优化模式会显示当前文件及处理阶段，包括逐字节核对 PNG 原编码的进度。
+TUR1、SPD1、双路选优、JPEG XL 和 WebP 都由 CPU 编码。MGD1、VIV1 和 HUE1 使用 GPU 训练，PYM1 和 PYF1 提供 CPU 与 GPU 两种实现。仅 CPU 时可用 21 项。Archive 可独立启用 GPU 跨图差值和 Zstandard 数据块试压。归档可用 CPU 解压。
 
-### JPEG XL 和 WebP
+### 选择像素编码
 
 两个程序的图形界面和命令行都能读取单帧 8 位 **.jxl** 和 **.webp**。在 Studio 的「压缩方式」里选编码，或在 Archive 新建、优化归档时选「像素编码」。选项控制 `.shc` 或 `.shpack` 内部的图片码流。Studio 还原为 PNG，Archive 保留完整原文件，遇到不适合重编码的图片会按普通文件保存。
 
@@ -51,12 +51,21 @@ Archive 中的 JPEG XL、WebP、FUS1 和 SPD1 用 CPU 编码。Windows 的 NVIDI
 | 默认自动选优 | `auto` | `auto` |
 | JPEG XL 极速 e1 / 快速 e3 / 高压缩 e7 | `jxl1` / `jxl` / `jxl7` | `jxl1` / `jxl` / `jxl7` |
 | WebP 无损 z4，单边最多 16,383 像素 | `webp` | `webp` |
-| FUS1 / SPD1 | `fusion` / `speed` | `fusion` / `speed` |
-| MGD1 逐图训练 | `gpufit` | `gpufit` |
+| TUR1 / SPD1 / 双路选优 | `turbo` / `speed` / `archive` | `turbo` / `speed` / `archive` |
+| FUS1 / DIC1 | `fusion` / `dict` | `fusion` / `dict` |
+| MGD1 / VIV1 / HUE1 | `gpufit` / `vivid` / `hue` | `gpufit` / `vivid` / `hue` |
 
-Studio 默认拿最多 65,536 个像素，让 FUS1、JPEG XL e1/e3 和 WebP 试压。通过像素校验且体积在最小值 2% 以内的候选里，谁编码快就选谁。抽样结果可能和整图不同。Archive 的「智能均衡」会让同类图片复用试压结果，再比较保留原文件所需的实际开销。「极致快速」跳过普通图片重编码。「极致优化」可在预算内多试几种编码，包括 e7。
+执行 `shpack --codecs` 可查看全部选项。Studio 自动选优最多取 65,536 个像素，试压 TUR1、SPD1、FUS1、JPEG XL e1/e3 和 WebP。回读一致且体积在最小值 2% 以内的候选里，优先选择编码更快的。
 
-**版本兼容**　新版能打开旧文件。含 JXL1 或 WBP1 码流的单图需要 Studio 1.5 或解码库 1.3，含这些码流的归档需要 Archive 1.4。给旧版用户分享单图时可以用 `shc pack fusion`。要转给旧版 Archive，可先解出原件，再用 `--fast` 重新打包。
+| Archive 档位 | 命令行 | 自动选优策略 |
+|---|---|---|
+| 极致快速 | `--fast` | 跳过图片重编码，只处理原文件数据块 |
+| **智能均衡** | 默认 | 抽样比较 SPD1、FUS1、DIC1、HUE1、VIV1、TUR1，选编解码总时间最短的方案 |
+| 极致压图 | `--max` | 先用双路选优比较 FUS1 与 QCH1 精细，预算内继续试压 |
+
+后两档可用 `--codec` 手选编码。Archive 会比较计入还原数据后的代价，仍可能选择普通文件存储。
+
+**版本兼容**　新版能打开旧文件。使用 TUR1、QCH1 等新增记录的归档需 Archive 1.6。含 JXL1 或 WBP1 码流的单图需要 Studio 1.5 或解码库 1.3，含这些码流的归档需要 Archive 1.4。给旧版用户分享单图时可以用 `shc pack fusion`。要转给旧版 Archive，可先解出原件，再用 `--fast` 重新打包。
 
 ## macOS 命令行安装
 
@@ -109,7 +118,7 @@ cmp drawing.png "$out/restored/drawing.png"
 - 最后的 cmp 在文件字节一致时静默成功。打包文件夹时，把 shpack pack 的输入换成文件夹路径即可。单选一个目录时，其内部条目位于归档根目录。
 - **shc info** 检查 SHC 档案结构和文件校验值，无需解码像素。**shc verify** 还会解码并校验颜色和透明通道。
 - 目标文件和输出目录必须尚不存在。新建归档自动忽略各级 .DS_Store 文件，优化已有包时保留全部条目。两端均保留空目录及相对路径。macOS 保留基础权限位，Windows 映射只读属性。符号链接、文件系统时间、ACL、扩展属性及资源分支不随归档保存。
-- 默认使用「智能均衡」。**--fast** 跳过普通图片重编码。**--max --budget 60** 选择「极致优化」，给额外试压 60 秒。已经开始的单次试压会跑完，基础处理和校验也会占用时间。
+- **--max --budget 60** 给「极致压图」额外试压 60 秒。单次试压会完成后再检查预算，基础编码和校验另计。
 - 用 **shc --formats** 或 **shpack --formats** 查看支持的静态图片格式。用 **--limits** 查询实时内存预算。内存充足时，Windows x64 和 Apple 芯片 Mac 支持 16K UHD 及 16,384 × 16,384 方图。单边最多 32,768 像素，总计最多 268,435,456 像素，单张输入图片最多 512 MiB。x86 图像预算最多 1,024 MiB，可处理的像素数更少。更大的文件可按普通文件归档。
 
 换成自己的输入文件，就可以试试用 JPEG XL e3 压缩 WebP 图片，或在打包 BMP 时指定 WebP。用 `shpack info` 可查看最终采用的编码。

@@ -88,13 +88,32 @@ python -B -u scripts/benchmark-images.py --all --csv "$run/trials.csv" --json "$
 
 ### SPD1 and FUS1 · 轻量拟合与动态字典
 
-Use `--modes speed fusion` for an independent comparison of these two CPU encoders. The local default keeps the original shortlist so earlier runs can be repeated. Run from the repository root after building the worker and checking the input.
+Use `--modes speed fusion` for an independent comparison of these two CPU encoders. Run from the repository root after building the worker and checking the input.
 
-两端都可以用同一条命令单独测 SPD1 和 FUS1。先按上方步骤编译并核对输入。默认候选列表保留原始口径，便于复测以往记录。两档的前沿标记仅在这两种方案内计算。
+两端都可以用同一条命令单独测 SPD1 和 FUS1。先按上方步骤编译并核对输入。两档的前沿标记仅在这两种方案内计算。
 
 ~~~sh
 python -B scripts/benchmark-images.py --all --modes speed fusion --csv build/benchmarks/speed-fusion.csv --json build/benchmarks/speed-fusion.json
 ~~~
+
+### Menu scores
+
+The [shared menu](../benchmark/2026-12-30-macos-m4/menu.md) uses SHC output including headers, alpha and checksums. The full set and the 13-image sample each use their own FUS1 reference. Only full results enter the Pareto calculation. The Archive balanced policy measures combined encode and decode time locally.
+
+同一台 M4 上保留 1.1.0 的 9 档全量 SHC 实测，用 1.2.0 候选版的固定模式补测其余档位。四个库封装档分别计入各自的 SHC 开销。全量输入的 13 组共 2,843 张，每组首张组成独立抽样集。一次遍历，不预热，逐张回读全部像素。测试时的负载可能不同。原始数据包校验见上方，清单摘要见 [SETS](../scripts/benchmarks/hosted.py)。
+
+~~~sh
+mkdir -p build/benchmarks/menu
+run=build/benchmarks/menu
+python3 -B scripts/benchmark-images.py --all --modes speed fusion --json "$run/pair.json"
+python3 -B scripts/benchmark-images.py --all --modes fitted dict prism pro --json "$run/other.json"
+python3 -B scripts/benchmark-images.py --all --modes jxl1 jxl jxl7 webp --json "$run/wrappers.json"
+python3 -B scripts/benchmark-images.py --per-group 1 --menu --json "$run/sample.json"
+python3 -B scripts/benchmarks/menu_scores.py --from-reports "$run/pair.json" "$run/other.json" "$run/wrappers.json" "$run/sample.json"
+python3 -B scripts/benchmarks/menu_scores.py --check
+~~~
+
+Run the importer only when updating the published M4 reference. For a local consistency check, the last command suffices. 仅更新 M4 参考分时才运行导入步骤。平时只需最后一行，无需下载图片。
 
 ### CPU and GPU · 同机对照
 
@@ -135,7 +154,7 @@ python -B scripts/benchmarks/record.py build/benchmarks/run-name benchmark/YYYY-
 - `png`, `jxl-e1`, `jxl-e3`, `jxl-e7` and `webp-z4` write self-contained standard images with [the linked libraries](../scripts/benchmarks/standards.hpp). PNG uses libpng's default writer. JPEG XL and WebP preserve colors beneath zero alpha. Studio entries include the complete SHC stream, its checksums and any separate alpha plane.
 - Timings start and end with each implementation's native pixel layout. SHC uses RGB and an optional separate alpha plane. Standard formats use interleaved RGB or RGBA. Layout conversion and model initialization precede the timer.
 - Ordinary `jpeg-q75` uses baseline lossy JPEG, quality 75 and 4:2:0 chroma subsampling on opaque images only. Compare it only to the matching `opaque` or `opaque_groups` rows in the JSON file. RGB PSNR uses the sum of squared errors across all RGB samples in this subset. It never participates in the lossless frontier.
-- The Studio shortlist consists of the nine modes previously marked ◆ on the illustration set, alongside the standard formats. Use `--modes` to run a subset. The SHC mode `archive` compares two pixel streams for one image. The separate Archive benchmark packs the original files as one `.shpack`.
+- The default comparison includes 19 SHC presets and the standard formats. Use `--menu` for all 25 fixed SHC options or `--modes` to run a subset. The SHC mode `archive` compares two pixel streams for one image. The separate Archive benchmark packs the original files as one `.shpack`.
 - Tables use the arithmetic mean of per-image encode and decode times. With repeated runs, take each image’s median time before averaging. Count the mean output bytes over runs, then sum across images before computing bpp. H₀ uses pooled output byte counts for each codec.
 
 [单图脚本](../scripts/benchmark-images.py)将 PNG 解码为非预乘 RGB8 或 RGBA8，让各方案读取同一份像素。编码器拿不到原始文件字节、色彩配置和路径。[计时程序](../scripts/benchmarks/image.mm)逐图轮换顺序。编码包含档位内部选优、逐图拟合、透明度与完整封装，解码包含像素还原及格式内部校验。输入转换、进程启动、逐像素比对和直方图统计均在计时外完成。
@@ -143,7 +162,7 @@ python -B scripts/benchmarks/record.py build/benchmarks/run-name benchmark/YYYY-
 - `png`、`jxl-e1`、`jxl-e3`、`jxl-e7` 和 `webp-z4` 输出标准格式。PNG 采用 libpng 默认参数。JPEG XL 和 WebP 保留全透明处的 RGB。Studio 的档位按完整 SHC 计量，包含校验和独立透明度数据。
 - 计时按各实现的原生内存布局进行。SHC 将 RGB 与可选的透明通道分开，标准格式采用交错 RGB 或 RGBA。布局转换和模型初始化在计时前完成。
 - 普通 JPEG 采用有损的基线 JPEG、质量 75、4:2:0 色度抽样，仅测不透明图片。JSON 中 `opaque` 和 `opaque_groups` 同时列出相同子集上的其他方案，方便同图比较。RGB PSNR 用全部 RGB 样本的总平方误差计算。有损 JPEG 不参与无损帕累托前沿。
-- 除标准格式外，Studio 仅测此前插画数据上标有 ◆ 的九档。可用 `--modes` 指定其中几项。Studio 的 `archive` 是一张图的双路选优。Archive 测试则将全部原始文件打成一个 `.shpack`。
+- 除了标准格式，默认测试 19 个 SHC 档位。使用 `--menu` 测全部 25 个固定档位，或用 `--modes` 指定其中几项。Studio 的 `archive` 是一张图的双路选优。Archive 测试则将全部原始文件打成一个 `.shpack`。
 - 单图耗时取逐图算术平均。多轮时先对每张图取中位时间再平均，体积按多轮平均字节求和后计算 bpp。H₀ 基于该方案全部成品汇总的字节直方图。
 
 ## English

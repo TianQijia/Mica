@@ -9,7 +9,7 @@ Mica is a pair of offline tools for lossless images and archives on macOS and Wi
 | Goal | Choose | What comes back |
 |---|---|---|
 | Compress and browse images | Studio 1.6 · <code>shc</code> | A PNG with the same decoded RGB or RGBA pixels and dimensions, including RGB under fully transparent pixels |
-| Preserve the exact original files | Archive 1.5 · <code>shpack</code> | The original bytes and relative paths, including embedded EXIF and ICC data, checked with SHA-256 |
+| Preserve the exact original files | Archive 1.6 · <code>shpack</code> | The original bytes and relative paths, including embedded EXIF and ICC data, checked with SHA-256 |
 | Read pixels from a native application | [C decoder 1.3](src/decoder/shc.h) | RGB8 or straight RGBA8 in caller-provided memory |
 
 **Choose Archive for backups.** Studio saves decoded pixels to .shc and omits the original container, metadata and color profile. Re-encoding a JPEG as SHC cannot recover detail already lost in the JPEG. Keep the original files and a compatible decoder until you have verified your round trip.
@@ -38,11 +38,11 @@ Choose a file under **Assets** on the [latest release](https://github.com/TianQi
 
 ## Choosing a codec
 
-Studio on both platforms shows historical reference scores for space savings, encoding speed and opening speed on 34 illustrations. FUS1 scores 100 in each column. Higher is better. ◆ marks the Pareto frontier. Automatic selection has no fixed score. [QOI results](benchmark/) use a different collection of images.
+Both apps share 26 choices and [M4 QOI scores](benchmark/2026-12-30-macos-m4/menu.md) on macOS and Windows. The 25 fixed options show space savings, encoding speed and decoding speed relative to FUS1 at 100. Higher scores are better. ◆ marks the Pareto frontier over 2,843 images. An asterisk indicates a separate 13-image sample. Auto has no fixed score.
 
-Archive uses the CPU for JPEG XL, WebP, FUS1 and SPD1. An NVIDIA or Intel GPU on Windows, or Metal on Mac, can assist with cross-image differences and optional Zstandard matching. MGD1 uses GPU training. For a large directory, Fast skips pixel re-encoding. Balanced and Maximum show the current file and work stage, including attempts to reconstruct a PNG byte for byte.
+TUR1, SPD1, dual selection, JPEG XL and WebP run on the CPU. MGD1, HUE1 and VIV1 use GPU training. PYM1 and PYF1 offer both CPU and GPU implementations. CPU-only systems have 21 options. Archive supports GPU assistance for cross-image differences and optional Zstandard matching. Archives can be decoded on the CPU.
 
-### JPEG XL and WebP
+### Pixel codecs
 
 Open a single-frame 8-bit **.jxl** or **.webp** in either app or CLI. Studio offers lossless JPEG XL and WebP in **压缩方式**. In Archive choose **像素编码** when creating or optimizing a package. These settings control the image stream inside `.shc` or `.shpack`. Studio exports PNG, while Archive restores the exact original files, including images it stores as ordinary data.
 
@@ -51,12 +51,21 @@ Open a single-frame 8-bit **.jxl** or **.webp** in either app or CLI. Studio off
 | Automatic | `auto` (default) | `auto` (default) |
 | JPEG XL, fastest / balanced / compact | `jxl1` / `jxl` / `jxl7` | `jxl1` / `jxl` / `jxl7` |
 | WebP lossless z4, up to 16,383 px per side | `webp` | `webp` |
-| FUS1 / SPD1 | `fusion` / `speed` | `fusion` / `speed` |
-| MGD1 GPU fitting | `gpufit` | `gpufit` |
+| TUR1 / SPD1 / dual selection | `turbo` / `speed` / `archive` | `turbo` / `speed` / `archive` |
+| FUS1 / DIC1 | `fusion` / `dict` | `fusion` / `dict` |
+| MGD1 / VIV1 / HUE1 | `gpufit` / `vivid` / `hue` | `gpufit` / `vivid` / `hue` |
 
-Studio samples up to 65,536 pixels with FUS1, JPEG XL e1/e3 and WebP. Among verified samples within 2% of the smallest, it picks the fastest encoder. The estimate can differ from the full-image result. Archive’s balanced mode reuses sample decisions for similar inputs and checks the final cost of preserving the original file. `--fast` skips image transcoding. `--max` can try additional encoders, including e7, within a time budget.
+Run `shpack --codecs` for the full list. Studio samples up to 65,536 pixels with TUR1, SPD1, FUS1, JPEG XL e1/e3 and WebP. Among verified samples within 2% of the smallest, it picks the fastest encoder.
 
-**Compatibility.** Existing files still open. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `--fast`.
+| Archive preset | Flag | Automatic policy |
+|---|---|---|
+| Fast · 极致快速 | `--fast` | Store original data in blocks without transcoding |
+| **Balanced · 智能均衡** | Default | Compare combined encoding and decoding time for SPD1, FUS1, DIC1, HUE1, VIV1 and TUR1 on verified samples |
+| Maximum · 极致压图 | `--max` | Start with dual selection between FUS1 and QCH1 Fine, then spend the extra trial budget |
+
+The last two presets allow manual overrides with `--codec`. Archive can choose ordinary storage after including reconstruction costs.
+
+**Compatibility.** Existing files still open. New archive records such as TUR1 and QCH1 require Archive 1.6. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `--fast`.
 
 ## Install the macOS CLI
 
@@ -107,7 +116,7 @@ cmp drawing.png "$out/restored/drawing.png"
 - The last command succeeds silently when the two files are byte-identical. For a folder, supply its path in place of drawing.png to shpack pack. A single input folder contributes its contents as the archive root.
 - **shc info** checks the SHC structure and file checksums without decoding pixels. **shc verify** also decodes and checks every color and alpha sample.
 - Existing output paths are refused. New archives skip Finder's .DS_Store files. Optimization retains all existing entries. Archive preserves empty directories and relative names. macOS retains basic permission bits, while Windows maps the read-only attribute. Symlinks, file timestamps, ACLs, extended attributes and resource forks are outside its scope.
-- Default packing balances size and time. Use **--fast** to skip ordinary image transcoding, or **--max --budget 60** to spend up to 60 seconds on additional trials. A running trial may finish after this budget. Normal processing and verification take additional time.
+- **--max --budget 60** allows 60 seconds for additional trials. A running trial may finish after this budget. Normal processing and verification take additional time.
 - Run **shc --formats** or **shpack --formats** to list the shared still-image formats. **--limits** reports the current memory budget. With enough memory, Windows x64 and Apple silicon support 16K UHD and 16,384 × 16,384 images. Limits are 32,768 pixels per side, 268,435,456 total pixels and 512 MiB per input image. The x86 image budget is capped at 1,024 MiB and permits fewer pixels. Archive can keep larger files as ordinary data.
 
 For example, to give Studio a WebP image and try JPEG XL e3, or to use WebP inside an archive of a drawing, run the following with your own inputs. Both commands create new files.

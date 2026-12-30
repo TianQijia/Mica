@@ -106,6 +106,80 @@ void Window::deviceCombo(int id) {
     deviceIds.push_back(L"cpu");
     select(devices,hasGpu()?0:int(deviceIds.size())-1);
 }
+static Text scoreValue(const shmode::Choice& m,int column) {
+    return m.id==shmode::Auto ? L"—" : std::to_wstring(shscores::table[m.id].points[column]);
+}
+void Window::scoreMenu(int id){
+    static constexpr wchar_t scoreGuide[]=
+        L"Apple M4 单图参考分。FUS1 各项为 100，越高越好。打开速度按内存解码计算。\n"
+        L"◆ 为 2,843 张 QOI 图片的帕累托前沿。* 用 13 张图片与同组 FUS1 补测，不参与全量排名。\n"
+        L"单图计入 SHC 封装、校验和透明度。归档还需计入原文件还原数据。";
+    codec=control(WC_COMBOBOXW,L"",id,CBS_DROPDOWNLIST|CBS_OWNERDRAWFIXED|CBS_HASSTRINGS|WS_VSCROLL);
+    SendMessageW(codec,CB_SETMINVISIBLE,10,0);
+    for(auto& m:shmode::choices){
+        if(m.gpu()&&!hasGpu())continue;
+        modes.push_back(m);
+        // Keep real strings for keyboard lookup, screen readers and WM_GETTEXT.
+        Text title=wide(m.label);
+        if(m.id!=shmode::Auto){
+            title+=m.gpu()?L" · GPU":L" · CPU";
+            if(shscores::table[m.id].front)title+=L" ◆ 帕累托前沿";
+            if(shscores::table[m.id].sample)title+=L" * 13 张抽样";
+        }
+        for(int i=0;i<3;i++)title+=L"  "+Text(scoreColumns[i])+L" "+scoreValue(m,i);
+        add(codec,title.c_str());
+    }
+    select(codec,0);
+    const auto tip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,
+        WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,
+        hwnd,nullptr,GetModuleHandleW(nullptr),nullptr);
+    if(tip){
+        TOOLINFOW info{};
+        info.cbSize=sizeof(info);info.hwnd=hwnd;
+        info.uFlags=TTF_IDISHWND|TTF_SUBCLASS;
+        info.uId=reinterpret_cast<UINT_PTR>(codec);
+        info.lpszText=const_cast<wchar_t*>(scoreGuide);
+        SendMessageW(tip,TTM_SETMAXTIPWIDTH,0,px(380));
+        SendMessageW(tip,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&info));
+    }
+}
+void Window::useCpuAlternative(){
+    const auto target=selectedMode().cpuAlternative();
+    for(size_t i=0;i<modes.size();i++)if(modes[i].id==target){select(codec,int(i));return;}
+}
+void Window::layoutScores(){
+    SendMessageW(codec,CB_SETITEMHEIGHT,0,px(26));
+    SendMessageW(codec,CB_SETITEMHEIGHT,WPARAM(-1),px(21));
+    SendMessageW(codec,CB_SETDROPPEDWIDTH,px(476),0);
+}
+void Window::drawScore(const DRAWITEMSTRUCT& item){
+    const bool closed=item.itemState&ODS_COMBOBOXEDIT;
+    const bool selected=item.itemState&ODS_SELECTED;
+    const auto fg=GetSysColor((item.itemState&ODS_DISABLED)?COLOR_GRAYTEXT:
+                              selected?COLOR_HIGHLIGHTTEXT:COLOR_WINDOWTEXT);
+    const auto dc=item.hDC;
+    const auto r=item.rcItem;
+    fill(dc,r,GetSysColor(selected?COLOR_HIGHLIGHT:COLOR_WINDOW));
+    if(item.itemID>=modes.size())return;
+    const auto& m=modes[item.itemID];
+    const int gap=px(closed?57:82),right=r.right-px(closed?3:12);
+    const int x=r.left+px(closed?2:9);
+    const bool fixed=m.id!=shmode::Auto;
+    const wchar_t* marker=!fixed?L"":shscores::table[m.id].front?L"◆":shscores::table[m.id].sample?L"*":L"";
+    const int indent=closed&&!*marker?0:16;
+    if(*marker)text(dc,marker,{x,r.top,x+px(16),r.bottom},Small,fg);
+    Text label=wide(closed?m.brief:m.label);
+    if(fixed&&(!closed||m.id==shmode::PyramidGPU||m.id==shmode::PyramidCPU||
+        m.id==shmode::FastGPU||m.id==shmode::FastCPU))label+=m.gpu()?L" GPU":L" CPU";
+    text(dc,label,{x+px(indent),r.top,right-2*gap-px(34),r.bottom},closed?Small:Body,fg);
+    for(int i=0;i<3;i++){
+        int end=right-(2-i)*gap;
+        Text value=scoreValue(m,i);
+        if(!closed&&m.id==shscores::count)value=Text(scoreColumns[i])+L"  "+value;
+        text(dc,value,{end-gap,r.top,end,r.bottom},Small,fg,DT_RIGHT);
+    }
+    if((item.itemState&ODS_FOCUS)&&!(item.itemState&ODS_NOFOCUSRECT))DrawFocusRect(dc,&r);
+}
 void Window::place(HWND item,int x,int y,int w,int h) {
     auto r=rect(x,y,w,h);
     MoveWindow(item,r.left,r.top,r.right-r.left,r.bottom-r.top,TRUE);
@@ -295,6 +369,7 @@ LRESULT Window::handle(UINT msg,WPARAM wp,LPARAM lp) {
     case WM_DRAWITEM:{
         auto& item=*reinterpret_cast<DRAWITEMSTRUCT*>(lp);
         if(item.CtlType==ODT_BUTTON){drawButton(item);return TRUE;}
+        if(item.CtlType==ODT_COMBOBOX&&item.hwndItem==codec){drawScore(item);return TRUE;}
         break;
     }
     case WM_PAINT:{

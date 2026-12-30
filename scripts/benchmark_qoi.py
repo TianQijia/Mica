@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Benchmark shc on the local PNG corpus from https://qoiformat.org/benchmark/.
 
-Compare the nine historical Studio frontier modes on one image per group
+Compare the default Studio candidates on one image per group
   benchmark_qoi.py /path/qoi_benchmark_suite.tar --per-group 1
 
 Measure all eligible images after a warm-up
@@ -34,9 +34,10 @@ BIN = BUILD / ("windows-x64/bin" if os.name == "nt" else "bin")
 EXE = ".exe" if os.name == "nt" else ""
 SHC = BIN / ("shc" + EXE)
 
-# The nine ◆ choices in the original 34-illustration menu. Keep the input
-# shortlist independent of the frontier calculated from a new data set.
-FRONTIER = "vivid hue metalfit turbo archive quick quality light chroma".split()
+# The common benchmark covers all fixed modes with full QOI measurements.
+# The remaining six predictors can be included with --menu in benchmark-images.
+CANDIDATES = ("vivid hue metalfit turbo speed fusion archive quick quality light chroma "
+              "fitted prism pro dict jxl1 jxl jxl7 webp").split()
 
 
 def environment():
@@ -208,8 +209,8 @@ def main():
     sample = parser.add_mutually_exclusive_group()
     sample.add_argument("--per-group", type=positive, default=1, help="first N eligible PNGs by path (default 1)")
     sample.add_argument("--all", action="store_true", help="all supported images")
-    parser.add_argument("--modes", nargs="+", default=FRONTIER,
-                        help="shc pack modes, defaulting to the nine historical frontier modes")
+    parser.add_argument("--modes", nargs="+", default=CANDIDATES,
+                        help="shc pack modes, defaulting to the common Studio candidates")
     parser.add_argument("--runs", type=positive, default=1, help="measured rounds per image")
     parser.add_argument("--warmup", action="store_true", help="one extra unreported round per image")
     parser.add_argument("--csv", type=Path, help="new CSV for per-image results")

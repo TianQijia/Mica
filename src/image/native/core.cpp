@@ -18,60 +18,11 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "weights.inc"
-using Byte=uint8_t;
+#include "pixel_codec.hpp"
 using Buf=std::vector<Byte>;
 using namespace std::chrono;
-#define API(name) extern "C" int name##_encode(int,int,int,int,const Byte*,Byte**,size_t*); \
-    extern "C" int name##_decode(int,const Byte*,size_t,int,int,Byte*); \
-    extern "C" void name##_free(Byte*);
-API(pyr) API(chr) API(den) API(ctx) API(fast) API(tur) API(fit) API(pri) API(pro) API(fus) API(dic) API(qc) API(arc) API(mgd) API(viv) API(hue) API(spd)
-API(jxl) API(wbp)
-extern "C" double mgd_metric(int);
-extern "C" double viv_metric(int);
-extern "C" double hue_metric(int);
-extern "C" int pyr_init(const Byte*,size_t,int);
-extern "C" int ctx_init(const Byte*,size_t);
-
 namespace {
-struct Codec{
-    const char* magic,*label;
-    decltype(&pyr_encode) encode;
-    decltype(&pyr_decode) decode;
-    decltype(&pyr_free) release;
-};
-constexpr Codec codecs[]={
-    {"PYM1","PYM · GPU",pyr_encode,pyr_decode,pyr_free},
-    {"PYM1","PYM · CPU",pyr_encode,pyr_decode,pyr_free},
-    {"CHR1","CHR1 · CPU",chr_encode,chr_decode,chr_free},
-    {"DEN1","DEN1 · CPU",den_encode,den_decode,den_free},
-    {"SHC1","CXM · CPU",ctx_encode,ctx_decode,ctx_free},
-    {"PYF1","PYF · GPU + 8 路",fast_encode,fast_decode,fast_free},
-    {"PYF1","PYF · CPU 8 路",fast_encode,fast_decode,fast_free},
-    {"TUR1","TUR1 · CPU 8 线程",tur_encode,tur_decode,tur_free},
-    {"FIT1","FIT1 · 逐图拟合",fit_encode,fit_decode,fit_free},
-    {"PRI1","PRI1 · 分区选优",pri_encode,pri_decode,pri_free},
-    {"PRO1","PRO1 · 实用强压",pro_encode,pro_decode,pro_free},
-    {"FUS1","FUS1 · 动态字典与像素修正",fus_encode,fus_decode,fus_free},
-    {"DIC1","DIC1 · 动态字典",dic_encode,dic_decode,dic_free},
-    {"QCH1","QCH1 · 均衡回归",qc_encode,qc_decode,qc_free},
-    {"QCH1","QCH1 · 精细回归",qc_encode,qc_decode,qc_free},
-    {"QCH1","QCH1 · 快速回归",qc_encode,qc_decode,qc_free},
-    {"","归档 · 双路选优",arc_encode,arc_decode,arc_free},
-    {"MGD1","MGD1 · 逐图拟合",mgd_encode,mgd_decode,mgd_free},
-    {"VIV1","VIV1 · 轻量训练",viv_encode,viv_decode,viv_free},
-    {"HUE1","HUE1 · 色彩拟合",hue_encode,hue_decode,hue_free},
-    {"SPD1","SPD1 · 轻量 CPU",spd_encode,spd_decode,spd_free},
-    {"JXL1","JPEG XL · e1",jxl_encode,jxl_decode,jxl_free},
-    {"JXL1","JPEG XL · e3",jxl_encode,jxl_decode,jxl_free},
-    {"JXL1","JPEG XL · e7",jxl_encode,jxl_decode,jxl_free},
-    {"WBP1","WebP · 无损 z4",wbp_encode,wbp_decode,wbp_free},
-    {"","自动选优",nullptr,nullptr,nullptr}
-};
-constexpr int modeCount=sizeof(codecs)/sizeof(Codec);
-constexpr int fusion=11,jxlFast=21,jxlDefault=22,jxlSmall=23,webp=24,automatic=25;
-static_assert(automatic+1==modeCount);
-int workers(int mode){return mode>=5?8:1;}
+using namespace shpixel;
 std::mutex gate;
 using Error=std::runtime_error;
 struct Image{
@@ -88,13 +39,6 @@ void validate(uint32_t w,uint32_t h,size_t bytes){
 uint32_t read32(const Byte* p){return p[0]|(p[1]<<8)|(p[2]<<16)|(uint32_t(p[3])<<24);}
 void append32(Buf& v,uint32_t x){for(int i=0;i<4;i++)v.push_back(Byte(x>>(i*8)));}
 uint32_t checksum(const Byte* p,size_t n){return uint32_t(crc32(0,p,unsigned(n)));}
-void prepare(int mode) {
-    if(mode<0||mode>=modeCount)throw Error("请选择有效的压缩模式。");
-    if((mode<2||mode==5||mode==6) && pyr_init(pyramidWeights,sizeof(pyramidWeights),mode==0||mode==5))
-        throw Error("GPU 初始化失败，请切换到对应的 CPU 版本再试。");
-    if(mode==4 && ctx_init(contextWeights,sizeof(contextWeights)))
-        throw Error("无法初始化条件模型。");
-}
 Buf read(const char *f){
     std::ifstream in(shfile::inputPath(std::filesystem::u8path(f)),std::ios::binary|std::ios::ate);
     auto s=in.tellg();
@@ -218,10 +162,8 @@ double elapsed(steady_clock::time_point t){return duration<double,std::milli>(st
 
 Buf encodeRgb(int mode,int w,int h,const Byte* rgb){
     const auto& c=codecs[mode];
-    const int preset=mode==jxlFast?1:mode==jxlDefault?3:mode==jxlSmall?7:
-                     mode>=13&&mode<=15?mode-13:0;
     Byte* p=nullptr;size_t n=0;
-    const auto status=c.encode(preset,workers(mode),w,h,rgb,&p,&n);
+    const auto status=c.encode(shpixel::preset(mode),workers(mode),w,h,rgb,&p,&n);
     std::unique_ptr<Byte,decltype(c.release)> owner(p,c.release);
     if(status||!p||!n||n>shp::maxImageSourceBytes-8)return {};
     Buf result;result.reserve(n+8);
@@ -235,7 +177,7 @@ Buf automaticRgb(const Image& im,int& mode,std::string& report){
     std::vector<shchoice::Cost> scores;
     std::vector<Buf> samples;
     Buf check(size_t(s.w)*s.h*3);
-    for(int candidate:{fusion,jxlFast,jxlDefault,webp}){
+    for(int candidate:{fusion,int(shmode::Turbo),int(shmode::Speed),jxlFast,jxlDefault,webp}){
         if(candidate==webp && (im.w>16383||im.h>16383))continue;
         const auto start=steady_clock::now();
         auto b=encodeRgb(candidate,s.w,s.h,s.data);
@@ -273,7 +215,7 @@ extern "C" int sh_preview(const char* src,int mode,void (*accept)(int,int,const 
         // Only the older neural backends mutate shared model/device state.
         // Independent thumbnails must not hold a lock that stalls the viewer.
         std::unique_lock<std::mutex> lock(gate,std::defer_lock);
-        if(found==0 || found==1 || found==4 || found==5 || found==6)lock.lock();
+        if(shpixel::neural(found))lock.lock();
         if(found>=0)prepare(found);
         auto t=steady_clock::now();
         auto image=found>=0?decode(hd,b.size()):input(b,src);
@@ -342,8 +284,6 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
     catch(...){if(msg&&cap)snprintf(msg,cap,"未能完成操作。");return 2;}
 }
 extern "C" int sh_cli(int argc,const char** argv){
-    const char* modes[]={"metal","cpu","chroma","dense","context","fastmetal","fastcpu","turbo","fitted","prism","pro","fusion","dict","quick","quality","light","archive","metalfit","vivid","hue","speed","jxl1","jxl","jxl7","webp","auto"};
-    static_assert(sizeof(modes)/sizeof(modes[0])==modeCount);
     const char* help=R"(Mica Studio 1.6
   shc pack   [模式] 图片 输出.shc
   shc unpack [cpu|gpu] 输入.shc 输出.png
@@ -407,13 +347,8 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
     if(!(pack||unpack||verify||inspect)||argc<minArgs||argc>minArgs+1){fputs(help,stderr);return 2;}
     int mode=pack?automatic:1;
     if(argc==minArgs+1) {
-        mode=0;
-        while(mode<modeCount&&strcmp(argv[2],modes[mode]))++mode;
-        if(!strcmp(argv[2],"gpu"))mode=0;
-        if(!strcmp(argv[2],"fastgpu"))mode=5;
-        if(!strcmp(argv[2],"gpufit"))mode=17;
-        if(!strcmp(argv[2],"jxl3"))mode=jxlDefault;
-        if(mode==modeCount||(!pack&&mode>1)){fprintf(stderr,"无效模式。请运行 shc --help 查看用法。\n");return 2;}
+        mode=shmode::parse(argv[2]);
+        if(mode<0||(!pack&&mode>1)){fprintf(stderr,"无效模式。请运行 shc --help 查看用法。\n");return 2;}
     }
     if(inspect||verify){
         try{

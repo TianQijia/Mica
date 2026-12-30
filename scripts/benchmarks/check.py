@@ -10,12 +10,12 @@ import tarfile
 from tempfile import TemporaryDirectory
 
 from PIL import Image
-from hosted import check_trials
+from hosted import MODES, check_trials
 from record import export, mark_frontier, tables
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-from benchmark_qoi import FRONTIER, entropy, histogram
+from benchmark_qoi import CANDIDATES, entropy, histogram
 
 
 def fixture(path):
@@ -44,9 +44,10 @@ def check(tmp):
     def run(script, *flags):
         subprocess.run([sys.executable, "-B", SCRIPTS / script, tar, "--all", *flags],
                        check=True, stdout=subprocess.DEVNULL)
-    modes = "turbo light quick quality archive chroma".split()
-    assert set(FRONTIER) == set(modes) | {"vivid", "hue", "metalfit"}
-    modes.extend(["cpu", "fastcpu", "speed", "fusion"])
+    modes = "turbo speed fusion light quick quality archive chroma fitted prism pro dict jxl1 jxl jxl7 webp".split()
+    assert set(CANDIDATES) == set(modes) | {"vivid", "hue", "metalfit"}
+    assert set(modes) == set(MODES["sample"]) - {"jpeg-q75", "png", "jxl-e1", "jxl-e3", "jxl-e7", "webp-z4"}
+    modes.extend(["cpu", "fastcpu", "dense", "context"])
     refs = "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split()
     run("benchmark-images.py", "--warmup", "--runs", "2", "--modes", *modes, *refs,
         "--json", tmp/"images.json", "--csv", tmp/"images.csv")
