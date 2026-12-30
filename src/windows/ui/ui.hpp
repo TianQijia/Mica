@@ -88,6 +88,7 @@ protected:
     const shmode::Choice& selectedMode()const{return modes.at(selection(codec));}
     void scoreMenu(int id);
     void layoutScores();
+    void scoreHeader(HDC dc,const wchar_t* title,int y,int h);
     void drawScore(const DRAWITEMSTRUCT& item);
     void useCpuAlternative();
 

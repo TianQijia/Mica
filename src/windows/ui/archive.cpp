@@ -103,6 +103,7 @@ class Archive final:public Window {
     bool fast()const{return selection(method)==Fast;}
     bool gpuBlocks()const{return SendMessageW(gpuZstd,BM_GETCHECK,0,0)==BST_CHECKED;}
     bool fastCpu()const{return fast()&&!gpuBlocks();}
+    int deviceTop()const{return top+(compact()?(fast()?76:88):167);}
     const wchar_t* deviceRole()const {
         if(fast())return L"试压设备";
         if(selectedMode().trained())return L"训练设备";
@@ -161,9 +162,11 @@ class Archive final:public Window {
         if(compact()){
             place(method,x+70,top+8,maximum()?95:field-70,200);
             place(budget,x+174,top+8,64,27);
-            place(codec,x,top+42,field,290);
-            place(devices,x+70,top+76,field-70,200);
-            place(gpuZstd,x,top+108,field,26);
+            // Leave the score headings visible when the list scrolls down.
+            // Even the minimum 320 DIP window must fit the verify buttons.
+            place(codec,x,top+57,field,290);
+            place(devices,x+70,deviceTop(),field-70,200);
+            place(gpuZstd,x,deviceTop()+30,field,24);
             place(verify,x,bottom-79,132,30);
             place(optimize,x+142,bottom-79,132,30);
             place(saveBtn,x,bottom-43,field,34);
@@ -175,7 +178,7 @@ class Archive final:public Window {
             place(method,x,top+43,maximum()?126:field,240);
             place(budget,x+144,top+43,70,27);
             place(codec,x,top+105,field,270);
-            place(devices,x,top+167,field,230);
+            place(devices,x,deviceTop(),field,230);
             place(gpuZstd,x,top+205,field,26);
             place(verify,x,bottom-105,126,34);
             place(optimize,x+136,bottom-105,126,34);
@@ -227,24 +230,23 @@ class Archive final:public Window {
         const int x=split+pad;
         text(dc,loaded()?L"优化方式":L"打包方式",rect(x,top+(compact()?10:16),field,24),Bold);
         if(maximum())text(dc,L"秒",rect(x+(compact()?245:222),top+(compact()?10:44),24,24));
-        if(!compact()||fast())text(dc,L"像素编码",rect(x,top+(compact()?44:79),field,24),Bold);
-        if(!fast()&&!compact())for(int i=0;i<3;i++)
-            text(dc,scoreColumns[i],rect(x+field-23-(3-i)*57,top+79,57,24),Small,muted,DT_RIGHT);
-
-        text(dc,deviceRole(),rect(x,top+(compact()?78:141),field,24),Bold);
+        if(fast())text(dc,L"像素编码",rect(x,top+(compact()?44:79),field,24),Bold);
+        else scoreHeader(dc,L"像素编码",top+(compact()?37:79),compact()?20:24);
+        text(dc,deviceRole(),rect(x,deviceTop()+(compact()?2:-26),field,24),Bold);
         if(fast()){
             const int indent=compact()?70:0;
             text(dc,L"跳过图片重编码",rect(x+indent,top+(compact()?44:105),field-indent,24),Body,muted);
             if(fastCpu())text(dc,L"仅 CPU",rect(x+indent,top+(compact()?78:167),field-indent,24),Body,muted);
         }
-        const int note=top+(compact()?139:235);
+        const int note=compact()?deviceTop()+59:top+235;
         const int room=bottom-(compact()?79:105)-note;
         if(room>24)text(dc,deviceHint(),rect(x,note,field,22),Small,muted);
-        const auto hint=fast()?L"只压缩文件数据块。":selection(codec)!=0?L"手选像素编码优先。":
+        const auto hint=fast()?(loaded()?L"优化可能保留新版编码。":L"从原件快速打包可供旧版读取。"):
+            selection(codec)!=0?L"手选像素编码优先。":
             maximum()?L"双路选优，预算限制额外试压。":L"抽样选择编解码合计最快的方案。";
         if(room>47)text(dc,hint,rect(x,note+23,field,22),Small,muted);
         if(room>70&&!fast())text(dc,scoreLegend,rect(x,note+46,field,22),Small,muted);
-        if(room>93)text(dc,L"新增编码需 Archive 1.6 解压。",rect(x,note+69,field,22),Small,muted);
+        if(room>93&&!fast())text(dc,L"新增编码需 Archive 1.6 解压。",rect(x,note+69,field,22),Small,muted);
     }
 
     void filter() {

@@ -186,10 +186,7 @@ class Studio final:public Window {
             text(dc,L"解码时校验颜色与透明通道。",rect(x,y+28,field,23),Body,muted);
             if(bodyHeight()>232)text(dc,L"写入前再核对 PNG 中的每个像素。",rect(x,y+54,field,23),Body,muted);
         }else{
-            const int heading=top+(compact()?75:122),h=compact()?20:23;
-            text(dc,L"压缩方式",rect(x,heading,72,h),Bold);
-            for(int i=0;i<3;i++)
-                text(dc,scoreColumns[i],rect(x+field-23-(3-i)*57,heading,57,h),Small,muted,DT_RIGHT);
+            scoreHeader(dc,L"压缩方式",top+(compact()?75:122),compact()?20:23);
             text(dc,scoreLegend,
                  rect(x,top+(compact()?123:176),field,19),Small,muted);
             text(dc,L"计算设备",rect(x,top+(compact()?144:198),field,23),Bold);

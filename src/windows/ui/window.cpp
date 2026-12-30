@@ -163,6 +163,12 @@ void Window::layoutScores(){
     SendMessageW(devices,CB_SETDROPPEDWIDTH,px(field),0);
     if(scoreTip)SendMessageW(scoreTip,TTM_SETMAXTIPWIDTH,0,px(380));
 }
+void Window::scoreHeader(HDC dc,const wchar_t* title,int y,int h){
+    const int x=split+pad;
+    text(dc,title,rect(x,y,72,h),Bold);
+    for(int i=0;i<3;i++)
+        text(dc,scoreColumns[i],rect(x+field-23-(3-i)*57,y,57,h),Small,muted,DT_RIGHT);
+}
 void Window::drawScore(const DRAWITEMSTRUCT& item){
     const bool closed=item.itemState&ODS_COMBOBOXEDIT;
     const bool selected=item.itemState&ODS_SELECTED;
@@ -182,7 +188,7 @@ void Window::drawScore(const DRAWITEMSTRUCT& item){
     Text label=wide(closed?m.brief:m.label);
     if(fixed&&(!closed||m.id==shmode::PyramidGPU||m.id==shmode::PyramidCPU||
         m.id==shmode::FastGPU||m.id==shmode::FastCPU))label+=m.gpu()?L" GPU":L" CPU";
-    text(dc,label,{x+px(indent),r.top,right-2*gap-px(34),r.bottom},closed?Small:Body,fg);
+    text(dc,label,{x+px(indent),r.top,right-2*gap-px(closed?29:34),r.bottom},closed?Small:Body,fg);
     for(int i=0;i<3;i++){
         int end=right-(2-i)*gap;
         Text value=scoreValue(m,i);

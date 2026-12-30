@@ -288,7 +288,7 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     [self addSubview:_gpuBlocks];
     _gpuHint = label(self,@"",font(12),0x526d68);
     _gpuHint.frame = NSMakeRect(8,55,456,21);
-    _original = label(self,[@"保留原文件名，逐字节还原内容。" stringByAppendingString:CodecVersion],font(12),0x526d68);
+    _original = label(self,@"",font(12),0x526d68);
     _original.frame = NSMakeRect(8,34,456,21);
     _scope = label(self,optimizing ? @"保留原包及全部条目（含 .DS_Store）。无节省时另存等大副本。"
                                    : @"默认忽略 .DS_Store。分享给旧版用户可选「极致快速」。",font(12),0x526d68);
@@ -299,6 +299,8 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
 - (void)changed:(id)sender {
     NSInteger mode = _menuButton.indexOfSelectedItem;
     BOOL fast = mode==Fast;
+    NSString *compatibility = fast ? (_optimizing ? @"优化可能保留新版编码。" : @"从原件快速打包可供旧版读取。") : CodecVersion;
+    _original.stringValue = [@"保留原文件名，逐字节还原内容。" stringByAppendingString:compatibility];
     const auto& selected=shmode::get(int(_codecButton.selectedTag));
     if (!fast && selected.gpu() && _gpu.state!=NSControlStateValueOn) {
         if(sender==_gpu)[_codecButton selectItemWithTag:selected.cpuAlternative()];
@@ -1321,6 +1323,8 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
                 }
             }else CHECK_OK([p.formats.stringValue containsString:@"JPEG"] && [p.formats.stringValue containsString:@"WebP"]);
             CHECK_OK([p.original.stringValue containsString:@"保留原文件名"] && [p.original.stringValue containsString:@"逐字节还原"]);
+            CHECK_OK([p.original.stringValue containsString:mode==Fast ?
+                (p.optimizing ? @"保留新版编码" : @"旧版读取") : CodecVersion]);
             CHECK_OK(p.budget.enabled==(mode==Maximum));
             if (mode!=Fast) CHECK_OK([p.notice.stringValue containsString:@"改用原文件或普通压缩"]);
             if (mode==Maximum) {
