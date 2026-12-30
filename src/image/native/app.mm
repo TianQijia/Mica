@@ -1,5 +1,6 @@
 // Mica Studio • AppKit front end. Build with ARC, Cocoa and UniformTypeIdentifiers.
 #import <Cocoa/Cocoa.h>
+#import <Metal/Metal.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <algorithm>
 #include <cmath>
@@ -278,7 +279,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     NSTextField *_status, *_zoom, *_help, *_placeholder, *_types, *_scoreNote;
     InkButton *_choose, *_execute, *_reveal, *_less, *_more, *_fit, *_real;
     NSURL *_source, *_saved;
-    BOOL _busy, _archive, _fastArchive, _fitting, _terminating;
+    BOOL _busy, _archive, _fastArchive, _fitting, _terminating, _hasMetal;
     NSInteger _encodeMode, _networkMode, _forcedMode;
     CGFloat _scale;
     dispatch_queue_t _worker;
@@ -333,6 +334,8 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
 }
 - (void)applicationWillFinishLaunching:(NSNotification *)note {
     _worker=dispatch_queue_create("io.github.tianqijia.mica.studio.codec",DISPATCH_QUEUE_SERIAL);
+    id<MTLDevice> device=MTLCreateSystemDefaultDevice();
+    _hasMetal=device.hasUnifiedMemory && [device newCommandQueue]!=nil;
     _encodeMode=autoMode; _networkMode=1; _forcedMode=-1; _scale=1; _fitting=YES;
     [self buildMenu];
     NSRect screen=NSScreen.mainScreen.visibleFrame;
@@ -493,6 +496,11 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
 - (void)toggleZoom:(id)sender { if (_fitting) [self actual:sender]; else [self fit:sender]; }
 
 - (void)configureModes {
+    if (!_hasMetal) {
+        _networkMode=shmode::PyramidCPU;
+        const auto& preferred=shmode::get(int(_encodeMode));
+        if (preferred.gpu()) _encodeMode=preferred.cpuAlternative();
+    }
     [_mode removeAllItems];
     _scoreNote.hidden=_archive;
     if (!_archive) {
@@ -503,9 +511,13 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         _mode.lastItem.enabled=NO;_mode.menu.autoenablesItems=NO;
     }
     for(const auto& choice:shmode::choices){
-        if(!_archive){appendScoreMode(_mode,choice);continue;}
+        if(!_archive){
+            if(_hasMetal || !choice.gpu())appendScoreMode(_mode,choice);
+            continue;
+        }
         const NSInteger id=choice.id;
         if(_forcedMode>=0 ? id!=_forcedMode : id>1)continue;
+        if(_forcedMode<0 && !_hasMetal && id==shmode::PyramidGPU)continue;
         const auto& decoder=shmode::get(_fastArchive && id<2 ? id+5 : id);
         // Trained streams carry their weights and are always decoded on CPU.
         NSString *name=decoder.trained() ? [@(decoder.label) stringByAppendingString:@" · CPU 解码"] : modeTitle(decoder,NO);
@@ -526,12 +538,16 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         _hint.stringValue=@"FUS1 智能无损。自动重建字典并校验像素，适合日常快速打开。";
     else if (_archive && _forcedMode==7)
         _hint.stringValue=@"TUR1 档案使用 CPU 进行 8 线程解压，结果另存为 PNG。";
+    else if (_archive && _forcedMode<0 && !_hasMetal)
+        _hint.stringValue=@"Metal 不可用，已使用 CPU 预览。还原为 PNG 也使用 CPU。";
     else if (_archive) _hint.stringValue=_forcedMode>=0 ?
         @"已根据档案格式选择 CPU 解码。还原后会另存为 PNG。" :
         @"同一神经网络档案可在 Metal 与 CPU 间切换。切换时将重新解码预览。";
+    else if (!_hasMetal && _mode.selectedTag==autoMode)
+        _hint.stringValue=@"Metal 不可用，仅显示 CPU 选项。试压体积相差 2% 以内时选编码更快的方式，保存前逐像素复核。";
     else _hint.stringValue=@[
         @"使用 Metal 加速神经网络。生成的 PYM1 档案也能在 CPU 上解压。",
-        @"使用与 Metal 版相同的 PYM1 网络，适合没有可用图形加速的设备。",
+        @"使用 CPU 运行 PYM1 网络，生成的档案也可在支持 Metal 的设备上打开。",
         @"优先节省彩稿的存储空间，适合归档。处理时间较长。",
         @"适合轮廓清晰、留白较多的线稿。使用 CPU 处理。",
         @"使用 CPU 深入分析彩稿中的纹理与色彩，处理时间较长。",
@@ -570,7 +586,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
 }
 - (void)updateControls {
     BOOL ready=_canvas.picture!=nil;
-    _choose.enabled=!_busy; _mode.enabled=!_busy && _forcedMode<0;
+    _choose.enabled=!_busy; _mode.enabled=!_busy && _mode.numberOfItems>1;
     _execute.enabled=ready && !_busy;
     _less.enabled=_more.enabled=_real.enabled=_fit.enabled=ready;
     _reveal.hidden=_saved==nil; _reveal.enabled=!_busy;
@@ -670,19 +686,29 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
     [self report:preview ? @"正在读取图像数据。" : @"正在本机处理，可以继续缩放和查看画面。"
           status:preview ? @"正在生成预览…" : (_archive ? @"正在解压…" : @"正在压缩…") error:NO];
     [self updateControls]; [self layoutWindow];
-    int selected=_archive && _forcedMode>=0 ? 1 : (int)_mode.selectedTag;
+    int selected=_archive && (_forcedMode>=0 || !_hasMetal) ? shmode::PyramidCPU : (int)_mode.selectedTag;
     NSURL *source=_source;
     BOOL archive=_archive;
     dispatch_async(_worker, ^{ @autoreleasepool {
         NSString *inputBytes=preview ? fileSize(source) : nil;
         char message[8192]={};
         int rc=1;
+        BOOL cpuRetry=NO;
         NSImage *image=nil;
         NSBitmapImageRep *thumb=nil;
         @try {
             if (preview) {
                 PreviewPair pair;
                 rc=sh_preview(source.fileSystemRepresentation,selected,copyPair,&pair,message,sizeof(message));
+                // Device initialization or inference can still fail after an
+                // initial Metal probe. Only accept a fully verified CPU retry.
+                if (rc && archive && selected==shmode::PyramidGPU) {
+                    char retry[sizeof(message)]={};
+                    if (!sh_preview(source.fileSystemRepresentation,shmode::PyramidCPU,copyPair,&pair,retry,sizeof(retry))) {
+                        memcpy(message,retry,sizeof(message));
+                        rc=0; cpuRetry=YES;
+                    }
+                }
                 PreviewFrame& frame=pair.full;
                 thumb=pair.thumbnail.bitmap;
                 if (!rc && frame.bitmap) {
@@ -710,6 +736,7 @@ static void at(NSView *v, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
         if (!rc && !preview) detail=[detail stringByAppendingFormat:@"\n\n%@  ·  %@",destination.lastPathComponent,fileSize(destination)];
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_busy=NO;self->_previewing=NO;
+            if (cpuRetry) self->_hasMetal=NO;
             NSURL *pending=self->_requested;self->_requested=nil;
             if(pending && !self->_terminating && ![pending.path isEqualToString:source.path]){
                 [self displayFile:pending];return;
