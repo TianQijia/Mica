@@ -1,6 +1,6 @@
 #include "../gpu_windows.hpp"
 #include "../../archive/gpu_zstd.hpp"
-#include "../../image/native/learn.hpp"
+#include "../../archive/tests/fit_regression.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -69,33 +69,7 @@ void checkTraining() {
         }
         std::printf("IRLS %d passes, GPU %.3f ms\n",pass+1,gpuMs);
     }
-    // Large collinear context whose normal-equation diagonal exceeds 2^30
-    // (where a fixed +64.0 ridge vanishes in float32). Must remain finite
-    // and accurate instead of blowing up to saturated -3072 weights.
-    // Pivot order matters for nearly singular data. Exercise every order
-    // of the four features, matching the Metal regression test.
-    int order[]={0,1,2,3};
-    do {
-        shlearn::Bins collinear;
-        collinear[0].reserve(4000);
-        for (int i=0;i<4000;++i) {
-            shlearn::Row row{};
-            const int a=(i%2 ? 1 : -1)*(1000+(i%7)*300);
-            const int b=((i/3)%2 ? 1 : -1)*(800+(i%5)*250);
-            const int features[]={a,b,a+b,a-b};
-            for (int k=0;k<4;k++) row.x[k]=int16_t(features[order[k]]);
-            row.target=int16_t(a/2);
-            collinear[0].push_back(row);
-        }
-        shlearn::Weight cw[shlearn::contexts]{};
-        double cMs=-1;
-        need(shlearn::fit(collinear,cw,3,cMs)==0,"collinear training failed");
-        const double point[]={1000.,800.,1800.,200.};
-        double pred=0.;
-        for (int k=0;k<4;k++) pred+=point[order[k]]*cw[0].w[k]/1024.;
-        need(std::abs(pred-500.)<20.,"collinear prediction diverged");
-    } while (std::next_permutation(std::begin(order),std::end(order)));
-    std::puts("verified all 24 collinear feature orders");
+    need(checkDependentFeatures("Direct3D")==0,"collinear training regression");
 }
 
 void checkNeural(const Bytes& model) {
