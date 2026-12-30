@@ -27,6 +27,10 @@ from benchmark_qoi import BIN, BUILD, EXE, FRONTIER, entropy, environment, histo
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCES = "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split()
 COMPARISON = REFERENCES + FRONTIER
+# These two pairs use the same SHC stream format and model on CPU and GPU.
+# Keep the original worker keys in the report for cross-platform comparisons.
+PAIRED = "cpu metal fastcpu fastmetal".split()
+ALIASES = {"gpu": "metal", "fastgpu": "fastmetal", "gpufit": "metalfit"}
 
 
 class Stats:
@@ -120,8 +124,10 @@ def main():
     sample = parser.add_mutually_exclusive_group()
     sample.add_argument("--per-group", type=positive, default=1)
     sample.add_argument("--all", action="store_true")
-    parser.add_argument("--modes", nargs="+", choices=COMPARISON, default=COMPARISON,
-                        help="defaults to the nine historical Studio frontier modes and standard formats")
+    parser.add_argument("--modes", nargs="+", choices=COMPARISON + PAIRED, default=COMPARISON,
+                        type=lambda key: ALIASES.get(key, key),
+                        help="defaults to the nine historical Studio modes and standard formats. "
+                             "Use cpu gpu fastcpu fastgpu for paired PYM1 and PYF1 measurements.")
     parser.add_argument("--runs", type=positive, default=1)
     parser.add_argument("--warmup", action="store_true", help="add one untimed run per image and mode")
     parser.add_argument("--csv", type=Path, help="new file for per-image measurements")

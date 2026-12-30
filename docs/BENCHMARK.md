@@ -61,6 +61,31 @@ python -B -u scripts/benchmark-archive.py --all --jobs 5 --budget 60 --json "$ru
 python -B -u scripts/benchmark-images.py --all --csv "$run/trials.csv" --json "$run/images.json"
 ~~~
 
+### CPU and GPU · 同机对照
+
+Use the same model, input and number of lanes for each pair. Compare `cpu` with `gpu` (PYM1) and `fastcpu` with `fastgpu` (PYF1). Device setup and model upload occur before the encoder timer. Both timed paths include the full stream and checksums. The GPU modes also time the dispatch and transfer of per-image predictions. `gpufit`, `vivid` and `hue` use GPU training with CPU decoding and have no equivalent CPU training switch.
+
+PYM1 和 PYF1 各有对应的 CPU 和 GPU 实现，可在同一台机器上逐对比较。以下命令每组取一张，先预热一次，再测三轮。保留了历史模式名 `metal`、`fastmetal`、`metalfit`，它们在 Windows 的 CSV 中对应 Direct3D 11。计时排除设备初始化和模型载入，计入预测数据传输、计算、码流和校验。GPU 训练档不能用另一种 CPU 编码器的耗时计算硬件加速比。
+
+~~~powershell
+foreach ($card in 'nvidia', 'intel') {
+    $env:MICA_GPU = $card
+    .\build\windows-x64\bin\shc.exe --devices
+    python -B scripts/benchmark-images.py --per-group 1 --warmup --runs 3 --modes cpu gpu fastcpu fastgpu gpufit vivid hue --json "$run/$card.json" --csv "$run/$card.csv"
+    if ($LASTEXITCODE -ne 0) { throw "Benchmark failed on $card" }
+}
+~~~
+
+### Save a run · 整理记录
+
+Save `images.json` and `archive.json` from the same input set in a local directory. The [exporter](../scripts/benchmarks/record.py) checks their manifest, totals, group breakdown and verified archive counts. It writes `images.csv`, `groups.csv` and `archive.csv` into a new directory. Archive repetitions get a row per round. The image reports keep the benchmark worker's aggregate statistics, including the pooled byte histogram for H₀.
+
+把同批输入生成的两个 JSON 放入同一本地目录。运行下方命令时将示例路径换成实际目录。脚本检查输入清单、分组汇总和归档校验数量，只会新建结果目录。再按[历次实测](../benchmark/)补充双语报告、环境、命令和索引。原始逐图日志无需提交。
+
+~~~sh
+python -B scripts/benchmarks/record.py build/benchmarks/run-name benchmark/YYYY-MM-DD-platform-hardware
+~~~
+
 ### Shared protocol · 共同规则
 
 - **Selection** · One 16-bit file and three files with an invalid ending or checksum are ineligible. One further image exceeds WebP’s 16,383-pixel side limit. All three scripts use this common set of 2,843 images, even when testing a single mode. A manifest hashes one UTF-8 line per image, `path<TAB>byte_count<TAB>sha256<LF>`, sorted by path.

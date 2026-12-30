@@ -10,6 +10,7 @@ import tarfile
 from tempfile import TemporaryDirectory
 
 from PIL import Image
+from record import export, tables
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -44,6 +45,7 @@ def check(tmp):
                        check=True, stdout=subprocess.DEVNULL)
     modes = "turbo light quick quality archive chroma".split()
     assert set(FRONTIER) == set(modes) | {"vivid", "hue", "metalfit"}
+    modes.extend(["cpu", "fastcpu"])
     refs = "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split()
     run("benchmark-images.py", "--warmup", "--runs", "2", "--modes", *modes, *refs,
         "--json", tmp/"images.json", "--csv", tmp/"images.csv")
@@ -67,6 +69,22 @@ def check(tmp):
         assert sum(row["kinds"].values()) == row["verified_files"] == 2
         assert math.isclose(row["pack_ms_per_image"], 500*row["pack_s"])
         assert math.isclose(row["bpp"], 8*row["archive_bytes"]/pack["pixels"])
+    result = tmp / "record"
+    export(tmp, result)
+    for name, count in (("images", 2*len(modes+refs)-1), ("groups", 2*len(modes+refs)-1), ("archive", 3)):
+        with (result/f"{name}.csv").open(encoding="utf-8", newline="") as file:
+            rows = list(csv.DictReader(file))
+        assert len(rows) == count and all(None not in row for row in rows)
+        if name == "archive":
+            assert all(row["verified_files"] == "2" for row in rows)
+        else:
+            assert rows[-1]["mode"] == "jpeg-q75" and rows[-1]["front"] == ""
+    try:
+        tables(single, dict(pack, manifest_sha256="0"*64))
+    except ValueError as error:
+        assert "manifest_sha256" in str(error)
+    else:
+        raise AssertionError("A different archive corpus must not be paired with this image run")
     with (tmp/"images.csv").open() as f:
         results = list(csv.DictReader(f))
     assert len(results) == 2*(2*len(single["comparison"])+1)
