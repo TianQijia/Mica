@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare lossless still images in memory and measure JPEG Q75 separately.
 
-Build with make benchmark-tools on an Apple silicon Mac. Use --all for
+Build with make benchmark-tools on macOS or MICA_BUILD_BENCHMARK on Windows. Use --all for
 the common WebP-compatible PNG set, or --per-group 3 for 39 pictures.
 """
 import argparse
@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 from statistics import fmean, median
 import struct
@@ -21,10 +22,9 @@ import tarfile
 
 from PIL import Image
 
-from benchmark_qoi import FRONTIER, entropy, environment, histogram, select, positive
+from benchmark_qoi import BIN, BUILD, EXE, FRONTIER, entropy, environment, histogram, select, positive
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "build"
 REFERENCES = "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split()
 COMPARISON = REFERENCES + FRONTIER
 
@@ -126,7 +126,7 @@ def main():
     parser.add_argument("--warmup", action="store_true", help="add one untimed run per image and mode")
     parser.add_argument("--csv", type=Path, help="new file for per-image measurements")
     parser.add_argument("--json", type=Path, help="new file for aggregate and per-group tables")
-    parser.add_argument("--worker", type=Path, default=BUILD / "bin/mica-bench")
+    parser.add_argument("--worker", type=Path, default=Path(os.getenv("MICA_BENCH", BIN / ("mica-bench" + EXE))))
     args = parser.parse_args()
     modes = args.modes
     if len(set(modes)) != len(modes):
