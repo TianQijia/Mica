@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Benchmark shc on the local PNG corpus from https://qoiformat.org/benchmark/.
 
-Compare auto and fusion on one image per group
+Compare the nine historical Studio frontier modes on one image per group
   benchmark_qoi.py /path/qoi_benchmark_suite.tar --per-group 1
 
 Measure all eligible images after a warm-up
@@ -13,10 +13,12 @@ Each measured pack and unpack includes CLI startup and I/O. Verification runs se
 import argparse
 import csv
 import hashlib
+import math
 import os
 from collections import defaultdict
 from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
+import platform
 from statistics import median
 import struct
 import subprocess
@@ -25,9 +27,35 @@ import tarfile
 from tempfile import TemporaryDirectory, TemporaryFile
 from time import perf_counter
 
-from PIL import Image
+from PIL import Image, __version__ as pillow_version
 
 SHC = Path(__file__).resolve().parents[1] / "build/bin/shc"
+
+# The nine ◆ choices in the original 34-illustration menu. Keep the input
+# shortlist independent of the frontier calculated from a new data set.
+FRONTIER = "vivid hue metalfit turbo archive quick quality light chroma".split()
+
+
+def environment():
+    # Record the model and memory for cross-machine comparisons. No hostname,
+    # serial number, user name or absolute filesystem paths are included.
+    def sysctl(key):
+        return subprocess.check_output(["sysctl", "-n", key], text=True).strip()
+    return dict(chip=sysctl("machdep.cpu.brand_string"), model=sysctl("hw.model"),
+                cores=int(sysctl("hw.ncpu")), memory_bytes=int(sysctl("hw.memsize")),
+                machine=platform.machine(), macos=platform.mac_ver()[0], pillow=pillow_version)
+
+
+def histogram(bins, block):
+    # Use Pillow's native histogram to count one grayscale sample per byte.
+    with Image.frombytes("L", (len(block), 1), block) as samples:
+        for i, n in enumerate(samples.histogram()):
+            bins[i] += n
+
+
+def entropy(bins):
+    total = sum(bins)
+    return -sum((n/total)*math.log2(n/total) for n in bins if n)
 
 
 def positive(value):
@@ -139,7 +167,8 @@ def main():
     sample = parser.add_mutually_exclusive_group()
     sample.add_argument("--per-group", type=positive, default=1, help="first N eligible PNGs by path (default 1)")
     sample.add_argument("--all", action="store_true", help="all supported images")
-    parser.add_argument("--modes", nargs="+", default=["auto", "fusion"], help="shc pack modes such as auto fusion jxl1 jxl jxl7 webp")
+    parser.add_argument("--modes", nargs="+", default=FRONTIER,
+                        help="shc pack modes, defaulting to the nine historical frontier modes")
     parser.add_argument("--runs", type=positive, default=1, help="measured rounds per image")
     parser.add_argument("--warmup", action="store_true", help="one extra unreported round per image")
     parser.add_argument("--csv", type=Path, help="new CSV for per-image results")
@@ -151,7 +180,7 @@ def main():
     totals = defaultdict(lambda: [[0]*7 for _ in range(args.runs)])
     manifest = hashlib.sha256()
     with tarfile.open(args.tar, "r:") as tar, TemporaryDirectory(prefix="mica-qoi-") as tmp:
-        selected = select(tar, None if args.all else args.per_group, "webp" in args.modes)
+        selected = select(tar, None if args.all else args.per_group, True)
         src = Path(tmp) / "input.png"
         print(subprocess.check_output([shc, "--version"], text=True).strip(),
               f"runs={args.runs} warmup={args.warmup} modes={','.join(args.modes)}", flush=True)

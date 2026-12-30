@@ -1,0 +1,83 @@
+"""Check fixture selection, metrics and pixel/byte round trips without a corpus download."""
+import csv
+import io
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+
+from PIL import Image
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+from benchmark_qoi import FRONTIER, entropy, histogram
+
+
+def fixture(path):
+    # The two admitted PNGs share a group, only one has visible transparency.
+    rgb = Image.frombytes("RGB", (31, 29), bytes((i*73+i//5) % 256 for i in range(31*29*3)))
+    rgba = rgb.convert("RGBA")
+    rgba.putpixel((7, 9), (111, 33, 51, 0))
+    cases = [rgb, rgba, Image.new("I;16", (9, 9)), Image.new("RGB", (16384, 1))]
+    with tarfile.open(path, "w") as tar:
+        for idx, image in enumerate(cases):
+            buf = io.BytesIO()
+            image.save(buf, format="PNG")
+            info = tarfile.TarInfo(f"images/icon_64/{idx}.png")
+            info.size = buf.tell()
+            buf.seek(0)
+            tar.addfile(info, buf)
+
+
+def check(tmp):
+    bins = [0]*256
+    histogram(bins, bytes(range(256)))
+    assert bins == [1]*256 and entropy(bins) == 8
+    assert entropy([0, 300]) == 0
+    tar = tmp / "sample.tar"
+    fixture(tar)
+    def run(script, *flags):
+        subprocess.run([sys.executable, "-B", SCRIPTS / script, tar, "--all", *flags],
+                       check=True, stdout=subprocess.DEVNULL)
+    modes = "turbo light quick quality archive chroma".split()
+    assert set(FRONTIER) == set(modes) | {"vivid", "hue", "metalfit"}
+    refs = "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split()
+    run("benchmark-images.py", "--warmup", "--runs", "2", "--modes", *modes, *refs,
+        "--json", tmp/"images.json", "--csv", tmp/"images.csv")
+    run("benchmark-archive.py", "--jobs", "1", "--budget", "1", "--json", tmp/"archive.json")
+    run("benchmark_qoi.py", "--modes", *modes, "--csv", tmp/"cli.csv")
+    single = json.loads((tmp/"images.json").read_text())
+    pack = json.loads((tmp/"archive.json").read_text())
+    assert all(single[k] == pack[k] for k in ("manifest_sha256", "images", "pixels", "png_bytes"))
+    assert single["images"] == 2 and single["pixels"] == 2*31*29
+    assert set(single["comparison"]) == set(modes + refs) - {"jpeg-q75"}
+    for rows in (single["opaque"], single["opaque_groups"]["icon_64"]):
+        assert all(r["images"] == 1 for r in rows.values())
+        assert rows["jpeg-q75"]["rgb_psnr_db"] > 0 and "front" not in rows["jpeg-q75"]
+    assert any(row["front"] for row in single["comparison"].values())
+    for name, row in single["comparison"].items():
+        assert sum(row["routes"].values()) == 4 and row["images"] == 2, name
+        assert math.isclose(row["bpp"], 8*row["output_bytes"]/single["pixels"])
+        assert 0 < row["h0_bits_per_byte"] <= 8
+    for mode in ("fast", "balanced", "max"):
+        row, = pack["results"][mode]
+        assert sum(row["kinds"].values()) == row["verified_files"] == 2
+        assert math.isclose(row["pack_ms_per_image"], 500*row["pack_s"])
+        assert math.isclose(row["bpp"], 8*row["archive_bytes"]/pack["pixels"])
+    with (tmp/"images.csv").open() as f:
+        results = list(csv.DictReader(f))
+    assert len(results) == 2*(2*len(single["comparison"])+1)
+    with (tmp/"cli.csv").open() as f:
+        cli = {(r["path"], r["mode"]): r["shc_bytes"] for r in csv.DictReader(f)}
+    for r in results:
+        if r["mode"] in modes:
+            assert cli[r["path"], r["mode"]] == r["output_bytes"]
+    print("PASS common corpus, JPEG subset, SHC sizes, elapsed-time units, byte entropy and archive totals")
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="mica-bench-test-") as folder:
+        check(Path(folder))
