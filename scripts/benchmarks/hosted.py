@@ -27,7 +27,7 @@ SETS = {
 # and exact latency percentiles without combining per-file histograms.
 PARTS = {
     "standard": "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split(),
-    "studio": "turbo archive quick quality light".split(),
+    "studio": "turbo archive quick quality light speed fusion".split(),
     "chroma": ["chroma"],
 }
 MODES = {**PARTS, "sample": [mode for part in PARTS.values() for mode in part]}

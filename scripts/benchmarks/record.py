@@ -12,6 +12,7 @@ LABELS = {
     "jxl-e7": "JPEG XL e7", "webp-z4": "WebP z4", "vivid": "VIV1", "hue": "HUE1",
     "metalfit": "MGD1", "turbo": "TUR1", "light": "QCH1 Fast", "quick": "QCH1 Balanced",
     "quality": "QCH1 Fine", "archive": "SHC Archive", "chroma": "CHR1",
+    "speed": "SPD1", "fusion": "FUS1",
     "cpu": "PYM1 · CPU", "metal": "PYM1 · GPU", "fastcpu": "PYF1 · CPU", "fastmetal": "PYF1 · GPU",
     "jpeg-q75": "JPEG Q75 · 4:2:0",
 }

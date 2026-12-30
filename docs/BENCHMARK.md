@@ -23,9 +23,9 @@ The **Summary** tab shows the CPU model, image metrics and archive totals. Under
 
 在 **Summary** 查看处理器、单图和归档结果。在 **Artifacts** 下载 `qoi-windows-…` 或 `qoi-macos-…` 最终 ZIP。每份包含摘要、三张汇总表、逐图 CSV、两份 JSON 报告及记录提交和程序散列的 `jobs.json`。配置保留 30 天。要长期保存，可把结果整理到[历次实测](../benchmark/)，工作流不会自行提交或发布。
 
-Hosted measurements use CPU codecs only. The full run separates standard formats and archives, Studio codecs, and CHR1 into three jobs per platform. Jobs share one build and checked input manifest, but their CPUs and background loads may differ. The collector recalculates the lossless frontier across the completed modes. Use the local protocol below to test GPU fitting and device-specific performance.
+Hosted measurements use CPU codecs only, including SPD1 and FUS1. The full run separates standard formats and archives, Studio codecs, and CHR1 into three jobs per platform. Jobs share one build and checked input manifest, but their CPUs and background loads may differ. The collector recalculates the lossless frontier across the completed modes. Use the local protocol below to test GPU fitting and device-specific performance.
 
-云端固定使用 CPU，完整测试在每个平台分三组运行，分别负责标准格式与归档、Studio 其他 CPU 档位和 CHR1。各组使用同一份构建及输入清单，处理器和负载可能不同。汇总时重新计算无损档位的前沿。需要测 MGD1、VIV1、HUE1 训练或指定显卡时，请使用下方本机方案。
+云端固定使用 CPU，包含 SPD1 和 FUS1。完整测试在每个平台分三组运行，分别负责标准格式与归档、Studio 其他 CPU 档位和 CHR1。各组使用同一份构建及输入清单，处理器和负载可能不同。汇总时重新计算无损档位的前沿。需要测 MGD1、VIV1、HUE1 训练或指定显卡时，请使用下方本机方案。
 
 ## QOI Benchmark Suite
 
@@ -84,6 +84,16 @@ if ((Get-FileHash $tar).Hash -ne "00166f555ca760e23647025e46d9b046e03cd2e22869d4
 $run = New-Item -ItemType Directory -Path ("build/benchmarks/run-" + (Get-Date -Format yyyyMMdd-HHmmss))
 python -B -u scripts/benchmark-archive.py --all --jobs 5 --budget 60 --json "$run/archive.json"
 python -B -u scripts/benchmark-images.py --all --csv "$run/trials.csv" --json "$run/images.json"
+~~~
+
+### SPD1 and FUS1 · 轻量拟合与动态字典
+
+Use `--modes speed fusion` for an independent comparison of these two CPU encoders. The local default keeps the original shortlist so earlier runs can be repeated. Run from the repository root after building the worker and checking the input.
+
+两端都可以用同一条命令单独测 SPD1 和 FUS1。先按上方步骤编译并核对输入。默认候选列表保留原始口径，便于复测以往记录。两档的前沿标记仅在这两种方案内计算。
+
+~~~sh
+python -B scripts/benchmark-images.py --all --modes speed fusion --csv build/benchmarks/speed-fusion.csv --json build/benchmarks/speed-fusion.json
 ~~~
 
 ### CPU and GPU · 同机对照

@@ -46,7 +46,7 @@ def check(tmp):
                        check=True, stdout=subprocess.DEVNULL)
     modes = "turbo light quick quality archive chroma".split()
     assert set(FRONTIER) == set(modes) | {"vivid", "hue", "metalfit"}
-    modes.extend(["cpu", "fastcpu"])
+    modes.extend(["cpu", "fastcpu", "speed", "fusion"])
     refs = "png jxl-e1 jxl-e3 jxl-e7 webp-z4 jpeg-q75".split()
     run("benchmark-images.py", "--warmup", "--runs", "2", "--modes", *modes, *refs,
         "--json", tmp/"images.json", "--csv", tmp/"images.csv")

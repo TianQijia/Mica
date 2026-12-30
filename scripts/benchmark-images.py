@@ -31,6 +31,7 @@ COMPARISON = REFERENCES + FRONTIER
 # These two pairs use the same SHC stream format and model on CPU and GPU.
 # Keep the original worker keys in the report for cross-platform comparisons.
 PAIRED = "cpu metal fastcpu fastmetal".split()
+BASELINES = ["speed", "fusion"]
 ALIASES = {"gpu": "metal", "fastgpu": "fastmetal", "gpufit": "metalfit"}
 
 
@@ -120,9 +121,10 @@ def main():
     sample = parser.add_mutually_exclusive_group()
     sample.add_argument("--per-group", type=positive, default=1)
     sample.add_argument("--all", action="store_true")
-    parser.add_argument("--modes", nargs="+", choices=COMPARISON + PAIRED, default=COMPARISON,
+    parser.add_argument("--modes", nargs="+", choices=COMPARISON + PAIRED + BASELINES, default=COMPARISON,
                         type=lambda key: ALIASES.get(key, key),
                         help="defaults to the nine historical Studio modes and standard formats. "
+                             "Use speed fusion for the SPD1 and FUS1 comparison. "
                              "Use cpu gpu fastcpu fastgpu for paired PYM1 and PYF1 measurements.")
     parser.add_argument("--runs", type=positive, default=1)
     parser.add_argument("--warmup", action="store_true", help="add one untimed run per image and mode")
