@@ -1,0 +1,229 @@
+{
+  "shpack": "Mica Archive 1.6",
+  "environment": {
+    "chip": "Apple M4",
+    "model": "Mac16,10",
+    "cores": 10,
+    "memory_bytes": 34359738368,
+    "machine": "arm64",
+    "macos": "26.5.2",
+    "pillow": "11.3.0"
+  },
+  "manifest_sha256": "019c85dbd28af8dbb8294b0c001ce4f79ea67b94c0a20f2829a213355cf1254b",
+  "images": 2843,
+  "pixels": 1278278638,
+  "png_bytes": 1128850607,
+  "per_group": null,
+  "jobs": 5,
+  "max_budget_s": 60,
+  "cpu_only": false,
+  "warmup": false,
+  "runs": 1,
+  "results": {
+    "fast": [
+      {
+        "archive_bytes": 1121591383,
+        "bytes_per_image": 394509.8075976082,
+        "bpp": 7.0193859126354265,
+        "saved_pct": 0.6430633030611421,
+        "h0_bits_per_byte": 7.994644311891323,
+        "pack_s": 1.9201455833390355,
+        "unpack_s": 1.2734178332611918,
+        "pack_ms_per_image": 0.675394155237086,
+        "unpack_ms_per_image": 0.44791341303594506,
+        "pack_mpix_s": 665.7196459953514,
+        "unpack_mpix_s": 1003.8171326110297,
+        "pack_peak_bytes": 29917184,
+        "unpack_peak_bytes": 16269312,
+        "verified_files": 2843,
+        "kinds": {
+          "store": 2537,
+          "zstd": 304,
+          "alias": 2
+        },
+        "ordinary_kinds": {
+          "store": 2537,
+          "zstd": 304
+        },
+        "fallback_kinds": {},
+        "codecs": {}
+      }
+    ],
+    "balanced": [
+      {
+        "archive_bytes": 896902039,
+        "bytes_per_image": 315477.326415758,
+        "bpp": 5.6131864358043035,
+        "saved_pct": 20.547321900850957,
+        "h0_bits_per_byte": 7.994347195396874,
+        "pack_s": 180.6085851667449,
+        "unpack_s": 114.29363516718149,
+        "pack_ms_per_image": 63.527465763891975,
+        "unpack_ms_per_image": 40.20177107533644,
+        "pack_mpix_s": 7.077618358063341,
+        "unpack_mpix_s": 11.184162933747054,
+        "pack_peak_bytes": 1896022016,
+        "unpack_peak_bytes": 1305313280,
+        "verified_files": 2843,
+        "kinds": {
+          "zstd": 249,
+          "store": 1270,
+          "SHC-RGBA": 471,
+          "layers": 47,
+          "tiles": 52,
+          "SHC-TUR1": 25,
+          "alias": 2,
+          "SHC-SPD1": 626,
+          "SHC-FUS1": 1,
+          "SHC-VIV1": 91,
+          "SHC-HUE1": 9
+        },
+        "ordinary_kinds": {
+          "store": 1270,
+          "zstd": 249
+        },
+        "fallback_kinds": {
+          "store": 1270,
+          "zstd": 249
+        },
+        "codecs": {
+          "DIC1": 182,
+          "TUR1": 25,
+          "SPD1": 626,
+          "HUE1": 295,
+          "FUS1": 1,
+          "VIV1": 94
+        }
+      }
+    ],
+    "max": [
+      {
+        "archive_bytes": 882079170,
+        "bytes_per_image": 310263.5138937742,
+        "bpp": 5.5204187492649,
+        "saved_pct": 21.86041584863142,
+        "h0_bits_per_byte": 7.995683379110274,
+        "pack_s": 843.4835354574025,
+        "unpack_s": 363.4995392076671,
+        "pack_ms_per_image": 296.687842229125,
+        "unpack_ms_per_image": 127.85773450850057,
+        "pack_mpix_s": 1.5154755063556964,
+        "unpack_mpix_s": 3.5165894316848636,
+        "pack_peak_bytes": 1820000256,
+        "unpack_peak_bytes": 1260634112,
+        "verified_files": 2843,
+        "kinds": {
+          "zstd": 238,
+          "store": 1257,
+          "SHC-RGBA": 500,
+          "layers": 46,
+          "tiles": 38,
+          "SHC-WBP1": 19,
+          "SHC-QCH1": 622,
+          "SHC-JXL1": 34,
+          "alias": 2,
+          "SHC-FUS1": 83,
+          "SHC-MGD1": 4
+        },
+        "ordinary_kinds": {
+          "store": 1257,
+          "zstd": 238
+        },
+        "fallback_kinds": {
+          "store": 1257,
+          "zstd": 238
+        },
+        "codecs": {
+          "QCH1": 1041,
+          "WBP1": 62,
+          "JXL1": 46,
+          "FUS1": 109,
+          "MGD1": 4
+        }
+      }
+    ]
+  },
+  "summary": {
+    "fast": {
+      "mean": {
+        "archive_bytes": 1121591383.0,
+        "bytes_per_image": 394509.8075976082,
+        "bpp": 7.0193859126354265,
+        "saved_pct": 0.6430633030611421,
+        "h0_bits_per_byte": 7.994644311891323,
+        "pack_s": 1.9201455833390355,
+        "unpack_s": 1.2734178332611918,
+        "pack_ms_per_image": 0.675394155237086,
+        "unpack_ms_per_image": 0.44791341303594506,
+        "pack_mpix_s": 665.7196459953514,
+        "unpack_mpix_s": 1003.8171326110297
+      },
+      "pack": {
+        "median_s": 1.9201455833390355,
+        "min_s": 1.9201455833390355,
+        "max_s": 1.9201455833390355,
+        "peak_bytes": 29917184
+      },
+      "unpack": {
+        "median_s": 1.2734178332611918,
+        "min_s": 1.2734178332611918,
+        "max_s": 1.2734178332611918,
+        "peak_bytes": 16269312
+      }
+    },
+    "balanced": {
+      "mean": {
+        "archive_bytes": 896902039.0,
+        "bytes_per_image": 315477.326415758,
+        "bpp": 5.6131864358043035,
+        "saved_pct": 20.547321900850957,
+        "h0_bits_per_byte": 7.994347195396874,
+        "pack_s": 180.6085851667449,
+        "unpack_s": 114.29363516718149,
+        "pack_ms_per_image": 63.527465763891975,
+        "unpack_ms_per_image": 40.20177107533644,
+        "pack_mpix_s": 7.077618358063341,
+        "unpack_mpix_s": 11.184162933747054
+      },
+      "pack": {
+        "median_s": 180.6085851667449,
+        "min_s": 180.6085851667449,
+        "max_s": 180.6085851667449,
+        "peak_bytes": 1896022016
+      },
+      "unpack": {
+        "median_s": 114.29363516718149,
+        "min_s": 114.29363516718149,
+        "max_s": 114.29363516718149,
+        "peak_bytes": 1305313280
+      }
+    },
+    "max": {
+      "mean": {
+        "archive_bytes": 882079170.0,
+        "bytes_per_image": 310263.5138937742,
+        "bpp": 5.5204187492649,
+        "saved_pct": 21.86041584863142,
+        "h0_bits_per_byte": 7.995683379110274,
+        "pack_s": 843.4835354574025,
+        "unpack_s": 363.4995392076671,
+        "pack_ms_per_image": 296.687842229125,
+        "unpack_ms_per_image": 127.85773450850057,
+        "pack_mpix_s": 1.5154755063556964,
+        "unpack_mpix_s": 3.5165894316848636
+      },
+      "pack": {
+        "median_s": 843.4835354574025,
+        "min_s": 843.4835354574025,
+        "max_s": 843.4835354574025,
+        "peak_bytes": 1820000256
+      },
+      "unpack": {
+        "median_s": 363.4995392076671,
+        "min_s": 363.4995392076671,
+        "max_s": 363.4995392076671,
+        "peak_bytes": 1260634112
+      }
+    }
+  }
+}
