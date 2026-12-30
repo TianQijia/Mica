@@ -192,12 +192,28 @@ static NSTextField *label(NSView *parent, NSString *value, NSFont *face, unsigne
     [parent addSubview:t];
     return t;
 }
+// Ask the same backend that will pack the files. The CLI can be built
+// without Metal, or with Metal training but no GPU Zstandard trials.
+static NSSet<NSString *> *gpuFeatures(void) {
+    static NSSet<NSString *> *features;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSData *data = nil;
+        if (!invoke(@[@"--gpu-features"],&data,nil)) {
+            NSString *list = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+            if (list) features = [NSSet setWithArray:[list componentsSeparatedByCharactersInSet:
+                                                     NSCharacterSet.whitespaceAndNewlineCharacterSet]];
+        }
+    });
+    return features;
+}
 enum PackMode : NSInteger { Maximum, Smart, Fast };
 static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 之间的整数秒。";
 @interface PackOptions : NSView
 @property(nonatomic,strong) NSPopUpButton *menuButton, *codecButton;
 @property(nonatomic,strong) NSTextField *codecTitle;
-@property(nonatomic,strong) NSButton *gpu;
+@property(nonatomic,strong) NSButton *gpu, *gpuBlocks;
+@property(nonatomic,strong) NSTextField *gpuHint, *skipCodec;
 @property(nonatomic,strong) NSTextField *formats, *notice, *original, *scope;
 @property(nonatomic,strong) NSTextField *budget, *budgetTitle, *unit, *limit;
 @property(nonatomic) BOOL optimizing;
@@ -226,13 +242,20 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     _codecTitle.frame = NSMakeRect(207,217,62,24);
     _codecButton = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(269,213,189,33) pullsDown:NO];
     _codecButton.accessibilityLabel = _codecTitle.stringValue;
-    for (NSArray *choice in @[@[@"自动",@"auto"], @[@"FUS1 · 动态字典",@"fusion"],
-                              @[@"SPD1 · 轻量拟合",@"speed"], @[@"JPEG XL · 极速 e1",@"jxl1"],
-                              @[@"JPEG XL · 快速 e3",@"jxl"], @[@"JPEG XL · 高压缩 e7",@"jxl7"],
-                              @[@"WebP · 无损 z4",@"webp"]]) {
+    for (NSArray *choice in @[@[@"自动选优",@"auto"], @[@"CPU · FUS1 动态字典",@"fusion"],
+                              @[@"CPU · SPD1 轻量拟合",@"speed"], @[@"CPU · JPEG XL e1",@"jxl1"],
+                              @[@"CPU · JPEG XL e3",@"jxl"], @[@"CPU · JPEG XL e7",@"jxl7"],
+                              @[@"CPU · WebP 无损 z4",@"webp"]]) {
         [_codecButton addItemWithTitle:choice[0]];
         _codecButton.lastItem.representedObject = choice[1];
     }
+    BOOL metal = [gpuFeatures() containsObject:@"gpufit"];
+    if (metal) {
+        [_codecButton addItemWithTitle:@"MGD1 · Metal 训练"];
+        _codecButton.lastItem.representedObject = @"gpufit";
+    }
+    _skipCodec = label(self,@"跳过图片重编码",font(13),0x526d68);
+    _skipCodec.frame = NSMakeRect(274,217,180,24);
     _codecButton.target = self;
     _codecButton.action = @selector(changed:);
     [self addSubview:_codecButton];
@@ -252,11 +275,15 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     _unit.frame = NSMakeRect(192,132,264,21);
     _limit = label(self,@"",font(12),0x526d68);
     _limit.frame = NSMakeRect(8,106,456,21);
-    _gpu = [NSButton checkboxWithTitle:@"GPU 加速" target:nil action:nil];
+    _gpu = [NSButton checkboxWithTitle:@"允许使用 Metal（GPU）" target:self action:@selector(changed:)];
     _gpu.frame = NSMakeRect(5,76,215,25);
-    _gpu.state = NSControlStateValueOn;
+    _gpu.state = metal ? NSControlStateValueOn : NSControlStateValueOff;
     [self addSubview:_gpu];
-    label(self,@"可用时通过 Metal 加速模型训练与跨图差值计算，普通文件使用 CPU。",font(12),0x526d68).frame = NSMakeRect(8,55,456,21);
+    _gpuBlocks = [NSButton checkboxWithTitle:@"用 Metal 试压 Zstd 数据块" target:self action:@selector(changed:)];
+    _gpuBlocks.hidden = ![gpuFeatures() containsObject:@"gpu-zstd"];
+    [self addSubview:_gpuBlocks];
+    _gpuHint = label(self,@"",font(12),0x526d68);
+    _gpuHint.frame = NSMakeRect(8,55,456,21);
     _original = label(self,[@"保留原文件名，逐字节还原内容。" stringByAppendingString:CodecVersion],font(12),0x526d68);
     _original.frame = NSMakeRect(8,34,456,21);
     _scope = label(self,optimizing ? @"保留原包及全部条目（含 .DS_Store）。无节省时另存等大副本。"
@@ -267,6 +294,33 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
 }
 - (void)changed:(id)sender {
     NSInteger mode = _menuButton.indexOfSelectedItem;
+    BOOL fast = mode==Fast;
+    BOOL trained = [_codecButton.selectedItem.representedObject isEqual:@"gpufit"];
+    if (!fast && trained && _gpu.state!=NSControlStateValueOn) {
+        if (sender==_gpu) {
+            [_codecButton selectItemAtIndex:0];
+            trained = NO;
+        } else _gpu.state = NSControlStateValueOn;
+    }
+    _gpu.hidden = fast || ![gpuFeatures() containsObject:@"gpufit"];
+    _gpuBlocks.frame = NSMakeRect(fast?5:223,76,238,25);
+    _gpuBlocks.enabled = fast || _gpu.state==NSControlStateValueOn;
+    if (!_gpuBlocks.enabled) _gpuBlocks.state = NSControlStateValueOff;
+    _codecButton.hidden = fast;
+    _skipCodec.hidden = !fast;
+    if (fast) {
+        _gpuHint.stringValue = _gpuBlocks.state==NSControlStateValueOn
+            ? @"跳过像素编码和跨图差值，Metal 仅试压普通数据块。"
+            : @"使用 CPU，跳过图片重编码和跨图差值。";
+    } else if (_gpu.state!=NSControlStateValueOn) {
+        _gpuHint.stringValue = @"当前仅使用 CPU，不尝试 GPU 训练。";
+    } else if (trained) {
+        _gpuHint.stringValue = @"MGD1 用 Metal 逐图训练，CPU 负责编码和解码。";
+    } else if (_codecButton.indexOfSelectedItem>0) {
+        _gpuHint.stringValue = @"所选像素编码使用 CPU，Metal 可辅助计算跨图差值。";
+    } else {
+        _gpuHint.stringValue = @"自动选优时，符合条件的图片可用 Metal 训练或计算跨图差值。";
+    }
     _codecButton.enabled = mode!=Fast;
     _codecTitle.textColor = ink(_codecButton.enabled ? 0x294e4d : 0x72837e);
     _codecButton.toolTip = mode==Fast ? @"「极致快速」跳过图片重编码。"
@@ -296,8 +350,10 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
 }
 - (NSArray<NSString *> *)flags {
     NSMutableArray *args = [NSMutableArray array];
-    if (_gpu.state!=NSControlStateValueOn) [args addObject:@"--cpu"];
     NSInteger mode = _menuButton.indexOfSelectedItem;
+    const BOOL blocks = !_gpuBlocks.hidden && _gpuBlocks.enabled && _gpuBlocks.state==NSControlStateValueOn;
+    if (blocks) [args addObject:@"--gpu-zstd"];
+    else if (mode==Fast || _gpu.state!=NSControlStateValueOn) [args addObject:@"--cpu"];
     if (mode==Maximum) [args addObjectsFromArray:@[@"--max",@"--budget",@(_budget.integerValue).stringValue]];
     if (mode==Fast) [args addObject:@"--fast"];
     else if (_codecButton.indexOfSelectedItem>0)
@@ -504,6 +560,9 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     NSTextField *_phase, *_filename, *_fraction, *_percent, *_summary;
     NSTimer *_meterTimer;
     NSArray<NSString *> *_pending;
+    NSString *_fileCounts;
+    NSTimeInterval _meterStart;
+    NSInteger _elapsedSeconds;
     BOOL _progress;
     NSURL *_archive, *_result;
     NSDictionary *_info, *_index;
@@ -563,7 +622,7 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     help.informativeText=[NSString stringWithFormat:
       @"新建或优化归档时，手动选择的像素编码只用于适合重编码的静态图片。「自动」按文件选择方案。如果原样存储或用 Zstandard 压缩更省空间，归档会采用更小的方案。\n\n"
       @"JXL1 使用无损 JPEG XL。E1 优先速度，E3 平衡速度与体积，E7 花更多时间尝试缩小体积。WBP1 使用无损 WebP。%@\n\n"
-      @"MGD1 用 Metal 逐图训练，SPD1 用 CPU 轻量拟合，FUS1 使用动态字典。\n\n"
+      @"MGD1 用 Metal 逐图训练。FUS1、SPD1、JPEG XL 和 WebP 的像素编码使用 CPU。Metal 还可辅助跨图差值或单独试压 Zstd 数据块。\n\n"
       @"归档专用记录\nIMG1 把像素码流、可选透明度和原文件修正数据装在一起。RGBA 表示透明 PNG 的还原配方。选中文件，可在详情查看内部编码。\n\n"
       @"JPG1 保存原 JPEG 系数，JGR1 引用九张 JPEG 母图。图层合成与跨图词典会复用其他图片。\n\n"
       @"相同文件可以共用一份数据。解压时逐字节还原文件，核对原文件的 SHA-256。",CodecVersion];
@@ -945,10 +1004,17 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
 - (void)pollProgress {
     NSArray<NSString *> *event;
     @synchronized(self) { event = _pending; _pending = nil; }
-    if (!event || !_progress) return;
+    if (!_progress) return;
+    NSInteger seconds = (NSInteger)(NSProcessInfo.processInfo.systemUptime - _meterStart);
+    if (event) _fileCounts = [NSString stringWithFormat:@"%@ / %@",event[2],event[3]];
+    if (event || seconds != _elapsedSeconds) {
+        _elapsedSeconds = seconds;
+        _fraction.stringValue = [NSString stringWithFormat:@"%@  ·  %ld:%02ld",_fileCounts,
+                                 (long)(seconds/60),(long)(seconds%60)];
+    }
+    if (!event) return;
     _bar.doubleValue = event[1].integerValue;
     _percent.stringValue = [event[1] stringByAppendingString:@"%"];
-    _fraction.stringValue = [NSString stringWithFormat:@"已完成  %@ / %@",event[2],event[3]];
     _phase.stringValue = event[4];
     _phase.toolTip = event[4];
     _filename.stringValue = clean(event[5]);
@@ -962,6 +1028,9 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
 }
 - (void)beginProgress:(NSString *)title {
     _progress = YES;
+    _meterStart = NSProcessInfo.processInfo.systemUptime;
+    _elapsedSeconds = 0;
+    _fileCounts = @"正在准备";
     _bar.doubleValue = 0;
     _phase.stringValue = title; _phase.toolTip = title;
     _filename.stringValue = @""; _filename.toolTip = nil;
@@ -1151,6 +1220,7 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
 - (void)extract:(id)sender { if (self.selected) [self destination:self.selected[@"path"]]; }
 - (void)unpack:(id)sender { [self destination:nil]; }
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{ gpuFeatures(); });
     [_window makeKeyAndOrderFront:nil]; [NSApp activate];
 }
 - (void)application:(NSApplication *)application openFiles:(NSArray<NSString *> *)filenames {
@@ -1211,13 +1281,17 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     PackOptions *options = [[PackOptions alloc] initForOptimization:NO];
     PackOptions *optimizer = [[PackOptions alloc] initForOptimization:YES];
     NSArray *codecs = @[@"auto",@"fusion",@"speed",@"jxl1",@"jxl",@"jxl7",@"webp"];
+    const BOOL metal = [gpuFeatures() containsObject:@"gpufit"];
+    if (metal) codecs = [codecs arrayByAddingObject:@"gpufit"];
     for (PackOptions *p in @[options,optimizer]) {
         CHECK_OK(p.menuButton.numberOfItems==3 && p.menuButton.indexOfSelectedItem==Smart);
         CHECK_OK(p.codecButton.numberOfItems==(NSInteger)codecs.count && p.codecButton.indexOfSelectedItem==0);
         CHECK_OK(p.codecButton.enabled && p.codecButton.action==@selector(changed:));
         CHECK_OK(NSMaxX(p.menuButton.frame)<NSMinX(p.codecTitle.frame) && NSMaxX(p.codecTitle.frame)<=NSMinX(p.codecButton.frame));
         CHECK_OK(NSContainsRect(p.bounds,p.codecButton.frame) && [p.original.stringValue containsString:CodecVersion]);
-        CHECK_OK(p.gpu.state==NSControlStateValueOn && p.validBudget && p.budget.integerValue==60 && !p.flags.count);
+        CHECK_OK((p.gpu.state==NSControlStateValueOn)==metal && p.validBudget && p.budget.integerValue==60);
+        CHECK_OK(metal ? !p.flags.count : [p.flags isEqual:@[@"--cpu"]]);
+        CHECK_OK(p.gpu.action==@selector(changed:) && p.gpuBlocks.state==NSControlStateValueOff);
         CHECK_OK([p.scope.stringValue containsString:@".DS_Store"]);
         CHECK_OK([p.scope.stringValue containsString:p.optimizing ? @"保留原包" : @"默认忽略"]);
         for (int mode=0;mode<3;mode++) {
@@ -1239,7 +1313,8 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
                 for (NSString *good in @[@"1",@"86400",@"60"]) {
                     p.budget.stringValue = good;
                     CHECK_OK(p.validBudget);
-                    CHECK_OK(([p.flags isEqual:@[@"--max",@"--budget",good]]));
+                    NSArray *budgetFlags = metal ? @[@"--max",@"--budget",good] : @[@"--cpu",@"--max",@"--budget",good];
+                    CHECK_OK([p.flags isEqual:budgetFlags]);
                 }
             }
             [p setFrameOrigin:NSMakePoint(294,200)];
@@ -1260,19 +1335,35 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
         for (int i=0;i<6;i++) {
             [p.menuButton selectItemAtIndex:i%3];
             [p changed:nil];
-            p.gpu.state = i<3 ? NSControlStateValueOn : NSControlStateValueOff;
+            p.gpu.state = metal && i<3 ? NSControlStateValueOn : NSControlStateValueOff;
+            [p changed:p.gpu];
             NSMutableArray *wanted = [expected[i%3] mutableCopy];
-            if (i>=3) [wanted insertObject:@"--cpu" atIndex:0];
+            if (!metal || i>=3 || i%3==Fast) [wanted insertObject:@"--cpu" atIndex:0];
             CHECK_OK([p.flags isEqual:wanted]);
             for (NSUInteger k=1;k<codecs.count;k++) {
                 [p.codecButton selectItemAtIndex:k];
-                [p changed:nil];
+                [p changed:p.codecButton];
                 CHECK_OK(p.codecButton.intrinsicContentSize.width<=NSWidth(p.codecButton.frame));
                 CHECK_OK(p.formats.intrinsicContentSize.width<=NSWidth(p.formats.frame));
+                CHECK_OK(p.gpuHint.intrinsicContentSize.width<=NSWidth(p.gpuHint.frame));
                 if (i%3==Fast) {
-                    CHECK_OK(!p.codecButton.enabled && [p.flags isEqual:wanted]);
+                    CHECK_OK(p.gpu.hidden && p.codecButton.hidden && !p.skipCodec.hidden && [p.flags isEqual:wanted]);
+                    if (!p.gpuBlocks.hidden) {
+                        p.gpuBlocks.state = NSControlStateValueOn;
+                        [p changed:p.gpuBlocks];
+                        CHECK_OK(([p.flags isEqual:@[@"--gpu-zstd",@"--fast"]]));
+                        p.gpuBlocks.state = NSControlStateValueOff;
+                        [p changed:p.gpuBlocks];
+                    }
+                } else if ([codecs[k] isEqual:@"gpufit"]) {
+                    CHECK_OK(p.gpu.state==NSControlStateValueOn && ![p.flags containsObject:@"--cpu"]);
+                    CHECK_OK(([p.flags isEqual:[expected[i%3] arrayByAddingObjectsFromArray:@[@"--codec",@"gpufit"]]]));
+                    p.gpu.state = NSControlStateValueOff;
+                    [p changed:p.gpu];
+                    CHECK_OK(p.codecButton.indexOfSelectedItem==0 && [p.flags containsObject:@"--cpu"]);
                 } else {
                     CHECK_OK(p.codecButton.enabled && [p.formats.stringValue containsString:@"适合重编码"]);
+                    CHECK_OK([p.codecButton.title containsString:@"CPU"] && [p.gpuHint.stringValue containsString:@"CPU"]);
                     CHECK_OK(([p.flags isEqual:[wanted arrayByAddingObjectsFromArray:@[@"--codec",codecs[k]]]]));
                 }
             }
@@ -1280,7 +1371,7 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
             [p changed:nil];
         }
     }
-    puts("OK  three modes, budget validation, seven codec choices, GPU options and 84 pack/optimize flag combinations");
+    puts("OK  pack and optimize modes, budget, CPU codecs, Metal training and optional Zstd trials");
     NSDictionary *demo = @{@"version":@1,@"original":@39851264,@"packed":@22305079,@"entries":@[
         @{@"id":@0,@"path":@"画册", @"size":@0,@"stored":@0,@"kind":@"dir",@"parents":@[]},
         @{@"id":@1,@"path":@"画册/06-山川.webp",@"size":@1645506,@"stored":@1430283,@"kind":@"SHC-FUS1",@"parents":@[],@"width":@1088,@"height":@1632},

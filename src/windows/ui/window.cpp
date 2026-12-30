@@ -194,7 +194,7 @@ void Window::report(Text message,Text detail,Path output,bool error) {
 }
 void Window::start(Text message,std::function<Finish()> work) {
     if(busy())return;
-    stage.clear();percent=-1;
+    stage.clear();percent=-1;started=GetTickCount64();
     if(!SetTimer(hwnd,1,60,nullptr))throw std::runtime_error("无法启动任务监视器。");
     job=std::async(std::launch::async,std::move(work));
     report(std::move(message));
@@ -247,6 +247,13 @@ void Window::paint(HDC dc) {
             fill(dc,rect(0,bottom,width*percent/100,3),teal);
             text(dc,std::to_wstring(percent)+L"%",rect(width-83,bottom,61,height-bottom),Bold,teal,DT_RIGHT);
             end-=76;
+        }
+        const auto elapsed=(GetTickCount64()-started)/1000;
+        if(elapsed){
+            Text duration=L"已用 "+std::to_wstring(elapsed/60)+L":"+
+                          (elapsed%60<10?L"0":L"")+std::to_wstring(elapsed%60);
+            text(dc,duration,rect(end-110,bottom,110,height-bottom),Body,muted,DT_RIGHT);
+            end-=122;
         }
     }else end-=result.empty()?(log.empty()?0:86):204;
     text(dc,display,rect(22,bottom,end-22,height-bottom),Body,failed?warning:muted);

@@ -95,6 +95,20 @@ class Archive final:public Window {
     bool maximum()const{return selection(method)==1;}
     bool fast()const{return selection(method)==2;}
     bool trained()const{return selection(codec)==int(std::size(codecs));}
+    bool gpuBlocks()const{return SendMessageW(gpuZstd,BM_GETCHECK,0,0)==BST_CHECKED;}
+    bool fastCpu()const{return fast()&&!gpuBlocks();}
+    const wchar_t* deviceRole()const {
+        if(fast())return L"试压设备";
+        if(trained())return L"训练设备";
+        return selection(codec)==0?L"计算设备":L"辅助设备";
+    }
+    const wchar_t* deviceHint()const {
+        if(fast())return gpuBlocks()?L"GPU 仅试压普通数据块。":L"快速模式按普通文件存储。";
+        if(device()==L"cpu")return L"当前所有操作使用 CPU。";
+        if(trained())return L"MGD1 用 GPU 训练，CPU 解码。";
+        if(selection(codec)==0)return L"符合条件的图片可用 GPU 训练。";
+        return gpuBlocks()?L"GPU 仅辅助跨图差值和数据块试压。":L"GPU 仅可辅助跨图差值。";
+    }
     int selected()const{return ListView_GetNextItem(list,-1,LVNI_SELECTED);}
 
     void setup()override {
@@ -122,7 +136,8 @@ class Archive final:public Window {
         budget=control(WC_EDITW,L"60",Budget,ES_NUMBER|ES_RIGHT,WS_EX_CLIENTEDGE);
         SendMessageW(budget,EM_SETLIMITTEXT,5,0);
         codec=combo(Codec);
-        for(auto& entry:codecs)add(codec,entry.label);
+        add(codec,codecs[0].label);
+        for(size_t i=1;i<std::size(codecs);i++)add(codec,(Text(L"CPU · ")+codecs[i].label).c_str());
         deviceCombo(Device);
         if(hasGpu())add(codec,L"MGD1 · GPU 逐图训练");
         select(codec,0);
@@ -177,9 +192,13 @@ class Archive final:public Window {
         show(clear,!empty()&&!loaded());
         show(budget,maximum());
         show(verify,loaded());show(optimize,loaded());
-        enable(devices,!busy()&&hasGpu());
+        // Keep the user's normal choices, but never display an inactive GPU
+        // or pixel codec as part of a fast pack.
+        show(codec,!fast());
+        show(devices,!fastCpu());
+        enable(devices,!busy()&&hasGpu()&&!fastCpu());
         enable(codec,!busy()&&!fast());
-        enable(gpuZstd,!busy()&&device()!=L"cpu");
+        enable(gpuZstd,!busy()&&hasGpu()&&(fast()||device()!=L"cpu"));
 #ifndef SHP_ZSTD_D3D11
         show(gpuZstd,false);
 #endif
@@ -203,13 +222,17 @@ class Archive final:public Window {
         text(dc,loaded()?L"优化方式":L"打包方式",rect(x,top+(compact()?10:16),field,24),Bold);
         if(maximum())text(dc,L"秒",rect(x+(compact()?245:222),top+(compact()?10:44),24,24));
         text(dc,L"像素编码",rect(x,top+(compact()?44:79),field,24),Bold);
-        text(dc,L"计算设备",rect(x,top+(compact()?78:141),field,24),Bold);
+        text(dc,deviceRole(),rect(x,top+(compact()?78:141),field,24),Bold);
+        if(fast()){
+            const int indent=compact()?70:0;
+            text(dc,L"跳过图片重编码",rect(x+indent,top+(compact()?44:105),field-indent,24),Body,muted);
+            if(fastCpu())text(dc,L"仅 CPU",rect(x+indent,top+(compact()?78:167),field-indent,24),Body,muted);
+        }
         const int note=top+(compact()?139:235);
         const int room=bottom-(compact()?79:105)-note;
-        if(room>24)text(dc,fast()?L"快速模式跳过普通图片重编码。":maximum()?L"额外试压时间可设为 1 至 86400 秒。":
-             L"按文件试压，保留原始字节与路径。",rect(x,note,field,22),Small,muted);
-        if(room>47)text(dc,device()==L"cpu"?L"当前所有操作使用 CPU。":L"GPU 可用于图像训练和跨图差值。",
-            rect(x,note+23,field,22),Small,muted);
+        if(room>24)text(dc,deviceHint(),rect(x,note,field,22),Small,muted);
+        if(room>47)text(dc,maximum()?L"额外试压时间可设为 1 至 86400 秒。":
+             L"保留原始字节与路径。",rect(x,note+23,field,22),Small,muted);
         if(room>70)text(dc,loaded()?L"优化会另存一个新包。":L"保存时先校验数据块，再发布归档。",
             rect(x,note+46,field,22),Small,muted);
     }
@@ -285,7 +308,10 @@ class Archive final:public Window {
     void inspect(Path path,Args args={},Text processor=L"cpu") {
         start(args.empty()?L"正在读取归档清单…":L"正在生成新归档…",[this,path,args,processor]{
             Text summary;
-            if(!args.empty())summary=command(L"shpack.exe",args,processor);
+            if(!args.empty()){
+                summary=command(L"shpack.exe",args,processor);
+                progress(-1,L"正在读取新归档清单…");
+            }
             auto data=std::make_shared<Contents>();
             data->archive=path;
             uint64_t expected=0;
@@ -323,15 +349,16 @@ class Archive final:public Window {
         }
         if(fast())args.push_back(L"--fast");
         else args.insert(args.end(),{L"--codec",trained()?L"gpufit":codecs[selection(codec)].command});
-        if(device()==L"cpu")args.push_back(L"--cpu");
-        else if(SendMessageW(gpuZstd,BM_GETCHECK,0,0)==BST_CHECKED)args.push_back(L"--gpu-zstd");
+        const Text engine=fastCpu()?L"cpu":device();
+        if(engine==L"cpu")args.push_back(L"--cpu");
+        else if(gpuBlocks())args.push_back(L"--gpu-zstd");
         Path dest=save(hwnd,loaded()?L"优化并另存归档":L"保存新归档",packs,L"shpack",
                        source.parent_path()/(base+L".shpack"));
         if(dest.empty())return;
         if(loaded())args.push_back(source.native());
         args.push_back(dest.native());
         if(!loaded())for(const auto& row:contents.rows)args.push_back(row.path);
-        inspect(dest,std::move(args),device());
+        inspect(dest,std::move(args),engine);
     }
     void verifyAll() {
         if(!loaded())return;
@@ -363,7 +390,9 @@ class Archive final:public Window {
         else append(std::move(files));
     }
     void action(int id,int event)override {
-        if((id==Method||id==Device||id==Codec)&&event==CBN_SELCHANGE){
+        if(((id==Method||id==Device||id==Codec)&&event==CBN_SELCHANGE)||
+           (id==GpuZstd&&event==BN_CLICKED)){
+            if(id==GpuZstd&&gpuBlocks()&&device()==L"cpu")select(devices,0);
             if(trained()&&device()==L"cpu"){
                 if(id==Codec)select(devices,0);
                 else select(codec,0);

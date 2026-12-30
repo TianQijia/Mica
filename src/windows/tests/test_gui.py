@@ -252,6 +252,41 @@ def studio_test(exe, source, image):
     print("PASS Studio preview, resizing, controls, cancellation, SHC, RGBA and damaged input")
 
 
+def archive_devices(ui):
+    cpu = message(ui.item(207), 0x146) - 1  # CB_GETCOUNT, last entry is CPU
+    has_gpu = cpu > 1
+    for idx in range(1, 7):  # FUS1, SPD1, the three JXL presets and WebP
+        ui.choose(206, idx)
+        assert "CPU" in text(ui.item(206)) and bool(ui.ready(207)) == has_gpu
+    if has_gpu:
+        ui.choose(207, 1)
+        assert "CPU" in text(ui.item(206)) and ui.ready(208)
+        ui.choose(206, message(ui.item(206), 0x146) - 1)
+        assert "GPU" in text(ui.item(206))
+    selection = text(ui.item(206)), text(ui.item(207))
+    ui.choose(204, 2)  # Fast skips the pixel codec, only Zstd can use a GPU.
+    assert not visible(ui.item(206)) and not visible(ui.item(207))
+    assert bool(ui.ready(208)) == has_gpu
+    if has_gpu:
+        message(ui.item(208), 0xF5)  # BM_CLICK toggles Zstd and sends BN_CLICKED
+        assert ui.ready(207) and text(ui.item(207)) == selection[1]
+        message(ui.item(208), 0xF5)
+        assert not visible(ui.item(207))
+    ui.choose(204, 0)
+    assert selection == (text(ui.item(206)), text(ui.item(207)))
+    if has_gpu:
+        ui.choose(207, cpu)
+        assert "GPU" not in text(ui.item(206)) and not enabled(ui.item(208))
+        ui.choose(204, 2)
+        assert ui.ready(208)
+        message(ui.item(208), 0xF5)
+        assert ui.ready(207) and "CPU" not in text(ui.item(207))
+        ui.choose(207, cpu)
+        assert not visible(ui.item(207)) and not message(ui.item(208), 0xF0)  # BM_GETCHECK
+        ui.choose(204, 0)
+    ui.choose(206, 0)
+
+
 def archive_test(exe, folder):
     packed = folder.with_suffix(".shpack")
     target = folder.parent / ("目标 " + uuid.uuid4().hex)
@@ -260,10 +295,7 @@ def archive_test(exe, folder):
     partial.mkdir()
     with App(exe, folder) as ui:
         ui.until(lambda: ui.ready(215), "input selection")
-        if message(ui.item(207), 0x146) > 2:
-            ui.choose(206, message(ui.item(206), 0x146) - 1)
-            ui.choose(207, message(ui.item(207), 0x146) - 1)
-            assert "GPU" not in text(ui.item(206)) and not enabled(ui.item(208))
+        archive_devices(ui)
         ui.choose(204, 1)
         change(ui.item(205), "0")
         ui.click(215)

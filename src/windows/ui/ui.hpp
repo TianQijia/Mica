@@ -93,6 +93,7 @@ protected:
     void refresh();
     void report(Text message,Text detail={},Path output={},bool error=false);
     void start(Text message,std::function<Finish()> work);
+    void progress(int percent,Text stage);
     // Runs the local CLI with an isolated environment and streams TSV rows
     // to the caller. Only the worker calls this function.
     Text command(const wchar_t* exe,const Args& args,const Text& gpu=L"auto",
@@ -116,7 +117,6 @@ private:
     void paint(HDC);
     void drawButton(const DRAWITEMSTRUCT& item);
     void poll();
-    void progress(int percent,Text stage);
 
     const wchar_t* const caption;
     Args deviceIds;
@@ -129,6 +129,7 @@ private:
     std::future<Finish> job;
     std::mutex guard;
     Text stage;
+    ULONGLONG started=0;
     int percent=-1;
 };
 }
