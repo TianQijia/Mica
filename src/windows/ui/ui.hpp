@@ -30,6 +30,9 @@ Text wide(std::string_view s);
 std::string utf8(const Text& s);
 Text bytes(uint64_t n);
 Text value(HWND item);
+Path normalizePath(Path path);
+Path longPath(const Path& path);
+bool pathMissing(const Path& path);
 void revealFile(const Path& path);
 
 Paths pick(HWND owner,const wchar_t* title,const COMDLG_FILTERSPEC& filter,
@@ -80,7 +83,7 @@ protected:
     HWND button(int id,const wchar_t* text,bool primary=false);
     HWND combo(int id);
     void deviceCombo(int id);
-    HWND codec=nullptr;
+    HWND codec=nullptr,scoreTip=nullptr;
     std::vector<shmode::Choice> modes;
     const shmode::Choice& selectedMode()const{return modes.at(selection(codec));}
     void scoreMenu(int id);

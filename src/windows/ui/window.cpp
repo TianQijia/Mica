@@ -27,6 +27,11 @@ void drawAppIcon(HDC dc,int x,int y,int size) {
     auto icon=LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,size,size,LR_SHARED);
     DrawIconEx(dc,x,y,HICON(icon),size,size,0,nullptr,DI_NORMAL);
 }
+void setSmallIcon(HWND hwnd,UINT dpi) {
+    const int size=GetSystemMetricsForDpi(SM_CXSMICON,dpi);
+    auto icon=LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,size,size,LR_SHARED);
+    if(icon)SendMessageW(hwnd,WM_SETICON,ICON_SMALL,reinterpret_cast<LPARAM>(icon));
+}
 void chosen(HWND w,HFONT font){SendMessageW(w,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);}
 LRESULT CALLBACK hover(HWND item,UINT message,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR) {
     if(message==WM_MOUSEMOVE&&!GetPropW(item,L"hover")){
@@ -58,14 +63,18 @@ Window::~Window() {
 }
 void Window::fonts() {
     const int sizes[]={14,13,14,19,24};
+    HFONT created[FaceCount]{};
     for(int i=0;i<FaceCount;i++){
-        if(faces[i])DeleteObject(faces[i]);
-        faces[i]=CreateFontW(-px(sizes[i]),0,0,0,i>=Bold?FW_SEMIBOLD:FW_NORMAL,
+        created[i]=CreateFontW(-px(sizes[i]),0,0,0,i>=Bold?FW_SEMIBOLD:FW_NORMAL,
             FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY,DEFAULT_PITCH,i==Title?L"Georgia":L"Microsoft YaHei UI");
     }
     for(HWND child=GetWindow(hwnd,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT))
-        chosen(child,faces[Body]);
+        chosen(child,created[Body]);
+    for(int i=0;i<FaceCount;i++){
+        if(faces[i])DeleteObject(faces[i]);
+        faces[i]=created[i];
+    }
 }
 void Window::text(HDC dc,const Text& s,RECT r,Face font,COLORREF color,UINT align) {
     SetTextColor(dc,color);
@@ -130,17 +139,17 @@ void Window::scoreMenu(int id){
         add(codec,title.c_str());
     }
     select(codec,0);
-    const auto tip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,
+    scoreTip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,
         WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,
         hwnd,nullptr,GetModuleHandleW(nullptr),nullptr);
-    if(tip){
+    if(scoreTip){
         TOOLINFOW info{};
         info.cbSize=sizeof(info);info.hwnd=hwnd;
         info.uFlags=TTF_IDISHWND|TTF_SUBCLASS;
         info.uId=reinterpret_cast<UINT_PTR>(codec);
         info.lpszText=const_cast<wchar_t*>(scoreGuide);
-        SendMessageW(tip,TTM_SETMAXTIPWIDTH,0,px(380));
-        SendMessageW(tip,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&info));
+        SendMessageW(scoreTip,TTM_SETMAXTIPWIDTH,0,px(380));
+        SendMessageW(scoreTip,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&info));
     }
 }
 void Window::useCpuAlternative(){
@@ -151,6 +160,8 @@ void Window::layoutScores(){
     SendMessageW(codec,CB_SETITEMHEIGHT,0,px(26));
     SendMessageW(codec,CB_SETITEMHEIGHT,WPARAM(-1),px(21));
     SendMessageW(codec,CB_SETDROPPEDWIDTH,px(476),0);
+    SendMessageW(devices,CB_SETDROPPEDWIDTH,px(field),0);
+    if(scoreTip)SendMessageW(scoreTip,TTM_SETMAXTIPWIDTH,0,px(380));
 }
 void Window::drawScore(const DRAWITEMSTRUCT& item){
     const bool closed=item.itemState&ODS_COMBOBOXEDIT;
@@ -358,7 +369,7 @@ LRESULT Window::handle(UINT msg,WPARAM wp,LPARAM lp) {
         return 0;
     }
     case WM_DPICHANGED:{
-        dpi=HIWORD(wp);fonts();
+        dpi=HIWORD(wp);fonts();setSmallIcon(hwnd,dpi);
         const auto& r=*reinterpret_cast<RECT*>(lp);
         SetWindowPos(hwnd,nullptr,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOZORDER|SWP_NOACTIVATE);
         resize();return 0;
@@ -431,17 +442,18 @@ int Window::run(int cmdShow) {
     if(gp::GdiplusStartup(&token,&options,nullptr)!=gp::Ok){CoUninitialize();return 1;}
     int code=0;
     try{
+        dpi=GetDpiForSystem();
+        const int sm=GetSystemMetricsForDpi(SM_CXSMICON,dpi);
         WNDCLASSEXW wc{};
         wc.cbSize=sizeof(wc);
         wc.hInstance=GetModuleHandleW(nullptr);
         wc.lpszClassName=className;
         wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
         wc.hIcon=LoadIconW(wc.hInstance,MAKEINTRESOURCEW(101));
-        wc.hIconSm=HICON(LoadImageW(wc.hInstance,MAKEINTRESOURCEW(101),IMAGE_ICON,16,16,LR_SHARED));
+        wc.hIconSm=HICON(LoadImageW(wc.hInstance,MAKEINTRESOURCEW(101),IMAGE_ICON,sm,sm,LR_SHARED));
         wc.style=CS_DBLCLKS;
         wc.lpfnWndProc=proc;
         RegisterClassExW(&wc);
-        dpi=GetDpiForSystem();
         RECT area{};
         SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);
         const int w=std::min(px(1100),int(area.right-area.left));
@@ -450,6 +462,7 @@ int Window::run(int cmdShow) {
             (area.left+area.right-w)/2,(area.top+area.bottom-h)/2,w,h,nullptr,nullptr,wc.hInstance,this))
             throw std::runtime_error("无法创建 Mica 窗口。");
         dpi=GetDpiForWindow(hwnd);
+        setSmallIcon(hwnd,dpi);
         fonts();
         setup();
         reveal=button(revealId,L"定位文件");
@@ -459,13 +472,15 @@ int Window::run(int cmdShow) {
         UpdateWindow(hwnd);
         int count=0;
         auto argv=CommandLineToArgvW(GetCommandLineW(),&count);
-        Paths files;
-        if(argv)for(int i=1;i<count;i++)
-            files.push_back(std::filesystem::absolute(Path(argv[i])).lexically_normal());
-        LocalFree(argv);
-        if(!files.empty()){
-            try{drop(std::move(files));}
-            catch(const std::exception& e){report(wide(e.what()),wide(e.what()),{},true);}
+        try{
+            Paths files;
+            if(argv)for(int i=1;i<count;i++)
+                if(*argv[i])files.push_back(normalizePath(Path(argv[i])));
+            LocalFree(argv);argv=nullptr;
+            if(!files.empty())drop(std::move(files));
+        }catch(const std::exception& e){
+            if(argv)LocalFree(argv);
+            report(wide(e.what()),wide(e.what()),{},true);
         }
         MSG msg{};
         while(GetMessageW(&msg,nullptr,0,0)>0){

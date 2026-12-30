@@ -15,10 +15,55 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace shfile::native {
 namespace fs=std::filesystem;
 using Error=std::runtime_error;
+
+inline bool isDriveLetter(wchar_t c){return (c>=L'A'&&c<=L'Z')||(c>=L'a'&&c<=L'z');}
+inline fs::path driveDirectory(wchar_t drive){
+    const wchar_t query[]{drive,L':',L'.',0};
+    const DWORD needed=GetFullPathNameW(query,0,nullptr,nullptr);
+    if(!needed)throw Error("无法解析驱动器当前目录");
+    std::wstring buf(needed,L'\0');
+    const DWORD got=GetFullPathNameW(query,needed,buf.data(),nullptr);
+    if(!got||got>=needed)throw Error("无法解析驱动器当前目录");
+    buf.resize(got);
+    return fs::path(std::move(buf));
+}
+inline fs::path normalizeUnc(std::wstring_view s){
+    // Require \\server\share and clamp ".." so normalization cannot alter the share name.
+    const size_t sep=s.find(L'\\',2);
+    if(sep==std::wstring_view::npos||sep==2)throw Error("不支持设备路径");
+    const size_t next=s.find(L'\\',sep+1);
+    const std::wstring_view share=s.substr(sep+1,next==std::wstring_view::npos?next:next-sep-1);
+    if(share.empty()||share==L"."||share==L"..")throw Error("不支持设备路径");
+    // Split the tail ourselves. A doubled separator after the share must
+    // not turn the tail into a rooted path when appending components.
+    std::vector<std::wstring_view> parts;
+    for(size_t at=next;at!=std::wstring_view::npos;){
+        const size_t begin=at+1;
+        at=s.find(L'\\',begin);
+        const auto name=s.substr(begin,at-begin);
+        if(name.empty()||name==L".")continue;
+        if(name==L".."){if(!parts.empty())parts.pop_back();}
+        else parts.push_back(name);
+    }
+    std::wstring result(s.substr(0,next));
+    for(auto part:parts){result+=L'\\';result+=part;}
+    return result;
+}
+inline bool isBlockedReparse(const fs::path& path){
+    HANDLE h=CreateFileW(path.c_str(),0,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                         nullptr,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+    if(h==INVALID_HANDLE_VALUE)return true;
+    FILE_ATTRIBUTE_TAG_INFO info{};
+    const bool ok=GetFileInformationByHandleEx(h,FileAttributeTagInfo,&info,sizeof(info))!=0;
+    CloseHandle(h);
+    constexpr ULONG appExecLink=0x8000001Bu;
+    return !ok || IsReparseTagNameSurrogate(info.ReparseTag) || info.ReparseTag==appExecLink;
+}
 
 // Reject device names even with extensions, spaces before the extension or
 // superscript digits. The caller must never silently rename an archive item.
@@ -44,14 +89,23 @@ inline fs::path absolutePath(fs::path path){
     if(path.empty())throw Error("路径不能为空");
     path.make_preferred();
     const auto& s=path.native();
-    if(s.compare(0,8,LR"(\\?\UNC\)")==0)path=LR"(\\)"+s.substr(8);
-    else if(s.compare(0,4,LR"(\\?\)")==0){
-        if(s.size()<7||s[5]!=L':'||s[6]!=L'\\')throw Error("不支持设备路径");
+    if(s.size()>=8&&_wcsnicmp(s.c_str(),LR"(\\?\UNC\)",8)==0)
+        return normalizeUnc(LR"(\\)"+s.substr(8));
+    if(s.compare(0,4,LR"(\\?\)")==0){
+        if(s.size()<7||!isDriveLetter(s[4])||s[5]!=L':'||s[6]!=L'\\')throw Error("不支持设备路径");
         path=s.substr(4);
     }else if(s.compare(0,4,LR"(\\.\)")==0)throw Error("不支持设备路径");
-    if(!path.is_absolute())path=fs::absolute(path);
+    else if(s.compare(0,2,LR"(\\)")==0)return normalizeUnc(s);
+    if(!path.is_absolute()){
+        if(path.has_root_name()){
+            const auto root=path.root_name().native();
+            if(root.size()!=2||!isDriveLetter(root[0])||root[1]!=L':')throw Error("不支持设备路径");
+            path=driveDirectory(root[0])/path.relative_path();
+        }else path=fs::absolute(path);
+    }
     path=path.lexically_normal();
     if(path.filename().empty()&&path!=path.root_path())path=path.parent_path();
+    if(!path.is_absolute())throw Error("无法解析路径："+path.u8string());
     return path;
 }
 inline fs::path extended(const fs::path& absolute){
@@ -62,7 +116,8 @@ inline fs::path extended(const fs::path& absolute){
 inline DWORD attributes(const fs::path& path){
     auto a=GetFileAttributesW(path.c_str());
     if(a==INVALID_FILE_ATTRIBUTES)throw Error("无法访问路径："+path.u8string());
-    if(a&FILE_ATTRIBUTE_REPARSE_POINT)throw Error("不跟随符号链接或重解析点："+path.u8string());
+    if((a&FILE_ATTRIBUTE_REPARSE_POINT)&&isBlockedReparse(path))
+        throw Error("不跟随符号链接或重解析点："+path.u8string());
     return a;
 }
 inline void checkParents(const fs::path& absolute){

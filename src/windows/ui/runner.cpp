@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include "../archive_io.hpp"
 #include <wrl/client.h>
 #include <charconv>
 #include <type_traits>
@@ -27,6 +28,18 @@ Text bytes(uint64_t n) {
     wchar_t buf[48]{};
     std::swprintf(buf,std::size(buf),i?L"%.2f %ls":L"%.0f %ls",size,units[i]);
     return buf;
+}
+Path normalizePath(Path path) {
+    return shfile::native::absolutePath(std::move(path));
+}
+Path longPath(const Path& path) {
+    return shfile::native::extended(shfile::native::absolutePath(path));
+}
+bool pathMissing(const Path& path) {
+    const auto ext=longPath(path);
+    if(GetFileAttributesW(ext.c_str())!=INVALID_FILE_ATTRIBUTES)return false;
+    const DWORD err=GetLastError();
+    return err==ERROR_FILE_NOT_FOUND||err==ERROR_PATH_NOT_FOUND;
 }
 
 namespace {
@@ -85,7 +98,7 @@ Path save(HWND owner,const wchar_t* title,const COMDLG_FILTERSPEC& filter,
         ComPtr<IShellItem> item;
         check(dialog->GetResult(&item));
         auto path=pathOf(item.Get());
-        if(GetFileAttributesW(path.c_str())==INVALID_FILE_ATTRIBUTES)return path;
+        if(pathMissing(path))return path;
         MessageBoxW(owner,L"已存在同名文件或文件夹，请另取名称。",title,MB_OK|MB_ICONINFORMATION);
     }
 }
@@ -220,7 +233,10 @@ Text Window::command(const wchar_t* exe,const Args& args,const Text& gpu,
         }catch(...){failure=std::current_exception();}
     }
     WaitForSingleObject(process.h,INFINITE);
-    if(!failure)parse(line);
+    if(!failure&&!line.empty()){
+        try{parse(line);}
+        catch(...){failure=std::current_exception();}
+    }
     DWORD code=0;
     if(!GetExitCodeProcess(process.h,&code)||code)
         throw std::runtime_error(output.empty()?"命令行未能完成操作，退出码 "+std::to_string(code):output);

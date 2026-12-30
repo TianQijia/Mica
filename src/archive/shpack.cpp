@@ -1788,6 +1788,7 @@ int main(int argc,char** argv){
         }
         usage();return 2;
     }catch(const std::exception& err){
+        progress.finishLine();
         std::cerr<<"Mica Archive · "<<err.what()<<"\n";return 1;
     }
 }

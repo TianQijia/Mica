@@ -52,6 +52,7 @@ inline uint64_t budgetBytes() noexcept {
         }
     }
 #endif
+#if !defined(_WIN32)
     // Optional process-level ceiling for reproducible tests or a shared host.
     // Never allow an override to raise the OS-derived allowance.
     if(const char* s=std::getenv("SHC_MEMORY_BUDGET_MIB");s && *s){
@@ -62,6 +63,7 @@ inline uint64_t budgetBytes() noexcept {
         }
         if(n)budget=std::min(budget,n*MiB);
     }
+#endif
     return budget;
 }
 constexpr uint64_t forBudget(uint64_t budget,uint64_t fileBytes=0) noexcept {

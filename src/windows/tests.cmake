@@ -1,6 +1,8 @@
 set(tests "${CMAKE_SOURCE_DIR}/src/archive/tests")
 # Keep assertions active when exercising the Release builds.
 add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:-UNDEBUG>")
+add_executable(test_windows_paths src/windows/tests/test_paths.cpp)
+add_test(NAME windows_paths COMMAND "$<TARGET_FILE:test_windows_paths>")
 add_executable(shc_example src/decoder/example.c)
 target_link_libraries(shc_example PRIVATE shc_decoder)
 target_link_options(shc_example PRIVATE -municode)
