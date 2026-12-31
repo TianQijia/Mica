@@ -93,3 +93,5 @@ context. Batch unpack selects the extension from the source marker and rejects
 colliding output names. The old --pixels path remains PNG-only. The new BMP
 layout has host-side synthetic coverage; hardware throughput and CUDA/Metal
 cross-decode still require native validation.
+
+The same complete BMP1 method-3 record is used by [GSA1 kind 2](GSA1.md#bmp1--exact-bmp-reconstruction).

@@ -46,7 +46,7 @@ All integers are unsigned and little-endian. Fields are packed without padding. 
 
 Directory entries have kind 0, zero size and 32 zero digest bytes. File entries have kind 1. An empty file uses the SHA-256 of the empty string. Parents precede children. Names use forward slashes, are relative and have no empty, dot or parent component. Absolute paths, unsupported Windows components and duplicate names are rejected. Limits are 4,095 UTF-8 bytes per path, 255 bytes per component, 250,000 entries and a 96 MiB index.
 
-Batch offsets in the archive and file offsets in the logical concatenation of originals are derived by independent 64-bit prefix sums. The physical payload must cover exactly the region between the signature and index. The sum of all original batch lengths must equal the sum of file sizes. Each batch covers at most 32 MiB of original bytes. Kind 0 contains a GSC1 byte frame and may span arbitrary file boundaries. Kind 1 contains a GPB1 batch of complete files. Ordinary batches have no per-member compressed boundary, so their reported per-file stored sizes are proportional shares. The packed total includes the archive index and trailer.
+Batch offsets in the archive and file offsets in the logical concatenation of originals are derived by independent 64-bit prefix sums. The physical payload must cover exactly the region between the signature and index. The sum of all original batch lengths must equal the sum of file sizes. Each batch covers at most 32 MiB of original bytes. Kind 0 contains a GSC1 byte frame and may span arbitrary file boundaries. Kind 1 contains a GPB1 batch of complete files. Kind 2 contains exactly one whole-file BMP1 recipe, described below. Older GSA1 readers reject the new batch kind; readers supporting kind 2 continue to read kind 0 and 1. Ordinary batches have no per-member compressed boundary, so their reported per-file stored sizes are proportional shares. The packed total includes the archive index and trailer.
 
 ## GPB1 · exact PNG reconstruction
 
@@ -61,6 +61,26 @@ A GPB1 batch contains at most 512 whole files. The sum of the filtered rows for 
 | Raster frame | Remaining bytes in the record, encoded as GSC1 |
 
 A transformed record, including its four-byte descriptor, must be strictly smaller than the input. The complete batch must save space after accounting for the directory. Chunk boundaries can split any part of the [PNG zlib stream](https://www.w3.org/TR/png-3/#10Compression). The shell preserves each original chunk length, type, CRC, metadata and ordering. Packed low-depth rows retain their unused bits. During restoration the decoder regenerates the exact concatenated IDAT bytes, then distributes them into the original holes. The CLI validates the restored file's full SHA-256. These checks detect corruption and do not authenticate an archive's publisher.
+
+## BMP1 · exact BMP reconstruction
+
+Kind 2 stores a complete [GSC1BMP1 method-3 source record](GSC1-SOURCE.md#bmp1-exact-original-bmp-experimental)
+as its payload. The standalone and archive formats therefore share the same
+native GPU image frame and source reconstruction, including reserved file/DIB
+fields, orientation, BGR/BGRX bytes, nonzero row alignment, the gap before the
+raster and trailing bytes. The original BMP length and SHA-256 in the nested
+header must match the archive member index; the archived batch SHA-256 and
+restored original SHA-256 are both checked. A single whole BMP can form one
+kind-2 batch within the existing 32 MiB original-byte limit and current device
+budget. Unsupported BMPs, large sources and unprofitable recipes use ordinary
+kind-0 byte frames; in listing, these are labelled GSC1 rather than GSC1-BMP.
+Specialized selection requires the full BMP1 payload to be smaller than the
+original; it does not trial against a second ordinary encoding.
+
+The archive keeps the .gsa extension. Existing GSA1 kind-0/1 data remains
+unchanged and older readers reject kind 2 rather than silently rebuilding a
+different original. File-internal metadata is preserved byte-for-byte, not
+external filesystem timestamps, ACLs, extended attributes or alternate streams.
 
 ## 中文
 

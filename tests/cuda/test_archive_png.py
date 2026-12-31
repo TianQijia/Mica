@@ -13,6 +13,7 @@ import zipfile
 import zlib
 
 from backend import BUDGET, DEVICE, PACK
+from test_source_exact import make_bmp
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -251,6 +252,67 @@ def memory(folder):
         print("Cross-budget PNG replay passed:", label)
 
 
+def bmps(folder):
+    src=folder/"bmp-mixed"
+    src.mkdir()
+    valid24=make_bmp(513,129,24)
+    valid32=make_bmp(517,-137,32)
+    bad=bytearray(valid32)
+    pack_into("<I",bad,30,3)  # unsupported BI_BITFIELDS, ordinary exact source
+    files={
+        "padded-bottom.bmp":valid24,
+        "alpha-top.bmp":valid32,
+        "small.bmp":make_bmp(1,-1,24),
+        "unsupported.bmp":bytes(bad),
+        "image.png":png(8,2,w=129,h=91),
+        "text.txt":b"ordinary bytes"*80,
+        "empty.bin":b"",
+    }
+    for name,data in files.items():(src/name).write_bytes(data)
+    for preset,flags in (("default",()),("fast",("--fast",))):
+        archive=folder/(f"bmp-{preset}.gsa")
+        restored=folder/(f"bmp-{preset}-restore")
+        run("pack",PACK,*flags,"--jobs","3",archive,src)
+        info=json.loads(run("info",archive))
+        rows={e["path"]:e for e in info["entries"]}
+        for name,original in files.items():
+            assert rows[name]["sha256"]==sha256(original).hexdigest()
+        for name in ("padded-bottom.bmp","alpha-top.bmp"):
+            assert rows[name]["kind"]=="GSC1-BMP" and rows[name]["stored"]<rows[name]["size"],rows[name]
+        for name in ("small.bmp","unsupported.bmp","text.txt"):
+            assert rows[name]["kind"]=="GSC1",rows[name]
+        run("verify",archive)
+        run("unpack",archive,restored)
+        for name,data in files.items():
+            assert (restored/name).read_bytes()==data
+        original=archive.read_bytes()
+        length=unpack_from("<Q",original,len(original)-48)[0]
+        index=len(original)-48-length
+        wire=8
+        for batch in range(unpack_from("<I",original,index)[0]):
+            at=index+4+batch*44
+            kind,raw,stored=unpack_from("<III",original,at)
+            if kind==2:
+                assert original[wire:wire+8]==b"GSC1BMP1"
+                for offset in (wire+36,wire+68,wire+stored-1):
+                    # Rehash the outer batch/index to test the independent
+                    # BMP original digest, recipe bounds and original bytes.
+                    changed=bytearray(original)
+                    changed[offset]^=1
+                    changed[at+12:at+44]=sha256(changed[wire:wire+stored]).digest()
+                    changed[-40:-8]=sha256(changed[index:-48]).digest()
+                    broken=folder/"bmp-corrupt.gsa"
+                    broken.write_bytes(changed)
+                    run("verify",broken,ok=False)
+                    dest=folder/"bmp-failed"
+                    run("unpack",broken,dest,ok=False)
+                    assert not dest.exists()
+                break
+            wire+=stored
+        else:raise AssertionError("No BMP1 recipe block found")
+    print("GSA1 BMP recipes: specialized both presets, exact SHA-256, ordinary fallback and corruption rejected")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shpack", type=Path)
@@ -262,6 +324,7 @@ if __name__ == "__main__":
         root = Path(tmp)
         check(root)
         mixed(root)
+        bmps(root)
         if args.large:
             limits(root)
             memory(root)

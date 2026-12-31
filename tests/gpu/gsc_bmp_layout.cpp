@@ -18,6 +18,11 @@ int main(){
     for(U bpp:{24u,32u})for(int h:{-3,3})for(U w:{1u,3u,17u}){
         auto b=make(w,h,bpp);const auto saved=b;
         auto x=bmp::Layout::read(b.data(),b.size());
+        auto preview=bmp::Layout::readHeader(b.data(),54,b.size());
+        assert(preview.offset==x.offset&&preview.raster==x.raster);
+        bool shortPreview=false;
+        try{(void)bmp::Layout::readHeader(b.data(),53,b.size());}catch(const Error&){shortPreview=true;}
+        assert(shortPreview);
         assert(x.width==w&&x.height==3&&x.topDown==(h<0)&&x.channels==bpp/8);
         assert(x.offset==61&&x.raster==x.stride*3&&x.stride==((w*x.channels+3u)&~3u));
         Bytes r(b.begin(),b.begin()+x.offset);
