@@ -14,7 +14,7 @@ using std::vector;
 using shp::progress;
 
 void reportBuffers(const gsa1::Summary& info) {
-    std::cout << " · " << backend << " 缓冲峰值 " << info.peak << " / " << info.budget << " B\n";
+    std::cout << " · " << (info.budget?backend:"CPU-only") << " 缓冲峰值 " << info.peak << " / " << info.budget << " B\n";
 }
 
 void list(const fs::path& path, bool json, bool tsv) {
@@ -26,9 +26,12 @@ void list(const fs::path& path, bool json, bool tsv) {
                       << ",\"storedAccounting\":\"proportional\",\"entries\":[";
     };
     auto entry=[&](size_t i,const gsa1::Member& e) {
-        const char* kind = e.directory ? "dir" : e.originalPng ? "store" :
-                           e.png ? "GSC1-PNG" : "GSC1";
-        const char* codec = e.directory || e.originalPng ? "" : kind;
+        const char* kind = e.directory ? "dir" : e.originalPng ? "store" : e.originalBmp ? "store-BMP" :
+                           e.jpeg ? "JER1-CPU" : e.tiff?"GSC1-TIFF":e.bmp ? "GSC1-BMP" : e.png ? "GSC1-PNG" :
+                           e.legacyBytes&&(e.cpuCompressed||e.cpuStored)?"CPU/GPU-mixed":
+                           e.cpuCompressed&&e.cpuStored?"CPU-ZSTD+STORE":
+                           e.cpuCompressed?"CPU-ZSTD":e.cpuStored?"CPU-STORE":"GSC1";
+        const char* codec = e.directory || e.originalPng || e.originalBmp || (e.cpuStored&&!e.cpuCompressed&&!e.legacyBytes) ? "" : kind;
         if (tsv) {
             out << e.size << '\t' << e.stored << '\t' << kind << '\t' << codec
                 << "\t0\t0\t0\t" << e.name << '\n';
@@ -67,7 +70,7 @@ int archiveMain(const vector<string>& args) {
         check(writing || verify || op == "unpack", "Unsupported GSA1 operation");
         size_t i = 2;
         unsigned jobs = shjobs::automatic();
-        bool requested = false, fast = false;
+        bool requested = false, fast = false,cpuJpeg=false;
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
@@ -79,16 +82,18 @@ int archiveMain(const vector<string>& args) {
             else if (flag == "--fast") {
                 check(writing && !fast, "Use --fast once when packing GSA1");
                 fast = true;
+            } else if(flag=="--cpu-jpeg"){
+                check(writing&&!cpuJpeg,"Use --cpu-jpeg once when packing GSA1");cpuJpeg=true;
             } else if (flag == "--jobs" && i < args.size()) jobs = shp::number(args[i++], shjobs::limit);
             else throw Error("Unknown or incomplete GSA1 option: " + flag);
         }
         const size_t count = args.size() - i;
         if (writing) {
-            check(requested && count >= 2, "Expected GSA1 pack [--fast] OUT PATH...");
+            check(requested && count >= 2 && !(fast&&cpuJpeg), "Expected GSA1 pack [--fast|--cpu-jpeg] OUT PATH...");
             const auto start = args.begin() + vector<string>::difference_type(i + 1);
-            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast);
+            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast,cpuJpeg);
             std::cout << "GSA1 · " << info.entries << " 项 · " << info.blocks
-                      << " 个 " << backend << " 批次 · " << info.original << " → " << info.packed << " B";
+                      << " 个批次 · " << info.original << " → " << info.packed << " B";
             reportBuffers(info);
             return 0;
         }

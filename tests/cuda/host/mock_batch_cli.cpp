@@ -45,11 +45,26 @@ namespace source {
 Session::Session(Codec& frames,bool quick):codec(frames),fast(quick){(void)codec;(void)fast;}
 Session::~Session()=default;
 void Session::release(){}
+// Native TIFF is exercised by actual GPU tests. This existing fake router
+// does not claim to implement or emulate a TIFF device recipe.
+std::optional<TiffPrepared> prepareTiff(const Bytes&,const TiffDigest*){return {};}
+Bytes finishTiffRecipe(const TiffPrepared&,const Bytes&){throw Error("Mock TIFF unavailable");}
+Bytes storeTiffFallback(const Bytes&,const TiffPrepared&){throw Error("Mock TIFF unavailable");}
+TiffReplay inspectTiffRecipe(const Bytes&,U,const TiffDigest*){throw Error("Mock TIFF unavailable");}
+void validateTiffOriginal(const Bytes&,const TiffReplay&,bool){throw Error("Mock TIFF unavailable");}
+Bytes Session::encodeTiff(const Bytes&,const TiffPrepared&){throw Error("Mock TIFF unavailable");}
+Bytes Session::decodeTiff(const Bytes&,const TiffReplay&){throw Error("Mock TIFF unavailable");}
 static std::array<Byte,32> mockDigest(const Bytes& data){
     std::array<Byte,32> digest{};size_t i=0;
     for(auto b:data){digest[i%32]=Byte(digest[i%32]*31u+b);++i;}
     return digest;
 }
+// Pure host dispatch is tested independently with the real SHA/JER1
+// implementation. The pre-existing mock here tests PNG batch scheduling.
+#ifndef MICA_TEST_REAL_COMMON
+Bytes encodeCommonImage(const Bytes&,bool){return {};}
+Bytes decodeCommonImage(const Bytes&){throw Error("Mock common image source not available");}
+#endif
 std::vector<Bytes> Session::encode(const std::vector<Bytes>& files){
     std::vector<Bytes> result;
     for(const auto& f:files){

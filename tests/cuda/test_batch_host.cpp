@@ -35,8 +35,46 @@ int main(int argc, char** argv) {
         assert(out.size() == item.size + 3 && out.front() == item.size);
         ++writes;
     };
-    b::run(items, read, convert, write);
+    b::run(items, 3, read, convert, write);
     assert(writes == 2);
+
+    // Explicit job limits apply to both pure GPU helpers. Callback thread
+    // identities are deterministic; jobs=1 runs everything on the owner,
+    // jobs=2 permits only read-ahead, jobs>=3 permits read and write overlap.
+    // Compare outputs across budgets without relying on timing/scheduling.
+    for(unsigned jobs:{1u,2u,3u,8u}){
+        for(bool grouped:{false,true}){
+            std::atomic<unsigned> foreignReads{0},foreignWrites{0},conversions{0};
+            std::vector<std::pair<fs::path,Bytes>> output;
+            auto boundedRead=[&](const b::Item& item){
+                if(std::this_thread::get_id()!=gpuThread)++foreignReads;
+                return read(item);
+            };
+            auto boundedConvert=[&](const b::Item& item,Bytes& data){
+                ++conversions;return convert(item,data);
+            };
+            auto boundedWrite=[&](const b::Item& item,const Bytes& data){
+                if(std::this_thread::get_id()!=gpuThread)++foreignWrites;
+                output.emplace_back(item.relative,data);
+            };
+            auto independent=items;for(auto& item:independent)item.solitary=true;
+            if(grouped)b::runGrouped(independent,8,96,jobs,boundedRead,
+                [&](b::Group group,std::vector<Bytes>& data){
+                    std::vector<Bytes> result;
+                    for(size_t j=group.begin;j<group.end;++j)
+                        result.push_back(boundedConvert(items[j],data[j-group.begin]));
+                    return result;
+                },boundedWrite);
+            else b::run(items,jobs,boundedRead,boundedConvert,boundedWrite);
+            assert(conversions==2&&output.size()==2);
+            for(size_t j=0;j<items.size();++j){
+                assert(output[j].first==items[j].relative);
+                assert(output[j].second==Bytes(items[j].size+3,static_cast<unsigned char>(items[j].size)));
+            }
+            assert(foreignReads==(jobs>=2?1u:0u));
+            assert(foreignWrites==(jobs>=3?2u:0u));
+        }
+    }
 
     // Legacy frames have an unbounded expansion relative to their packed
     // size. A conservative oversize budget prevents adjacent prefetch and
@@ -47,7 +85,7 @@ int main(int argc, char** argv) {
     const auto groups=b::groups(mixed,32,96);
     assert(groups.size()==3&&groups[1].bytes==33&&groups[1].end-groups[1].begin==1);
     std::atomic<bool> previousWritten{false},legacyConverted{false};
-    b::runGrouped(mixed,32,96,[&](const b::Item& item){
+    b::runGrouped(mixed,32,96,3,[&](const b::Item& item){
         if(item.relative=="after")assert(legacyConverted);
         return read(item);
     },[&](b::Group group,std::vector<Bytes>& data){
@@ -67,13 +105,13 @@ int main(int argc, char** argv) {
         return false;
     };
     assert(throws([&] {
-        b::run(items, [&](const b::Item& item) {
+        b::run(items, 3, [&](const b::Item& item) {
             if (item.size == 2) throw std::runtime_error("read failed");
             return read(item);
         }, convert, write);
     }));
     assert(throws([&] {
-        b::run(items, read, convert, [](const b::Item&, const Bytes&) {
+        b::run(items, 3, read, convert, [](const b::Item&, const Bytes&) {
             throw std::runtime_error("write failed");
         });
     }));

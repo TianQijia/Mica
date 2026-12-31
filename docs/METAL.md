@@ -90,3 +90,6 @@ Batch CLI: `shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR` and `shc unpack --ba
 
 For host-only batch regression tests without a GPU, run `bash tests/cuda/test_batch_host.sh`. On Linux it also builds the real routing code with a test-only fake codec to exercise publication and failure paths. It does not emulate GPU kernels or measure device performance.
 
+
+
+Native TIFF support uses the shared [TIF1 exact source contract](GSC1-SOURCE.md#tif1--exact-classic-tiff-gpu-reconstruction) and existing Metal span-copy and GPU raster kernels. Unsupported or unprofitable TIFF sources retain their exact opaque/ordinary source path.

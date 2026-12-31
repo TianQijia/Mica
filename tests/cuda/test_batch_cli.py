@@ -56,6 +56,21 @@ def check(shc, root):
         run(shc, "unpack", "--batch", packed, rejected, reject=True)
         assert not rejected.exists()
         bad.unlink()
+    # Test the explicit jobs budgets through the actual pure-GPU CLI paths.
+    # The host test separately checks callback thread identities.
+    for jobs in (1, 2, 3):
+        frames = root / f"jobs-{jobs}-frames"
+        restored = root / f"jobs-{jobs}-restored"
+        pixels = root / f"jobs-{jobs}-pixels"
+        pixel_out = root / f"jobs-{jobs}-pixel-output"
+        run(shc, "pack", "gsc1", "--batch", "--jobs", str(jobs), src, frames)
+        run(shc, "unpack", "--batch", "--jobs", str(jobs), frames, restored)
+        run(shc, "pack", "gsc1", "--pixels", "--batch", "--jobs", str(jobs), src, pixels)
+        run(shc, "unpack", "--batch", "--jobs", str(jobs), pixels, pixel_out)
+        for name, image in images.items():
+            relative = Path(name).with_suffix(".png")
+            assert (restored / relative).read_bytes() == (src / name).read_bytes()
+            assert read_png((pixel_out / relative).read_bytes(), *image[:3]) == image[3]
     bad = src / "zzz.png"
     bad.write_bytes(b"not PNG")
     rejected = root / "rejected-pack"

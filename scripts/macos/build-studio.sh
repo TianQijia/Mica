@@ -61,7 +61,7 @@ if [[ "${1:-}" == "--benchmark" || -n "${MICA_BINDIR:-}" ]]; then
 fi
 if [[ "${1:-}" == "--benchmark" ]]; then
   mkdir -p build/bin
-  clang++ "${flags[@]}" -DMICA_METAL "${gsc_core[@]}" ./scripts/benchmarks/image.mm "$scratch"/*.o "${libs[@]}" -o build/bin/mica-bench
+  clang++ "${flags[@]}" -DMICA_METAL "${gsc_core[@]}" "${gsc_cpu_source[@]}" ./scripts/benchmarks/image.mm "$scratch"/*.o "${libs[@]}" -o build/bin/mica-bench
   exit
 fi
 if [[ "${1:-}" == "--test-viewer" ]]; then
@@ -71,7 +71,7 @@ if [[ "${1:-}" == "--test-viewer" ]]; then
 fi
 if [[ -n "${MICA_BINDIR:-}" ]]; then
   mkdir -p "$MICA_BINDIR"
-  clang++ "${flags[@]}" -DMICA_METAL "${gsc_core[@]}" src/frontends/cli/gsc_commands.cpp \
+  clang++ "${flags[@]}" -DMICA_METAL "${gsc_core[@]}" "${gsc_cpu_source[@]}" src/frontends/cli/gsc_commands.cpp \
     src/frontends/macos/cli/cli.mm "$scratch"/*.o "${libs[@]}" -o "$MICA_BINDIR/shc"
   strip -x "$MICA_BINDIR/shc"
   codesign --force --sign - "$MICA_BINDIR/shc"

@@ -119,17 +119,19 @@ if(MICA_BUILD_TOOLS)
         $<TARGET_OBJECTS:mica_studio_resources>)
     target_link_libraries(shc PRIVATE mica_studio)
     mica_version_info(shc "Mica Studio CLI" VFT_APP)
+    add_library(mica_jpeg_exact STATIC ${archive}/formats/jpeg_exact.cpp)
+    target_link_libraries(mica_jpeg_exact PRIVATE mica_codecs)
     add_library(mica_archive STATIC
         ${archive}/container/shpack.cpp ${archive}/container/catalog.cpp
         ${archive}/container/index.cpp ${archive}/container/reader.cpp
         ${archive}/container/image_records.cpp
         ${archive}/packing/input.cpp ${archive}/packing/writer.cpp
         ${archive}/packing/blocks.cpp ${archive}/packing/images.cpp
-        ${recipe_sources} ${archive}/formats/jpeg_exact.cpp
+        ${recipe_sources}
         ${archive}/layers/layers.cpp ${archive}/layers/tiles.cpp)
     target_compile_definitions(mica_archive PRIVATE SHP_PNG_NG)
     target_include_directories(mica_archive PRIVATE "${CMAKE_BINARY_DIR}")
-    target_link_libraries(mica_archive PUBLIC mica_studio mica_gpu PRIVATE mica_zstd mica_zng bcrypt)
+    target_link_libraries(mica_archive PUBLIC mica_studio mica_gpu PRIVATE mica_jpeg_exact mica_zstd mica_zng bcrypt)
     add_executable(shpack src/frontends/windows/cli/cli.cpp
         src/frontends/cli/archive_commands.cpp src/frontends/cli/archive_output.cpp
         $<TARGET_OBJECTS:mica_archive_resources>)

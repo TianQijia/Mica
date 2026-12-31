@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import random
 from struct import pack, pack_into, unpack_from
 import subprocess
 import tempfile
@@ -13,11 +14,12 @@ import zipfile
 import zlib
 
 from backend import BUDGET, DEVICE, PACK
+from test_source_exact import make_bmp
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def run(*args, ok=True, budget=None):
+def run(*args, ok=True, budget=None, allow_zero_peak=False):
     command = [exe, *args]
     env = {**os.environ, "MICA_GPU": DEVICE}
     if budget is not None:
@@ -29,7 +31,7 @@ def run(*args, ok=True, budget=None):
         match = re.search(rb"(\d+) / (\d+) B", result.stdout)
         assert match, result.stdout
         peak, limit = map(int, match.groups())
-        assert 0 < peak <= limit and (budget is None or limit <= budget << 20)
+        assert (0 <= peak if allow_zero_peak else 0 < peak) and peak <= limit and (budget is None or limit <= budget << 20)
     return result.stdout
 
 
@@ -124,8 +126,9 @@ def check(folder):
 def mixed(folder):
     source = folder / "mixed"
     source.mkdir()
-    # A real bitmap, a ZIP with nested bytes, and a preceding GSA1 package
-    # exercise the ordinary stream alongside profitable and tiny PNGs.
+    # A profitable bitmap has its own complete BMP1 batch. A ZIP with
+    # nested bytes and a preceding GSA1 package exercise ordinary bytes
+    # alongside the independent BMP recipe and profitable/tiny PNGs.
     bitmap = (pack("<2sI4xI", b"BM", 54 + 768, 54)
               + pack("<IiiHH24x", 40, 16, 16, 1, 24) + bytes(range(256)) * 3)
     stream = BytesIO()
@@ -143,9 +146,15 @@ def mixed(folder):
     run("pack", PACK, "--jobs", "5", archive, source)
     info = json.loads(run("info", archive))
     kinds = {row["path"]: row["kind"] for row in info["entries"]}
-    assert info["blocks"] == 2 and len(kinds) == len(files)
-    assert kinds["bitmap.bmp"] == kinds["opaque.png"] == "GSC1"
+    assert info["blocks"] >= 3 and len(kinds) == len(files)
+    assert kinds["bitmap.bmp"] == "GSC1-BMP"
+    assert kinds["opaque.png"] in ("CPU-ZSTD","CPU-STORE","CPU-ZSTD+STORE")
     assert kinds["indexed0.png"] == "GSC1-PNG" and kinds["tiny0.png"] == "store"
+    records = {row["path"]: row for row in info["entries"]}
+    assert records["bitmap.bmp"]["stored"] < len(bitmap)
+    for key,payload in files.items():
+        assert records[key]["sha256"] == sha256(payload).hexdigest()
+    run("verify", archive)
     run("unpack", archive, folder / "mixed-out")
     for key, payload in files.items():
         assert (folder / "mixed-out" / key).read_bytes() == payload
@@ -251,6 +260,98 @@ def memory(folder):
         print("Cross-budget PNG replay passed:", label)
 
 
+def bmps(folder):
+    src=folder/"bmp-mixed"
+    src.mkdir()
+    valid24=make_bmp(513,129,24)
+    valid32=make_bmp(517,-137,32)
+    bad=bytearray(valid32)
+    pack_into("<I",bad,30,3)  # unsupported BI_BITFIELDS, ordinary exact source
+    files={
+        "padded-bottom.bmp":valid24,
+        "alpha-top.bmp":valid32,
+        "small.bmp":make_bmp(1,-1,24),
+        "unsupported.bmp":bytes(bad),
+        "image.png":png(8,2,w=129,h=91),
+        "text.txt":b"ordinary bytes"*80,
+        "empty.bin":b"",
+    }
+    for name,data in files.items():(src/name).write_bytes(data)
+    for preset,flags in (("default",()),("fast",("--fast",))):
+        archive=folder/(f"bmp-{preset}.gsa")
+        restored=folder/(f"bmp-{preset}-restore")
+        run("pack",PACK,*flags,"--jobs","3",archive,src)
+        info=json.loads(run("info",archive))
+        rows={e["path"]:e for e in info["entries"]}
+        for name,original in files.items():
+            assert rows[name]["sha256"]==sha256(original).hexdigest()
+        for name in ("padded-bottom.bmp","alpha-top.bmp"):
+            assert rows[name]["kind"]=="GSC1-BMP" and rows[name]["stored"]<rows[name]["size"],rows[name]
+        for name in ("small.bmp","unsupported.bmp","text.txt"):
+            assert rows[name]["kind"] in ("CPU-ZSTD","CPU-STORE","CPU-ZSTD+STORE"),rows[name]
+        run("verify",archive)
+        run("unpack",archive,restored)
+        for name,data in files.items():
+            assert (restored/name).read_bytes()==data
+        original=archive.read_bytes()
+        length=unpack_from("<Q",original,len(original)-48)[0]
+        index=len(original)-48-length
+        wire=8
+        for batch in range(unpack_from("<I",original,index)[0]):
+            at=index+4+batch*44
+            kind,raw,stored=unpack_from("<III",original,at)
+            if kind==2:
+                assert original[wire:wire+8]==b"GSC1BMP1"
+                for offset in (wire+36,wire+68,wire+stored-1):
+                    # Rehash the outer batch/index to test the independent
+                    # BMP original digest, recipe bounds and original bytes.
+                    changed=bytearray(original)
+                    changed[offset]^=1
+                    changed[at+12:at+44]=sha256(changed[wire:wire+stored]).digest()
+                    changed[-40:-8]=sha256(changed[index:-48]).digest()
+                    broken=folder/"bmp-corrupt.gsa"
+                    broken.write_bytes(changed)
+                    run("verify",broken,ok=False)
+                    dest=folder/"bmp-failed"
+                    run("unpack",broken,dest,ok=False)
+                    assert not dest.exists()
+                break
+            wire+=stored
+        else:raise AssertionError("No BMP1 recipe block found")
+    print("GSA1 BMP recipes: specialized both presets, exact SHA-256, ordinary fallback and corruption rejected")
+
+
+def large_bmps(folder):
+    src=folder/"large-bmp"
+    src.mkdir()
+    # The first source is bigger than the ordinary archive block cap;
+    # the second has deliberately incompressible samples and padding.
+    good=make_bmp(3073,3800,24)
+    bad=bytearray(make_bmp(3073,-3000,32))
+    assert len(good)>32<<20 and len(bad)>32<<20
+    offset=unpack_from("<I",bad,10)[0]
+    raster=unpack_from("<I",bad,34)[0]
+    bad[offset:offset+raster]=random.Random(20270101).randbytes(raster)
+    (src/"large-recipe.bmp").write_bytes(good)
+    (src/"large-random.bmp").write_bytes(bad)
+    (src/"ordinary.txt").write_bytes(b"ordinary")
+    package=folder/"large-bmp.gsa"
+    run("pack",PACK,"--jobs","3",package,src)
+    rows={e["path"]:e for e in json.loads(run("info",package))["entries"]}
+    assert rows["large-recipe.bmp"]["kind"]=="GSC1-BMP",rows["large-recipe.bmp"]
+    assert rows["large-random.bmp"]["kind"]=="store-BMP",rows["large-random.bmp"]
+    assert rows["large-random.bmp"]["stored"]==len(bad)+68
+    run("verify",package)
+    dest=folder/"large-bmp-out"
+    run("unpack",package,dest)
+    for name in rows:
+        assert (dest/name).read_bytes()==(src/name).read_bytes()
+    selected=folder/"large-bmp-selected"
+    run("unpack",package,selected,"large-random.bmp",allow_zero_peak=True)
+    assert (selected/"large-random.bmp").read_bytes()==bad
+    print("GSA1 large BMP: whole-file recipe and stored fallback above 32MiB, exact restoration")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shpack", type=Path)
@@ -262,6 +363,8 @@ if __name__ == "__main__":
         root = Path(tmp)
         check(root)
         mixed(root)
+        bmps(root)
         if args.large:
+            large_bmps(root)
             limits(root)
             memory(root)
