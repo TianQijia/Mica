@@ -170,11 +170,27 @@ def cells(row, platform):
     return [size, timing, score]
 
 
+def gpu_archive_summary():
+    folder = "2026-12-31-macos-m4-metal"
+    row, = (r for r in read(f"{folder}/comparison.csv")
+            if (r["format"], r["schedule"], r["preset"]) == ("GSA1", "tuned", "default"))
+    metal = Decimal(row["metal_encode"]) + Decimal(row["metal_decode"])
+    cuda = Decimal(row["cuda_encode"]) + Decimal(row["cuda_decode"])
+    delta = Decimal(row["byte_delta_pct"])
+    return (f"2026-12-31 · [GSC1 和 GSA1 双端实测]({folder}/README.zh-CN.md) · "
+            f"[Metal 与 CUDA 对照 CSV]({folder}/comparison.csv) · "
+            "[Windows 原始报告](2026-12-31-windows-x64-cuda/)。"
+            f"默认档归档打包和解包合计，Apple M4 用 {metal:.2f} 秒，RTX 5060 用 {cuda:.2f} 秒，"
+            f"M4 归档体积变化为 {delta:+.2f}%。单图、逐次启动和相同选块策略的结果单列。"
+            "下表保留 12 月 30 日的原始口径。")
+
+
 def markdown(groups, cloud):
     lines = [
         "# Mica · Windows 与 Mac 基准合表", "",
         "[分列 CSV](summary.csv) · [历次报告](README.md) · [716 张透明图](2026-12-30-comparison.md)"
         " · [CPU、Intel 核显与 NVIDIA 同机对照](2026-12-30-windows-gpu/README.zh-CN.md)", "",
+        gpu_archive_summary(), "",
         "2026-12-30 · [Windows x64](2026-12-30-windows-x64-rtx5060/README.zh-CN.md) 使用 Core Ultra 7 265 与 RTX 5060。"
         "[Mac](2026-12-30-macos-m4/README.zh-CN.md) 使用 Apple M4。全量 2,843 张 PNG 共 1,076.56 MiB，"
         "抽样每组取一张，共 13 张、12.67 MiB。节省比例按该行输入的 PNG 字节数计算。", "",
