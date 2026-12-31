@@ -187,8 +187,14 @@ Bytes Codec::encodePng(const Bytes& file, Preset preset) {
     auto raster=restore(Frame::read(frame.data,frame.size),frame.data,frame.size);
     ctx.run("gsc_compare",std::min(4096u,(n+255)/256),256,raster,original.data(),n,status.data());
     requireClean(ctx,status.data(),"GSC1 GPU readback changed the input pixels");
-    auto result=frame.copy();
+    const Wide total=Wide(frame.size)+metadata.pre.size()+metadata.post.size()+
+                     (metadata.pre.empty()&&metadata.post.empty()?0:pngmeta::overhead);
+    check(total<=pngmeta::limit,"GSC image with metadata exceeds 512 MiB");
+    Bytes result;
+    result.reserve(size_t(total));
+    result.insert(result.end(),frame.data,frame.data+frame.size);
     pngmeta::append(result,metadata);
+    (void)pngmeta::read(result.data(),result.size(),frame.size,c);
     return result;
 }
 
@@ -207,7 +213,9 @@ Bytes Codec::decodePng(const Bytes& stream) {
     ctx.run("gsc_png_header",1,1,dst,f.width,f.height,f.channels,blocks,partial,crcTable.data());
     crc(dst+37,zlen+4,0,dst+41+zlen);
     ctx.run("gsc_big_crc",1,1,dst+41+zlen);
-    Bytes bytes(length);
+    Bytes bytes;
+    bytes.reserve(Wide(length)+metadata.pre.size+metadata.post.size);
+    bytes.resize(length);
     ctx.download(bytes.data(),dst,bytes.size());
     pngmeta::restore(bytes,metadata);
     return bytes;
