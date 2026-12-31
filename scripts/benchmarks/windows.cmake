@@ -1,6 +1,4 @@
-# Compile the same benchmark translation unit as the Mac worker, including
-# core.cpp for access to the in-memory encode, wrap and verify functions.
-# Link the static Studio archive for its other objects (pyramid and archive).
+# Link the same in-memory Studio stream implementation used by the CLIs.
 set(worker "${CMAKE_SOURCE_DIR}/scripts/benchmarks/image.mm")
 set_source_files_properties("${worker}" PROPERTIES LANGUAGE CXX)
 add_executable(mica-bench "${worker}")

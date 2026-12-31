@@ -1,10 +1,8 @@
 #include "ui.hpp"
+#include "../../../engine/image/services/studio.hpp"
 #include "../../../engine/image/input/convert.hpp"
 #include <windowsx.h>
 #include <sstream>
-
-extern "C" int sh_preview(const char*,int,void (*)(int,int,const uint8_t*,const uint8_t*,void*),
-                          void*,char*,size_t);
 
 namespace mica {
 namespace {

@@ -12,12 +12,8 @@
 #include "../../../../engine/image/input/convert.hpp"
 #include "../../../../engine/common/image_limits.hpp"
 #include <vector>
-
-extern "C" int sh_run(const char *, const char *, int, int, char *, size_t);
-extern "C" int sh_preview(const char *src, int mode,
-                          void (*accept)(int, int, const unsigned char *, const unsigned char *, void *),
-                          void *context, char *msg, size_t cap);
-extern "C" int sh_cli(int argc, const char **argv);
+#include "../../../cli/commands.hpp"
+#include "../../../../engine/image/services/studio.hpp"
 
 struct PreviewFrame {
     NSBitmapImageRep *__strong bitmap = nil;

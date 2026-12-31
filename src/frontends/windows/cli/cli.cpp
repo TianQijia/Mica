@@ -1,4 +1,5 @@
 // Both CLIs use UTF-8 internally, including when redirected into a GUI pipe.
+#include "../../cli/commands.hpp"
 #include "../../../engine/gpu/d3d11/gpu_windows.hpp"
 #ifdef MICA_CUDA
 #include "../../../cuda/cli.hpp"
@@ -9,12 +10,6 @@
 #include <filesystem>
 #include <fcntl.h>
 #include <io.h>
-
-#ifdef MICA_ARCHIVE
-int shpack_main(int,char**);
-#else
-extern "C" int sh_cli(int,const char**);
-#endif
 
 namespace {
 bool isConsole(DWORD stream) {

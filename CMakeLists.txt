@@ -110,16 +110,26 @@ if(MICA_BUILD_TOOLS)
     target_compile_definitions(mica_studio PRIVATE SH_D3D11)
     target_include_directories(mica_studio PRIVATE "${CMAKE_BINARY_DIR}")
     target_link_libraries(mica_studio PUBLIC mica_input mica_gpu PRIVATE bcrypt)
-    add_executable(shc src/frontends/windows/cli/cli.cpp $<TARGET_OBJECTS:mica_studio_resources>)
+    add_executable(shc src/frontends/windows/cli/cli.cpp src/frontends/cli/image_commands.cpp
+        $<TARGET_OBJECTS:mica_studio_resources>)
     target_link_libraries(shc PRIVATE mica_studio)
     mica_version_info(shc "Mica Studio CLI" VFT_APP)
-    add_executable(shpack src/frontends/windows/cli/cli.cpp $<TARGET_OBJECTS:mica_archive_resources>
-        ${archive}/container/shpack.cpp
+    add_library(mica_archive STATIC
+        ${archive}/container/shpack.cpp ${archive}/container/catalog.cpp
+        ${archive}/container/index.cpp ${archive}/container/reader.cpp
+        ${archive}/container/image_records.cpp
+        ${archive}/packing/input.cpp ${archive}/packing/writer.cpp
+        ${archive}/packing/blocks.cpp ${archive}/packing/images.cpp
         ${archive}/formats/png_ng.cpp ${archive}/formats/jpeg_exact.cpp ${archive}/formats/formats.cpp
         ${archive}/layers/layers.cpp ${archive}/layers/tiles.cpp)
+    target_compile_definitions(mica_archive PRIVATE SHP_PNG_NG)
+    target_include_directories(mica_archive PRIVATE "${CMAKE_BINARY_DIR}")
+    target_link_libraries(mica_archive PUBLIC mica_studio mica_gpu PRIVATE mica_zstd mica_zng bcrypt)
+    add_executable(shpack src/frontends/windows/cli/cli.cpp
+        src/frontends/cli/archive_commands.cpp src/frontends/cli/archive_output.cpp
+        $<TARGET_OBJECTS:mica_archive_resources>)
     target_compile_definitions(shpack PRIVATE MICA_ARCHIVE SHP_PNG_NG)
-    target_include_directories(shpack PRIVATE "${CMAKE_BINARY_DIR}")
-    target_link_libraries(shpack PRIVATE mica_studio mica_gpu mica_zstd mica_zng bcrypt)
+    target_link_libraries(shpack PRIVATE mica_archive)
     mica_version_info(shpack "Mica Archive CLI" VFT_APP)
     foreach(cli shc shpack)
         target_link_options(${cli} PRIVATE -municode)

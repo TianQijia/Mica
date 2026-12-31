@@ -36,6 +36,7 @@ units=(src/engine/image/input/convert.cpp src/engine/platform/macos/imageio.mm
        "$codecs"/{pyramid,context,dense,chroma,turbo,fitted,prism,best,fusion,dict,quickchroma}.cpp
        src/engine/image/services/archive.cpp "$codecs/graph.cpp" src/engine/gpu/metal/learn.mm
        "$codecs"/{vivid,hue,speed,jxl,webp}.cpp)
+if [[ "${1:-}" != "--benchmark" ]]; then units+=(src/frontends/cli/image_commands.cpp); fi
 pids=()
 finish_jobs() {
   local failed=0
@@ -44,9 +45,6 @@ finish_jobs() {
   return "$failed"
 }
 for unit in "${units[@]}"; do
-  # The benchmark includes core.cpp in its translation unit to time the
-  # exact SHC path in memory without adding an entry point to either app.
-  if [[ "${1:-}" == "--benchmark" && "$unit" == src/engine/image/services/core.cpp ]]; then continue; fi
   clang++ "${flags[@]}" -c "$unit" -o "$scratch/$(basename "$unit").o" &
   pids+=("$!")
   if ((${#pids[@]}==4));then finish_jobs; fi

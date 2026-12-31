@@ -27,7 +27,9 @@ clang++ -std=c++17 -Os -DNDEBUG -ffp-contract=off -fvisibility=hidden -fvisibili
   -fobjc-arc -framework CoreFoundation -framework Foundation -framework CoreGraphics -framework ImageIO \
   -DSHP_PNG_NG -I"$ng" -I"$png/include" -I"$jpg/include" \
   -I"$tmp" src/engine/image/services/archive.cpp src/engine/image/codecs/pyramid.cpp \
-  src/engine/archive/container/shpack.cpp src/engine/archive/formats/png_ng.cpp \
+  src/frontends/macos/cli/archive_main.cpp src/frontends/cli/{archive_commands,archive_output}.cpp \
+  src/engine/archive/container/{shpack,catalog,index,reader,image_records}.cpp \
+  src/engine/archive/packing/{input,writer,blocks,images}.cpp src/engine/archive/formats/png_ng.cpp \
   src/engine/image/input/convert.cpp src/engine/platform/macos/imageio.mm \
   src/engine/archive/formats/{jpeg_exact,formats}.cpp src/engine/archive/layers/{layers,tiles}.cpp \
   "${backend[@]}" src/decoder/libshc.a \

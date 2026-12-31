@@ -1,4 +1,6 @@
 // SHC research container and shared Studio operations.
+#include "studio.hpp"
+#include "stream.hpp"
 #include <png.h>
 #include "../input/convert.hpp"
 #include "../../common/file_io.hpp"
@@ -19,23 +21,20 @@
 #include <string>
 #include <vector>
 #include "pixel_codec.hpp"
-using Buf=std::vector<Byte>;
+
+using Buf=shstudio::Buffer;
 using namespace std::chrono;
+
+void shstudio::validate(uint32_t w,uint32_t h,size_t bytes){
+    if(!shlimit::fits(w,h,bytes))throw std::runtime_error(shlimit::reason(w,h,bytes));
+}
+
 namespace {
+using shstudio::Image;
+using shstudio::validate;
 using namespace shpixel;
 std::mutex gate;
 using Error=std::runtime_error;
-struct Image{
-    int w=0,h=0;
-    Buf rgb,alpha; // empty alpha means implicit 255
-    const char* model() const{return alpha.empty()?"RGB":"RGBA";}
-    bool operator==(const Image& other)const{
-        return w==other.w && h==other.h && rgb==other.rgb && alpha==other.alpha;
-    }
-};
-void validate(uint32_t w,uint32_t h,size_t bytes){
-    if(!shlimit::fits(w,h,bytes))throw Error(shlimit::reason(w,h,bytes));
-}
 uint32_t read32(const Byte* p){return p[0]|(p[1]<<8)|(p[2]<<16)|(uint32_t(p[3])<<24);}
 void append32(Buf& v,uint32_t x){for(int i=0;i<4;i++)v.push_back(Byte(x>>(i*8)));}
 uint32_t checksum(const Byte* p,size_t n){return uint32_t(crc32(0,p,unsigned(n)));}
@@ -205,6 +204,42 @@ Buf automaticRgb(const Image& im,int& mode,std::string& report){
     return data;
 }
 }
+
+void shstudio::prepareCodec(int mode){
+    shpixel::prepare(mode);
+}
+Buf shstudio::encodeStream(const Image& im,int& mode,std::string& report){
+    if(mode<0||mode>=modeCount)throw Error("请选择有效的压缩模式。");
+    const size_t pixels=size_t(im.w)*im.h;
+    if(!shlimit::dimensions(im.w,im.h)||im.rgb.size()!=pixels*3||
+       (!im.alpha.empty()&&im.alpha.size()!=pixels))throw Error("解码尺寸与像素数量不匹配。");
+    auto result=mode==automatic?automaticRgb(im,mode,report):encodeRgb(mode,im.w,im.h,im.rgb.data());
+    if(result.empty())return {};
+    append32(result,checksum(im.rgb.data(),im.rgb.size()));
+    append32(result,checksum(result.data(),result.size()));
+    return addAlpha(std::move(result),im);
+}
+Image shstudio::decodeStream(const Buf& stream,int& mode){
+    const auto hd=identify(stream,mode);
+    mode=hd.mode;
+    return decode(hd,stream.size());
+}
+shstudio::ImageInfo shstudio::inspect(const char* path,int mode,bool verify){
+    const auto b=read(path);
+    const auto hd=identify(b,mode);
+    if(!verify&&hd.mode<0){
+        const auto image=input(b,path);
+        return {uint32_t(image.w),uint32_t(image.h),b.size(),!image.alpha.empty(),nullptr,nullptr};
+    }
+    if(hd.mode<0)throw Error("无法识别 SHC 档案。");
+    if(verify){
+        prepare(hd.mode);
+        decode(hd,b.size());
+    }
+    const auto& codec=codecs[hd.mode];
+    return {hd.w,hd.h,b.size(),hd.alpha!=nullptr,codec.magic,codec.label};
+}
+
 extern "C" int sh_preview(const char* src,int mode,void (*accept)(int,int,const Byte*,const Byte*,void*),
                            void* context,char* msg,size_t cap){
     try{
@@ -241,18 +276,16 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
             if(found>=0)throw Error("这是 SHC 档案，请选择解压。");
             auto im=input(b,src);
             Buf().swap(b);
-            prepare(mode);
+            shstudio::prepareCodec(mode);
             auto t=steady_clock::now();
             if(mode==webp&&(im.w>16383||im.h>16383))throw Error("WebP 单边最多 16383 像素，请改用自动选优或 JPEG XL。");
             std::string report;
-            auto result=mode==automatic?automaticRgb(im,mode,report):encodeRgb(mode,im.w,im.h,im.rgb.data());
+            auto result=shstudio::encodeStream(im,mode,report);
             const auto& c=codecs[mode];
             if(result.empty())throw Error(mode>=17&&mode<=19?"逐图训练或编码失败，请检查 GPU 可用性，或改用 FUS1。":"压缩未完成，或档案超过 512 MiB。");
-            append32(result,checksum(im.rgb.data(),im.rgb.size()));
-            append32(result,checksum(result.data(),result.size()));
-            result=addAlpha(std::move(result),im);
             const auto enc=elapsed(t);t=steady_clock::now();
-            auto test=decode(identify(result,mode),result.size());
+            int verifiedMode=mode;
+            auto test=shstudio::decodeStream(result,verifiedMode);
             if(!(im==test))throw Error("像素未通过验证，已停止保存。");
             const auto dec=elapsed(t);writeNew(dest,result);
             snprintf(msg,cap,"%s%s · %d × %d\n%.3f MiB · %s 压缩倍率 %.2f×\n相对输入文件 %+.2f%%\n编码 %.0f ms · 复核 %.0f ms\n全部像素一致",im.alpha.empty()?"":"SRA1 · ",c.label,im.w,im.h,result.size()/1048576.,im.model(),double(im.rgb.size()+im.alpha.size())/result.size(),100.*result.size()/sourceSize-100,enc,dec);
@@ -282,101 +315,4 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
         return 0;
     }catch(const std::exception& e){if(msg&&cap)snprintf(msg,cap,"%s",e.what());return 1;}
     catch(...){if(msg&&cap)snprintf(msg,cap,"未能完成操作。");return 2;}
-}
-extern "C" int sh_cli(int argc,const char** argv){
-    const char* help=R"(Mica Studio 1.6
-  shc pack   [模式] 图片 输出.shc
-  shc unpack [cpu|gpu] 输入.shc 输出.png
-  shc verify [cpu|gpu] 输入.shc
-  shc info   [cpu|gpu] 图片或档案
-  shc --version
-  shc --formats
-  shc --limits
-)"
-#ifdef _WIN32
-R"(  shc --devices   查看 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|amd|intel|cpu|设备编号
-)"
-#endif
-R"(
-默认压缩用 auto，解码自动识别格式，神经网络默认用 cpu。
-info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 verify。
-  auto              试压最多 65536 个像素，体积相差 2% 以内时优先选编码更快的
-  jxl1 / jxl / jxl7 JXL1  无损 JPEG XL，分别为极速 e1、快速 e3 和高压缩 e7
-  webp              WBP1  无损 WebP，单边最多 16383 像素
-以上模式可能生成 JXL1 或 WBP1 码流，需要 Studio 1.5 或解码库 1.3 以上。
-  fusion            FUS1  动态字典，自动检测适合逐像素无损修正的图像
-  vivid             VIV1  GPU 轻量逐图训练，CPU 整数解码
-  hue               HUE1  GPU 加权色彩拟合，CPU 整数解码
-  speed             SPD1  纯 CPU 轻量拟合
-  gpufit            MGD1  GPU 逐图训练，CPU 整数解码与动态字典
-  archive           双路归档，自动比较 FUS1 和 QCH1 精细档
-  dict              DIC1  仅使用动态颜色字典与逐图拟合
-  quick             QCH1  插画均衡回归
-  quality           QCH1  插画精细回归
-  light             QCH1  插画快速回归
-  pro               PRO1  自动比较扫描和通道顺序
-  fitted            FIT1  单次逐图拟合，批量作业可优先用
-  turbo             TUR1  在线预测，优先编码速度
-  prism             PRI1  分区选优，局部回归
-  chroma            CHR1  跨通道回归，偏重体积
-  dense             DEN1  预测编码，支持白底线稿
-  context           CXM   共享条件网络
-  fastgpu / fastcpu       PYF1  8 路并行网络
-  gpu / cpu               PYM1  基础网络
-  兼容旧模式名 metal、fastmetal、metalfit。
-
-输入为单帧 RGB8 或 RGBA8，具体扩展名见 shc --formats。
-64 位版本在内存充足时支持 16K。格式上限为单边 32768、总计 268435456 像素。
-32 位版本的图像预算最多 1024 MiB，实际像素上限随内存和文件大小降低。
-输入和输出文件各限 512 MiB。用 shc --limits 查询当前内存预算。
-含透明像素时使用 SRA1，保留全透明位置的 RGB。
-逐像素无损，不保留文件结构、ICC、EXIF。不会覆盖同名文件。
-)";
-    if(argc==2&&!strcmp(argv[1],"--limits")){puts(shlimit::summary().c_str());return 0;}
-    if(argc==2&&!strcmp(argv[1],"--formats")){
-        bool first=true;
-        for(const auto& ext:shp::imageExtensions()){
-            printf("%s%s",first?"":" ",ext.c_str());first=false;
-        }
-        puts("");return 0;
-    }
-    if(argc==2&&!strcmp(argv[1],"--version")){puts("Mica Studio 1.6 (SHC)");return 0;}
-    if(argc<=1||(argc==2&&(!strcmp(argv[1],"--help")||!strcmp(argv[1],"-h")))){fputs(help,stdout);return 0;}
-    bool pack=!strcmp(argv[1],"pack"), unpack=!strcmp(argv[1],"unpack"), verify=!strcmp(argv[1],"verify"), inspect=!strcmp(argv[1],"info");
-    int minArgs=verify||inspect?3:4;
-    if(!(pack||unpack||verify||inspect)||argc<minArgs||argc>minArgs+1){fputs(help,stderr);return 2;}
-    int mode=pack?automatic:1;
-    if(argc==minArgs+1) {
-        mode=shmode::parse(argv[2]);
-        if(mode<0||(!pack&&mode>1)){fprintf(stderr,"无效模式。请运行 shc --help 查看用法。\n");return 2;}
-    }
-    if(inspect||verify){
-        try{
-            const auto path=argv[argc-1];
-            const auto b=read(path);
-            const auto hd=identify(b,mode);
-            if(inspect&&hd.mode<0){
-                auto image=input(b,path);
-                printf("原图 · %d × %d · %s 8 位 · %zu B\n",image.w,image.h,image.model(),b.size());
-                return 0;
-            }
-            if(hd.mode<0)throw Error("无法识别 SHC 档案。");
-            const auto prefix=hd.alpha?"SRA1 · ":"";
-            if(inspect){
-                printf("%s%s · %u × %u · %s 8 位\n%s\n%zu B · 文件校验通过\n",
-                       prefix,codecs[hd.mode].magic,hd.w,hd.h,hd.alpha?"RGBA":"RGB",
-                       codecs[hd.mode].label,b.size());
-                return 0;
-            }
-            prepare(hd.mode);
-            decode(hd,b.size());
-            printf("%s%s · %u × %u · %zu B · 码流及像素校验通过\n",
-                   prefix,codecs[hd.mode].label,hd.w,hd.h,b.size());
-            return 0;
-        }catch(const std::exception& e){fprintf(stderr,"%s\n",e.what());return 1;}
-        catch(...){fprintf(stderr,"校验未完成。\n");return 1;}
-    }
-    char info[1024]={};
-    int code=sh_run(argv[argc-2],argv[argc-1],mode,pack?0:1,info,sizeof info);
-    fprintf(code?stderr:stdout,"%s\n",info);return code;
 }

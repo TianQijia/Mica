@@ -137,4 +137,7 @@ public:
         emit(pct,stage,name,done==count||advanced||(milestone&&s.weight>=total/64));
     }
 };
+
+// One progress stream is shared by the CPU and CUDA archive commands.
+extern Progress progress;
 }

@@ -40,7 +40,7 @@ if(MICA_BUILD_TOOLS)
                  "$<TARGET_FILE:mica_studio_gui>" "$<TARGET_FILE:mica_archive_gui>" "${CMAKE_BINARY_DIR}")
         set_tests_properties(windows_gui PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
     endif()
-    set(suite convert parity menu nested optimize archive_edges)
+    set(suite commands convert parity menu nested optimize archive_edges)
     # ctypes can only load a DLL matching its own process architecture.
     execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import struct;print(struct.calcsize('P'))"
                     OUTPUT_VARIABLE python_width OUTPUT_STRIP_TRAILING_WHITESPACE)
