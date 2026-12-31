@@ -89,10 +89,12 @@ if(BUILD_TESTING)
              "${gsc_tests}/test_interop.py" "$<TARGET_FILE:shc>" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_batch COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc_tests}/test_batch_cli.py" "$<TARGET_FILE:shc>")
+    add_test(NAME cuda_cpu_ordinary COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+             "${gsc_tests}/test_cpu_ordinary.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_common_sources COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc_tests}/test_common_sources.py" "$<TARGET_FILE:shc>" --archive "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_source_exact COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc_tests}/test_source_exact.py" "$<TARGET_FILE:shc>")
-    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_archive_fast cuda_image_reference cuda_interop cuda_batch cuda_source_exact cuda_common_sources
+    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_archive_fast cuda_image_reference cuda_interop cuda_batch cuda_source_exact cuda_common_sources cuda_cpu_ordinary
         PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
 endif()

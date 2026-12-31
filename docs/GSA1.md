@@ -18,20 +18,20 @@ A single source directory contributes its contents. Multiple sources retain thei
 
 `--fast` changes the selection of records at pack time. It avoids speculative pixel work on small or already compact streams and requires the measured gain to cover more of the replay cost. With at least three workers, one ordered write may overlap device work and a bounded read-ahead. Metal uses fitted frames for selected dense images. The normal replay thresholds on Metal are 5% of raster bytes and 10% of IDAT bytes. Fast mode raises these to 8% and 16% for FLEVEL 3 streams. Both modes reopen the saved archive and check every member. No layer reference or tile dictionary points to a different image. A selected file can still share a batch with other files.
 
-The host handles files, paths, batch scheduling, metadata and independent SHA-256 checks. Device kernels compress and decompress byte frames. For eligible PNGs, device kernels also recover scanline bytes and record and replay the original DEFLATE decisions. The original file is stored when substitution cannot save space or a PNG feature is unsupported. A GPU failure aborts the operation. Listing reads metadata independently of the GPU.
+The host handles files, paths, batch scheduling, CPU ordinary Zstandard/store, metadata and independent SHA-256 checks. Device kernels read legacy byte frames and handle profitable native image reconstruction. For eligible PNGs, device kernels also recover scanline bytes and record and replay the original DEFLATE decisions. The original file is stored when substitution cannot save space or a PNG feature is unsupported. A GPU failure aborts the operation. Listing reads metadata independently of the GPU.
 
 ## Working with limited device memory
 
 CUDA budgets at most half the total GPU memory and three quarters of the free memory after driver initialization. Metal uses half the smaller of physical memory and the device’s recommended working set. Set `MICA_CUDA_MEMORY_MIB` or `MICA_METAL_MEMORY_MIB` to a positive integer to lower that limit for one process. The success line reports peak tracked device buffers and the effective limit in bytes. These counters exclude driver overhead, device initialization, other host allocations and unrelated processes.
 
-| Effective budget | New ordinary batch | New PNG batch, filtered rows |
+| Effective budget | Prior GPU-byte writer batch (legacy) | New PNG batch, filtered rows |
 |---:|---:|---:|
 | 1,024 MiB | 16 MiB | 37 MiB |
 | 1,536 MiB | 24 MiB | 58 MiB |
 | 2,048 MiB | 32 MiB | 80 MiB |
 | 2,432 MiB or more | 32 MiB | 96 MiB |
 
-The writer may keep a larger image in ordinary GSC1 byte frames. The reader still accepts the full on-disk limits. It can regroup complete PNG records into smaller GPU submissions and release raster scratch before replay. Each file retains its own SHA-256 check. If even a single record cannot fit, the operation reports an error and discards the temporary output. No CPU codec is substituted.
+The writer may keep a larger image in ordinary CPU Zstd/store blocks. The reader still accepts the full on-disk limits. It can regroup complete PNG records into smaller GPU submissions and release raster scratch before replay. Each file retains its own SHA-256 check. If even a single record cannot fit, the operation reports an error and discards the temporary output. No CPU codec is substituted.
 
 ## GSA1 byte layout
 
@@ -46,7 +46,7 @@ All integers are unsigned and little-endian. Fields are packed without padding. 
 
 Directory entries have kind 0, zero size and 32 zero digest bytes. File entries have kind 1. An empty file uses the SHA-256 of the empty string. Parents precede children. Names use forward slashes, are relative and have no empty, dot or parent component. Absolute paths, unsupported Windows components and duplicate names are rejected. Limits are 4,095 UTF-8 bytes per path, 255 bytes per component, 250,000 entries and a 96 MiB index.
 
-Batch offsets in the archive and file offsets in the logical concatenation of originals are derived by independent 64-bit prefix sums. The physical payload must cover exactly the region between the signature and index. The sum of all original batch lengths must equal the sum of file sizes. Ordinary and PNG batches cover at most 32 MiB of original bytes; independent BMP1 batches cover at most 96 MiB. Kind 0 contains a GSC1 byte frame and may span arbitrary file boundaries. Kind 1 contains a GPB1 batch of complete files. Kind 2 contains exactly one whole-file BMP1 recipe, described below. Older GSA1 readers reject the new batch kind; readers supporting kind 2 continue to read kind 0 and 1. Ordinary batches have no per-member compressed boundary, so their reported per-file stored sizes are proportional shares. The packed total includes the archive index and trailer.
+Batch offsets in the archive and file offsets in the logical concatenation of originals are derived by independent 64-bit prefix sums. The physical payload must cover exactly the region between the signature and index. The sum of all original batch lengths must equal the sum of file sizes. Ordinary and PNG batches cover at most 32 MiB of original bytes; independent BMP1 batches cover at most 96 MiB. Kind 0 contains a legacy GSC1 GPU byte frame and may span arbitrary file boundaries. New ordinary writers use CPU kinds 5/6. Kind 1 contains a GPB1 batch of complete files. Kind 2 contains exactly one whole-file BMP1 recipe, described below. Older GSA1 readers reject the new batch kind; readers supporting kind 2 continue to read kind 0 and 1. Ordinary batches have no per-member compressed boundary, so their reported per-file stored sizes are proportional shares. The packed total includes the archive index and trailer.
 
 ## GPB1 · exact PNG reconstruction
 
@@ -112,11 +112,10 @@ envelope overhead. A record covers one complete source within the ordinary
 original checksums/digests are independently verified, including all
 original source bytes. Listed as JER1-CPU, this explicitly is not GPU
 image compression. The default and --fast presets deliberately skip CPU JPEG replay trials
-and use ordinary GSC1 byte frames, prioritizing mixed GPU throughput.
+and directly STORE recognized compressed JPEG originals, prioritizing mixed GPU throughput.
 Use --cpu-jpeg for explicit CPU deep compression (cannot combine with
---fast); unsupported or unprofitable JPEG trials still use ordinary byte
-frames. Older kind-3 archives remain readable without the opt-in flag. Other common images and arbitrary documents
-continue to use ordinary exact-byte GSA records unless an independent
+--fast); unsupported or unprofitable JPEG trials directly STORE the original. Older kind-3 archives remain readable without the opt-in flag. Other common images and arbitrary documents
+use ordinary CPU Zstd/store GSA records unless an independent
 PNG/BMP GPU recipe is selected. File names and directory structure are
 preserved, even with duplicate stems and distinct extensions.
 
@@ -154,3 +153,38 @@ guaranteed speedup; all-JPEG workloads have no GPU image work to overlap.
 shpack pack --cuda --cpu-jpeg --jobs 5 deep.gsa mixed
 shpack pack --metal --jobs 5 throughput.gsa mixed
 ```
+
+
+## CPU ordinary archives (kind 5 / kind 6)
+
+New ordinary files default to independent CPU Zstandard blocks (kind 5) or
+exact CPU STORE blocks (kind 6). Kind 0 remains a reader-only legacy GPU
+byte frame. Ordinary blocks cover at most 32 MiB of source bytes and may
+span files or split a large file. Host memory admission is separate from the
+GPU budget. Independent CPU workers read each slice at its explicit offset,
+verify the source length and modification time, and compress it; the ordered
+writer computes each original file SHA-256 over those exact source slices.
+Zstd level 3 (fast: level 1) is chosen only for a gain of at least 1% and
+64 bytes; otherwise the bytes are stored. Recognizable compressed media and
+archives (JPEG/WebP/GIF/AVIF/HEIC/HEIF/JXL, ZIP/GZIP/Zstd/XZ/7Z/RAR/bzip2,
+MP4/MOV and common compressed audio signatures) use STORE immediately,
+without a full-file probe or a GPU submission. PNG/BMP native recipes
+retain priority when admitted; unprofitable PNGs revert to CPU STORE and
+small BMPs to CPU Zstd/store. File extensions alone never classify a source
+as already compressed.
+
+Kind 5 payload is one complete Zstd frame with declared content size equal
+to the batch raw size, and stored size strictly smaller. The reader verifies
+the exact frame boundary, original length, and bounded Zstd decode window.
+Kind 6 payload is exactly the original batch bytes; stored equals raw.
+Outer payload SHA and per-file original SHA remain mandatory. Older GSA
+readers reject kinds 5/6, while the new reader still accepts kinds 0–3.
+Listing uses CPU-ZSTD, CPU-STORE or CPU-ZSTD+STORE for files spanning
+different CPU block choices.
+
+A pure document/media archive does not construct a GPU context, and selected
+CPU-only extraction from a mixed archive also requires no device allocation.
+The CPU worker queue, device owner and ordered writer use the same bounded
+mixed preparation architecture. CPU and GPU tasks are not charged twice;
+any in-flight output remains charged through publication. Failed GPU
+recipe trials return to CPU workers for fallback, not to the GPU owner.

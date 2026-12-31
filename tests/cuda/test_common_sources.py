@@ -83,7 +83,7 @@ def archive_images(shpack,work):
         run(shpack,"pack",PACK,"--jobs","4",*flags,out,src)
         info=json.loads(run(shpack,"info",out))
         rows={row["path"]:row for row in info["entries"]}
-        assert rows["same.JPEG"]["kind"]==("JER1-CPU" if preset=="cpu-jpeg" else "GSC1")
+        assert rows["same.JPEG"]["kind"]==("JER1-CPU" if preset=="cpu-jpeg" else "CPU-STORE")
         for name,data in files.items():assert rows[name]["sha256"]==sha256(data).hexdigest()
         run(shpack,"verify",out)
         run(shpack,"unpack",out,restored)
@@ -105,7 +105,7 @@ def archive_images(shpack,work):
                     break
                 wire+=stored
             else:raise AssertionError("Missing dedicated CPU JPEG recipe")
-    print("GSA mixed originals: default/fast ordinary, opt-in JPEG CPU recipe, SHA-256 exact")
+    print("GSA mixed originals: default/fast CPU store, opt-in JPEG CPU recipe, SHA-256 exact")
 
 
 def mixed_overlap(shpack,work):
@@ -138,14 +138,14 @@ def mixed_overlap(shpack,work):
     dest=work/"overlap-restored"
     observed("unpack","--jobs","4",archive,dest,label="gsa-unpack")
     for name,data in files.items():assert (dest/name).read_bytes()==data
-    # The plain and fast writers must not enter the CPU JPEG scheduler.
+    # Plain and fast writers enter the CPU store lane, never the JPEG JER1 trial.
     for preset,flags in PRESETS:
         path=work/f"overlap-{preset}.gsa"
         result=subprocess.run([shpack,"pack",PACK,*flags,path,src],env=env,capture_output=True,timeout=180)
         assert result.returncode==0,result.stderr
-        assert b"MICA_MIXED_STATS gsa-pack " not in result.stderr
+        assert b"MICA_MIXED_STATS gsa-pack " in result.stderr
         info=json.loads(run(shpack,"info",path))
-        assert all(row["kind"]=="GSC1" for row in info["entries"] if row["path"].endswith(".jpg"))
+        assert all(row["kind"]=="CPU-STORE" for row in info["entries"] if row["path"].endswith(".jpg"))
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)

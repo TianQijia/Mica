@@ -63,7 +63,7 @@ def exercise(root, reader):
         (src / f"tiny-{n}.png").write_bytes(png(6))
     (src / "stored.png").write_bytes(png(0))
     expected = files(src)
-    assert (PACK+" [--fast]").encode() in run("--help")
+    assert (PACK+" [--fast|--cpu-jpeg]").encode() in run("--help")
     packets = []
     for jobs in (1, 2, 3, 5, 8):
         archive = root / f"new-{jobs}.gsa"
@@ -79,15 +79,14 @@ def exercise(root, reader):
         assert (destination / "empty").is_dir() and files(destination) == expected
     assert all(packet == packets[0] for packet in packets)
     selected = root / "selection"
-    run("unpack", archive, selected, "parts", reader=reader)
+    # New CPU block kinds need a new reader; old archives remain readable.
+    run("unpack", archive, selected, "parts")
     assert files(selected) == {"parts/跨批.bin": expected["parts/跨批.bin"]}
-    run("verify", archive, reader=reader)
+    run("verify", archive)
     run("pack", PACK, root / "standard.gsa", src, reader=reader)
     run("unpack", "--jobs", "5", root / "standard.gsa", root / "old")
     assert files(root / "old") == expected
-    if reader:
-        run("pack", PACK, root / "control.gsa", src)
-        assert (root / "control.gsa").read_bytes() == (root / "standard.gsa").read_bytes()
+    # Different writer generations intentionally choose different wire kinds.
     run("pack", PACK, "--fast", archive, src, ok=False)
     assert archive.read_bytes() == packets[-1]
     for flags in ((PACK, "--fast", "--fast"), (PACK, "--fast", "--cpu"), (PACK, "--fast", "--jobs", "0")):
