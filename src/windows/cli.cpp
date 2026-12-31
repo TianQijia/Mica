@@ -1,5 +1,8 @@
 // Both CLIs use UTF-8 internally, including when redirected into a GUI pipe.
 #include "gpu_windows.hpp"
+#ifdef MICA_CUDA
+#include "../cuda/cli.hpp"
+#endif
 #include <windows.h>
 #include <atomic>
 #include <cstdio>
@@ -55,6 +58,9 @@ int wmain(int argc,wchar_t** argv) {
         std::vector<std::string> utf8;
         utf8.reserve(argc);
         for(int i=0;i<argc;++i)utf8.push_back(std::filesystem::path(argv[i]).u8string());
+#ifdef MICA_CUDA
+        if(auto result=mica::cuda::route(utf8))return *result;
+#endif
 #ifdef MICA_ARCHIVE
         std::vector<char*> args;
 #else

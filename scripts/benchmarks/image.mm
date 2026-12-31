@@ -10,6 +10,9 @@
 #endif
 #include "../../src/image/native/core.cpp"
 #include "standards.hpp"
+#ifdef MICA_CUDA
+#include "../../src/cuda/codec.hpp"
+#endif
 #include <array>
 #include <iostream>
 
@@ -69,6 +72,22 @@ void measure(const Raster& src,const std::string& name,int round){
     Tick start,encoded,decoded;
     uint64_t squaredError=0;
     std::string route=name;
+#ifdef MICA_CUDA
+    if(name=="gsc1"){
+        // Keep context initialization outside the same boundaries as prepare().
+        // Both timers include transfers, framing, checksums and synchronization.
+        static mica::cuda::Codec codec;
+        start=steady_clock::now();
+        stream=codec.encodeImage(src.pixels.data(),im.w,im.h,src.channels);
+        encoded=steady_clock::now();
+        const auto restored=codec.decode(stream.data(),stream.size());
+        decoded=steady_clock::now();
+        auto f=mica::cuda::Frame::read(stream.data(),stream.size());
+        if(f.width!=unsigned(im.w)||f.height!=unsigned(im.h)||f.channels!=unsigned(src.channels)||
+           f.stride!=f.width*f.channels||restored!=src.pixels)throw Error("GSC1 changed the raster");
+        route="gsc1-"+std::to_string(f.mode);
+    }else
+#endif
     if(slot!=std::end(modeNames)){
         int mode=int(slot-std::begin(modeNames));
         prepare(mode);

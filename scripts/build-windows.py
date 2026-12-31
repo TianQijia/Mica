@@ -91,9 +91,9 @@ def disabled(prefix, names):
     return [f"-D{prefix}{name}=OFF" for name in names.split()]
 
 
-def build(arch, jobs, test, benchmark=False):
+def build(arch, jobs, test, benchmark=False, cuda=False):
     target = "x86_64" if arch == "x64" else "i686"
-    out = BUILD / f"windows-{arch}"
+    out = BUILD / ("cuda-x64" if cuda else f"windows-{arch}")
     deps = out / "deps"
     flags = ["-G", "Ninja", "-DCMAKE_SYSTEM_NAME=Windows", "-DCMAKE_SYSTEM_PROCESSOR=" + target,
              f"-DCMAKE_C_COMPILER={target}-w64-mingw32-clang",
@@ -126,7 +126,8 @@ def build(arch, jobs, test, benchmark=False):
                *disabled("JPEGXL_ENABLE_", "TOOLS BENCHMARK EXAMPLES DOXYGEN MANPAGES JNI SJPEG OPENEXR TCMALLOC"))
 
     run("cmake", "-S", ROOT, "-B", out, *flags, "--no-warn-unused-cli",
-        "-DMICA_BUILD_TOOLS=ON", "-DMICA_BUILD_GUI=ON", f"-DPython3_EXECUTABLE={sys.executable}",
+        "-DMICA_BUILD_TOOLS=ON", "-DMICA_BUILD_GUI=" + ("OFF" if cuda else "ON"),
+        "-DMICA_BUILD_CUDA=" + ("ON" if cuda else "OFF"), f"-DPython3_EXECUTABLE={sys.executable}",
         *(["-DMICA_BUILD_BENCHMARK=ON"] if benchmark else []),
         "-DBUILD_TESTING=" + ("ON" if test else "OFF"))
     run("cmake", "--build", out, "--parallel", jobs)
@@ -150,10 +151,13 @@ if __name__ == "__main__":
     parser.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 4, 8))
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--benchmark", action="store_true", help="also build the in-memory QOI worker")
+    parser.add_argument("--cuda", action="store_true", help="build NVIDIA x64 CLIs in build/cuda-x64")
     parser.add_argument("--package", action="store_true")
     args = parser.parse_args()
     if os.name != "nt" or sys.version_info < (3, 12) or args.jobs < 1:
         parser.error("Requires Windows, Python 3.12+ and a positive job count.")
+    if args.cuda and (args.arch != "x64" or sys.maxsize <= 2**32 or args.package):
+        parser.error("The experimental CUDA build requires x64 Python, --arch x64 and no GUI package.")
     if args.test:
         # Check the saved results without downloading or timing the corpus.
         for report in ("menu_scores.py", "summary.py"):
@@ -161,7 +165,7 @@ if __name__ == "__main__":
     setup()
     arches = ("x64", "x86") if args.arch == "both" else [args.arch]
     for arch in arches:
-        build(arch, str(args.jobs), args.test, args.benchmark)
+        build(arch, str(args.jobs), args.test, args.benchmark, args.cuda)
     if args.test and args.arch == "both":
         cross_check("x64", "x86")
         cross_check("x86", "x64")

@@ -126,10 +126,11 @@ def main():
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--menu", action="store_true",
                            help="measure all 25 fixed menu options, including the GPU modes")
-    selection.add_argument("--modes", nargs="+", choices=REFERENCES + MENU, default=COMPARISON,
+    selection.add_argument("--modes", nargs="+", choices=REFERENCES + MENU + ["gsc1"], default=COMPARISON,
                            type=lambda key: ALIASES.get(key, key),
                            help="defaults to 19 Studio modes and standard formats. "
-                                "Use cpu gpu fastcpu fastgpu for paired PYM1 and PYF1 measurements.")
+                                "Use cpu gpu fastcpu fastgpu for paired PYM1 and PYF1 measurements. "
+                                "Use gsc1 with the optional CUDA worker on Windows x64.")
     parser.add_argument("--runs", type=positive, default=1)
     parser.add_argument("--warmup", action="store_true", help="add one untimed run per image and mode")
     parser.add_argument("--csv", type=Path, help="new file for per-image measurements")
