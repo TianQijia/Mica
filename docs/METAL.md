@@ -6,7 +6,7 @@
 
 ## 选择保存内容
 
-单图用 `shc` 保存静态 PNG 的直通 RGB8 或 RGBA8，含 alpha 为零时的隐藏颜色。支持低位深灰度和索引、tRNS 及 Adam7。16 位或动画 PNG 会报错。输入和重建的 PNG 各限 512 MiB。导出的 PNG 使用未压缩的 DEFLATE 块，尺寸、像素和通道保持一致，元数据与 PNG 压缩方式会变化。
+单图用 `shc` 保存静态 PNG 的直通 RGB8 或 RGBA8，含 alpha 为零时的隐藏颜色。支持低位深灰度和索引、tRNS 及 Adam7。16 位或动画 PNG 会报错。输入和重建的 PNG 各限 512 MiB。导出的 PNG 使用未压缩的 DEFLATE 块，尺寸、像素和通道保持一致，兼容的元数据按原始块保留，PNG 压缩方式会变化；不能安全重写的附加块会报错，应改用 GSA 保存原件。详见 [GSC PNG 元数据](GSC1-METADATA.md)。
 
 ```sh
 build/bin/shc pack gsc1 input.png image.gsc
