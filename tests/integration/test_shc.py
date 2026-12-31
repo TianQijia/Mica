@@ -82,6 +82,30 @@ def payloads(folder):
     print("PASS SHC fallback and fitted payloads, all PRO1 transforms, RGB and RGBA C ABI")
 
 
+def neural_streams(folder):
+    # Fixed RGB streams from the build before the PYM1/PYF1 source split.
+    # The two pyramid readers share weights, while CXM keeps its own model.
+    w, h = 27, 19
+    image = Image.frombytes("RGB", (w, h), bytes(v & 255 for y in range(h) for x in range(w)
+                                                for v in (x + 2*y, x ^ y, x*y)))
+    source = folder / "neural.png"
+    image.save(source)
+    streams = []
+    for mode, tag, digest in (
+        ("context", b"SHC1", "08570a403d45ae66c337b57da1156b0513eeb38bbef421f095c1f7f4be0e2584"),
+        ("cpu", b"PYM1", "0f0211b15e6bb355a3c39b610359601398efbb645de1ea56e1a1ba8e1593d78e"),
+        ("fastcpu", b"PYF1", "f7ac3a951458f7b1fd04851f93a41318e2cc89ff7dc3ba1de811b894dc533f92"),
+    ):
+        target = folder / f"neural-{mode}.shc"
+        call(CLI, "pack", mode, source, target)
+        data = target.read_bytes()
+        assert data[:4] == tag and hashlib.sha256(data).hexdigest() == digest, mode
+        streams.append(data)
+    # Interleave calls in one decoder process to expose overwritten weights.
+    for index in (0, 1, 2, 0, 2, 1):
+        check(streams[index], image)
+
+
 def limits(folder):
     w, h = 256, 124
     for mode in ("RGB", "RGBA"):
@@ -261,5 +285,6 @@ def still_codecs(folder):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="shc-payload-") as folder:
         payloads(Path(folder))
+        neural_streams(Path(folder))
         limits(Path(folder))
         still_codecs(Path(folder))

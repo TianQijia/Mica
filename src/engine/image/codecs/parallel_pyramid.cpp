@@ -1,11 +1,16 @@
 // PYF1 · eight independent arithmetic states. A barrier after every spatial pass
 // ensures all interpolation neighbours are known before generating a new batch.
 // Neural logits are calibrated online using only symbols decoded in this lane.
+#include "common/pyramid_model.hpp"
 #ifdef __APPLE__
 #include <dispatch/dispatch.h>
 #endif
 #include <thread>
 #include <memory>
+
+using namespace shcodec;
+using namespace shcodec::neural;
+using namespace shcodec::pyramid;
 namespace {
 constexpr int Lanes=8;
 constexpr size_t Front=16+Lanes*4;
@@ -53,7 +58,7 @@ struct alignas(64) Calibrate{
             counts[j]=net.lookup[std::min(1024,top-adjusted[j])];
             sum+=counts[j];
         }
-        Process<IO> stream{io};
+        Process<IO> stream{io,net};
         int x=stream.from_counts(counts,p,target);
         int sym=symbol(p,x);
         constexpr int factor=768;

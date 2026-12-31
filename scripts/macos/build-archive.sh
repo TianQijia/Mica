@@ -26,12 +26,12 @@ clang++ -std=c++17 -Os -DNDEBUG -ffp-contract=off -fvisibility=hidden -fvisibili
   -mmacosx-version-min=26.0 -Wall -Wextra -I"$webp/include" -I"$zst/include" \
   -fobjc-arc -framework CoreFoundation -framework Foundation -framework CoreGraphics -framework ImageIO \
   -DSHP_PNG_NG -I"$ng" -I"$png/include" -I"$jpg/include" \
-  -I"$tmp" src/engine/image/services/archive.cpp src/engine/image/codecs/pyramid.cpp \
+  -I"$tmp" src/engine/image/services/archive.cpp src/engine/image/codecs/{pyramid,parallel_pyramid}.cpp \
   src/frontends/macos/cli/archive_main.cpp src/frontends/cli/{archive_commands,archive_output}.cpp \
   src/engine/archive/container/{shpack,catalog,index,reader,image_records}.cpp \
   src/engine/archive/packing/{input,writer,blocks,images}.cpp src/engine/archive/formats/png_ng.cpp \
-  src/engine/image/input/convert.cpp src/engine/platform/macos/imageio.mm \
-  src/engine/archive/formats/{jpeg_exact,formats}.cpp src/engine/archive/layers/{layers,tiles}.cpp \
+  src/engine/image/input/{convert,png,jpeg,webp,bmp,heif,gif}.cpp src/engine/platform/macos/imageio.mm \
+  src/engine/archive/formats/{jpeg_exact,formats,png_recipe,webp_recipe}.cpp src/engine/archive/layers/{layers,tiles}.cpp \
   "${backend[@]}" src/decoder/libshc.a \
   "$ng/libz-ng.a" "$png/lib/libpng.a" "$webp/lib/libwebp.a" "$webp/lib/libsharpyuv.a" "$zst/lib/libzstd.a" \
   -lz -Wl,-dead_strip -o "$tmp/shpack"

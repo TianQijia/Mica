@@ -16,7 +16,7 @@ target_sources(test_convert PRIVATE $<TARGET_OBJECTS:mica_studio_resources>)
 add_executable(test_predict "${tests}/archive/test_predict.cpp"
     ${archive}/layers/layers.cpp ${archive}/layers/tiles.cpp)
 add_executable(test_formats "${tests}/archive/test_formats.cpp"
-    ${archive}/formats/formats.cpp ${archive}/formats/png_ng.cpp)
+    ${recipe_sources})
 target_compile_definitions(test_formats PRIVATE SHP_PNG_NG)
 target_link_libraries(test_formats PRIVATE mica_png mica_webp mica_zng mica_codecs)
 add_executable(test_jpeg_exact "${tests}/archive/test_jpeg_exact.cpp" ${archive}/formats/jpeg_exact.cpp)

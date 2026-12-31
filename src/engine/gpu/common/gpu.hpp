@@ -1,5 +1,5 @@
 #pragma once
-#include "../../archive/formats/formats.hpp"
+#include "../../common/picture.hpp"
 
 namespace shp {
 // A successful call replaces prediction with (rgb - prediction) modulo 256.

@@ -1,23 +1,12 @@
 // QCH1: independent scanline bands with reversible G, R-G, B-G prediction.
 // Keep the reference CHR1's guide and entropy code in this translation unit.
-#define chr_private_ada_encode qc_internal_ada_encode
-#define chr_private_ada_decode qc_internal_ada_decode
-#define chr_private_ada_free qc_internal_ada_free
-#define chr_encode qc_internal_chr_encode
-#define chr_decode qc_internal_chr_decode
-#define chr_free qc_internal_chr_free
-#include "chroma.cpp"
-#undef chr_private_ada_encode
-#undef chr_private_ada_decode
-#undef chr_private_ada_free
-#undef chr_encode
-#undef chr_decode
-#undef chr_free
+#include "common/chroma_model.hpp"
 #include "../../common/codec_progress.hpp"
 #include <atomic>
 #include <memory>
 #include <thread>
 
+using namespace shcodec;
 namespace {
 constexpr int qcMaxBands=16;
 constexpr size_t qcFixed=20;

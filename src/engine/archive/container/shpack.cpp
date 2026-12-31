@@ -2,6 +2,8 @@
 // On-disk records, image choices and reconstruction live in separate modules.
 #include "shpack.hpp"
 #include "image_records.hpp"
+#include "../formats/formats.hpp"
+#include "../../image/input/convert.hpp"
 #include "progress.hpp"
 #include "reader.hpp"
 #include "work_queue.hpp"

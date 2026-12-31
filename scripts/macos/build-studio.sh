@@ -31,9 +31,10 @@ libs=("$webp/lib/libwebp.a" "$webp/lib/libsharpyuv.a" "$jxl/libmica-jxl.a" "$jpg
       -framework Foundation -framework Cocoa -framework Metal -framework UniformTypeIdentifiers
       -framework ImageIO -framework CoreGraphics -Wl,-dead_strip)
 codecs=src/engine/image/codecs
-units=(src/engine/image/input/convert.cpp src/engine/platform/macos/imageio.mm
+units=(src/engine/image/input/{convert,png,jpeg,webp,bmp,heif,gif}.cpp
+       src/engine/platform/macos/imageio.mm
        src/engine/image/services/core.cpp src/engine/gpu/metal/metal.mm
-       "$codecs"/{pyramid,context,dense,chroma,turbo,fitted,prism,best,fusion,dict,quickchroma}.cpp
+       "$codecs"/{pyramid,parallel_pyramid,context,dense,chroma,turbo,fitted,prism,best,fusion,dict,quickchroma}.cpp
        src/engine/image/services/archive.cpp "$codecs/graph.cpp" src/engine/gpu/metal/learn.mm
        "$codecs"/{vivid,hue,speed,jxl,webp}.cpp)
 if [[ "${1:-}" != "--benchmark" ]]; then units+=(src/frontends/cli/image_commands.cpp); fi
@@ -45,7 +46,9 @@ finish_jobs() {
   return "$failed"
 }
 for unit in "${units[@]}"; do
-  clang++ "${flags[@]}" -c "$unit" -o "$scratch/$(basename "$unit").o" &
+  # Preserve the directory in the object name. Reading WebP and encoding
+  # the WBP1 pixel stream intentionally use separate webp.cpp files.
+  clang++ "${flags[@]}" -c "$unit" -o "$scratch/${unit//\//_}.o" &
   pids+=("$!")
   if ((${#pids[@]}==4));then finish_jobs; fi
 done

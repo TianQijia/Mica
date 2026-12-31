@@ -1,12 +1,16 @@
 #pragma once
-// Included after the local Feat descriptor in MGD1, HUE1 and VIV1.
+#include "regression.hpp"
+#include "../../../gpu/common/learn.hpp"
+
+namespace shcodec {
+// MGD1, HUE1 and VIV1 supply their own feature descriptors and planes.
 // Each channel owns distinct bins. Visiting all channels of a row before
 // moving on preserves the original row and column order inside every bin.
 static_assert(shlearn::contexts==3*groups);
-template<int C>
+template<int C,class Feature>
 void gather(const Samples& image,const uint8_t* rgb,int y,int first,int step,shlearn::Bins& rows){
     for(int x=(y*23)%step;x<image.w;x+=step){
-        Feat a; a.get<C>(image,first+x);
+        Feature a; a.template get<C>(image,first+x);
         if(!a.rough && !a.eg && !a.f[3] && !a.f[4] && !a.f[5])continue;
         shlearn::Row r;
         for(int j=0;j<16;j++) r.x[j]=int16_t(a.f[j]);
@@ -15,26 +19,28 @@ void gather(const Samples& image,const uint8_t* rgb,int y,int first,int step,shl
         rows[C*groups+a.bucketID].push_back(r);
     }
 }
+template<class Feature>
 void gatherBand(int w,int h,const uint8_t* pixels,int step,shlearn::Bins& rows){
     Window image(w);
     for(int y=0;y<h;y++){
         const int first=image.line<3>(y,h,pixels);
-        gather<0>(image,pixels,y,first,step,rows);
-        gather<1>(image,pixels,y,first,step,rows);
-        gather<2>(image,pixels,y,first,step,rows);
+        gather<0,Feature>(image,pixels,y,first,step,rows);
+        gather<1,Feature>(image,pixels,y,first,step,rows);
+        gather<2,Feature>(image,pixels,y,first,step,rows);
     }
 }
 
-template<int C,class IO>
-void dictPlane(IO& io,const Fits& table,int w,int h,const uint8_t* src,uint8_t* dst,int16_t* errors);
-template<class IO>
-void dictBand(IO& io,const Fits& table,int w,int h,int i,int count,const uint8_t* src,uint8_t* dst) {
+// Plane functions are supplied in green, red, blue order by each codec.
+// The band owns the residuals shared by the three passes.
+template<class IO,auto green,auto red,auto blue>
+void trainedBand(IO& io,const Fits& table,int w,int h,int i,int count,const uint8_t* src,uint8_t* dst) {
     const int y=i*h/count;
     const int rows=(i+1)*h/count-y;
     if constexpr(IO::writing)src+=3*w*y;else dst+=3*w*y;
     // The preceding plane's residual at the same position is still needed.
     std::vector<int16_t> errors(size_t(w+8)*(rows+1));
-    dictPlane<0>(io,table,w,rows,src,dst,errors.data());
-    dictPlane<1>(io,table,w,rows,src,dst,errors.data());
-    dictPlane<2>(io,table,w,rows,src,dst,errors.data());
+    green(io,table,w,rows,src,dst,errors.data());
+    red(io,table,w,rows,src,dst,errors.data());
+    blue(io,table,w,rows,src,dst,errors.data());
 }
+} // namespace shcodec

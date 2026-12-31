@@ -11,6 +11,7 @@
 | Area | Entry points and responsibilities |
 |---|---|
 | Shared input | [convert.hpp](../src/engine/image/input/convert.hpp) and [convert.cpp](../src/engine/image/input/convert.cpp) define `imageExtensions()`, `canConvert()` and `imagePixels()`. An extension identifies a candidate. Decoding checks the actual image and preserves scanline order without applying EXIF rotation. |
+| Image readers | The [input directory](../src/engine/image/input) separates PNG, JPEG, WebP, BMP, GIF and HEIF/AVIF into individual source files. [JPEG XL](../src/engine/image/codecs/jxl.cpp) shares a decoder with JXL1. The readers and archive engine exchange [byte buffers and RGB pictures](../src/engine/common/picture.hpp). |
 | Resource limits | [image_limits.hpp](../src/engine/common/image_limits.hpp) separates structural `dimensions()` from the current allocation check `fits()`. Native bounds are 32,768 per side and 2²⁸ pixels total. The 512 MiB image input limit applies to image processing. Larger files can still take the ordinary archive path. |
 | CLI | The [Windows launcher](../src/frontends/windows/cli/cli.cpp) and [macOS launchers](../src/frontends/macos/cli) pass UTF-8 arguments to [image_commands.cpp](../src/frontends/cli/image_commands.cpp) and [archive_commands.cpp](../src/frontends/cli/archive_commands.cpp). These shared frontends parse options, print help and select exit codes. |
 | Studio | [app.mm](../src/frontends/macos/gui/studio/app.mm) and [gallery.inl](../src/frontends/macos/gui/studio/gallery.inl) implement the AppKit window and viewer. The GUI and CLI use [studio.hpp](../src/engine/image/services/studio.hpp) for preview, inspection, verification and conversion. In [core.cpp](../src/engine/image/services/core.cpp), `sh_run` adds checksums, wraps nonopaque images in [SRA1](../src/engine/image/services/sra.hpp) and compares decoded pixels before saving. The [benchmark](../scripts/benchmarks/image.mm) links the same [in-memory stream API](../src/engine/image/services/stream.hpp). |
@@ -18,7 +19,7 @@
 | Archive | [gui.mm](../src/frontends/macos/gui/archive/gui.mm) and the [Windows UI](../src/frontends/windows/gui/archive.cpp) run the bundled `shpack`. [shpack.hpp](../src/engine/archive/container/shpack.hpp) exposes pack, optimize, verify and unpack. [shpack.cpp](../src/engine/archive/container/shpack.cpp) coordinates these operations and [file_io.hpp](../src/engine/common/file_io.hpp) publishes verified outputs. |
 | Archive records | [Input scanning](../src/engine/archive/packing/input.cpp) feeds the [ordered writer](../src/engine/archive/packing/writer.cpp). [Image selection](../src/engine/archive/packing/images.cpp) and [block accounting](../src/engine/archive/packing/blocks.cpp) determine the stored payload. The [index](../src/engine/archive/container/index.cpp) validates references before the [reader](../src/engine/archive/container/reader.cpp) rebuilds files. |
 | Archive listing | [visitDirectory](../src/engine/archive/container/catalog.hpp) visits entries in index order. [archive_output.cpp](../src/frontends/cli/archive_output.cpp) formats the current row as text, JSON for `shpack info` or TSV for the Windows list without copying the whole directory. |
-| Reconstruction | [formats.cpp](../src/engine/archive/formats/formats.cpp) handles PNG and WebP recipes, `convert.cpp` handles BMP, and [jpeg_exact.cpp](../src/engine/archive/formats/jpeg_exact.cpp) handles JPEG coefficients. [layers.cpp](../src/engine/archive/layers/layers.cpp) and [tiles.cpp](../src/engine/archive/layers/tiles.cpp) identify cross-image reuse. |
+| Reconstruction | [formats.cpp](../src/engine/archive/formats/formats.cpp) validates recipe framing and dispatches [PNG](../src/engine/archive/formats/png_recipe.cpp) and [WebP](../src/engine/archive/formats/webp_recipe.cpp). [BMP](../src/engine/image/input/bmp.cpp) preserves row padding and unused bytes. [JPEG](../src/engine/archive/formats/jpeg_exact.cpp) preserves coefficients. [Layers](../src/engine/archive/layers/layers.cpp) and [tiles](../src/engine/archive/layers/tiles.cpp) identify cross-image reuse. |
 
 ### Platform boundaries
 
@@ -28,7 +29,7 @@ Metal and [Direct3D 11](../src/engine/gpu/d3d11/gpu_windows.cpp) implement the s
 
 ### Still-image input and SHC streams
 
-The [shared HEIF reader](../src/engine/image/input/convert.cpp) identifies the primary image and its auxiliary references in HEIC, HEIF and AVIF. For a single straight alpha plane, Windows requests `GUID_WICPixelFormat8bppAlpha` through `IWICBitmapSourceTransform` and writes those bytes into the RGBA buffer. Some decoders report ordinary BGR even when an alpha plane exists. Missing alpha, premultiplication and unsupported auxiliary images stop conversion. Archive can still store the original bytes.
+The [shared HEIF reader](../src/engine/image/input/heif.cpp) identifies the primary image and its auxiliary references in HEIC, HEIF and AVIF. For a single straight alpha plane, Windows requests `GUID_WICPixelFormat8bppAlpha` through `IWICBitmapSourceTransform` and writes those bytes into the RGBA buffer. Some decoders report ordinary BGR even when an alpha plane exists. Missing alpha, premultiplication and unsupported auxiliary images stop conversion. Archive can still store the original bytes.
 
 Studio 1.6 and Archive 1.6 accept single-frame WebP and JPEG XL. WebP input can be lossy or lossless. [JPEG XL input](../src/engine/image/codecs/jxl.cpp) can be a bare codestream or a container. The decoder keeps the stored orientation and accepts up to 8 bits per sample, with an optional straight alpha channel. Studio rejects animations, floating-point or higher-depth samples, premultiplied JPEG XL alpha and extra channels other than alpha. Archive can preserve such files as ordinary bytes.
 
@@ -42,6 +43,8 @@ The **input format** and **SHC pixel codec** are separate choices. For example, 
 Each 16-byte header has a four-byte tag followed by three little-endian 32-bit words for the codec setting, width and height. Two more little-endian words follow the payload. The first is the CRC32 of the decoded RGB bytes. The second is the CRC32 of everything preceding it, including the first checksum. For nonopaque images, Studio puts the complete RGB stream inside `SRA1`, with a separately compressed alpha plane and checksums for the plane and envelope. The decoder checks the envelope once and reuses the validated ranges.
 
 **Reader compatibility.** `JXL1` and `WBP1` require Studio 1.5 or SHC decoder 1.3 for `.shc` files, and Archive 1.4 for `.shpack` entries. New readers retain the earlier stream tags and archive kind numbers. Native decoder 1.3 keeps the three C entry points unchanged and includes its codec dependencies. An older reader can encounter an unknown inner codec even when the outer tag is still `SRA1` or `SHPACK1`. To share a single image with older Studio versions, select a compatible codec such as `fusion`.
+
+Each [pixel codec](../src/engine/image/codecs) owns its stream entry points. The [shared headers](../src/engine/image/codecs/common) hold the range coder, regressions and band layouts. [PYM1](../src/engine/image/codecs/pyramid.cpp) and [PYF1](../src/engine/image/codecs/parallel_pyramid.cpp) use the same loaded pyramid model. [CXM](../src/engine/image/codecs/context.cpp) has separate weights. FIT1 and its dictionary variants delegate palette and sparse-image fallbacks to [TUR1](../src/engine/image/codecs/turbo.cpp).
 
 ### Automatic and manual selection
 
@@ -58,7 +61,7 @@ Studio and Archive on both platforms share [menu identifiers and display order](
 
 ### Reading the archive path
 
-The [five-row window](../src/engine/image/codecs/sample_window.hpp) holds the vertical neighborhood of each predictor within a strip. FIT1 and DIC1 keep two rows of residuals. SPD1, MGD1, VIV1 and HUE1 retain the previous channel’s residuals at each position. The [shared sampler](../src/engine/gpu/common/learn_rows.hpp) keeps the order of training examples in each GPU context. A [fixed-fitter test](../tests/gpu/test_mgd.cpp) checks the exact input and stream fingerprints for all three GPU-trained modes. The [CPU regression](../tests/integration/test_shc.py) checks complete FIT1, DIC1 and SPD1 streams. Both Metal and Direct3D run [the same test](../tests/gpu/fit_regression.hpp) on 24 column orders and three pass counts.
+The [five-row window](../src/engine/image/codecs/common/sample_window.hpp) holds the vertical neighborhood of each predictor within a strip. FIT1 and DIC1 keep two rows of residuals. SPD1, MGD1, VIV1 and HUE1 retain the previous channel’s residuals at each position. The [shared sampler](../src/engine/image/codecs/common/trained_bands.hpp) keeps the order of training examples in each GPU context. A [fixed-fitter test](../tests/gpu/test_mgd.cpp) checks the exact input and stream fingerprints for all three GPU-trained modes. The [CPU regression](../tests/integration/test_shc.py) checks complete FIT1, DIC1 and SPD1 streams. Both Metal and Direct3D run [the same test](../tests/gpu/fit_regression.hpp) on 24 column orders and three pass counts.
 
 Archive accounts for cached parents and work in flight when choosing image dependencies. For an eligible PNG the ordinary packer can reuse the validated RGBA input, check each reconstructed filter row against the inflated source and compare the full original byte stream. [Progress events](../src/engine/archive/container/progress.hpp) report actual work per file, including candidate checks and replayed PNG output. The time shown in each app is independent of the estimated overall percentage.
 
@@ -86,6 +89,7 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 | 模块 | 入口与职责 |
 |---|---|
 | 共用输入 | [convert.hpp](../src/engine/image/input/convert.hpp) 和 [convert.cpp](../src/engine/image/input/convert.cpp) 提供 `imageExtensions()`、`canConvert()` 和 `imagePixels()`。先按扩展名筛选，再按实际图片检查。解码保持扫描行顺序，不应用 EXIF 旋转。 |
+| 图片读取 | [输入目录](../src/engine/image/input)中 PNG、JPEG、WebP、BMP、GIF 和 HEIF/AVIF 分别有独立源文件。[JPEG XL](../src/engine/image/codecs/jxl.cpp) 与 JXL1 共用解码器。读取器和归档后端共用[字节缓冲与 RGB 图像类型](../src/engine/common/picture.hpp)。 |
 | 资源限制 | [image_limits.hpp](../src/engine/common/image_limits.hpp) 用 `dimensions()` 检查结构，用 `fits()` 判断当前内存是否足够。原生端单边上限 32,768，总像素上限 2²⁸。图片处理的输入上限为 512 MiB，更大的文件仍可作为普通数据归档。 |
 | 命令行 | [Windows 入口](../src/frontends/windows/cli/cli.cpp)和 [macOS 入口](../src/frontends/macos/cli)把 UTF-8 参数传给 [image_commands.cpp](../src/frontends/cli/image_commands.cpp) 和 [archive_commands.cpp](../src/frontends/cli/archive_commands.cpp)。这两个共用前端负责解析参数、显示帮助和设置退出码。 |
 | Studio | [app.mm](../src/frontends/macos/gui/studio/app.mm) 和 [gallery.inl](../src/frontends/macos/gui/studio/gallery.inl) 负责 AppKit 窗口及查看器。界面和命令行通过 [studio.hpp](../src/engine/image/services/studio.hpp) 调用预览、检查、校验与转换功能。[core.cpp](../src/engine/image/services/core.cpp) 中的 `sh_run` 写入校验值，对含透明度的图像增加 [SRA1](../src/engine/image/services/sra.hpp) 封装，回读并核对像素后才保存。[基准程序](../scripts/benchmarks/image.mm)链接同一套[内存码流接口](../src/engine/image/services/stream.hpp)。 |
@@ -93,7 +97,7 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 | Archive | [gui.mm](../src/frontends/macos/gui/archive/gui.mm) 和 [Windows 窗口](../src/frontends/windows/gui/archive.cpp) 调用随附的 `shpack`。[shpack.hpp](../src/engine/archive/container/shpack.hpp) 提供打包、优化、校验和解包接口。[shpack.cpp](../src/engine/archive/container/shpack.cpp) 负责调度，[file_io.hpp](../src/engine/common/file_io.hpp) 负责发布经校验的输出。 |
 | 归档记录 | [扫描器](../src/engine/archive/packing/input.cpp)准备输入，[写入器](../src/engine/archive/packing/writer.cpp)按序提交。[图像择优](../src/engine/archive/packing/images.cpp)与[数据块成本计算](../src/engine/archive/packing/blocks.cpp)共同决定保存方式。[索引](../src/engine/archive/container/index.cpp)先校验引用关系，[读取器](../src/engine/archive/container/reader.cpp)再重建文件。 |
 | 归档列表 | [visitDirectory](../src/engine/archive/container/catalog.hpp) 按索引顺序提供条目。[archive_output.cpp](../src/frontends/cli/archive_output.cpp) 逐行输出文本、`shpack info` 所需的 JSON 或 Windows 列表所需的 TSV，无需复制整个目录。 |
-| 原文件重建 | [formats.cpp](../src/engine/archive/formats/formats.cpp) 处理 PNG 和 WebP 的还原参数，`convert.cpp` 处理 BMP，[jpeg_exact.cpp](../src/engine/archive/formats/jpeg_exact.cpp) 处理 JPEG 系数。[layers.cpp](../src/engine/archive/layers/layers.cpp) 和 [tiles.cpp](../src/engine/archive/layers/tiles.cpp) 寻找可跨图复用的内容。 |
+| 原文件重建 | [formats.cpp](../src/engine/archive/formats/formats.cpp) 校验配方头并分派给 [PNG](../src/engine/archive/formats/png_recipe.cpp) 和 [WebP](../src/engine/archive/formats/webp_recipe.cpp) 重建模块。[BMP](../src/engine/image/input/bmp.cpp) 保留行尾填充和未使用字节，[JPEG](../src/engine/archive/formats/jpeg_exact.cpp) 保留系数。[图层](../src/engine/archive/layers/layers.cpp)和[像素块](../src/engine/archive/layers/tiles.cpp)负责跨图复用。 |
 
 ### 平台边界
 
@@ -103,7 +107,7 @@ Metal 与 [Direct3D 11](../src/engine/gpu/d3d11/gpu_windows.cpp) 对接同一组
 
 ### 静态图输入与 SHC 码流
 
-[共用的 HEIF 读取器](../src/engine/image/input/convert.cpp)识别 HEIC、HEIF、AVIF 的主图和辅助图引用。部分 Windows 解码器会把带透明度的图片报告为普通 BGR。遇到独立的非预乘透明平面时，程序通过 `IWICBitmapSourceTransform` 请求 `GUID_WICPixelFormat8bppAlpha`，把返回的字节逐像素写回 RGBA 缓冲区。取不到透明度、使用预乘透明度或带有不支持的辅助图时，程序会终止图像转换。Archive 仍可完整保存原件。
+[共用的 HEIF 读取器](../src/engine/image/input/heif.cpp)识别 HEIC、HEIF、AVIF 的主图和辅助图引用。部分 Windows 解码器会把带透明度的图片报告为普通 BGR。遇到独立的非预乘透明平面时，程序通过 `IWICBitmapSourceTransform` 请求 `GUID_WICPixelFormat8bppAlpha`，把返回的字节逐像素写回 RGBA 缓冲区。取不到透明度、使用预乘透明度或带有不支持的辅助图时，程序会终止图像转换。Archive 仍可完整保存原件。
 
 Studio 1.6 和 Archive 1.6 均支持单帧 WebP 和 JPEG XL。WebP 输入可为有损或无损文件。[JPEG XL 输入](../src/engine/image/codecs/jxl.cpp)支持裸码流及容器，按存储方向读取，每个样本最多 8 位，可带非预乘透明通道。对于动画、浮点或更高位深样本，以及使用预乘透明度或带其他附加通道的 JPEG XL，Studio 会拒绝转换，Archive 可按普通文件保存原始字节。
 
@@ -117,6 +121,8 @@ Studio 1.6 和 Archive 1.6 均支持单帧 WebP 和 JPEG XL。WebP 输入可为�
 两种码流的头部均为 16 字节。前 4 字节是标识，随后三个小端 32 位整数依次表示编码参数、宽度和高度。像素码流末尾另有两个小端 32 位整数，依次为解码后 RGB 字节的 CRC32 和此前全部字节的 CRC32，后者包含前一个校验值。只要有一个像素的 Alpha 值小于 255，Studio 就将完整 RGB 码流放入 `SRA1`，另存压缩后的透明通道、透明通道校验值和外层校验值。解码时只校验一次外层，再复用已验证的数据范围。
 
 **读取兼容性。** 使用 `JXL1` 或 `WBP1` 的 `.shc` 需要 Studio 1.5 或 SHC 解码库 1.3，使用这些编码的 `.shpack` 条目需要 Archive 1.4。新版保留旧码流标识和归档类型编号。原生解码库 1.3 内置编解码依赖，三个 C 函数接口不变。旧版即使能识别 `SRA1` 或 `SHPACK1` 外层标识，也可能无法读取新的内部编码。给旧版 Studio 用户发送单张图片时，可手动选择 `fusion` 等兼容模式。
+
+每个[像素编码器](../src/engine/image/codecs)有独立的码流入口。[公共头文件](../src/engine/image/codecs/common)提供区间编码、回归和条带布局。[PYM1](../src/engine/image/codecs/pyramid.cpp) 和 [PYF1](../src/engine/image/codecs/parallel_pyramid.cpp) 共用加载后的金字塔模型，[CXM](../src/engine/image/codecs/context.cpp) 独立加载权重。FIT1 及其字典变体按需调用 [TUR1](../src/engine/image/codecs/turbo.cpp) 处理调色板或稀疏图像。
 
 ### 自动与手动选择
 
@@ -133,7 +139,7 @@ Studio 1.6 和 Archive 1.6 均支持单帧 WebP 和 JPEG XL。WebP 输入可为�
 
 ### 归档流程
 
-各预测器用[共用五行缓存](../src/engine/image/codecs/sample_window.hpp)保存每个条带内纵向预测所需的邻域。FIT1、DIC1 只保留两行残差。SPD1、MGD1、VIV1、HUE1 保留上一通道各位置的残差。[共用取样代码](../src/engine/gpu/common/learn_rows.hpp)保持各组训练数据的顺序。[固定拟合器测试](../tests/gpu/test_mgd.cpp)核对三个 GPU 训练档的采样与码流，[CPU 回归测试](../tests/integration/test_shc.py)核对 FIT1、DIC1、SPD1 的完整码流。Metal 和 Direct3D 用[同一组测试](../tests/gpu/fit_regression.hpp)验证 24 种特征列顺序和三种训练轮数。
+各预测器用[共用五行缓存](../src/engine/image/codecs/common/sample_window.hpp)保存每个条带内纵向预测所需的邻域。FIT1、DIC1 只保留两行残差。SPD1、MGD1、VIV1、HUE1 保留上一通道各位置的残差。[共用取样代码](../src/engine/image/codecs/common/trained_bands.hpp)保持各组训练数据的顺序。[固定拟合器测试](../tests/gpu/test_mgd.cpp)核对三个 GPU 训练档的采样与码流，[CPU 回归测试](../tests/integration/test_shc.py)核对 FIT1、DIC1、SPD1 的完整码流。Metal 和 Direct3D 用[同一组测试](../tests/gpu/fit_regression.hpp)验证 24 种特征列顺序和三种训练轮数。
 
 Archive 在选择跨图依赖时将缓存父图和并发预读计入预算。常规打包可以复用已校验的 PNG 像素，将重建的每一行滤波数据与原图解压后的内容比对，再核对完整原始文件。[进度事件](../src/engine/archive/container/progress.hpp)按文件记录实际处理阶段，包括候选编码试压、回读与 PNG 压缩流核对。界面上的已用时间独立于整包百分比。
 

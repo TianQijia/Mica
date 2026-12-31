@@ -1,5 +1,5 @@
 #pragma once
-#include "../../common/codec_progress.hpp"
+#include "codec_progress.hpp"
 #include <webp/encode.h>
 
 namespace shp {

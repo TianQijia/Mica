@@ -1,6 +1,6 @@
 // Exercise byte-preserving recipes in memory. No temporary images on disk.
 #include "../../src/engine/archive/formats/formats.hpp"
-#include "../../src/engine/archive/formats/webp_progress.hpp"
+#include "../../src/engine/common/codec_progress.hpp"
 #include <algorithm>
 #include <png.h>
 #include <webp/encode.h>
@@ -86,8 +86,19 @@ void synthetic() {
         Bytes r;
         if (!identify(tests[i],p,r)) throw std::runtime_error("unmatched fixture " + std::to_string(i));
         need(p.w==w && p.h==h && p.rgb==rgb);
+        need(r.size()>=11 && r[0]==(i==3?'W':'P') && r[1]==1);
         need(restore(p,r)==tests[i]);
+        // The dispatcher must reject a valid payload under a different
+        // recipe type, an unknown type or an unknown version.
         Bytes bad=r;
+        bad[0]=i==3?'P':'W';
+        reject(p,bad);
+        bad[0]='?';
+        reject(p,bad);
+        bad=r;
+        bad[1]=2;
+        reject(p,bad);
+        bad=r;
         bad[2]=255;
         reject(p,bad);
         bad=r;
@@ -98,6 +109,11 @@ void synthetic() {
         reject(p,bad);
         p.rgb.pop_back();
         reject(p,r);
+        // Both readers must discard a stale result on a signature miss.
+        auto wrongSignature=tests[i];
+        wrongSignature[0]^=1;
+        need(!identify(wrongSignature,p,r));
+        need(p.w==0 && p.h==0 && p.rgb.empty() && r.empty());
     };
     std::vector<std::future<void>> jobs;
     for (int i=0; i<8; ++i) jobs.emplace_back(std::async(std::launch::async,task,i%4));

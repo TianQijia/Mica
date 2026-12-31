@@ -69,22 +69,27 @@ mica_weights(pyramidWeights pyramid)
 mica_weights(contextWeights extended)
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/weights.inc" CONTENT "${weights}")
 
-# One compilation of all platform-independent codecs. Only pyramid.cpp
-# needs two variants, so shc.dll remains independent of the GPU runtime.
+# Compile platform-independent codecs once. Build the two pyramid formats
+# with a separate CPU-only model for shc.dll and its standalone decoder.
 set(image src/engine/image)
 set(archive src/engine/archive)
+set(pyramid_sources ${image}/codecs/pyramid.cpp ${image}/codecs/parallel_pyramid.cpp)
+set(input_sources ${image}/input/convert.cpp ${image}/input/png.cpp ${image}/input/jpeg.cpp
+    ${image}/input/webp.cpp ${image}/input/bmp.cpp ${image}/input/heif.cpp ${image}/input/gif.cpp)
+set(recipe_sources ${archive}/formats/formats.cpp ${archive}/formats/png_recipe.cpp
+    ${archive}/formats/png_ng.cpp ${archive}/formats/webp_recipe.cpp)
 set(codecs context dense chroma turbo fitted prism best fusion dict quickchroma graph vivid hue speed jxl webp)
 list(TRANSFORM codecs PREPEND "${image}/codecs/")
 list(TRANSFORM codecs APPEND ".cpp")
 add_library(mica_codecs STATIC ${codecs} src/engine/platform/windows/memory.cpp)
 target_link_libraries(mica_codecs PUBLIC mica_jpeg mica_webp mica_jxl mica_zlib)
-add_library(shc_decoder SHARED src/decoder/decode.cpp ${image}/codecs/pyramid.cpp)
+add_library(shc_decoder SHARED src/decoder/decode.cpp ${pyramid_sources})
 target_include_directories(shc_decoder PRIVATE "${CMAKE_BINARY_DIR}" PUBLIC src/decoder)
 target_compile_definitions(shc_decoder PRIVATE SHC_BUILD_DLL)
 target_link_libraries(shc_decoder PRIVATE mica_codecs)
 set_target_properties(shc_decoder PROPERTIES PREFIX "" OUTPUT_NAME shc IMPORT_PREFIX "" IMPORT_SUFFIX ".lib")
 mica_version_info(shc_decoder "Mica SHC decoder" VFT_DLL)
-add_library(mica_input STATIC ${image}/input/convert.cpp src/engine/platform/windows/wic.cpp)
+add_library(mica_input STATIC ${input_sources} src/engine/platform/windows/wic.cpp)
 target_link_libraries(mica_input PUBLIC mica_codecs mica_png PRIVATE windowscodecs ole32 uuid)
 
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
@@ -106,7 +111,7 @@ mica_resources(archive)
 
 if(MICA_BUILD_TOOLS)
     include(src/engine/gpu/d3d11/gpu.cmake)
-    add_library(mica_studio STATIC ${image}/services/core.cpp ${image}/services/archive.cpp ${image}/codecs/pyramid.cpp)
+    add_library(mica_studio STATIC ${image}/services/core.cpp ${image}/services/archive.cpp ${pyramid_sources})
     target_compile_definitions(mica_studio PRIVATE SH_D3D11)
     target_include_directories(mica_studio PRIVATE "${CMAKE_BINARY_DIR}")
     target_link_libraries(mica_studio PUBLIC mica_input mica_gpu PRIVATE bcrypt)
@@ -120,7 +125,7 @@ if(MICA_BUILD_TOOLS)
         ${archive}/container/image_records.cpp
         ${archive}/packing/input.cpp ${archive}/packing/writer.cpp
         ${archive}/packing/blocks.cpp ${archive}/packing/images.cpp
-        ${archive}/formats/png_ng.cpp ${archive}/formats/jpeg_exact.cpp ${archive}/formats/formats.cpp
+        ${recipe_sources} ${archive}/formats/jpeg_exact.cpp
         ${archive}/layers/layers.cpp ${archive}/layers/tiles.cpp)
     target_compile_definitions(mica_archive PRIVATE SHP_PNG_NG)
     target_include_directories(mica_archive PRIVATE "${CMAKE_BINARY_DIR}")

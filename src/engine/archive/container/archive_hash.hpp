@@ -1,7 +1,7 @@
 #pragma once
 // SHPACK1 hashes both small blocks and file streams of arbitrary length.
 // The two implementations below feed identical bytes to the OS SHA-256 API.
-#include "../formats/formats.hpp"
+#include "../../common/picture.hpp"
 #include <array>
 #include <stdexcept>
 #ifdef _WIN32

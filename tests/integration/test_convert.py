@@ -15,9 +15,11 @@ def build(exe):
         return Path(os.environ["MICA_TEST_CONVERT"])
     webp, png, jpg = (Path(sp.check_output(["brew", "--prefix", p], text=True).strip())
                       for p in ("webp", "libpng", "jpeg-turbo"))
+    readers = ["convert", "png", "jpeg", "webp", "bmp", "heif", "gif"]
     sp.run(["clang++", "-std=c++17", "-Os", "-Wall", "-Wextra", "-Werror", "-fobjc-arc",
             f"-I{webp}/include", f"-I{png}/include", f"-I{jpg}/include",
-            root/"src/engine/image/input/convert.cpp", root/"src/engine/platform/macos/imageio.mm",
+            *(root / "src/engine/image/input" / f"{name}.cpp" for name in readers),
+            root/"src/engine/platform/macos/imageio.mm",
             here/"test_convert.cpp", root/"src/decoder/libshc.a",
             webp/"lib/libwebp.a", webp/"lib/libsharpyuv.a", png/"lib/libpng.a",
             "-lz", "-framework", "Foundation", "-framework", "ImageIO", "-framework",

@@ -1,12 +1,8 @@
 #pragma once
-#include <cstdint>
-#include <vector>
+#include "../../common/picture.hpp"
 #include <chrono>
 
 namespace shp {
-using Bytes = std::vector<uint8_t>;
-struct Picture { uint32_t w=0,h=0; Bytes rgb; };
-
 // True only after confirming that restore(p,recipe) reproduces file exactly.
 // Unsupported / unmatched inputs are meant to be archived as ordinary files.
 // A caller that can fall back to the original file may pass its validated

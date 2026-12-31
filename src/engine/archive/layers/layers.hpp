@@ -1,5 +1,5 @@
 #pragma once
-#include "../formats/formats.hpp"
+#include "../../common/picture.hpp"
 
 namespace shp {
 // parent indexes the supplied vector, including any null slots.

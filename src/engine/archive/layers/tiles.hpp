@@ -1,5 +1,5 @@
 #pragma once
-#include "../formats/formats.hpp"
+#include "../../common/picture.hpp"
 
 namespace shp {
 struct Tile { uint32_t parent,sx,sy,x,y,w,h; };
