@@ -42,8 +42,11 @@ def verify_icon(exe, ico):
         raise ValueError("Missing or incorrect application icon")
 
 
-def verify(folder, arch, build):
-    for binary in [*folder.glob("*.exe"), folder / "decoder/shc.dll"]:
+def verify(folder, arch, build, *, cli_only=False):
+    binaries = list(folder.glob("*.exe"))
+    if not cli_only:
+        binaries.append(folder / "decoder/shc.dll")
+    for binary in binaries:
         data = binary.read_bytes()
         offset = struct.unpack_from("<I", data, 60)[0]
         signature, machine = struct.unpack_from("<4sH", data, offset)

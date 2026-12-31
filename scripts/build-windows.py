@@ -156,8 +156,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if os.name != "nt" or sys.version_info < (3, 12) or args.jobs < 1:
         parser.error("Requires Windows, Python 3.12+ and a positive job count.")
-    if args.cuda and (args.arch != "x64" or sys.maxsize <= 2**32 or args.package):
-        parser.error("The experimental CUDA build requires x64 Python, --arch x64 and no GUI package.")
+    if args.cuda and (args.arch != "x64" or sys.maxsize <= 2**32):
+        parser.error("The experimental CUDA build requires x64 Python and --arch x64.")
     if args.test:
         # Check the saved results without downloading or timing the corpus.
         for report in ("menu_scores.py", "summary.py"):
@@ -169,6 +169,9 @@ if __name__ == "__main__":
     if args.test and args.arch == "both":
         cross_check("x64", "x86")
         cross_check("x86", "x64")
-    if args.package:
+    if args.package and args.cuda:
+        from package_cuda import package
+        package(ROOT, TOOLS / LLVM, SOURCES, test=args.test)
+    elif args.package:
         from package_windows import package
         package(ROOT, TOOLS / LLVM, SOURCES, arches)
