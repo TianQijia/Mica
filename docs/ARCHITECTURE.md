@@ -21,6 +21,12 @@
 | Archive listing | [visitDirectory](../src/engine/archive/container/catalog.hpp) visits entries in index order. [archive_output.cpp](../src/frontends/cli/archive_output.cpp) formats the current row as text, JSON for `shpack info` or TSV for the Windows list without copying the whole directory. |
 | Reconstruction | [formats.cpp](../src/engine/archive/formats/formats.cpp) validates recipe framing and dispatches [PNG](../src/engine/archive/formats/png_recipe.cpp) and [WebP](../src/engine/archive/formats/webp_recipe.cpp). [BMP](../src/engine/image/input/bmp.cpp) preserves row padding and unused bytes. [JPEG](../src/engine/archive/formats/jpeg_exact.cpp) preserves coefficients. [Layers](../src/engine/archive/layers/layers.cpp) and [tiles](../src/engine/archive/layers/tiles.cpp) identify cross-image reuse. |
 
+### NVIDIA command lines
+
+The [optional Windows x64 build](CUDA.md) routes requests through [cuda_commands.cpp](../src/frontends/cli/cuda_commands.cpp) and [cuda_archive_commands.cpp](../src/frontends/cli/cuda_archive_commands.cpp). Each format has one implementation in [gpu/cuda/formats](../src/engine/gpu/cuda/formats/). GSC1 is the pixel and byte codec. GSA1 adds names, file metadata, batch offsets and checksums. GPB1 and MPR1 are internal records. A preset changes encoder decisions only. The frame header tells the decoder how to reconstruct the data.
+
+The [frame layout](../src/engine/gpu/cuda/runtime/frame_layout.cuh) is compiled by the host and the device. [Kernel order](../src/engine/gpu/cuda/cuda.cmake) is explicit. The [reference readers and round trips](../tests/cuda/) check CPU-authored and GPU-authored frames independently of the older SHC decoder.
+
 ### Platform boundaries
 
 The [Windows build](../CMakeLists.txt) links the same C++ codec, container, sampling, prediction, recipe and verification sources as macOS. AppKit and [Win32](../src/frontends/windows/gui) provide the two user interfaces. The Windows Studio preview calls `sh_preview` and the applications run the adjacent CLIs for long jobs. Only system image fallback uses [ImageIO](../src/engine/platform/macos/imageio.mm) or [WIC](../src/engine/platform/windows/wic.cpp). [Windows file I/O](../src/engine/platform/windows/archive_io.hpp) handles wide paths, reparse points and read-only attributes. [archive_hash.hpp](../src/engine/archive/container/archive_hash.hpp) selects CommonCrypto or BCrypt SHA-256.
@@ -98,6 +104,12 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 | 归档记录 | [扫描器](../src/engine/archive/packing/input.cpp)准备输入，[写入器](../src/engine/archive/packing/writer.cpp)按序提交。[图像择优](../src/engine/archive/packing/images.cpp)与[数据块成本计算](../src/engine/archive/packing/blocks.cpp)共同决定保存方式。[索引](../src/engine/archive/container/index.cpp)先校验引用关系，[读取器](../src/engine/archive/container/reader.cpp)再重建文件。 |
 | 归档列表 | [visitDirectory](../src/engine/archive/container/catalog.hpp) 按索引顺序提供条目。[archive_output.cpp](../src/frontends/cli/archive_output.cpp) 逐行输出文本、`shpack info` 所需的 JSON 或 Windows 列表所需的 TSV，无需复制整个目录。 |
 | 原文件重建 | [formats.cpp](../src/engine/archive/formats/formats.cpp) 校验配方头并分派给 [PNG](../src/engine/archive/formats/png_recipe.cpp) 和 [WebP](../src/engine/archive/formats/webp_recipe.cpp) 重建模块。[BMP](../src/engine/image/input/bmp.cpp) 保留行尾填充和未使用字节，[JPEG](../src/engine/archive/formats/jpeg_exact.cpp) 保留系数。[图层](../src/engine/archive/layers/layers.cpp)和[像素块](../src/engine/archive/layers/tiles.cpp)负责跨图复用。 |
+
+### NVIDIA 命令行
+
+[可选的 Windows x64 构建](CUDA.md)由 [cuda_commands.cpp](../src/frontends/cli/cuda_commands.cpp) 和 [cuda_archive_commands.cpp](../src/frontends/cli/cuda_archive_commands.cpp) 处理参数与输出。每种格式在 [gpu/cuda/formats](../src/engine/gpu/cuda/formats/) 中有一个同名实现文件。GSC1 负责像素和字节，GSA1 加上路径、文件属性、批次偏移和校验。GPB1 与 MPR1 仅为内部记录。快速档改变编码选择，读取时按帧内容自动识别。
+
+主机和设备共同编译[帧布局常量](../src/engine/gpu/cuda/runtime/frame_layout.cuh)，构建脚本显式列出[内核顺序](../src/engine/gpu/cuda/cuda.cmake)。[独立参考解码与回归](../tests/cuda/)用于交叉检验 CPU 构造帧和 GPU 生成帧。
 
 ### 平台边界
 
