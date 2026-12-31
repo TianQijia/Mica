@@ -292,8 +292,8 @@ def predict(neighbors, errors, pixel, current_errors, component, coeff, interior
     level = min(9, (energy + 1).bit_length() - 1)
     if k == 0:
         a, b, c, right, west = neighbors[:5]
-        vertically_repeated = b == right
-        horizontally_repeated = a == west
+        upper_run = b == right
+        left_run = a == west
         if a == b:
             group = int(a != c) + 2 * vertically_repeated
         elif a == c:
@@ -430,7 +430,7 @@ def single_tile(mode, width, height, channels, pixels, model, block):
     return frame + pack("<I", crc32(frame))
 
 
-def independent_frames(fitted):
+def independent_frames():
     """Construct short, legal streams without calling the CUDA encoder."""
     w = 113
     # Every green token is 12, followed by a 3-bit suffix. Each additional
@@ -468,8 +468,6 @@ def independent_frames(fitted):
     block = b"\2" + pack("<I", state) + b"".join(reversed(words))
     yield single_tile(4, w, 1, 4, rgba, model, block), w, 1, 4, rgba
 
-    if not fitted:
-        return
     # Give each green model a single -1.0 coefficient for left - west.
     # All green residuals are +1, except at the lower bound where the
     # one-sided rank 2 represents +2. Red and blue track green exactly.
@@ -515,7 +513,7 @@ def read_png(data, w, h, c):
     return b"".join(filtered[i + 1:i + stride] for i in range(0, len(filtered), stride))
 
 
-def fixtures(fitted):
+def fixtures():
     rng = random.Random(52172)
     for c in (3, 4):
         # Odd extents force full tiles and both partial edges. Deliberately
@@ -527,8 +525,7 @@ def fixtures(fitted):
                 v = (3 * x + 5 * y) % 256
                 data.extend((v, (x * x + y) % 256, (v + x) % 256, 0 if x % 3 else v)[:c])
         yield 3, w, h, c, bytes(data)
-        if fitted:
-            yield 5, w, h, c, bytes(data)
+        yield 5, w, h, c, bytes(data)
         # Alternate full-color copies and predictable linear ramps, spanning
         # both the 128/512-column and 32-row restart boundaries.
         rows = []
@@ -543,8 +540,7 @@ def fixtures(fitted):
                     row.append(bytes(((v + x // 8) % 256, v, v, y % 3 * 127)[:c]))
             rows.append(row)
         yield 3, w, h, c, b"".join(sample for row in rows for sample in row)
-        if fitted:
-            yield 5, w, h, c, b"".join(sample for row in rows for sample in row)
+        yield 5, w, h, c, b"".join(sample for row in rows for sample in row)
         yield 3, w, h, c, rng.randbytes(w * h * c)
         w, h = 513, 33
         for count in (2, 17, 256):
@@ -591,12 +587,12 @@ def mutations(data):
         yield replace(first + 1, bytes(4))
 
 
-def run_cli(executable, fitted):
+def run_cli(executable):
     authored = checked = damaged = 0
     tested = set()
     with tempfile.TemporaryDirectory(prefix="mica-images-") as scratch:
         root = Path(scratch)
-        for i, (packet, w, h, c, pixels) in enumerate(independent_frames(fitted)):
+        for i, (packet, w, h, c, pixels) in enumerate(independent_frames()):
             src, dst = root / f"cpu-{i}.gsc", root / f"decoded-{i}.png"
             require(decode_image(packet) == (w, h, c, pixels))
             src.write_bytes(packet)
@@ -604,10 +600,10 @@ def run_cli(executable, fitted):
             if read_png(dst.read_bytes(), w, h, c) != pixels:
                 raise AssertionError(f"changed samples in CPU-authored image {i}")
             authored += 1
-        for i, (mode, w, h, c, pixels) in enumerate(fixtures(fitted)):
+        for i, (mode, w, h, c, pixels) in enumerate(fixtures()):
             src, dst = root / f"源图-{i}.png", root / f"encoded-{i}.gsc"
             src.write_bytes(png(w, h, c, pixels))
-            flags = ["--fast"] if mode == 3 and fitted else []
+            flags = ["--fast"] if mode == 3 else []
             subprocess.run([executable, "pack", "gsc1", *flags, src, dst], check=True, stdout=subprocess.PIPE)
             packet = dst.read_bytes()
             require(unpack_from("<I", packet, 4)[0] == mode)
@@ -636,6 +632,5 @@ def run_cli(executable, fitted):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shc", type=Path, help="path to the CUDA-enabled shc executable")
-    parser.add_argument("--fast-only", action="store_true", help="test a build predating fitted mode")
     args = parser.parse_args()
-    run_cli(args.shc.resolve(), not args.fast_only)
+    run_cli(args.shc.resolve())

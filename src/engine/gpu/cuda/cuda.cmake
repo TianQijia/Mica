@@ -66,7 +66,7 @@ if(BUILD_TESTING)
         "MICA_GPU=nvidia;MICA_CUDA_MEMORY_MIB=256" TIMEOUT 120)
     set_tests_properties(cuda_native PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
     add_test(NAME cuda_reference COMMAND "${Python3_EXECUTABLE}" -B -X utf8
-             "${gsc_tests}/reference.py" "$<TARGET_FILE:test_cuda>")
+             "${gsc_tests}/byte_reference.py" "$<TARGET_FILE:test_cuda>")
     set_tests_properties(cuda_reference PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
     add_test(NAME cuda_png COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc_tests}/png_roundtrip.py" "$<TARGET_FILE:test_cuda>")
