@@ -53,20 +53,33 @@ extern "C" __global__ void mica_png_links(const unsigned char* raw,const mica_pn
         U start=s*stripe,end=j.size-start<stripe?j.size-start:stripe;
         for(U i=lane;i<mica_png::buckets;i+=32)heads[i]=seen[i]=0;
         __syncwarp();
-        for(U offset=0;offset<end;offset+=32){
-            U p=start+offset+lane;
-            U hash=p<j.size?key(src+p,j.size-p,kind):0;
-            U group=__match_any_sync(mica_png::all,hash);
-            U before=group&((1u<<lane)-1);
-            U last=before?offset+32-__clz(before):U(heads[hash]);
-            U key3=p<j.size?rankKey(src+p,j.size-p,level):0;
-            U group3=__match_any_sync(mica_png::all,key3);
-            U order=seen[key3]+__popc(group3&((1u<<lane)-1));
-            __syncwarp();
-            if(lane==31-__clz(group))heads[hash]=S(offset+lane+1);
-            if(lane==31-__clz(group3))seen[key3]=S(order+1);
-            if(p<j.size){prev[j.output+p]=S(last);rank[j.output+p]=S(order);}
-            __syncwarp();
+        // Prefetch four independent key sets before advancing the rolling
+        // dictionary. The dependency across iterations is only in shared
+        // memory. Scattered input reads no longer serialize each warp step.
+        for(U begin=0;begin<end;begin+=128){
+            U hashes[4],counts[4];
+            #pragma unroll
+            for(U slot=0;slot<4;++slot){
+                U p=start+begin+slot*32+lane;
+                hashes[slot]=p<j.size?key(src+p,j.size-p,kind):0;
+                counts[slot]=p<j.size?rankKey(src+p,j.size-p,level):0;
+            }
+            #pragma unroll
+            for(U slot=0;slot<4;++slot){
+                U offset=begin+slot*32;
+                if(offset>=end)break;
+                U p=start+offset+lane,hash=hashes[slot],key3=counts[slot];
+                U group=__match_any_sync(mica_png::all,hash);
+                U group3=__match_any_sync(mica_png::all,key3);
+                U before=group&((1u<<lane)-1);
+                U last=before?offset+32-__clz(before):U(heads[hash]);
+                U order=seen[key3]+__popc(group3&((1u<<lane)-1));
+                __syncwarp();
+                if(lane==31-__clz(group))heads[hash]=S(offset+lane+1);
+                if(lane==31-__clz(group3))seen[key3]=S(order+1);
+                if(p<j.size){prev[j.output+p]=S(last);rank[j.output+p]=S(order);}
+                __syncwarp();
+            }
         }
         if(start+stripe<j.size){
             U base=(stripeOffset(j,id)+s)*mica_png::buckets;
@@ -80,20 +93,28 @@ extern "C" __global__ void mica_png_links(const unsigned char* raw,const mica_pn
 }
 extern "C" __global__ void mica_png_predict(const unsigned char* raw,const mica_png::Job* jobs,
         const mica_png::Forecast* forecasts,const unsigned short* prev,const unsigned short* tails,
-        const unsigned short* rank,const unsigned short* prefix,unsigned* predicted,unsigned count){
+        const unsigned short* rank,const unsigned short* prefix,unsigned* predicted,const unsigned* truth,unsigned count){
     using namespace mica_png;
     U id=blockIdx.x/128,lane=threadIdx.x;
     if(id>=count)return;
     Job j=jobs[id];
     Forecast model=forecasts[id];
+    if(!model.kind)return;
     const Byte* src=raw+j.output;
     const S* prior=prev+j.output;
     const S* carry=tails+stripeOffset(j,id)*mica_png::buckets;
     const S* carried=prefix+stripeOffset(j,id)*mica_png::buckets;
     const S* ranks=rank+j.output;
     for(U p=(blockIdx.x%128)*blockDim.x+lane;p<j.size;p+=blockDim.x*128){
+        if(truth&&p&&truth[j.output+p]==mica_png::all&&truth[j.output+p-1]==mica_png::all)continue;
         U item=0;
-        if(model.kind==1&&p&&p+3<=j.size){
+        // Predict long zero spans cheaply. A false positive is encoded by
+        // exactly the same correction mechanism as a missed dictionary hit.
+        if(model.kind&&p&&p+258<=j.size&&!src[p]&&!src[p-1]&&
+           !(load32(src+p)|load32(src+p+4)|load32(src+p+12)|load32(src+p+29)|
+             load32(src+p+63)|load32(src+p+127)|load32(src+p+193)|load32(src+p+254))){
+            item=1u|(255u<<15)|(256u<<23);
+        }else if(model.kind==1&&p&&p+3<=j.size){
             U len=common(src+p,src+p-1,j.size-p<258?j.size-p:258);
             if(len>=3)item=((len-3)<<15)|1;
         }else if(model.kind>=3&&p+model.kind<=j.size){

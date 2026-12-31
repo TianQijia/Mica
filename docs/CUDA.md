@@ -40,6 +40,10 @@ $bin = "$PWD\build\cuda-x64\bin"
 - **GSA1** 在完整归档或选取路径时验证所需文件的 SHA-256。保留文件名、相对路径、空目录和 Windows 只读属性。新建时跳过 .DS_Store，目录规则沿用 SHPACK1。使用 `--jobs 1` 至 `--jobs 8` 控制主机侧文件工作。不会覆盖已存在的目标。当前未提供跨图优化、GUI 预览或 CPU 版的新格式阅读器。
 - **主机与设备分工**　主机负责路径、文件 I/O、容器字段、设备调度、内存预算和独立的文件完整性核对。设备完成 GSC1 变换、模型、熵编码与解码、紧凑排列和 CRC，原始字节模式可选择 LZ、周期、整数差分或原样块。PNG 入口的 DEFLATE、去滤波、调色板、隔行恢复以及 PNG 写出也由内核完成。旧格式的 `gpu`、`gpufit` 和 `--gpu-zstd` 保持原有语义。
 
+### [GSA1 归档格式](GSA1.md)与 PNG 原件
+
+GSA1 可以将一批 PNG 的 IDAT 交给 CUDA 解码，先比较像素帧和最低还原开销，再为可能节省体积的候选生成 [MPR1 逐字节配方](MPR1.md)。配方记录原始 DEFLATE 树头、行滤镜、匹配决策差异及尾部填充。归档保留 PNG 的非 IDAT 内容与原分块边界。逐个文件计入全部成本，节省空间时才替换原件。隔行图、不能可靠重建的输入和没有收益的候选可按原文件保存。归档读取时重建的结果必须通过原文件 SHA-256。
+
 ## 验证与计时
 
 ~~~powershell
@@ -49,6 +53,7 @@ $env:SHC_CLI = "$bin\shc.exe"
 $env:SHPACK_CLI = "$bin\shpack.exe"
 python -B src/cuda/tests/reference.py "$bin\test_cuda.exe"
 python -B src/cuda/tests/test_archive.py "$bin\shpack.exe" --large
+python -B src/cuda/tests/test_archive_png.py "$bin\shpack.exe" --large
 python -B src/cuda/tests/png_roundtrip.py "$bin\test_cuda.exe" --all
 python -B scripts/benchmark-images.py --all --modes speed fusion turbo gsc1 --json images.json --csv trials.csv
 python -B scripts/benchmark-archive.py --all --jobs 5 --modes fast balanced cuda --json archive.json

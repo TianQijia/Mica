@@ -7,6 +7,15 @@ constexpr U maxReplayBlock=16u<<20, maxReplayEdits=1u<<20;
 enum ReplayError : U { malformed=20, notSupported, mismatch, noSpace };
 struct Slice { U status,pixelOffset,recipeOffset,recipeBytes; };
 struct Profile { U matches,shorts,nonRun,other; };
+struct Portion { U first,previous,bytes,offset; };
+constexpr U partitions=8;
+__device__ __forceinline__ Block partOf(Block r,U i){
+    U width=(r.limit-r.source+partitions-1)/partitions;
+    U start=r.source+width*i;
+    r.source=start<r.limit?start:r.limit;
+    if(r.source+width<r.limit)r.limit=r.source+width;
+    return r;
+}
 __device__ __forceinline__ void put32(Byte* dst,U v){
     dst[0]=Byte(v);dst[1]=Byte(v>>8);dst[2]=Byte(v>>16);dst[3]=Byte(v>>24);
 }
@@ -31,15 +40,16 @@ __device__ __forceinline__ void putVar(Byte* p,U v){
 // The match length is normally implied by its distance: walk the common
 // prefix in the recovered bytes. Only non-maximal matches need it explicitly.
 template<bool write>
-__device__ U differences(const Byte* raw,U size,const U* tokens,const U* predicted,
-                         U lazy,Block r,Byte* dest){
-    U lane=threadIdx.x,total=0,previous=r.source;
+__device__ Portion differences(const Byte* raw,U size,const U* tokens,const U* predicted,
+                               U lazy,Block r,Byte* dest,U previous){
+    U lane=threadIdx.x&31,total=0,first=all;
     for(U begin=r.source;begin<r.limit;begin+=32){
         U p=begin+lane;
         U truth=p<r.limit?tokens[p]:all;
         bool different=truth!=all&&truth!=forecast(predicted,p,size,lazy);
         U mask=__ballot_sync(all,different);
         if(!mask)continue;
+        if(!write&&first==all)first=begin+__ffs(mask)-1;
         U earlier=mask&((1u<<lane)-1);
         U last=earlier?begin+32-__clz(earlier):previous;
         U delta=((p-last)<<1)|U(truth!=0);
@@ -64,7 +74,7 @@ __device__ U differences(const Byte* raw,U size,const U* tokens,const U* predict
         previous=begin+32-__clz(mask);
         total+=from(sum,31);
     }
-    return total;
+    return {first,previous,total,0};
 }
 // The second checksum covers the exact compressed stream, including its
 // final partial byte. The zlib trailer independently checks the plaintext.
@@ -93,6 +103,10 @@ __device__ U checksum(const Byte* p,U bytes,U* scratch){
 }
 }
 
+extern "C" __global__ void mica_png_select(const unsigned* keep,mica_png::Status* status,unsigned count){
+    unsigned i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<count&&!keep[i]&&!status[i].code)status[i].code=mica_png::notSupported;
+}
 extern "C" __global__ void mica_png_profile(const mica_png::Job* jobs,const unsigned* tokens,
         const mica_png::Status* status,mica_png::Profile* stats,unsigned count){
     using namespace mica_png;
@@ -131,11 +145,16 @@ extern "C" __global__ void mica_png_model(const unsigned char* idat,const mica_p
 }
 extern "C" __global__ void mica_png_cost(const unsigned char* idat,const mica_png::Job* jobs,
         const unsigned char* raw,const unsigned* tokens,const unsigned* predicted,const mica_png::Block* blocks,
-        mica_png::Status* status,const mica_png::Forecast* models,unsigned* lengths,unsigned count){
+        mica_png::Status* status,const mica_png::Forecast* models,unsigned* lengths,mica_png::Portion* parts,unsigned count){
     using namespace mica_png;
     U id=blockIdx.x/128;
-    if(id>=count||blockDim.x!=32)return;
-    if(from(!threadIdx.x?atomicAdd(&status[id].code,0u):0,0))return;
+    if(id>=count||blockDim.x!=32*partitions)return;
+    __shared__ Portion summaries[partitions];
+    __shared__ U invalid;
+    if(!threadIdx.x)invalid=atomicAdd(&status[id].code,0u);
+    __syncthreads();
+    if(invalid)return;
+    U warp=threadIdx.x>>5,lane=threadIdx.x&31;
     Job j=jobs[id];
     Stream stream{idat+j.input+2,j.bytes-6};
     for(U k=blockIdx.x%128;k<status[id].count;k+=128){
@@ -144,13 +163,28 @@ extern "C" __global__ void mica_png_cost(const unsigned char* idat,const mica_pn
             if(!threadIdx.x)atomicCAS(&status[id].code,0u,U(notSupported));
             return;
         }
-        U cost=0;
-        if((stream.peek(r.begin)&6)&&models[id].kind)
-            cost=differences<false>(raw+j.output,j.size,tokens+j.output,predicted+j.output,models[id].lazy,r,nullptr);
+        bool need=(stream.peek(r.begin)&6)&&models[id].kind;
+        if(need){
+            Block part=partOf(r,warp);
+            Portion s=differences<false>(raw+j.output,j.size,tokens+j.output,predicted+j.output,
+                                         models[id].lazy,part,nullptr,part.source);
+            if(!lane)summaries[warp]=s;
+        }
+        __syncthreads();
         if(!threadIdx.x){
+            U previous=r.source,cost=0;
+            if(need)for(U i=0;i<partitions;++i){
+                Portion s=summaries[i];
+                parts[(j.index+k)*partitions+i]={0,previous,0,cost};
+                if(s.bytes){
+                    cost+=s.bytes-bytesFor((s.first-partOf(r,i).source)*2)+bytesFor((s.first-previous)*2);
+                    previous=s.previous;
+                }
+            }
             if(cost>maxReplayEdits)atomicCAS(&status[id].code,0u,U(notSupported));
             else lengths[j.index+k]=((r.body-r.begin+7)>>3)+cost;
         }
+        __syncthreads();
     }
 }
 extern "C" __global__ void mica_png_layout(const mica_png::Job* jobs,const mica_png::Plane* planes,
@@ -205,10 +239,10 @@ extern "C" __global__ void mica_png_header(const unsigned char* idat,const mica_
 extern "C" __global__ void mica_png_record(const unsigned char* idat,const mica_png::Job* jobs,
         const mica_png::Plane* planes,const unsigned char* raw,const unsigned* tokens,const unsigned* predicted,
         const mica_png::Block* blocks,const mica_png::Status* status,const mica_png::Forecast* models,
-        const unsigned* offsets,const mica_png::Slice* slices,unsigned char* recipes,unsigned count){
+        const unsigned* offsets,const mica_png::Portion* parts,const mica_png::Slice* slices,unsigned char* recipes,unsigned count){
     using namespace mica_png;
-    U id=blockIdx.x/128,lane=threadIdx.x;
-    if(id>=count||slices[id].status||blockDim.x!=32)return;
+    U id=blockIdx.x/128,lane=threadIdx.x,warp=lane>>5;
+    if(id>=count||slices[id].status||blockDim.x!=32*partitions)return;
     Job j=jobs[id];
     U n=status[id].count,head=prefixBytes+planes[id].height;
     Stream stream{idat+j.input+2,j.bytes-6};
@@ -221,12 +255,15 @@ extern "C" __global__ void mica_png_record(const unsigned char* idat,const mica_
             Byte* desc=out+head+k*blockBytes;
             put32(desc,r.end);put32(desc+4,r.limit);put32(desc+8,header);put32(desc+12,offsets[j.index+k]);
         }
-        for(U i=lane;i<bytes;i+=32){
+        for(U i=lane;i<bytes;i+=32*partitions){
             U v=stream.peek(r.begin+i*8);
             if(i+1==bytes&&(header&7))v=low(v,header&7);
             out[off+i]=Byte(v);
         }
-        if((stream.peek(r.begin)&6)&&models[id].kind)
-            differences<true>(raw+j.output,j.size,tokens+j.output,predicted+j.output,models[id].lazy,r,out+off+bytes);
+        if((stream.peek(r.begin)&6)&&models[id].kind){
+            Portion seg=parts[(j.index+k)*partitions+warp];
+            differences<true>(raw+j.output,j.size,tokens+j.output,predicted+j.output,
+                              models[id].lazy,partOf(r,warp),out+off+bytes+seg.offset,seg.previous);
+        }
     }
 }

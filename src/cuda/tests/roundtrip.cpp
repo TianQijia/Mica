@@ -1,4 +1,5 @@
 #include "../codec.hpp"
+#include "png_replay.hpp"
 #include <fcntl.h>
 #include <io.h>
 #include <iostream>
@@ -22,7 +23,7 @@ void reject(Codec& codec, const Bytes& stream) {
 }
 
 void roundtrip(Codec& codec, const Bytes& data, U w = 0, U h = 0, U c = 0, U stride = 0) {
-    auto stream = w ? codec.encodeImage(data.data(), w, h, c, stride)
+    auto stream = w ? codec.encodeImage(data.data(), w, h, c, stride).copy()
                     : codec.encodeBytes(data.data(), data.size());
     auto frame = Frame::read(stream.data(), stream.size());
     check(frame.width == w && frame.height == h && frame.channels == c, "Dimensions changed");
@@ -74,6 +75,7 @@ int main(int argc, char** argv) {
     try {
         Codec codec;
         if (argc == 2 && std::string(argv[1]) == "--vectors") return vectors(codec);
+        png::test::replay(codec.device());
         auto& ctx = codec.context();
         std::cout << ctx.cards.at(ctx.selected).name << (ctx.native ? " cubin" : " PTX") << std::endl;
         std::mt19937 rng(778);

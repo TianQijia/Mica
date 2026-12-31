@@ -69,6 +69,8 @@ void measure(const Raster& src,const std::string& name,int round){
     if(lossy&&src.channels==4)return;
     const auto slot=std::find(std::begin(modeNames),std::end(modeNames),name);
     Buf stream;
+    const Byte* encodedData=nullptr;
+    size_t encodedSize=0;
     Tick start,encoded,decoded;
     uint64_t squaredError=0;
     std::string route=name;
@@ -78,13 +80,16 @@ void measure(const Raster& src,const std::string& name,int round){
         // Both timers include transfers, framing, checksums and synchronization.
         static mica::cuda::Codec codec;
         start=steady_clock::now();
-        stream=codec.encodeImage(src.pixels.data(),im.w,im.h,src.channels);
+        const auto packet=codec.encodeImage(src.pixels.data(),im.w,im.h,src.channels);
         encoded=steady_clock::now();
-        const auto restored=codec.decode(stream.data(),stream.size());
+        const auto restored=codec.decodeImage(packet.data,packet.size);
         decoded=steady_clock::now();
-        auto f=mica::cuda::Frame::read(stream.data(),stream.size());
+        auto f=mica::cuda::Frame::read(packet.data,packet.size);
         if(f.width!=unsigned(im.w)||f.height!=unsigned(im.h)||f.channels!=unsigned(src.channels)||
-           f.stride!=f.width*f.channels||restored!=src.pixels)throw Error("GSC1 changed the raster");
+           f.stride!=f.width*f.channels || restored.size!=src.pixels.size() ||
+           std::memcmp(restored.data,src.pixels.data(),restored.size))throw Error("GSC1 changed the raster");
+        encodedData=packet.data;
+        encodedSize=packet.size;
         route="gsc1-"+std::to_string(f.mode);
     }else
 #endif
@@ -122,8 +127,9 @@ void measure(const Raster& src,const std::string& name,int round){
     // Histograms and cross-checks are outside both timers. Emit a row only
     // after validating the entire image, including RGB at zero alpha.
     std::array<uint64_t,256> bins{};
-    for(auto b:stream)++bins[b];
-    std::cout<<round<<' '<<name<<' '<<route<<' '<<stream.size()<<' '
+    if(!encodedData){encodedData=stream.data();encodedSize=stream.size();}
+    for(size_t i=0;i<encodedSize;++i)++bins[encodedData[i]];
+    std::cout<<round<<' '<<name<<' '<<route<<' '<<encodedSize<<' '
              <<ns(start,encoded)<<' '<<ns(encoded,decoded)<<' '<<squaredError;
     for(auto n:bins)std::cout<<' '<<n;
     std::cout<<'\n';

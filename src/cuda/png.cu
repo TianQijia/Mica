@@ -39,7 +39,7 @@ __device__ __forceinline__ U inclusive(U v){
     #pragma unroll
     for(U d=1;d<32;d*=2){
         U t=__shfl_up_sync(all,v,d);
-        if(threadIdx.x>=d)v+=t;
+        if((threadIdx.x&31)>=d)v+=t;
     }
     return v;
 }
@@ -253,6 +253,23 @@ __device__ U adler(const Byte* out,U size){
     }
     return ((size+y)%65521)<<16 | ((1+x)%65521);
 }
+__device__ __forceinline__ void sumPart(const Byte* data,U bytes,U part,U* sums){
+    D a=0,b=0;
+    for(U j=part*blockDim.x+threadIdx.x;j<bytes;j+=64*blockDim.x){
+        U v=data[j];
+        a+=v;b+=D(bytes-j)*v;
+    }
+    U x=U(a%65521),y=U(b%65521);
+    #pragma unroll
+    for(U n=16;n;n>>=1){
+        x+=__shfl_down_sync(all,x,n);
+        y+=__shfl_down_sync(all,y,n);
+    }
+    if(!(threadIdx.x&31)){atomicAdd(sums,x);atomicAdd(sums+1,y);}
+}
+__device__ __forceinline__ U sumValue(const U* sums,U n){
+    return ((1+sums[0])%65521)|(((n+sums[1])%65521)<<16);
+}
 __device__ Status inflate(const Byte* input,Job job,Byte* filtered,U* tokens,Block* index,Status old,Tables& t){
     U lane=threadIdx.x;
     if(job.bytes<8||job.bytes>(1u<<29)||!job.size||job.size>0x40008000u||
@@ -351,4 +368,17 @@ extern "C" __global__ void mica_png_inflate(const unsigned char* idat,
     __shared__ Tables table;
     Status result=inflate(idat,jobs[i],filtered,tokens,blocks,old,table);
     if(!threadIdx.x)status[i]=result;
+}
+
+// Grid = 64*count, block = 256. Each lane reduces before summation.
+// 16384 * 65520 + 0x40008000 stays within a 32-bit unsigned word.
+extern "C" __global__ void mica_png_sums(const mica_png::Job* jobs,const unsigned char* filtered,
+        const unsigned char* stream,const mica_png::Status* status,unsigned required,
+        unsigned* sums,unsigned count){
+    using namespace mica_png;
+    U id=blockIdx.x/64,part=blockIdx.x&63;
+    if(id>=count||status[id].code!=required)return;
+    Job j=jobs[id];
+    if(part*blockDim.x<j.size)sumPart(filtered+j.output,j.size,part,sums+4*id);
+    if(stream&&part*blockDim.x<j.bytes)sumPart(stream+j.input,j.bytes,part,sums+4*id+2);
 }

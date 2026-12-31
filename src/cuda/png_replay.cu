@@ -30,33 +30,53 @@ __device__ void encoding(Tree<root,n>& t){
     __syncwarp();
 }
 __device__ U corrections(const Byte* src,U size,const Byte* raw,U rawBytes,Block rec,U* overrides,U& count){
-    U at=0,p=rec.source;
+    // Parse variable-length correction records speculatively at every byte
+    // boundary. No speculative lane may fetch a history byte or write output.
+    U at=0,p=rec.source,lane=threadIdx.x;
     while(at<size){
-        U item=0;
-        if(!getVar(src,at,size,item)||(item>>1)>=rec.limit-p)return malformed;
-        p+=item>>1;
-        U token=0;
-        if(item&1){
-            if(size-at<2)return malformed;
-            U value=src[at]|U(src[at+1])<<8;
-            at+=2;
-            U d=(value&32767)+1;
-            if(d>p)return malformed;
-            U maxlen=rawBytes-p<258?rawBytes-p:258;
-            U n=common(raw+p,raw+p-d,maxlen);
-            bool alt=false;
-            if(value&32768){
-                if(at>=size)return malformed;
-                U exact=src[at++]+3;
-                if(exact>n)return malformed;
-                alt=exact==258;
-                n=exact;
+        U start=at+lane,cursor=start,item=0,dist=0,exact=0;
+        bool valid=start<size&&getVar(src,cursor,size,item);
+        if(valid&&(item&1)){
+            valid=size-cursor>=2;
+            if(valid){
+                U value=src[cursor]|U(src[cursor+1])<<8;
+                cursor+=2;
+                dist=(value&32767)+1;
+                if(value&32768){
+                    valid=cursor<size;
+                    if(valid)exact=src[cursor++]+3;
+                }
             }
-            if(n<3||n>rec.limit-p)return malformed;
-            token=((n-2)<<16)|d|(alt?0x80000000u:0);
         }
-        if(!threadIdx.x)overrides[p]=token;
-        ++p;++count;
+        U mask=1u<<lane,next=valid?cursor-at:32;
+        #pragma unroll
+        for(U depth=0;depth<5;++depth){
+            U link=from(next,next&31),other=from(mask,next&31);
+            if(next<32){mask|=other;next=link;}
+        }
+        mask=from(mask,0)&__ballot_sync(all,start<size);
+        bool selected=(mask>>lane)&1;
+        if(__any_sync(all,selected&&(!valid||(item>>1)>=rec.limit-p)))return malformed;
+        U rank=inclusive(selected?1+(item>>1):0);
+        U total=from(rank,31),where=p+rank-1;
+        // Each individual delta is bounded by maxReplayBlock. Even a full
+        // warp of them cannot overflow the 32-bit inclusive scan.
+        if(total>rec.limit-p||__any_sync(all,selected&&dist>where))return malformed;
+        U token=0;
+        bool bad=false;
+        if(selected&&dist){
+            U maxlen=rawBytes-where<258?rawBytes-where:258;
+            U n=common(raw+where,raw+where-dist,maxlen);
+            bad=exact>n;
+            if(exact)n=exact;
+            bad|=n<3||n>rec.limit-where;
+            token=((n-2)<<16)|dist|(exact==258?0x80000000u:0);
+        }
+        if(__any_sync(all,bad))return malformed;
+        if(selected)overrides[where]=token;
+        p+=total;
+        at=from(cursor,31-__clz(mask));
+        count+=__popc(mask);
     }
     __syncwarp();
     return ok;
@@ -112,17 +132,21 @@ __device__ U replay(Tables& t,const Byte* payload,U bytes,Block rec,Job j,Foreca
         // chain reachable from the next real uncompressed byte.
         U p=pos+lane,token=0;
         bool edited=false;
-        if(p<rec.limit){
-            U actual=overrides[p];
+        if(p<rec.limit&&model.kind){
+            U actual=edits?overrides[p]:all;
             edited=actual!=all;
             token=edited?actual:forecast(pred,p,j.size,model.lazy);
         }
         U len=token?((token>>16)&32767)+2:1;
-        U selected=1u<<lane,next=lane+len;
-        #pragma unroll
-        for(U i=0;i<5;++i){
-            U link=from(next,next&31),mask=from(selected,next&31);
-            if(next<32){selected|=mask;next=link;}
+        U selected=all;
+        if(model.kind){
+            selected=1u<<lane;
+            U next=lane+len;
+            #pragma unroll
+            for(U i=0;i<5;++i){
+                U link=from(next,next&31),mask=from(selected,next&31);
+                if(next<32){selected|=mask;next=link;}
+            }
         }
         selected=from(selected,0)&__ballot_sync(all,p<rec.limit);
         U last=31-__clz(selected),advance=last+from(len,last);
@@ -229,18 +253,15 @@ extern "C" __global__ void mica_png_replay(const unsigned char* recipes,const mi
     }
 }
 extern "C" __global__ void mica_png_verify(const unsigned char* recipes,const mica_png::Slice* slices,
-        const mica_png::Job* jobs,const unsigned char* raw,const unsigned char* stream,
+        const mica_png::Job* jobs,const unsigned* sums,
         mica_png::Status* status,unsigned count){
     using namespace mica_png;
-    U id=blockIdx.x;
-    if(id>=count||blockDim.x!=256||status[id].code)return;
-    __shared__ U sums[16];
+    U id=blockIdx.x*blockDim.x+threadIdx.x;
+    if(id>=count||status[id].code)return;
     Job j=jobs[id];
-    U bytes=checksum(stream+j.input,j.bytes,sums);
-    U data=checksum(raw+j.output,j.size,sums);
-    if(!threadIdx.x){
-        const Byte* recipe=recipes+slices[id].recipeOffset;
-        U expected=U(recipe[24])<<24|U(recipe[25])<<16|U(recipe[26])<<8|recipe[27];
-        if(bytes!=load32(recipe+28)||data!=expected)status[id].code=adlerMismatch;
-    }
+    U bytes=sumValue(sums+4*id+2,j.bytes);
+    U data=sumValue(sums+4*id,j.size);
+    const Byte* recipe=recipes+slices[id].recipeOffset;
+    U expected=U(recipe[24])<<24|U(recipe[25])<<16|U(recipe[26])<<8|recipe[27];
+    if(bytes!=load32(recipe+28)||data!=expected)status[id].code=adlerMismatch;
 }

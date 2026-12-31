@@ -116,7 +116,7 @@ struct Entry {
     Hash hash{};
     Wide at = 0, size = 0, stored = 0;
     U mode = 0, pngRows = 0;
-    bool directory = false, png = false;
+    bool directory = false, png = false, originalPng = false;
 };
 struct Batch {
     U kind = ordinary, raw = 0, stored = 0;
@@ -394,6 +394,9 @@ struct Input {
 };
 
 void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs) {
+#ifdef MICA_CUDA_PNG
+    PngBatches png(codec);
+#endif
     vector<std::unique_ptr<Input>> inputs(c.entries.size());
     auto read = [&](Piece p, Byte* dst) {
         auto& entry = c.entries[p.id];
@@ -419,29 +422,50 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs) {
             progress.step(i, e.name, "空文件", 1);
         }
     });
-    for (Batch& b : c.batches) {
-        const auto parts = c.pieces(b);
-        Bytes raw, encoded;
+    struct Ready {
+        vector<Piece> parts;
+        Bytes raw;
+        vector<Bytes> images;
+    };
+    auto prepare = [&](size_t index, unsigned workers) {
+        const auto& b = c.batches[index];
+        Ready packet;
+        packet.parts = c.pieces(b);
+        const auto& parts = packet.parts;
 #ifdef MICA_CUDA_PNG
         if (b.kind == pictures) {
-            vector<Bytes> images(parts.size());
-            parallel(parts.size(), jobs, [&](size_t i) {
-                images[i].resize(parts[i].size);
-                read(parts[i], images[i].data());
+            packet.images.resize(parts.size());
+            parallel(parts.size(), workers, [&](size_t i) {
+                packet.images[i].resize(parts[i].size);
+                read(parts[i], packet.images[i].data());
             });
-            if (!encodePngBatch(codec, images, encoded) || encoded.empty() || encoded.size() >= b.raw) {
-                b.kind = ordinary;
-                raw.reserve(b.raw);
-                for (const auto& image : images) append(raw, image);
-            }
         } else
 #endif
         {
-            raw.resize(b.raw);
-            parallel(parts.size(), jobs, [&](size_t i) {
-                read(parts[i], raw.data() + parts[i].pos);
+            packet.raw.resize(b.raw);
+            parallel(parts.size(), workers, [&](size_t i) {
+                read(parts[i], packet.raw.data() + parts[i].pos);
             });
         }
+        return packet;
+    };
+    // At most one additional batch may be read and hashed while the current
+    // one is on the GPU. A split file is always read in order by one owner.
+    std::future<Ready> pending;
+    Bytes encoded;
+    for (size_t index = 0; index < c.batches.size(); ++index) {
+        auto packet = pending.valid() ? pending.get() : prepare(index, jobs);
+        if (jobs > 1 && index + 1 < c.batches.size())
+            pending = std::async(std::launch::async, prepare, index + 1, jobs - 1);
+        auto& b = c.batches[index];
+        auto& raw = packet.raw;
+#ifdef MICA_CUDA_PNG
+        if (b.kind == pictures && !png.encode(packet.images, encoded)) {
+            b.kind = ordinary;
+            raw.reserve(b.raw);
+            for (const auto& image : packet.images) append(raw, image);
+        }
+#endif
         if (b.kind == ordinary) {
             check(raw.size() == b.raw, "Incorrect GSA1 batch size");
             encoded = codec.encodeBytes(raw.data(), raw.size());
@@ -449,7 +473,7 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs) {
         b.stored = U(encoded.size());
         b.hash = shp::sha(encoded);
         output.write(encoded);
-        for (const auto& p : parts) {
+        for (const auto& p : packet.parts) {
             const auto& e = c.entries[p.id];
             progress.step(p.id, e.name, "CUDA 编码", double(p.offset + p.size) / double(e.size));
         }
@@ -499,7 +523,25 @@ struct Archive : Catalog {
         parse(index, start);
     }
 
-    void list(bool json, bool tsv) const {
+    void list(bool json, bool tsv) {
+#ifdef MICA_CUDA_PNG
+        // The PNG batch starts with a compact directory. Inspect it without
+        // decoding pixels to distinguish originals from GSC1 raster records.
+        for (const Batch& b : batches) if (b.kind == pictures) {
+            const auto ranges = pieces(b);
+            vector<U> expected;
+            for (const auto& range : ranges) expected.push_back(range.size);
+            const U head = 8 + U(expected.size()) * 4;
+            check(b.stored >= head, "Truncated GPB1 directory");
+            const auto bytes = readAt(file, b.wire, head);
+            const auto lengths = pngBatchLengths(bytes.data(), bytes.size(), b.stored, expected);
+            for (size_t i = 0; i < ranges.size(); ++i) {
+                auto& e = entries[ranges[i].id];
+                e.originalPng = !lengths[i];
+                e.stored = (lengths[i] ? lengths[i] : expected[i]) + 4 + (i ? 0 : 8);
+            }
+        }
+#endif
         auto& out = std::cout;
         if (tsv) out << original << '\t' << packed << '\t' << entries.size() << '\n';
         if (json) out << "{\"version\":1,\"format\":\"GSA1\",\"original\":" << original
@@ -507,8 +549,9 @@ struct Archive : Catalog {
                       << ",\"storedAccounting\":\"proportional\",\"entries\":[";
         for (size_t i = 0; i < entries.size(); ++i) {
             const auto& e = entries[i];
-            const char* kind = e.directory ? "dir" : e.png ? "GSC1-PNG" : "GSC1";
-            const char* codec = e.directory ? "" : kind;
+            const char* kind = e.directory ? "dir" : e.originalPng ? "store" :
+                               e.png ? "GSC1-PNG" : "GSC1";
+            const char* codec = e.directory || e.originalPng ? "" : kind;
             if (tsv) {
                 out << e.size << '\t' << e.stored << '\t' << kind << '\t' << codec
                     << "\t0\t0\t0\t" << e.name << '\n';
@@ -519,7 +562,7 @@ struct Archive : Catalog {
                     << ",\"kind\":\"" << kind << "\",\"width\":0,\"height\":0,\"mode\":"
                     << e.mode << ",\"sha256\":\"" << shp::hex(e.hash)
                     << "\",\"depth\":0,\"parents\":[],\"layers\":[]";
-                if (!e.directory) out << ",\"codec\":\"" << codec << '"';
+                if (*codec) out << ",\"codec\":\"" << codec << '"';
                 out << '}';
             } else {
                 out << '#' << i << "  " << kind << "  " << e.size << " → " << e.stored
@@ -532,6 +575,9 @@ struct Archive : Catalog {
     }
 
     void restore(Codec& codec, const fs::path& destination, string selection, unsigned jobs) {
+#ifdef MICA_CUDA_PNG
+        PngBatches png(codec);
+#endif
         const bool verify = destination.empty();
         if (!selection.empty()) {
             std::replace(selection.begin(), selection.end(), '\\', '/');
@@ -587,19 +633,43 @@ struct Archive : Catalog {
             const Entry& e = entries[i];
             if (!e.directory && !e.size && selected(e)) write({i, 0, 0, 0}, nullptr);
         });
-        for (const Batch& b : batches) {
-            const auto ranges = pieces(b);
-            if (std::none_of(ranges.begin(), ranges.end(), [&](Piece p) {
-                return selected(entries[p.id]);
-            })) continue;
-            const auto data = readAt(file, b.wire, b.stored);
-            check(shp::sha(data) == b.hash, "GSA1 batch checksum mismatch");
+        struct Ready {
+            size_t index;
+            vector<Piece> ranges;
+            Bytes data;
+        };
+        auto load = [&](size_t index) {
+            for (; index < batches.size(); ++index) {
+                const auto& b = batches[index];
+                auto ranges = pieces(b);
+                if (std::none_of(ranges.begin(), ranges.end(), [&](Piece p) {
+                    return selected(entries[p.id]);
+                })) continue;
+                auto data = readAt(file, b.wire, b.stored);
+                check(shp::sha(data) == b.hash, "GSA1 batch checksum mismatch");
+                return Ready{index, std::move(ranges), std::move(data)};
+            }
+            return Ready{index, {}, {}};
+        };
+        // A single read-ahead task owns the archive stream. All CUDA calls
+        // remain on the submitting thread, including the post-pack reread.
+        std::future<Ready> pending;
+        for (size_t next = 0; next < batches.size();) {
+            auto packet = pending.valid() ? pending.get() : load(next);
+            if (packet.index == batches.size()) break;
+            next = packet.index + 1;
+            if (jobs > 1 && next < batches.size())
+                pending = std::async(std::launch::async, load, next);
+            const auto workers = jobs - unsigned(pending.valid());
+            const auto& b = batches[packet.index];
+            const auto& ranges = packet.ranges;
+            const auto& data = packet.data;
             if (b.kind == ordinary) {
                 const auto frame = Frame::read(data.data(), data.size());
                 check(frame.mode == Frame::bytes && frame.size == b.raw, "Unexpected GSA1 inner frame");
                 auto raw = codec.decode(data.data(), data.size());
                 check(raw.size() == b.raw, "GSA1 decoded length mismatch");
-                parallel(ranges.size(), jobs, [&](size_t i) {
+                parallel(ranges.size(), workers, [&](size_t i) {
                     auto p = ranges[i];
                     if (selected(entries[p.id])) write(p, raw.data() + p.pos);
                 });
@@ -607,9 +677,9 @@ struct Archive : Catalog {
 #ifdef MICA_CUDA_PNG
                 vector<U> sizes;
                 for (const auto& p : ranges) sizes.push_back(p.size);
-                auto images = decodePngBatch(codec, data, sizes);
+                auto images = png.decode(data, sizes);
                 check(images.size() == ranges.size(), "GSA1 PNG count mismatch");
-                parallel(ranges.size(), jobs, [&](size_t i) {
+                parallel(ranges.size(), workers, [&](size_t i) {
                     auto p = ranges[i];
                     check(images[i].size() == p.size, "GSA1 PNG length mismatch");
                     if (selected(entries[p.id])) write(p, images[i].data());

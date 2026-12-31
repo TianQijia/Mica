@@ -221,9 +221,10 @@ extern "C" __global__ void mica_png_expand(const unsigned char* idat,const mica_
         offset+=from(sum,31);
     }
 }
-// One launch resolves up to eight links per byte. A subsequent launch
-// traverses the shortened graph. Clear counts[5] before each launch.
-extern "C" __global__ void mica_png_resolve(const mica_png::Job* jobs,unsigned* links,
+// Only the owner of a byte updates its link. A device-scope relaxed load
+// observes either the previous ancestor or a closer path to the same byte.
+// Newly shortened paths are also available to later passes on the stream.
+extern "C" __global__ void mica_png_resolve(const mica_png::Job* jobs,unsigned* links,unsigned round,
         unsigned char* filtered,const mica_png::Status* status,unsigned* counts,unsigned count){
     using namespace mica_png;
     U id=blockIdx.x/128;
@@ -232,41 +233,28 @@ extern "C" __global__ void mica_png_resolve(const mica_png::Job* jobs,unsigned* 
     U* map=links+j.output;
     bool againNeeded=false;
     for(U p=(blockIdx.x%128)*blockDim.x+threadIdx.x;p<j.size;p+=blockDim.x*128){
-        U source=map[p],val=source;
+        U val=map[p];
+        if(val>=0x80000000u){
+            if(!round)filtered[j.output+p]=Byte(val);
+            continue;
+        }
         #pragma unroll 2
-        for(int k=0;k<8&&val<0x80000000u;++k)val=atomicAdd(map+val,0u);
-        if(source!=val)atomicExch(map+p,val);
+        for(int k=0;k<8&&val<0x80000000u;++k)
+            val=__nv_atomic_load_n(map+val,__NV_ATOMIC_RELAXED,__NV_THREAD_SCOPE_DEVICE);
+        __nv_atomic_store_n(map+p,val,__NV_ATOMIC_RELAXED,__NV_THREAD_SCOPE_DEVICE);
         if(val>=0x80000000u)filtered[j.output+p]=Byte(val);
         else againNeeded=true;
     }
     if(__syncthreads_or(againNeeded)&&!threadIdx.x)atomicExch(counts+5,1u);
 }
-// grid.x = N, block.x = 256.
+// One thread finalizes each stream's parallel Adler sums.
 extern "C" __global__ void mica_png_check(const unsigned char* idat,const mica_png::Job* jobs,
-        const unsigned char* filtered,mica_png::Status* status,unsigned count){
+        const unsigned* sums,mica_png::Status* status,unsigned count){
     using namespace mica_png;
-    U id=blockIdx.x,lane=threadIdx.x;
-    if(id>=count||status[id].code!=staged||blockDim.x!=256)return;
+    U id=blockIdx.x*blockDim.x+threadIdx.x;
+    if(id>=count||status[id].code!=staged)return;
     Job j=jobs[id];
-    D a=0,b=0;
-    for(U k=lane;k<j.size;k+=256){
-        U v=filtered[j.output+k];
-        a+=v;b+=D(j.size-k)*v;
-    }
-    U x=U(a%65521),y=U(b%65521);
-    #pragma unroll
-    for(U n=16;n;n>>=1){
-        x+=__shfl_xor_sync(mica_png::all,x,n);
-        y+=__shfl_xor_sync(mica_png::all,y,n);
-    }
-    __shared__ U sums[16];
-    if(!(lane&31)){sums[lane/32]=x;sums[8+lane/32]=y;}
-    __syncthreads();
-    if(!lane){
-        x=1;y=j.size;
-        for(int i=0;i<8;++i){x+=sums[i];y+=sums[i+8];}
-        const Byte* end=idat+j.input+j.bytes-4;
-        U expected=(U(end[0])<<24)|(U(end[1])<<16)|(U(end[2])<<8)|end[3];
-        status[id].code=((x%65521)|((y%65521)<<16))==expected?ok:adlerMismatch;
-    }
+    const Byte* end=idat+j.input+j.bytes-4;
+    U expected=(U(end[0])<<24)|(U(end[1])<<16)|(U(end[2])<<8)|end[3];
+    status[id].code=sumValue(sums+4*id,j.size)==expected?ok:adlerMismatch;
 }

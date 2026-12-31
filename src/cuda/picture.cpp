@@ -98,10 +98,10 @@ Bytes Codec::encodePng(const Bytes& file) {
     Buffer original{cuda};
     cuda.copy(original.reserve(n),dst,n);
     auto frame=encode(n,w,h,c,w*c);
-    auto raster=restore(Frame::read(frame.data(),frame.size()),frame.data(),frame.size());
+    auto raster=restore(Frame::read(frame.data,frame.size),frame.data,frame.size);
     cuda.run("gsc_compare",std::min(4096u,(n+255)/256),256,raster,original.data(),n,status.data());
     requireClean(cuda,status.data(),"GSC1 GPU readback changed the input pixels");
-    return frame;
+    return frame.copy();
 }
 
 Bytes Codec::decodePng(const Bytes& stream) {

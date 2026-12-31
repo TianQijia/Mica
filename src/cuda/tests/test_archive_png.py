@@ -1,0 +1,181 @@
+"""GSA1 PNG batch conformance. Generates all fixtures in a temporary directory."""
+import argparse
+from hashlib import sha256
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+from struct import pack, pack_into, unpack_from
+import subprocess
+import tempfile
+import zipfile
+import zlib
+
+SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def run(*args, ok=True):
+    command = [exe, *args]
+    result = subprocess.run(command, env={**os.environ, "MICA_GPU": "nvidia"},
+                            capture_output=True, timeout=240)
+    assert result.returncode == (0 if ok else 1), (args, result.returncode, result.stderr.decode())
+    return result.stdout
+
+
+def chunk(name, payload):
+    return pack(">I", len(payload)) + name + payload + pack(">I", zlib.crc32(name + payload))
+
+
+def png(depth, color, w=257, h=129, level=0, bad=False):
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[color]
+    width = (w * channels * depth + 7) // 8
+    header = chunk(b"IHDR", pack(">2I5B", w, h, depth, color, 0, 0, 0))
+    palette = b""
+    if color == 3:
+        palette = (chunk(b"PLTE", bytes(v for i in range(1 << depth) for v in (i, i, 255 - i)))
+                   + chunk(b"tRNS", bytes(i for i in range(1 << depth))))
+    # Nonzero unused low bits in the final byte are part of the file contract.
+    rows = b"".join(b"\0" + bytes(((x & 63) + (y % 17) * 3 + x * y % 5) & 255
+                                  for x in range(width)) for y in range(h))
+    stream = zlib.compress(rows, level)
+    if bad:
+        stream = stream[:-1] + bytes([stream[-1] ^ 1])
+    cuts = sorted((0, 1, 3, 3, 10, len(stream) // 2, len(stream) - 2, len(stream) - 1, len(stream)))
+    return (SIGNATURE + header + palette + chunk(b"tEXt", b"Label\0Preceding text")
+            + b"".join(chunk(b"IDAT", stream[a:b]) for a, b in zip(cuts, cuts[1:]))
+            + chunk(b"tEXt", b"Label\0Following text") + chunk(b"IEND", b""))
+
+
+def altered(original):
+    # Test the inner directory and exact replay independently of the outer
+    # batch and index checksums. The original per-member hashes remain intact.
+    length = unpack_from("<Q", original, len(original) - 48)[0]
+    start = len(original) - 48 - length
+    assert unpack_from("<II", original, start) == (1, 1)
+    assert original[8:12] == b"GPB1"
+    count = unpack_from("<I", original, 12)[0]
+    first = 16 + count * 4
+    shell, recipe = unpack_from("<II", original, first)
+    raster = first + 8 + shell + recipe
+    assert original[raster:raster + 4] == b"GSC1"
+    for offset, value in ((8, 0), (12, count + 1), (16, 0xffffffff), (first, 0),
+                          (first + 4, 0xffffffff), (first + 8, 0), (first + 16, 0xffffffff),
+                          (first + 8 + shell, 0), (raster + 8, 1)):
+        changed = bytearray(original)
+        pack_into("<I", changed, offset, value)
+        changed[start + 16:start + 48] = sha256(changed[8:start]).digest()
+        changed[-40:-8] = sha256(changed[start:-48]).digest()
+        yield changed
+
+
+def check(folder):
+    source = folder / "sources"
+    source.mkdir()
+    files = {f"c{c}d{d}.png": png(d, c)
+             for c, d in ((0, 1), (0, 2), (0, 4), (0, 8), (2, 8), (3, 1),
+                          (3, 2), (3, 4), (3, 8), (4, 8), (6, 8))}
+    regular = set(files)
+    # These inputs must restore exactly even though the PNG codec skips them.
+    files["tiny.png"] = png(8, 6, 3, 4, 9)
+    files["unsupported.png"] = png(16, 2, 33, 55)
+    files["wrong-adler.png"] = png(8, 2, 127, 39, bad=True)
+    for name, payload in files.items():
+        (source / name).write_bytes(payload)
+    output = folder / "images.gsa"
+    run("pack", "--cuda", "--jobs", "5", output, source)
+    run("verify", output)
+    info = json.loads(run("info", output))
+    assert info["blocks"] == 1 and len(info["entries"]) == len(files)
+    assert info["packed"] == output.stat().st_size < info["original"]
+    for row in info["entries"]:
+        name = row["path"]
+        assert row["sha256"] == sha256(files[name]).hexdigest()
+        if name in regular:
+            assert row["kind"] == "GSC1-PNG" and row["stored"] < row["size"], row
+        else:
+            assert row["kind"] == "store", row
+    restored = folder / "restored"
+    run("unpack", "--jobs", "8", output, restored)
+    for name, payload in files.items():
+        assert (restored / name).read_bytes() == payload
+    run("unpack", output, folder / "single", "c3d2.png")
+    assert (folder / "single/c3d2.png").read_bytes() == files["c3d2.png"]
+    assert len(list((folder / "single").iterdir())) == 1
+    broken = folder / "broken.gsa"
+    for count, candidate in enumerate(altered(output.read_bytes()), 1):
+        broken.write_bytes(candidate)
+        run("unpack", broken, folder / "invalid", ok=False)
+        assert not (folder / "invalid").exists()
+    assert not list(folder.rglob(".shpack.*"))
+    print("PNG inputs", len(files), "specialized", len(regular), "malformed archives rejected", count)
+
+
+def mixed(folder):
+    source = folder / "mixed"
+    source.mkdir()
+    # A real bitmap, a ZIP with nested bytes, and a preceding GSA1 package
+    # exercise the ordinary stream alongside profitable and tiny PNGs.
+    bitmap = (pack("<2sI4xI", b"BM", 54 + 768, 54)
+              + pack("<IiiHH24x", 40, 16, 16, 1, 24) + bytes(range(256)) * 3)
+    stream = BytesIO()
+    with zipfile.ZipFile(stream, "w") as nested:
+        nested.writestr("sub/data.txt", b"Mica\0payload\n" * 80, compress_type=zipfile.ZIP_DEFLATED)
+    files = {"bitmap.bmp": bitmap, "nested.zip": stream.getvalue(),
+             "archive.gsa": (folder / "images.gsa").read_bytes(),
+             "settings.json": b'{"title": "Mica"}\n', "opaque.png": b"not a container"}
+    for i in range(33):
+        files[f"indexed{i}.png"] = png(4, 3, 79 + i, 65)
+        files[f"tiny{i}.png"] = png(8, 6, 2, 3, 9)
+    for path, data in files.items():
+        (source / path).write_bytes(data)
+    archive = folder / "mixed.gsa"
+    run("pack", "--cuda", "--jobs", "5", archive, source)
+    info = json.loads(run("info", archive))
+    kinds = {row["path"]: row["kind"] for row in info["entries"]}
+    assert info["blocks"] == 2 and len(kinds) == len(files)
+    assert kinds["bitmap.bmp"] == kinds["opaque.png"] == "GSC1"
+    assert kinds["indexed0.png"] == "GSC1-PNG" and kinds["tiny0.png"] == "store"
+    run("unpack", archive, folder / "mixed-out")
+    for key, payload in files.items():
+        assert (folder / "mixed-out" / key).read_bytes() == payload
+    print("Mixed regular and PNG members", len(files))
+
+
+def limits(folder):
+    path = folder / "many"
+    path.mkdir()
+    source = png(8, 6, 33, 16)
+    for i in range(513):
+        (path / f"{i:03d}.png").write_bytes(source)
+    packed = folder / "many.gsa"
+    run("pack", "--cuda", packed, path)
+    assert json.loads(run("info", packed))["blocks"] == 2
+    w, h = 8192, 2048
+    # Both streams together occupy only a few hundred KiB on disk, but their
+    # filter + row data exceed the 96 MiB admission threshold.
+    compressor = zlib.compressobj(1)
+    stream = b"".join(compressor.compress(bytes(w * 3 + 1)) for _ in range(h)) + compressor.flush()
+    image = (SIGNATURE + chunk(b"IHDR", pack(">2I5B", w, h, 8, 2, 0, 0, 0))
+             + chunk(b"IDAT", stream) + chunk(b"IEND", b""))
+    for name in ("a.png", "b.png"):
+        (folder / name).write_bytes(image)
+    packed = folder / "rows.gsa"
+    run("pack", "--cuda", packed, folder / "a.png", folder / "b.png")
+    assert json.loads(run("info", packed))["blocks"] == 2
+    run("verify", packed)
+    print("PNG batch limits passed")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("shpack", type=Path)
+    parser.add_argument("--large", action="store_true")
+    parser.add_argument("--work", type=Path)
+    args = parser.parse_args()
+    exe = args.shpack.resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="gpb-", dir=args.work) as tmp:
+        root = Path(tmp)
+        check(root)
+        mixed(root)
+        if args.large:
+            limits(root)

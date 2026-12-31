@@ -157,6 +157,34 @@ def many_sources(root):
     assert not (root / "dups.shpack").exists()
 
 
+def publication(root):
+    import ctypes
+
+    source = root / "concurrent"
+    folder = source / "read-only"
+    folder.mkdir(parents=True)
+    (folder / "note").write_bytes(b"staged bytes")
+    assert ctypes.windll.kernel32.SetFileAttributesW(str(folder), stat.FILE_ATTRIBUTE_READONLY)
+    destination = root / "published"
+    archive = root / "race.shpack"
+    try:
+        procs = [subprocess.Popen([cli, "pack", "--cuda", archive, source],
+                                  env={**os.environ, "MICA_GPU": "nvidia"},
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(2)]
+        for p in procs:
+            p.communicate(timeout=60)
+        assert sorted(p.returncode for p in procs) == [0, 1]
+        run("verify", archive, device="cpu", ok=False)
+        run("unpack", archive, destination, "read-only/note")
+        parent = destination / "read-only"
+        assert parent.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY
+        assert (parent / "note").read_bytes() == b"staged bytes"
+    finally:
+        for p in (folder, destination / "read-only"):
+            if p.exists():
+                p.chmod(stat.S_IWRITE)
+
+
 def malformed(root):
     archive = root / "invalid.shpack"
     target = root / "failed"
@@ -225,6 +253,27 @@ def high_offsets(root, verify):
     check_tree(root / "offset", {"tail": marker}, {})
     if verify:
         run("verify", path)
+        # Encode a real source that crosses a batch boundary and 4 GiB.
+        # The sparse data are filled with zeros except for three markers.
+        source = root / "large.bin"
+        with source.open("wb") as f:
+            handle = ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno()))
+            assert ctypes.windll.kernel32.DeviceIoControl(
+                handle, 0x900C4, None, 0, None, 0, ctypes.byref(returned), None)
+            for offset, text in ((BATCH - 2, b"cross batch"), ((1 << 32) - 1, b"cross 32"),
+                                 ((1 << 32) + 379, b"end")):
+                f.seek(offset)
+                f.write(text)
+        target = root / "large.gsa"
+        run("pack", "--cuda", target, source)
+        metadata = json.loads(run("info", target))
+        assert metadata["original"] == (1 << 32) + 382 and metadata["blocks"] == 129
+        h = sha256()
+        with source.open("rb") as f:
+            while block := f.read(8 << 20):
+                h.update(block)
+        assert metadata["entries"][0]["sha256"] == h.hexdigest()
+        run("verify", target)
     print("Sparse logical size:", path.stat().st_size, "bytes, complete verify:", verify)
 
 
@@ -238,10 +287,14 @@ if __name__ == "__main__":
     # Supply the extended prefix to TemporaryDirectory itself. Its cleanup
     # routine then handles the deliberately long names on older Windows too.
     work = (args.work or Path(tempfile.gettempdir())).resolve()
-    with tempfile.TemporaryDirectory(prefix="gsa-", dir="\\\\?\\" + str(work)) as temp:
+    base = str(work)
+    if not base.startswith("\\\\?\\"):
+        base = "\\\\?\\UNC\\" + base[2:] if base.startswith("\\\\") else "\\\\?\\" + base
+    with tempfile.TemporaryDirectory(prefix="gsa-", dir=base) as temp:
         folder = Path(temp)
         roundtrip(folder)
         many_sources(folder)
+        publication(folder)
         malformed(folder)
         high_offsets(folder, args.large)
         assert not list(folder.rglob(".shpack.*"))

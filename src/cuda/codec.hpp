@@ -17,13 +17,37 @@ struct Frame {
 };
 static_assert(sizeof(Frame) == 44);
 
+// Non-owning, contiguous host data. An encoded view survives decode and
+// verify calls, up to the next encode. Raster views last until the next
+// raster download. A client retaining several results can call copy().
+struct View {
+    const Byte* data;
+    size_t size;
+    Bytes copy() const { return size ? Bytes(data, data+size) : Bytes{}; }
+};
+
+class HostBuffer {
+    Context& ctx;
+    Byte* pinned = nullptr;
+    size_t reserved = 0;
+    Bytes pageable;
+    void reset() noexcept;
+public:
+    explicit HostBuffer(Context& context) : ctx(context) {}
+    HostBuffer(const HostBuffer&) = delete;
+    HostBuffer& operator=(const HostBuffer&) = delete;
+    ~HostBuffer() { reset(); }
+    View read(Device src, size_t n);
+};
+
 class Codec {
     Context cuda;
+    HostBuffer encodedHost{cuda}, decodedHost{cuda};
     Buffer crcTable{cuda}, sums{cuda}, status{cuda}, raw{cuda}, transformed{cuda};
     Buffer slots{cuda}, sizes{cuda}, packet{cuda}, palette{cuda}, indices{cuda};
     Buffer model{cuda}, lookup{cuda};
     void crc(Device src, U n, Device length, Device dest, Device error = 0);
-    Bytes encode(U size, U w, U h, U channels, U stride);
+    View encode(U size, U w, U h, U channels, U stride);
     Device restore(const Frame& frame, const Byte* data, size_t length);
 public:
     Codec();
@@ -33,7 +57,8 @@ public:
     void decodeRaster(const Byte* stream, size_t length, Device dest, U w, U h, U c);
     Bytes encodePng(const Bytes& file);
     Bytes decodePng(const Bytes& stream);
-    Bytes encodeImage(const Byte* data, U width, U height, U channels, U stride = 0);
+    View encodeImage(const Byte* data, U width, U height, U channels, U stride = 0);
+    View decodeImage(const Byte* data, size_t length);
     Bytes encodeBytes(const Byte* data, size_t size);
     Bytes decode(const Byte* data, size_t length);
     void verify(const Byte* data, size_t length);

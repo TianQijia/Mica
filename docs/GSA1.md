@@ -1,0 +1,55 @@
+# GSA1 · CUDA file archives
+
+[中文](#中文) · [Architecture](ARCHITECTURE.md) · [Build](BUILD.md)
+
+GSA1 is the opt-in, byte-preserving archive format of the Windows x64 NVIDIA CLI. Existing SHPACK1 archives continue to use their original reader. Older releases cannot open GSA1. Use the ordinary pack command when exchanging files with older readers.
+
+```text
+shpack pack --cuda --jobs 5 --progress collection.gsa pictures
+shpack info collection.gsa
+shpack list --tsv collection.gsa
+shpack verify collection.gsa
+shpack unpack collection.gsa restored
+shpack unpack collection.gsa selected subfolder/photo.png
+```
+
+A single source directory contributes its contents. Multiple sources retain their own names. Packing skips `.DS_Store` files. Extraction preserves paths, empty directories, read-only attributes and complete file bytes, including nested archives. A selected member keeps its relative path. The destination must be new. The CLI stages writes on the target volume and publishes only after verification. It does not store timestamps, ACLs, alternate streams or extended attributes.
+
+The host handles files, paths, batch scheduling, metadata and independent SHA-256 checks. Device kernels compress and decompress byte frames. For eligible PNGs, device kernels also recover scanline bytes and record and replay the original DEFLATE decisions. The original file is stored when substitution cannot save space or a PNG feature is unsupported. A GPU failure aborts the operation. Listing reads metadata independently of CUDA.
+
+## GSA1 byte layout
+
+All integers are unsigned and little-endian. Fields are packed without padding. The archive starts with eight bytes `47 53 41 31 0D 0A 1A 0A`. Consecutive batch payloads follow, then an uncompressed index and a 48-byte trailer. The trailer holds the index length as a 64-bit integer, the 32 raw bytes of its SHA-256 digest and eight bytes `47 53 41 45 4E 44 31 0A`.
+
+| Index field | Representation |
+|---|---|
+| Number of batches | uint32 |
+| Each batch | Three uint32 fields for kind, original bytes and stored bytes, then the 32-byte SHA-256 of its stored payload |
+| Number of entries | uint32 |
+| Each entry | uint32 path length in bytes, UTF-8 path, uint32 kind, uint32 permissions, uint64 original size, 32-byte SHA-256 of the original file |
+
+Directory entries have kind 0, zero size and 32 zero digest bytes. File entries have kind 1. An empty file uses the SHA-256 of the empty string. Parents precede children. Names use forward slashes, are relative and have no empty, dot or parent component. Absolute paths, unsupported Windows components and duplicate names are rejected. Limits are 4,095 UTF-8 bytes per path, 255 bytes per component, 250,000 entries and a 96 MiB index.
+
+Batch offsets in the archive and file offsets in the logical concatenation of originals are derived by independent 64-bit prefix sums. The physical payload must cover exactly the region between the signature and index. The sum of all original batch lengths must equal the sum of file sizes. Each batch covers at most 32 MiB of original bytes. Kind 0 contains a GSC1 byte frame and may span arbitrary file boundaries. Kind 1 contains a GPB1 batch of complete files. Ordinary batches have no per-member compressed boundary, so their reported per-file stored sizes are proportional shares. The packed total includes the archive index and trailer.
+
+## GPB1 · exact PNG reconstruction
+
+A GPB1 batch contains at most 512 whole files. The sum of the filtered rows for transformed members is bounded by 96 MiB. The batch starts with four ASCII bytes `GPB1`, a uint32 member count, one uint32 descriptor for each member and the member records in order. A zero descriptor means exactly the original file length from the archive index. A positive descriptor gives the following record length, including both length fields.
+
+| Field | Representation |
+|---|---|
+| PNG shell length | uint32 |
+| Replay recipe length | uint32 |
+| PNG shell | Original file with only the data portions of IDAT chunks removed |
+| Replay recipe | Device-produced description of the original DEFLATE stream |
+| Raster frame | Remaining bytes in the record, encoded as GSC1 |
+
+A transformed record, including its four-byte descriptor, must be strictly smaller than the input. The complete batch must save space after accounting for the directory. Chunk boundaries can split any part of the [PNG zlib stream](https://www.w3.org/TR/png-3/#10Compression). The shell preserves each original chunk length, type, CRC, metadata and ordering. Packed low-depth rows retain their unused bits. During restoration the decoder regenerates the exact concatenated IDAT bytes, then distributes them into the original holes. The CLI validates the restored file's full SHA-256. These checks detect corruption and do not authenticate an archive's publisher.
+
+## 中文
+
+GSA1 是 Windows x64 NVIDIA 命令行的可选逐字节归档格式。用 `shpack pack --cuda` 创建。读取命令按文件签名自动识别，旧 SHPACK1 继续沿用原有读写路径。旧版本无法读取 GSA1。单一目录收录目录内容，多来源保留各自名称。新建包跳过各级 `.DS_Store` 文件。解包保留原路径、空目录、只读属性和全部文件字节。按条目解包仍保留相对路径。输出位置必须尚不存在。
+
+每批最多 32 MiB 原始数据，普通文件可跨批，实际偏移按 64 位累加。主机读取文件、调度、维护索引和计算独立 SHA-256。设备负责 GSC1 压缩和解压。GPB1 图像批最多 512 张，重建候选的滤波行合计不超过 96 MiB。GPU 还原原始行和 DEFLATE 配方，保留低位深图像的填充位。壳数据保留原分块、长度、顺序、CRC 和元数据。仅在记录与整批严格缩小时才替换原件。无法适配的 PNG 可直接保留原文件。设备故障会使操作失败。
+
+`info` 和 `list` 可直接读索引。普通批的逐文件存储量为比例分摊，整档大小含索引和页尾。打包后重新打开暂存归档并逐文件校验，解压也仅在所选条目全部通过校验后才发布。校验用于发现数据损坏，无法证明发布者身份。

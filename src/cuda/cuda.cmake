@@ -4,7 +4,7 @@ endif()
 
 set(gsc "${CMAKE_CURRENT_LIST_DIR}")
 set(gsc_out "${CMAKE_BINARY_DIR}/cuda")
-set(gsc_sources frame.cu image.cu palette.cu pal_ans.cu predict.cu lz.cu entropy.cu
+set(gsc_sources frame.cu image.cu palette.cu pal_ans.cu predict.cu model_pack.cu lz.cu entropy.cu
     png.cu scan.cu filter.cu png_predict.cu png_recipe.cu png_replay.cu picture.cu)
 list(TRANSFORM gsc_sources PREPEND "${gsc}/")
 set(compiler "${CMAKE_SOURCE_DIR}/scripts/cuda-kernels.py")
@@ -28,7 +28,8 @@ endfunction()
 mica_cuda_cli(shc)
 mica_cuda_cli(shpack)
 target_sources(shc PRIVATE "${gsc}/cli.cpp")
-target_sources(shpack PRIVATE "${gsc}/cli.cpp" "${gsc}/archive.cpp")
+target_sources(shpack PRIVATE "${gsc}/cli.cpp" "${gsc}/archive.cpp" "${gsc}/archive_png.cpp")
+target_compile_definitions(shpack PRIVATE MICA_CUDA_PNG)
 if(TARGET mica-bench)
     mica_cuda_cli(mica-bench)
 endif()
@@ -45,5 +46,10 @@ if(BUILD_TESTING)
              "${gsc}/tests/png_roundtrip.py" "$<TARGET_FILE:test_cuda>")
     add_test(NAME cuda_archive COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc}/tests/test_archive.py" "$<TARGET_FILE:shpack>")
-    set_tests_properties(cuda_png cuda_archive PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
+    add_test(NAME cuda_archive_png COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+             "${gsc}/tests/test_archive_png.py" "$<TARGET_FILE:shpack>")
+    add_test(NAME cuda_image_reference COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+             "${gsc}/tests/image_reference.py" "$<TARGET_FILE:shc>")
+    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_image_reference
+        PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
 endif()
