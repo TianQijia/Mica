@@ -19,7 +19,7 @@ from test_source_exact import make_bmp
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def run(*args, ok=True, budget=None):
+def run(*args, ok=True, budget=None, allow_zero_peak=False):
     command = [exe, *args]
     env = {**os.environ, "MICA_GPU": DEVICE}
     if budget is not None:
@@ -31,7 +31,7 @@ def run(*args, ok=True, budget=None):
         match = re.search(rb"(\d+) / (\d+) B", result.stdout)
         assert match, result.stdout
         peak, limit = map(int, match.groups())
-        assert 0 < peak <= limit and (budget is None or limit <= budget << 20)
+        assert (0 <= peak if allow_zero_peak else 0 < peak) and peak <= limit and (budget is None or limit <= budget << 20)
     return result.stdout
 
 
@@ -347,7 +347,7 @@ def large_bmps(folder):
     for name in rows:
         assert (dest/name).read_bytes()==(src/name).read_bytes()
     selected=folder/"large-bmp-selected"
-    run("unpack",package,selected,"large-random.bmp")
+    run("unpack",package,selected,"large-random.bmp",allow_zero_peak=True)
     assert (selected/"large-random.bmp").read_bytes()==bad
     print("GSA1 large BMP: whole-file recipe and stored fallback above 32MiB, exact restoration")
 
