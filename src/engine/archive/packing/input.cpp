@@ -1,5 +1,7 @@
 #include "input.hpp"
 #include "../container/image_records.hpp"
+#include "../formats/formats.hpp"
+#include "../../image/input/convert.hpp"
 #include "../container/progress.hpp"
 #include "../formats/jpeg_exact.hpp"
 #include "../../common/codec_progress.hpp"

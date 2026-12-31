@@ -1,31 +1,8 @@
 // SPD1: reduced-cost 16-tap per-image regression with four nonlinear guide weights.
 // Reuses FIT1's deterministic fixed-point dot product and TUR1's palette/ink paths.
-#define fit_ada_encode spd_ada_encode
-#define fit_ada_decode spd_ada_decode
-#define fit_ada_free spd_ada_free
-#define fit_den_encode spd_den_encode
-#define fit_den_decode spd_den_decode
-#define fit_den_free spd_den_free
-#define fit_tur_encode spd_tur_encode
-#define fit_tur_decode spd_tur_decode
-#define fit_tur_free spd_tur_free
-#define fit_encode spd_fit_encode
-#define fit_decode spd_fit_decode
-#define fit_free spd_fit_free
-#include "fitted.cpp"
-#undef fit_encode
-#undef fit_decode
-#undef fit_free
-#undef fit_ada_encode
-#undef fit_ada_decode
-#undef fit_ada_free
-#undef fit_den_encode
-#undef fit_den_decode
-#undef fit_den_free
-#undef fit_tur_encode
-#undef fit_tur_decode
-#undef fit_tur_free
+#include "common/regression.hpp"
 
+using namespace shcodec;
 namespace {
 constexpr auto nearWeight=[] {
     std::array<std::array<uint16_t,766>,2> tab{};
@@ -178,43 +155,15 @@ extern "C" int spd_encode(int mode,int threads,int w,int h,const uint8_t* rgb,ui
     *out=nullptr;*size=0;
     if(!rgb || !valid(w,h) || mode || threads<1 || threads>8)return 1;
     try {
-
         const size_t n=size_t(w)*h;
         Palette palette;
         if(n<65536 || choose(rgb,n) || palette.collect(rgb,n)) {
-            int rc=spd_tur_encode(mode,threads,w,h,rgb,out,size);
-            if(rc==0)std::memcpy(*out,"SPD1",4);
-            return rc;
+            return turboFallback("SPD1",mode,threads,w,h,rgb,out,size);
         }
         const int count=std::min({8,h,int(n/74000+1)});
         Fits table{};
         if(!train<QuickFeatures>(table,w,h,count,threads,rgb))return 2;
-        std::vector<Encoder> strips(count);
-        if(!parallel(threads,count,[&](int j){
-            auto& io=strips[j];
-            io.bytes.reserve(n/count*5/4+32);
-            dictBand(io,table,w,h,j,count,rgb,nullptr);
-            io.finish();
-        })) return 2;
-        const size_t begin=turHeader+coeffBytes;
-        size_t length=begin+count*4;
-        for(auto& stream:strips)length+=stream.bytes.size();
-        auto* data=static_cast<uint8_t*>(std::malloc(length));
-        if(!data)return 2;
-        std::memcpy(data,"SPD1",4);
-        put32(data+4,mode);put32(data+8,w);put32(data+12,h);
-        data[16]=3;data[17]=uint8_t(count);data[18]=data[19]=0;
-        auto* p=data+turHeader;
-        for(auto& plane:table)for(auto& row:plane)for(auto v:row.coef) {
-            *p++=uint8_t(v);*p++=uint8_t(uint16_t(v)>>8);
-        }
-        p+=4*count;
-        for(int j=0;j<count;++j) {
-            auto& stream=strips[j].bytes;
-            put32(data+begin+4*j,uint32_t(stream.size()));
-            std::memcpy(p,stream.data(),stream.size());p+=stream.size();
-        }
-        *out=data; *size=length;return 0;
+        return encodeBands<dictBand<Encoder>>("SPD1",mode,threads,w,h,rgb,table,count,out,size);
     }catch(...){return 2;}
 }
 extern "C" int spd_decode(int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {

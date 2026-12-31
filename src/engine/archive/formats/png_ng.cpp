@@ -1,10 +1,10 @@
 // Match PNG encoders that feed zlib-ng one filtered row at a time.
 // A separate translation unit keeps the two zlib C APIs isolated.
 #include <zlib-ng.h>
-#include "formats.hpp"
-#include "webp_progress.hpp"
+#include "recipe.hpp"
+#include "../../common/codec_progress.hpp"
 #include <cstring>
-namespace shp {
+namespace shp::recipes {
 Bytes ngRows(const Bytes& raw,size_t stride,size_t length,int level,int strategy,int memory,const Bytes* expected){
     if(!stride || stride>raw.size() || raw.size()%stride || length>raw.size()*2+65536)return {};
     Bytes result(length+1);

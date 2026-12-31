@@ -1,5 +1,7 @@
 #include "reader.hpp"
 #include "image_records.hpp"
+#include "../formats/formats.hpp"
+#include "../../image/input/convert.hpp"
 #include "progress.hpp"
 #include "work_queue.hpp"
 #include "../formats/jpeg_exact.hpp"

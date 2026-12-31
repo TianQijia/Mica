@@ -1,7 +1,6 @@
 // SHC research container and shared Studio operations.
 #include "studio.hpp"
 #include "stream.hpp"
-#include <png.h>
 #include "../input/convert.hpp"
 #include "../../common/file_io.hpp"
 #include "../../common/image_limits.hpp"
@@ -69,33 +68,6 @@ Image input(const Buf& b,const char* path){
         }
     }
     return im;
-}
-Buf pngBytes(const Image& im){
-    png_image png{};png.version=PNG_IMAGE_VERSION;png.width=im.w;png.height=im.h;
-    png.format=im.alpha.empty()?PNG_FORMAT_RGB:PNG_FORMAT_RGBA;
-    Buf rgba;
-    if(!im.alpha.empty()){
-        rgba.resize(im.alpha.size()*4);
-        for(size_t i=0;i<im.alpha.size();++i){
-            memcpy(rgba.data()+4*i,im.rgb.data()+3*i,3);
-            rgba[4*i+3]=im.alpha[i];
-        }
-    }
-    Buf result(std::min<size_t>(PNG_IMAGE_PNG_SIZE_MAX(png),shp::maxImageSourceBytes));
-    for(unsigned flags:{unsigned(PNG_IMAGE_FLAG_FAST),0u}){
-        auto attempt=png;
-        attempt.flags=flags;
-        size_t n=result.size();
-        if(png_image_write_to_memory(&attempt,result.data(),&n,0,
-                 rgba.empty()?im.rgb.data():rgba.data(),0,nullptr)){
-            result.resize(n);
-            return result;
-        }
-        // libpng reports the required size only for a short output buffer.
-        // Retry standard compression once, reusing the same bounded buffer.
-        if(n<=result.size())throw Error("无法生成 PNG。");
-    }
-    throw Error("还原的 PNG 超过 512 MiB。");
 }
 Buf addAlpha(Buf inner,const Image& im){
     if(im.alpha.empty())return inner;
@@ -307,7 +279,7 @@ extern "C" int sh_run(const char* src,const char* dest,int mode,int action,char*
             auto im=decode(hd,sourceSize);
             double ms=elapsed(t);
             Buf().swap(b);
-            const auto png=pngBytes(im);
+            const auto png=shp::encodePng(im.w,im.h,im.rgb,im.alpha);
             if(!shp::verifyPng(png,im.w,im.h,im.rgb,im.alpha))throw Error("PNG 回读校验失败。");
             writeNew(dest,png);
             snprintf(msg,cap,"%d × %d · %s 8 位\n%s · %.0f ms\n%.3f MiB · 像素校验通过",im.w,im.h,im.model(),codecs[found].label,ms,sourceSize/1048576.);

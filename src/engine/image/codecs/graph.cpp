@@ -1,33 +1,8 @@
 // MGD1 uses a distinct bitstream from DIC1. Reuse its integer primitives,
 // but train an image-specific ensemble on the GPU. No GPU access on decode.
-#define fit_ada_encode mgd_ada_encode
-#define fit_ada_decode mgd_ada_decode
-#define fit_ada_free mgd_ada_free
-#define fit_den_encode mgd_den_encode
-#define fit_den_decode mgd_den_decode
-#define fit_den_free mgd_den_free
-#define fit_tur_encode mgd_tur_encode
-#define fit_tur_decode mgd_tur_decode
-#define fit_tur_free mgd_tur_free
-#define fit_encode mgd_fit_encode
-#define fit_decode mgd_fit_decode
-#define fit_free mgd_fit_free
-#include "fitted.cpp"
-#undef fit_encode
-#undef fit_decode
-#undef fit_free
-#undef fit_ada_encode
-#undef fit_ada_decode
-#undef fit_ada_free
-#undef fit_den_encode
-#undef fit_den_decode
-#undef fit_den_free
-#undef fit_tur_encode
-#undef fit_tur_decode
-#undef fit_tur_free
-
-#include "../../gpu/common/learn.hpp"
+#include "common/trained_bands.hpp"
 #include <chrono>
+using namespace shcodec;
 namespace {
 #ifdef SH_NO_CACHE
 constexpr const char mgdMagic[]="MGX1"; // A research-only ablation, not a production stream
@@ -103,7 +78,6 @@ struct Feat {
     }
 };
 
-#include "../../gpu/common/learn_rows.hpp"
 
 // Gather only causal descriptors, train on the current image and freeze
 // quantized parameters BEFORE coding the first symbol of the final streams.
@@ -115,7 +89,7 @@ bool learn(Fits& model,int w,int h,int bands,int threads,const uint8_t* src){
     if(!parallel(threads,bands,[&](int j){
         const int y=j*h/bands,rows=(j+1)*h/bands-y;
         const auto* pixels=src+y*w*3;
-        gatherBand(w,rows,pixels,step,batch[j].rows);
+        gatherBand<Feat>(w,rows,pixels,step,batch[j].rows);
     }))return false;
     shlearn::Bins combined;
     trainCount=0;
@@ -148,9 +122,9 @@ void dictPlane(IO& io,const Fits& table,int w,int h,const uint8_t* src,uint8_t* 
     auto model=std::make_unique<DictionaryModel>();
     auto& [m,prob]=*model;
     const int d=img.d;
+#ifndef SH_NO_CACHE
     auto* g=img.rgb.data();
     auto* r=g+img.area;
-#ifndef SH_NO_CACHE
     std::vector<Entry> cache(C==1?256:65536);
 #endif
     for(int y=0;y<h;y++)for(int x=0,first=img.line<C>(y,h,IO::writing?src:dst);x<w;x++) {
@@ -209,6 +183,8 @@ void dictPlane(IO& io,const Fits& table,int w,int h,const uint8_t* src,uint8_t* 
 #endif
     }
 }
+template<class IO>
+constexpr auto dictBand=trainedBand<IO,dictPlane<0,IO>,dictPlane<1,IO>,dictPlane<2,IO>>;
 }
 
 extern "C" double mgd_metric(int k) { return k==0?gpuTime:k==1?trainingTime:trainCount; }
@@ -217,43 +193,15 @@ extern "C" int mgd_encode(int mode,int threads,int w,int h,const uint8_t* rgb,ui
     *out=nullptr;*size=0;
     if(!rgb || !valid(w,h) || mode || threads<1 || threads>8)return 1;
     try {
-
         const size_t n=size_t(w)*h;
         gpuTime=trainingTime=0;trainCount=0;
         if(n<1024){
-            int rc=mgd_tur_encode(mode,threads,w,h,rgb,out,size);
-            if(rc==0)std::memcpy(*out,mgdMagic,4);
-            return rc;
+            return turboFallback(mgdMagic,mode,threads,w,h,rgb,out,size);
         }
         const int count=std::min({8,h,int(n/74000+1)});
         Fits table{};
         if(!learn(table,w,h,count,threads,rgb))return 2;
-        std::vector<Encoder> strips(count);
-        if(!parallel(threads,count,[&](int j){
-            auto& io=strips[j];
-            io.bytes.reserve(n/count*5/4+32);
-            dictBand(io,table,w,h,j,count,rgb,nullptr);
-            io.finish();
-        })) return 2;
-        const size_t begin=turHeader+coeffBytes;
-        size_t length=begin+count*4;
-        for(auto& stream:strips)length+=stream.bytes.size();
-        auto* data=static_cast<uint8_t*>(std::malloc(length));
-        if(!data)return 2;
-        std::memcpy(data,mgdMagic,4);
-        put32(data+4,mode);put32(data+8,w);put32(data+12,h);
-        data[16]=3;data[17]=uint8_t(count);data[18]=data[19]=0;
-        auto* p=data+turHeader;
-        for(auto& plane:table)for(auto& row:plane)for(auto v:row.coef) {
-            *p++=uint8_t(v);*p++=uint8_t(uint16_t(v)>>8);
-        }
-        p+=4*count;
-        for(int j=0;j<count;++j) {
-            auto& stream=strips[j].bytes;
-            put32(data+begin+4*j,uint32_t(stream.size()));
-            std::memcpy(p,stream.data(),stream.size());p+=stream.size();
-        }
-        *out=data; *size=length;return 0;
+        return encodeBands<dictBand<Encoder>>(mgdMagic,mode,threads,w,h,rgb,table,count,out,size);
     }catch(...){return 2;}
 }
 extern "C" int mgd_decode(int threads,const uint8_t* src,size_t size,int w,int h,uint8_t* rgb) {

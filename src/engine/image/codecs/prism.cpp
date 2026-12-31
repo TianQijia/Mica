@@ -1,26 +1,9 @@
 // PRI1: choose a reversible predictor separately for each independent strip.
 // Each arithmetic stream has an unused leading zero byte. Store the selected
 // method there. The unsigned decoder shifts this byte out during initialization.
-#define tur_private_ada_encode pri_ada_encode
-#define tur_private_ada_decode pri_ada_decode
-#define tur_private_ada_free pri_ada_free
-#define tur_private_den_encode pri_den_encode
-#define tur_private_den_decode pri_den_decode
-#define tur_private_den_free pri_den_free
-#define tur_encode pri_tur_encode
-#define tur_decode pri_tur_decode
-#define tur_free pri_tur_free
-#include "turbo.cpp"
-#undef tur_encode
-#undef tur_decode
-#undef tur_free
-#undef tur_private_ada_encode
-#undef tur_private_ada_decode
-#undef tur_private_ada_free
-#undef tur_private_den_encode
-#undef tur_private_den_decode
-#undef tur_private_den_free
+#include "common/turbo_bands.hpp"
 
+using namespace shcodec;
 namespace {
 struct PrismModel {
     Predictor fit[64]; Frequency same[8][8];

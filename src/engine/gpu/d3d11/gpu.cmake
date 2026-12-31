@@ -26,7 +26,7 @@ target_compile_definitions(mica_gpu INTERFACE SHP_ZSTD_D3D11)
 
 if(BUILD_TESTING)
     add_executable(test_gpu_windows "${CMAKE_SOURCE_DIR}/tests/gpu/test_gpu_windows.cpp"
-        "${CMAKE_SOURCE_DIR}/src/engine/image/codecs/pyramid.cpp")
+        ${pyramid_sources})
     target_compile_definitions(test_gpu_windows PRIVATE SH_D3D11)
     target_link_libraries(test_gpu_windows PRIVATE mica_gpu)
     foreach(card auto nvidia amd intel cpu invalid)

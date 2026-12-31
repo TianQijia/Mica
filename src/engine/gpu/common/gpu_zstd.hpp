@@ -1,5 +1,5 @@
 #pragma once
-#include "../../archive/formats/formats.hpp"
+#include "../../common/picture.hpp"
 #include <functional>
 
 namespace shp {

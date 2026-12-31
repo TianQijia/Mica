@@ -1,5 +1,6 @@
 #include "reader.hpp"
 #include "image_records.hpp"
+#include "../../image/input/convert.hpp"
 #include <algorithm>
 #include <cstring>
 

@@ -1,5 +1,5 @@
 #pragma once
-#include "formats.hpp"
+#include "../../common/picture.hpp"
 #include <cstddef>
 #include <iosfwd>
 

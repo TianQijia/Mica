@@ -3,7 +3,7 @@
 #include "validation.hpp"
 #include "../layers/tiles.hpp"
 #include "../../common/image_limits.hpp"
-#include "../../image/input/convert.hpp"
+#include "../../common/picture.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

@@ -1,7 +1,7 @@
 // WBP1 embeds a complete lossless VP8L stream after the common SHC prefix.
 // SRA1 preserves alpha separately, including RGB that would otherwise be hidden.
 #include "../../common/image_limits.hpp"
-#include "../../archive/formats/webp_progress.hpp"
+#include "../../common/webp_progress.hpp"
 #include <webp/decode.h>
 #include <webp/encode.h>
 #include <cstring>
