@@ -156,7 +156,7 @@ def main():
     cli = args.shpack.resolve(strict=True)
     version = subprocess.check_output([cli, "--version"], text=True).strip()
     flags = {"fast": ["--fast"], "balanced": [], "max": ["--max", "--budget", str(args.budget)],
-             "cuda": ["--cuda"], "cuda-fast": ["--cuda-fast"]}
+             "cuda": ["--cuda"], "cuda-fast": ["--cuda", "--fast"]}
     if args.cpu:
         for mode in flags:
             flags[mode].append("--cpu")

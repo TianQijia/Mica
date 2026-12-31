@@ -84,15 +84,14 @@ std::optional<int> route(const std::vector<std::string>& args) {
         std::cout << "NVIDIA CUDA · 试验版 · 需计算能力 7.5+，MICA_CUDA_DEVICE 指定设备序号\n"
 #ifdef MICA_ARCHIVE
                      "  shpack --cuda-devices | --cuda-check\n"
-                     "  shpack pack --cuda [--jobs N] [--progress] OUT.gsa PATH...\n"
-                     "  shpack pack --cuda-fast [--jobs N] [--progress] OUT.gsa PATH...\n"
-                     "  --cuda-fast 减少低收益图片试压，可能稍大，仍逐文件校验。\n"
+                     "  shpack pack --cuda [--fast] [--jobs N] [--progress] OUT.gsa PATH...\n"
+                     "  --fast 减少低收益图片试压，可能稍大，仍逐文件校验。\n"
                      "  shpack list|info|verify IN.gsa\n"
                      "  shpack unpack IN.gsa NEWDIR [条目]\n"
                      "  GSA1 按字节还原文件，仅 CUDA 版 CLI 支持。旧 SHPACK1 命令不变。\n\n";
 #else
                      "  shc --cuda-devices | --cuda-check\n"
-                     "  shc pack gsc1|gsc1-fast INPUT.png OUT.gsc\n"
+                     "  shc pack gsc1 [--fast] INPUT.png OUT.gsc\n"
                      "  shc info|verify IN.gsc\n"
                      "  shc unpack IN.gsc OUT.png\n"
                      "  GSC1 保留 PNG 像素，PNG 输入与输出各限 512 MiB。保留原始文件请用 shpack pack --cuda。\n\n";
@@ -108,24 +107,25 @@ std::optional<int> route(const std::vector<std::string>& args) {
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
-            if (flag == "--cuda" || flag == "--cuda-fast") return archiveMain(args);
+            if (flag == "--cuda") return archiveMain(args);
             if (flag == "--jobs" || flag == "--codec" || flag == "--budget") ++i;
         }
         if (op != "pack" && i < args.size() && signature(args[i], "GSA1")) return archiveMain(args);
     }
 #else
-    if (op == "pack" && args.size() >= 3 && (args[2] == "gsc1" || args[2] == "gsc1-fast")) {
-        check(args.size() == 5, "Usage: shc pack gsc1|gsc1-fast INPUT.png OUTPUT.gsc");
-        auto file = read(args[3]);
-        Codec codec(args[2] == "gsc1");
+    if (op == "pack" && args.size() >= 3 && args[2] == "gsc1") {
+        const bool fast = args.size() == 6 && args[3] == "--fast";
+        check(args.size() == 5 || fast, "Usage: shc pack gsc1 [--fast] INPUT.png OUTPUT.gsc");
+        auto file = read(args[fast ? 4 : 3]);
+        Codec codec(!fast);
         auto stream = codec.encodePng(file);
-        shfile::writeNew(fs::u8path(args[4]), stream);
+        shfile::writeNew(fs::u8path(args.back()), stream);
         describe(Frame::read(stream.data(), stream.size()), stream.size());
         return 0;
     }
     const bool unpack = op == "unpack";
     if (unpack || op == "info" || op == "verify") {
-        const size_t pos = args.size() > 2 && (args[2] == "gsc1" || args[2] == "gsc1-fast") ? 3 : 2;
+        const size_t pos = args.size() > 2 && args[2] == "gsc1" ? 3 : 2;
         if (args.size() != pos + (unpack ? 2 : 1)) return {};
         if (pos == 2 && !signature(args[2], "GSC1")) return {};
         auto stream = read(args[pos]);

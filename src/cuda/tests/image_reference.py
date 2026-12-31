@@ -15,8 +15,9 @@ import tempfile
 from zlib import compress, crc32, decompress
 
 SCALE = 4096
-CONTEXTS = 190
-WIDTH = {3: 256, 4: 512, 5: 256}
+CONTEXTS = 250
+GREEN_CONTEXTS = 110
+WIDTH = {3: 128, 4: 512, 5: 512}
 COEFFICIENT_BYTES = 3 * 32 * 12 * 2
 
 
@@ -61,7 +62,7 @@ def predictor_tables(data):
                 f[column] = value
             f[0] = SCALE - sum(f)
             require(f[0] >= 0 and f[column] and sum(x != 0 for x in f) >= 2)
-        quantum = (2, 4, 8, 1) if row < 50 else (2, 2, 4, 4)
+        quantum = (2, 4, 8, 1) if row < GREEN_CONTEXTS else (2, 2, 4, 4)
         require(all(x % q == 0 for x, q in zip(f[14:], quantum)))
         tables.append(list(accumulate(f)))
     require(len(data) - pos < 4 and not any(data[pos:]))
@@ -267,7 +268,7 @@ def fit_correction(coeff, component, pixel, neighbors, values, med, baseline, ro
         else:
             features.extend((g - gd, g - gr))
     weights = coeff[k * 32 + edge + 4 * band]
-    return (sum(a * b for a, b in zip(features, weights)) + 512) >> 10
+    return sum(a * b for a, b in zip(features, weights))
 
 
 def predict(neighbors, errors, pixel, current_errors, component, coeff, interior):
@@ -282,21 +283,29 @@ def predict(neighbors, errors, pixel, current_errors, component, coeff, interior
     correction = 0
     if coeff is not None and interior and k < 3:
         correction = fit_correction(coeff, k, pixel, neighbors, values, med, baseline, rough)
-    p = max(0, min(255, baseline + correction))
+    p = max(0, min(255, baseline + ((correction + 512) >> 10)))
+    guide = -current_errors[0] if k == 1 else current_errors[1] if k == 2 else 0
+    reverse = coeff is not None and (correction + 512) % 1024 + 32 * guide < 512
     energy = rough + sum(weight * err[k] for weight, err in zip((4, 4, 2, 2), errors))
     if coeff is not None:
         energy += 4 * abs(p - baseline)
     level = min(9, (energy + 1).bit_length() - 1)
     if k == 0:
-        a, b, c = neighbors[:3]
+        a, b, c, right, west = neighbors[:5]
+        vertically_repeated = b == right
+        horizontally_repeated = a == west
         if a == b:
-            group = 0 if a == c else 1
+            group = int(a != c) + 2 * vertically_repeated
+        elif a == c:
+            group = 4 + vertically_repeated
+        elif b == c:
+            group = 6 + horizontally_repeated
         else:
-            group = 2 if a == c else 3 if b == c else 4
-        return p, group * 10 + level
-    cross = current_errors[0] + (2 * current_errors[1] if k == 2 else 0)
+            group = 9 if vertically_repeated else 10 if horizontally_repeated else 8
+        return p, group * 10 + level, reverse
+    cross = abs(current_errors[0]) + (2 * abs(current_errors[1]) if k == 2 else 0)
     band = (1 if k == 1 else 4) + (cross > 0) + (cross > 6) if chroma else 7
-    return p, 30 + level + 10 * (int(p in (0, 255)) + 2 * band)
+    return p, 90 + level + 10 * (int(p in (0, 255)) + 2 * band), reverse
 
 
 def predictive_tile(block, w, h, channels, tables, coeff):
@@ -328,7 +337,7 @@ def predictive_tile(block, w, h, channels, tables, coeff):
         labels = [0] * h
         for k in range(channels):
             for _, x, y, ns, es, pixel, err in points:
-                p, ctx = predict(ns, es, pixel, err, k, coeff, x and y)
+                p, ctx, reverse = predict(ns, es, pixel, err, k, coeff, x and y)
                 if k == 0:
                     label, symbol = stream.read(y, tables[ctx], k)
                     labels[y] = label
@@ -342,13 +351,13 @@ def predictive_tile(block, w, h, channels, tables, coeff):
                 else:
                     if k:
                         _, symbol = stream.read(y, tables[ctx], k)
-                    v = unfold(symbol, p, 256)
+                    v = 255 - unfold(symbol, 255 - p, 256) if reverse else unfold(symbol, p, 256)
                 pixel[k] = v
-                err[k] = abs(v - p)
+                err[k] = v - p
         if borrow and diagonal >= w - 1 and (diagonal + 1 - w) % 2 == 0:
             stream.complete_row((diagonal + 1 - w) // 2)
         for at, x, y, _, _, pixel, err in points:
-            pixels[at], errors[at] = tuple(pixel), tuple(err)
+            pixels[at], errors[at] = tuple(pixel), tuple(map(abs, err))
             g, r, b, a = pixel
             i = (y * w + x) * channels
             result[i:i + channels] = bytes((r, g, b, a)[:channels])
@@ -438,7 +447,7 @@ def independent_frames(fitted):
             words.append(pack("<H", state % 65536))
             state //= 65536
         state = state * 8 + suffix
-    model = bytes([12]) * 50 + bytes(CONTEXTS - 50 + 2)
+    model = bytes([12]) * GREEN_CONTEXTS + bytes(CONTEXTS - GREEN_CONTEXTS + 2)
     block = b"\1" + pack("<I", state) + pack("<I", 65536) * 31 + b"".join(reversed(words))
     yield single_tile(3, w, 1, 3, rgb, model, block), w, 1, 3, bytes(rgb)
 
@@ -468,7 +477,7 @@ def independent_frames(fitted):
     coeff = [0] * (COEFFICIENT_BYTES // 2)
     for group in range(32):
         coeff[group * 12 + 4] = -1024
-    model = pack("<1152h", *coeff) + bytes([6]) * 50 + bytes(CONTEXTS - 50 + 2)
+    model = pack("<1152h", *coeff) + bytes([6]) * GREEN_CONTEXTS + bytes(CONTEXTS - GREEN_CONTEXTS + 2)
     block = b"\1" + pack("<I", 65536) * 32
     rows = []
     for y in range(h):
@@ -511,7 +520,7 @@ def fixtures(fitted):
     for c in (3, 4):
         # Odd extents force full tiles and both partial edges. Deliberately
         # leave nonzero colors underneath alpha zero.
-        w, h = 257, 65
+        w, h = 513, 65
         data = bytearray()
         for y in range(h):
             for x in range(w):
@@ -521,7 +530,7 @@ def fixtures(fitted):
         if fitted:
             yield 5, w, h, c, bytes(data)
         # Alternate full-color copies and predictable linear ramps, spanning
-        # the 256-column and 32-row restart boundaries.
+        # both the 128/512-column and 32-row restart boundaries.
         rows = []
         for y in range(h):
             row = []
@@ -598,8 +607,8 @@ def run_cli(executable, fitted):
         for i, (mode, w, h, c, pixels) in enumerate(fixtures(fitted)):
             src, dst = root / f"源图-{i}.png", root / f"encoded-{i}.gsc"
             src.write_bytes(png(w, h, c, pixels))
-            encoder = "gsc1-fast" if mode == 3 and fitted else "gsc1"
-            subprocess.run([executable, "pack", encoder, src, dst], check=True, stdout=subprocess.PIPE)
+            flags = ["--fast"] if mode == 3 and fitted else []
+            subprocess.run([executable, "pack", "gsc1", *flags, src, dst], check=True, stdout=subprocess.PIPE)
             packet = dst.read_bytes()
             require(unpack_from("<I", packet, 4)[0] == mode)
             if decode_image(packet) != (w, h, c, pixels):

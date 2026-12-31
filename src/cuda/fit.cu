@@ -20,10 +20,14 @@ struct Features {
         for (U j=0;j<taps;++j) result+=f[j]*int(coeff[group*taps+j]);
         return result;
     }
-    __device__ __forceinline__ int correct(const short* coeff) const {
-        return clamp8(baseline+((sum(coeff)+512)>>10));
-    }
 };
+// The fractional prediction and the previous channel's error select the
+// more probable sign first. Both are known before reading this residual.
+__device__ __forceinline__ bool reverseSign(U k,int delta,int previous) {
+    int fraction=((delta+512)&1023)-512;
+    int guide=k==1?-previous:k==2?previous:0;
+    return fraction+32*guide<0;
+}
 struct Neighborhood : Neighbors {
     U ttl,ttr,tll,lll,ttt,ttll;
     __device__ __forceinline__ static int weight(int g,int r,U neighbor,bool blue) {
@@ -64,14 +68,15 @@ struct Neighborhood : Neighbors {
         }
         return d;
     }
-    __device__ __forceinline__ Prediction predict(U k,U pixel,U cross,const short* coeff,bool interior) const {
+    __device__ __forceinline__ Prediction predict(U k,U pixel,U cross,const short* coeff,bool interior,int previous) const {
         auto f=feature(k,pixel);
-        int p=(coeff && interior && k<3)?f.correct(coeff):clamp8(f.baseline);
+        int delta=interior && k<3?f.sum(coeff):0;
+        int p=clamp8(f.baseline+((delta+512)>>10));
         U energy=f.rough+4*(channel(el,k)+channel(et,k)+abs(p-f.baseline))+2*(channel(ed,k)+channel(er,k));
         U level=min(9u,31u-__clz(energy+1));
         U border=p==0 || p==255;
         U bin=k==1||k==2?(k==1?1:4)+(cross>0)+(cross>6):(k==3?7:0);
-        return {p,level+10*(border+2*bin)};
+        return {p,level+10*(border+2*bin),reverseSign(k,delta,previous)};
     }
 };
 struct FitHistory {
@@ -121,11 +126,11 @@ extern "C" __global__ void gsc_samples(const B* src,U W,U Ht,U channels,U step,U
     U sample=(blockIdx.x/axes)*blockDim.x+threadIdx.x;
     if (sample>=n) return;
     U pos=sample*step;
-    U x=pos%W,y=pos/W,tx=x%width,ty=y%height;
+    U x=pos%W,y=pos/W,tx=x%fitWidth,ty=y%height;
     if (!tx || !ty || y>=Ht) return;
     const B* ptr=src+pos*channels;
     U pixel=loadPixel(ptr,channels);
-    auto nb=around(ptr,tx,ty,min(width,W-x+tx),W,channels);
+    auto nb=around(ptr,tx,ty,min(fitWidth,W-x+tx),W,channels);
     auto d=nb.feature(k,pixel);
     U any=0;
     Sample stored;
@@ -198,7 +203,7 @@ extern "C" __global__ void gsc_solve(const long long* moments,short* coeff) {
     __shared__ double a[taps][taps+1];
     for (U i=t;i<taps*(taps+1);i+=32) {
         U r=i/(taps+1),c=i%(taps+1);
-        if(c>=r) a[r][c]=double(m[term(r,c)])+(r==c?32768.:0.);
+        if(c>=r) a[r][c]=double(m[term(r,c)])+(r==c?8192.:0.);
     }
     __syncwarp();
     for (U i=0;i<taps;++i) {
@@ -231,19 +236,24 @@ __device__ __forceinline__ void residuals(const B* src,U W,U Ht,U channels,
                                          Symbols* out,const short* coeff) {
     U i=blockIdx.x*blockDim.x+threadIdx.x;
     if (i>=W*Ht) return;
+    constexpr U width=fitted?fitWidth:medWidth;
     U x=i%W,y=i/W,tx=x%width,ty=y%height;
     const B* ptr=src+i*channels;
     const auto nb=around(ptr,tx,ty,min(width,W-x+tx),W,channels);
     U pixel=loadPixel(ptr,channels);
     Symbols result{};
     U cross=0, contexts[4]{};
+    int previous=0;
     #pragma unroll
     for (U k=0;k<4;++k) {
         if (k>=channels) break;
         auto f=nb.feature(k,pixel);
-        int p=(fitted && tx && ty && k<3)?f.correct(coeff):clamp8(f.baseline);
+        int delta=(fitted && tx && ty && k<3)?f.sum(coeff):0;
+        int p=clamp8(f.baseline+((delta+512)>>10));
         int v=channel(pixel,k);
-        U z=fold(v,p),mag=abs(v-p);
+        bool reverse=fitted && reverseSign(k,delta,previous);
+        U z=reverse?fold(255-v,255-p):fold(v,p),mag=abs(v-p);
+        previous=v-p;
         U bin=k==1||k==2?(k==1?1:4)+(cross>0)+(cross>6):(k==3?7:0);
         U label=k?2*bin+(p==0||p==255):copyGroup(nb);
         U energy=min(511u,f.rough+(fitted?4u*U(abs(p-f.baseline)):0u));
@@ -268,7 +278,7 @@ extern "C" __global__ void gsc_fit_residuals(const B* src,U W,U Ht,U channels,
 extern "C" __global__ void gsc_med_residuals(const B* src,U W,U Ht,U channels,Symbols* out) {
     residuals<false>(src,W,Ht,channels,out,nullptr);
 }
-extern "C" __global__ void gsc_fit_histogram(const B*,U W,U Ht,U channels,const Symbols* src,
+extern "C" __global__ void gsc_fit_histogram(U width,U W,U Ht,U channels,const Symbols* src,
                                          Record* records,U* hist) {
     U i=blockIdx.x*blockDim.x+threadIdx.x;
     bool live=i<W*Ht;
@@ -288,7 +298,7 @@ extern "C" __global__ void gsc_fit_histogram(const B*,U W,U Ht,U channels,const 
         U field=((k<2?a.low:a.high)>>((k&1)*16))&65535;
         U energy=(field&511)+4*(channel(el,k)+channel(et,k))+2*(channel(ed,k)+channel(er,k));
         U bucket=min(9u,31u-__clz(energy+1));
-        U ctx=bucket+10*(field>>12)+(k?30:0);
+        U ctx=bucket+10*(field>>12)+(k?90:0);
         U z=(a.codes>>(8*k))&(!k?511:255);
         if (!k && literal) z&=255;
         U tok=k?token(z):greenToken(z);

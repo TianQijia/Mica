@@ -5,17 +5,17 @@ namespace mica::cuda {
 namespace {
 constexpr U page = 16384;
 constexpr U pitch = page + 4;
-constexpr U contexts = 190, tokens = 18;
+constexpr U contexts = 250, tokens = 18;
 constexpr U modelSize = contexts * tokens * sizeof(uint16_t);
 constexpr U coefficientSize = 3 * 32 * 12 * sizeof(int16_t);
-constexpr U predWidth = 256;
-constexpr U predPitch = predWidth * 32 * 4 + 4;
+constexpr U predWidth(U mode) { return mode == Frame::predictive ? 128u : 512u; }
+constexpr U predPitch(U mode) { return predWidth(mode) * 32 * 4 + 4; }
 constexpr U maxBytes = 64u << 20;
 constexpr U maxFrame = 512u << 20;
 constexpr U groups(U n, U width = page) { return n / width + (n % width != 0); }
 U tiles(U w, U h) { return groups(w, 64) * groups(h, 64); }
 U regions(U w, U h, U mode) {
-    return groups(w, mode == Frame::indexed ? 512 : predWidth) * groups(h, 32);
+    return groups(w, predWidth(mode)) * groups(h, 32);
 }
 U palGrid(U count) { return std::min(groups(count, 256), 256u); }
 void validateImage(U w, U h, U c, U stride, size_t source) {
@@ -186,7 +186,7 @@ void Codec::fit(Device src, U w, U h, U c, Device coeff, Device records, Device 
         cuda.run("gsc_solve", sets, 32, sums, coeff);
     }
     cuda.run("gsc_fit_residuals", groups(pixels, 256), 256, src, w, h, c, samples, coeff);
-    cuda.run("gsc_fit_histogram", groups(pixels, 256), 256, src, w, h, c, samples, records, hist);
+    cuda.run("gsc_fit_histogram", groups(pixels, 256), 256, predWidth(Frame::regression), w, h, c, samples, records, hist);
 }
 
 View Codec::encode(U n, U w, U h, U c, U stride, bool fitImage, bool archive) {
@@ -220,9 +220,13 @@ View Codec::encode(U n, U w, U h, U c, U stride, bool fitImage, bool archive) {
         }
     }
     if (w && mode == Frame::bytes && stride == w * c && n >= 2 * modelSize &&
-        Wide(regions(w, h, Frame::predictive)) * predPitch <= cuda.limit / 3) {
-        bool train = fitImage && fitting && w >= 32 && h >= 16 && w * h >= 16384 &&
-                     Wide(w) * h * 40 <= cuda.limit;
+        Wide(regions(w, h, Frame::predictive)) * predPitch(Frame::predictive) <= cuda.limit / 3) {
+        // On larger rasters the fitted model pays for its setup even in
+        // the fast preset. Archive batches use the compact work area.
+        const U threshold = fitImage && fitting ? 16384u : (1u << 20);
+        bool train = !archive && w >= 32 && h >= 16 && w * h >= threshold &&
+                     Wide(w) * h * 40 <= cuda.limit &&
+                     Wide(regions(w,h,Frame::regression))*predPitch(Frame::regression) <= cuda.limit/3;
         mode = train ? Frame::regression : Frame::predictive;
         aux = modelSize + (train ? coefficientSize : 0);
     } else if (w && mode == Frame::bytes) {
@@ -237,7 +241,7 @@ View Codec::encode(U n, U w, U h, U c, U stride, bool fitImage, bool archive) {
     const U cap = body + symbols + blocks + 4;
     auto out = packet.reserve(cap);
     bool predictive = mode == Frame::predictive || mode == Frame::regression;
-    auto store = slots.reserve(size_t(blocks) * (predictive ? predPitch : pitch));
+    auto store = slots.reserve(size_t(blocks) * (predictive ? predPitch(mode) : pitch));
     auto lens = sizes.reserve(size_t(blocks) * 4);
     if (predictive) {
         auto records = transformed.reserve(8ull * w * h);
@@ -252,11 +256,11 @@ View Codec::encode(U n, U w, U h, U c, U stride, bool fitImage, bool archive) {
             // has to wait for the previous diagonal to compute its error.
             auto tmp = features.reserve(16ull*w*h);
             cuda.run("gsc_med_residuals", groups(w*h,256), 256, src, w, h, c, tmp);
-            cuda.run("gsc_fit_histogram", groups(w*h,256), 256, src, w, h, c, tmp, records, hist);
+            cuda.run("gsc_fit_histogram", groups(w*h,256), 256, predWidth(mode), w, h, c, tmp, records, hist);
         } else cuda.run("gsc_analyze", blocks, 32, src, w, h, c, records, hist);
         cuda.run("gsc_model", contexts, 32, hist, table);
         cuda.run("gsc_model_pack", 1, 256, table, contexts, table, status.data() + 4);
-        cuda.run("gsc_pred_encode", blocks, 32, src, w, h, c, records, hist, store, lens);
+        cuda.run("gsc_pred_encode", blocks, 32, src, w, h, c, records, hist, store, lens, predWidth(mode));
     } else if (mode == Frame::indexed) {
         auto work = model.reserve(17408);
         cuda.zero(work, 17408);
@@ -300,11 +304,11 @@ Device Codec::restore(const Frame& f, const Byte* data, size_t length, View* res
     bool predictive = f.mode == Frame::predictive || f.mode == Frame::regression;
     auto symbols = f.mode && !predictive ? transformed.reserve(n) : dst;
     if (predictive) {
-        auto lut = lookup.reserve(contexts * 4096 * sizeof(U));
+        auto lut = lookup.reserve(contexts * (tokens / 2) * sizeof(U));
         auto table = model.reserve(modelSize);
         const U fixed = f.mode == Frame::regression ? coefficientSize : 0;
         cuda.run("gsc_model_unpack", 1, 256, in + sizeof(Frame) + fixed, f.aux - fixed, contexts, table, error);
-        cuda.run("gsc_lookup", contexts, 256, table, lut, error);
+        cuda.run("gsc_lookup", contexts, 32, table, lut, error);
         if (fixed)
             cuda.run("gsc_fit_decode", f.blocks, 32, in + f.body(), f.payload, in + f.offset(),
                      f.width, f.height, f.channels, lut, dst, error, in + sizeof(Frame));

@@ -812,18 +812,16 @@ int archiveMain(const vector<string>& args) {
             const auto& flag = args[i++];
             if (flag == "--") break;
             if (flag == "--progress") progress.enable();
-            else if (flag == "--cuda" || flag == "--cuda-fast") {
-                const bool quick = flag == "--cuda-fast";
-                check(!cuda || fast == quick, "Select a single CUDA archive mode");
-                check(writing || !quick, "--cuda-fast is a pack option");
-                fast = quick;
-                cuda = true;
+            else if (flag == "--cuda") cuda = true;
+            else if (flag == "--fast") {
+                check(writing && !fast, "Use --fast once with pack --cuda");
+                fast = true;
             } else if (flag == "--jobs" && i < args.size()) jobs = shp::number(args[i++], shjobs::limit);
             else throw Error("Unknown or incomplete GSA1 option: " + flag);
         }
         const size_t count = args.size() - i;
         if (writing) {
-            check(cuda && count >= 2, "Expected pack --cuda or --cuda-fast followed by OUT PATH...");
+            check(cuda && count >= 2, "Expected pack --cuda [--fast] OUT PATH...");
             const auto start = args.begin() + vector<string>::difference_type(i + 1);
             pack(fs::u8path(args[i]), vector<string>(start, args.end()), jobs, fast);
             return 0;

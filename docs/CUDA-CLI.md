@@ -23,13 +23,13 @@ GTX 1650 属于这一代支持目标。开发机实测 RTX 5060。固件版本�
 .\shpack.exe unpack .\backup.gsa .\restored
 ~~~
 
-如更看重打包和解包速度，使用 `--cuda-fast` 替换 `--cuda`。它减少低收益的 PNG 试压，可能增大归档。两个档位都使用 GSA1，解包命令相同。新格式均不使用跨图片图层或图块字典依赖。提取单个文件会访问它所在的批次。
+如更看重打包和解包速度，在 `--cuda` 后加 `--fast`。它减少低收益的 PNG 试压，可能增大归档。两个档位都使用 GSA1，解包命令相同。新格式均不使用跨图片图层或图块字典依赖。提取单个文件会访问它所在的批次。
 
 **只需要完整像素**时，单图命令保留直通 RGB/RGBA，包括完全透明处的颜色。支持静态 PNG，含 Adam7 和低位深索引或灰度图。16 位图和动画不受支持。输入和重建 PNG 分别限 512 MiB。新 PNG 使用无压缩的 DEFLATE 块，元数据、文件体积和文件散列值会变化。
 
 ~~~powershell
 .\shc.exe pack gsc1 .\input.png .\photo.gsc
-.\shc.exe pack gsc1-fast .\input.png .\fast.gsc
+.\shc.exe pack gsc1 --fast .\input.png .\fast.gsc
 .\shc.exe verify .\photo.gsc
 .\shc.exe unpack .\photo.gsc .\restored.png
 ~~~
@@ -40,8 +40,8 @@ GTX 1650 属于这一代支持目标。开发机实测 RTX 5060。固件版本�
 
 Extract the ZIP and open PowerShell in the directory containing both executables. The commands above use an NVIDIA GPU of compute capability 7.5 or later on x64 Windows. Run the device list and both self-tests first. The installed NVIDIA driver must support one of the embedded CUDA binaries or the PTX fallback. The CUDA Toolkit is only used during development. Tests on an RTX 5060 do not establish the speed of other devices.
 
-- Use `shpack pack --cuda` for byte-exact file recovery. Use `--cuda-fast` to reduce PNG trials at the cost of some space. Both presets use the same GSA1 reader. Verify the archive and check its inventory. The archiver skips `.DS_Store` and omits timestamps and access control lists.
-- Use `shc pack gsc1` or `gsc1-fast` for lossless pixels in supported static PNG images. Hidden RGB under zero alpha is preserved. PNG metadata and file bytes change. The encoder rejects 16-bit and animated inputs. Input and exported PNG files each have a 512 MiB limit.
+- Use `shpack pack --cuda` for byte-exact file recovery. Use `--cuda --fast` to reduce PNG trials at the cost of some space. Both presets use the same GSA1 reader. Verify the archive and check its inventory. The archiver skips `.DS_Store` and omits timestamps and access control lists.
+- Use `shc pack gsc1` or `gsc1 --fast` for lossless pixels in supported static PNG images. Hidden RGB under zero alpha is preserved. PNG metadata and file bytes change. The encoder rejects 16-bit and animated inputs. Input and exported PNG files each have a 512 MiB limit.
 - Choose new, unused output paths. Keep your originals and this reader while the formats are experimental. The stable release, graphical apps and SHC decoder SDK cannot read these new formats.
 
 For CLI options use `--help`. The package includes the format notes, third-party notices and license.

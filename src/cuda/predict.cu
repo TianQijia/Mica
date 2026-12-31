@@ -7,16 +7,16 @@ using Record = unsigned long long;
 using H = unsigned short;
 using U = unsigned;
 constexpr U all = 0xffffffffu;
-constexpr U width = 256, height = 32;
-constexpr U pitch = width * height * 4 + 4;
-constexpr U models = 190, alphabet = 18, precision = 12, scale = 1 << precision;
+constexpr U medWidth = 128, fitWidth = 512, height = 32;
+__device__ constexpr U pitch(U width) { return width * height * 4 + 4; }
+constexpr U models = 250, alphabet = 18, precision = 12, scale = 1 << precision;
 // The 16-bit renormalization word covers one entire token and its raw
 // suffix. Require enough frequency for rare tokens with >4 suffix bits.
 constexpr U lower = 1 << 16;
 
 struct Tile {
     U x, y, w, h;
-    __device__ Tile(U W, U Ht) {
+    __device__ Tile(U W, U Ht, U width) {
         U nx = (W + width - 1) / width;
         x = (blockIdx.x % nx) * width;
         y = (blockIdx.x / nx) * height;
@@ -45,7 +45,7 @@ __device__ __forceinline__ U suffix(U sym) { return sym < 8 ? 0 : (sym - 8) / 2 
 __device__ __forceinline__ U minimum(U m,U t) {
     // Green has a distinct alphabet, including seven suffix bits for
     // token 16 and no suffix for the exact-prediction token 17.
-    if (m<50) return t==14?2u:t==15?4u:t==16?8u:1u;
+    if (m<110) return t==14?2u:t==15?4u:t==16?8u:1u;
     return t<16?(t<14?1u:2u):4u;
 }
 __device__ __forceinline__ int channel(U v, U k) { return int((v >> (8 * k)) & 255); }
@@ -56,11 +56,11 @@ __device__ __forceinline__ int clamp8(int n) { return max(0, min(255, n)); }
 __device__ __forceinline__ int median(int l, int t, int ul) {
     return min(max(l,t), max(min(l,t), l+t-ul));
 }
-struct Prediction { int p; U context; };
+struct Prediction { int p; U context; bool reverse = false; };
 struct Neighbors {
     U left, above, corner, right, west, north, el, et, ed, er;
     __device__ __forceinline__ Prediction predict(U k, U pixel, U cross,
-                                                  const short* = nullptr, bool = false) const {
+                                                  const short* = nullptr, bool = false, int = 0) const {
         int l = color(left, k), t = color(above, k), ul = color(corner, k);
         int rough = abs(l-ul) + abs(t-ul) + abs(l-color(west,k)) + abs(t-color(north,k));
         int base = median(l,t,ul);
@@ -102,8 +102,13 @@ constexpr U skip=0xffffu;
 constexpr U copyFirst=256, exact=260;
 
 __device__ __forceinline__ U copyGroup(const Neighbors& n) {
-    if (n.left==n.above) return n.left==n.corner?0u:1u;
-    return n.left==n.corner?2u:n.above==n.corner?3u:4u;
+    // Repeated neighbors predict the direction of the next color copy.
+    const bool leftRun=n.left==n.west, upRun=n.above==n.right;
+    const bool leftCorner=n.left==n.corner, upCorner=n.above==n.corner;
+    if (n.left==n.above) return (leftCorner?0u:1u)+2u*upRun;
+    if (leftCorner) return 4u+upRun;
+    if (upCorner) return 6u+leftRun;
+    return upRun?9u:leftRun?10u:8u;
 }
 __device__ __forceinline__ U greenContext(const Neighbors& n,Prediction green) {
     return copyGroup(n)*10+(green.context%10);
@@ -133,7 +138,7 @@ __device__ __forceinline__ void count(U* hist,U context,U tok,bool live) {
 // never update the rANS state.
 extern "C" __global__ void gsc_analyze(const B* src,U W,U Ht,U channels,Record* records,U* hist) {
     const U lane=threadIdx.x;
-    Tile tile(W,Ht);
+    Tile tile(W,Ht,medWidth);
     History history;
     for (U t=0;t<tile.steps();++t) {
         U first=tile.activeStart(t),end=tile.activeEnd(t),x=t-2*lane;
@@ -147,7 +152,7 @@ extern "C" __global__ void gsc_analyze(const B* src,U W,U Ht,U channels,Record* 
             const Prediction pr=nb.predict(k,pixel,cross);
             const int v=channel(pixel,k);
             const U z=fold(v,pr.p), mag=abs(v-pr.p);
-            const U context=k?pr.context+30:greenContext(nb,pr);
+            const U context=k?pr.context+90:greenContext(nb,pr);
             labels|=context<<(8*k);
             deltas|=z<<(8*k);
             errors|=mag<<(8*k);
@@ -223,28 +228,28 @@ extern "C" __global__ void gsc_model(U* hist,H* model) {
 
 extern "C" __global__ void gsc_lookup(const H* model,U* lookup,U* error) {
     U m=blockIdx.x,k=threadIdx.x;
-    __shared__ U ends[alphabet], invalid;
-    if (!k) invalid=atomicAdd(error,0u);
-    __syncthreads();
-    if (invalid) return;
-    if (k<32) {
-        U count=k<alphabet ? model[m*alphabet+k] : 0;
-        if (count & (minimum(m,k)-1)) atomicOr(error,8u);
-        U sum=scan(count);
-        if (k<alphabet) ends[k]=sum;
+    if (k>=32 || __shfl_sync(all,k?0u:atomicAdd(error,0u),0)) return;
+    U count=k<alphabet ? model[m*alphabet+k] : 0;
+    U sum=scan(count);
+    if (__any_sync(all,count&(minimum(m,k)-1)) || last(sum)!=scale) {
+        if(!k)atomicOr(error,8u); return;
     }
-    __syncthreads();
-    if (ends[alphabet-1]!=scale) {
-        if (!k) atomicOr(error, 8u);
-        return;
-    }
-    for (U i=k;i<scale;i+=blockDim.x) {
-        U t=0;
-        #pragma unroll
-        for (U s=0;s<alphabet-1;++s) t+=(i>=ends[s]);
-        U lo=t ? ends[t-1] : 0;
-        lookup[m*scale+i]=((ends[t]-lo)<<17)|(lo<<5)|t;
-    }
+    U next=__shfl_down_sync(all,sum,1);
+    if (k<alphabet && !(k&1)) lookup[(k>>1)*models+m]=sum|(next<<16);
+}
+__device__ __forceinline__ U pick(const U* boundary,U m,U r) {
+    // Each halfword compares the 12-bit slot with one end point. Setting
+    // both guard bits prevents a borrow across packed 16-bit halves.
+    U pair=0x80008000u|r|(r<<16);
+    U bits=0;
+    #pragma unroll
+    for(U j=0;j<9;++j) bits+=((pair-boundary[j*models+m])>>15)&0x10001;
+    const U sym=(bits+(bits>>16))&31;
+    U stop=boundary[(sym>>1)*models+m];
+    U prev=boundary[(sym?sym-1:0)/2*models+m];
+    U hi=(stop>>((sym&1)<<4))&65535;
+    U lo=(sym&1)?(stop&65535):(sym?prev>>16:0);
+    return ((hi-lo)<<17)|(lo<<5)|sym;
 }
 
 __device__ __forceinline__ U read16(const B* p) { return U(p[0]) | U(p[1])<<8; }
@@ -300,11 +305,11 @@ struct Event {
 };
 extern "C" __global__ void gsc_pred_encode(const B* src,U W,U Ht,U channels,
                                            const Record* records,const U* model,
-                                           B* slots,U* sizes) {
+                                           B* slots,U* sizes,U width) {
     const U lane=threadIdx.x;
-    Tile tile(W,Ht);
+    Tile tile(W,Ht,width);
     U bytes=tile.w*tile.h*channels,at=bytes;
-    B* out=slots+(blockIdx.x+1)*pitch-bytes;
+    B* out=slots+(blockIdx.x+1)*pitch(width)-bytes;
     U state=lower;
     flush::Encoder stateHeader(bytes);
     bool keep=bytes>flush::reserve;
@@ -343,7 +348,7 @@ extern "C" __global__ void gsc_pred_compact(const B* slots,U* frame) {
     B* payload=reinterpret_cast<B*>(frame+11+frame[8]/4+frame[7]+1);
     U i=blockIdx.x, a=offsets[i], n=offsets[i+1]-a;
     for (U j=threadIdx.x;j<n;j+=blockDim.x)
-        payload[a+j]=slots[(i+1)*pitch-n+j];
+        payload[a+j]=slots[(i+1)*pitch(frame[1]==5?fitWidth:medWidth)-n+j];
 }
 
 __device__ __forceinline__ void fail(U* error) {
@@ -355,7 +360,7 @@ __device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* 
                                              B* dst,U* error,const short* coeff) {
     const U lane=threadIdx.x;
     if (__shfl_sync(all,lane?0u:atomicAdd(error,0u),0)) return;
-    const Tile tile(W,Ht);
+    const Tile tile(W,Ht,coeff?fitWidth:medWidth);
     const U id=blockIdx.x,a=offsets[id],b=offsets[id+1];
     const U raw=tile.w*tile.h*channels;
     if (b<=a || b>length || (!id && a) || (id+1==gridDim.x && b!=length)) {fail(error);return;}
@@ -372,6 +377,9 @@ __device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* 
     U state,at;
     flush::Decoder stateHeader;
     if (size>raw || !stateHeader.begin(in,size,tile.h,state,at)) {fail(error);return;}
+    __shared__ U local[9*models];
+    for (U j=lane;j<9*models;j+=32) local[j]=lookup[j];
+    __syncwarp();
     Trace history;
     for (U t=0;t<tile.steps();++t) {
         const U x=t-2*lane;
@@ -379,14 +387,15 @@ __device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* 
         const auto nb=history.neighbors(x,lane,tile.w);
         U pixel=0,errors=0,cross=0,copy=0;
         bool literal=true,copied=false;
+        int previous=0;
         #pragma unroll
         for (U k=0;k<4;++k) {
             if (k>=channels) break;
-            const Prediction pr=nb.predict(k,pixel,cross,coeff,x&&lane);
-            const U context=k?pr.context+30:greenContext(nb,pr);
+            const Prediction pr=nb.predict(k,pixel,cross,coeff,x&&lane,previous);
+            const U context=k?pr.context+90:greenContext(nb,pr);
             const bool active=live && literal;
             const U r=state&(scale-1);
-            const U pdf=active?lookup[context*scale+r]:(scale<<17);
+            const U pdf=active?pick(local,context,r):(scale<<17);
             const U tok=pdf&31, bits=k?suffix(tok):greenBits(tok);
             state=(pdf>>17)*(state>>precision)+r-((pdf>>5)&4095);
             const U tail=state&((1u<<bits)-1);
@@ -401,7 +410,9 @@ __device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* 
             }
             state>>=bits;
             if (!stateHeader.refill(in,size,at,state,active)) {fail(error);return;}
-            const int v=copied?channel(copy,k):literal?unfold(z,pr.p):pr.p;
+            const int sample=pr.reverse?255-unfold(z,255-pr.p):unfold(z,pr.p);
+            const int v=copied?channel(copy,k):literal?sample:pr.p;
+            previous=v-pr.p;
             const U mag=abs(v-pr.p);
             pixel|=U(v)<<(8*k);
             errors|=mag<<(8*k);
