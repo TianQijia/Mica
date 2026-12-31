@@ -10,8 +10,8 @@ inline bool signature(const Byte* p,size_t n) {return p&&n>=2&&p[0]=='B'&&p[1]==
 struct Layout {
     U width,height,channels,stride,offset,raster;
     bool topDown;
-    static Layout read(const Byte* p,size_t n) {
-        check(signature(p,n)&&n>=54&&n<=size_t(512u<<20),"Invalid BMP source length or magic");
+    static Layout readHeader(const Byte* p,size_t available,size_t n) {
+        check(signature(p,available)&&available>=54&&n>=54&&n<=size_t(512u<<20),"Invalid BMP source length or magic");
         const U declared=le32(p+2),offset=le32(p+10),dib=le32(p+14);
         check(dib==40||dib==52||dib==56||dib==108||dib==124,"Unsupported BMP DIB header");
         check(size_t(dib)+14<=n&&offset>=14+dib&&offset<=n,"Invalid BMP raster offset");
@@ -29,5 +29,6 @@ struct Layout {
         check(declared>=end&&declared<=n,"Invalid BMP declared file length");
         return {width,height,channels,stride,offset,U(raster),topDown};
     }
+    static Layout read(const Byte* p,size_t n) {return readHeader(p,n,n);}
 };
 }

@@ -6,6 +6,13 @@
 namespace mica::gsc {
 class PngBatches;
 namespace source {
+// GSA reuses the complete GSC1BMP1 method-3 contract. Unsupported inputs
+// and unprofitable/device-budget-limited trials return an empty packet;
+// failed GPU integrity checks still abort the writer.
+Bytes tryBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& input,bool fast);
+Bytes restoreBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
+                       const std::array<Byte,32>& digest);
+
 // One session per CLI batch; GPU recipe construction and replay are the same
 // implementation used by GSA1. The returned frames never depend on neighbours.
 class Session {

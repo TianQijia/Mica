@@ -39,8 +39,7 @@ void validate(const Header& expected,const Bytes& actual) {
     check(h.sourceMarker==expected.sourceMarker&&h.digest==expected.digest&&h.width==expected.width&&h.height==expected.height&&
           h.format==expected.format&&h.rows==expected.rows,"GSC original SHA-256 or geometry mismatch");
 }
-Bytes encodeBmp(Codec& codec,PngBatches& batches,const Bytes& input,Header h,bool fast) {
-    const auto b=bmp::Layout::read(input.data(),input.size());
+Bytes encodeBmp(Codec& codec,PngBatches& batches,const Bytes& input,Header h,const bmp::Layout& b,bool fast) {
     // Existing tiled and other image modes are reversible over stored
     // channels, including the row padding and fourth byte of BI_RGB.
     if(shlimit::fits(b.width,b.height)){
@@ -65,7 +64,7 @@ Bytes encodeBmp(Codec& codec,PngBatches& batches,const Bytes& input,Header h,boo
             codec.releaseScratch();
         }
     }
-    h.method=raw;h.payload=h.original;return h.write(input);
+    return {};
 }
 Bytes decodeBmp(Codec& codec,PngBatches& batches,const Byte* p,const Header& h) {
     check(h.payload>=8,"Invalid GSC BMP replay lengths");
@@ -97,6 +96,20 @@ Bytes member(const Byte* p,U n) {
 }
 }
 
+Bytes tryBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& input,bool fast){
+    bmp::Layout b{};
+    try{b=bmp::Layout::read(input.data(),input.size());}
+    catch(const Error&){return {};}
+    return encodeBmp(codec,scratch,input,describe(input),b,fast);
+}
+Bytes restoreBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
+                       const std::array<Byte,32>& digest){
+    const auto h=Header::read(stream.data(),stream.size(),stream.size());
+    check(h.sourceMarker==bmpMarker&&h.method==bmpRaster&&h.original==original&&h.digest==digest,
+          "Invalid GSA1 BMP source header");
+    return decodeBmp(codec,scratch,stream.data()+headerBytes,h);
+}
+
 Session::Session(Codec& frames,bool quick):codec(frames),fast(quick),batches(new PngBatches(frames,quick)){}
 Session::~Session()=default;
 void Session::release(){batches->makeRoom(codec.context().limit);}
@@ -117,8 +130,10 @@ vector<Bytes> Session::encode(const vector<Bytes>& input) {
     // Bitmap records are solitary in the CLI; retain the existing PNG batching path.
     if(headers.front().sourceMarker==bmpMarker){
         check(input.size()==1,"BMP source encoding requires a solitary group");
-        vector<Bytes> result;result.push_back(encodeBmp(codec,*batches,input.front(),headers.front(),fast));
-        return result;
+        const auto& file=input.front();auto h=headers.front();
+        auto encoded=encodeBmp(codec,*batches,file,h,bmp::Layout::read(file.data(),file.size()),fast);
+        if(encoded.empty()){h.method=raw;h.payload=h.original;encoded=h.write(file);}
+        vector<Bytes> result;result.push_back(std::move(encoded));return result;
     }
     for(const auto& h:headers)check(h.sourceMarker==marker,"Mixed BMP/PNG encode group");
     Bytes gpbPacket;
