@@ -4,6 +4,7 @@
 #include "gsc1.hpp"
 #include "gpb1.hpp"
 #include "gsc_source.hpp"
+#include "gsc_common_source.hpp"
 #include "bmp_layout.hpp"
 #include "../../../archive/container/archive_hash.hpp"
 #include "../../../common/file_io.hpp"
@@ -39,7 +40,7 @@ constexpr U maxBmpBatch = 96u << 20; // independent whole-file BMP original-byte
 constexpr char magic[] = "GSA1\r\n\x1a\n", trailer[] = "GSAEND1\n";
 constexpr U footer = 8 + 32 + 8;
 static_assert(sizeof(magic) == 9 && sizeof(trailer) == 9);
-constexpr U ordinary = 0, pictures = 1, bitmap = 2;
+constexpr U ordinary = 0, pictures = 1, bitmap = 2, jpegRecipe = 3;
 
 void put(Bytes& b, U value) {
     for (int j = 0; j < 4; ++j) b.push_back(Byte(value >> (8 * j)));
@@ -87,7 +88,7 @@ struct Entry {
     Hash hash{};
     Wide at = 0, size = 0, stored = 0;
     U mode = 0, pngRows = 0;
-    bool directory = false, png = false, originalPng = false, bmp = false, originalBmp = false;
+    bool directory = false, png = false, originalPng = false, bmp = false, originalBmp = false, jpeg = false;
 };
 struct Batch {
     U kind = ordinary, raw = 0, stored = 0;
@@ -176,13 +177,16 @@ struct Catalog {
             Batch b;
             b.kind = r.word(); b.raw = r.word(); b.stored = r.word(); b.hash = r.digest();
             b.at = logical; b.wire = wire;
-            check(b.raw && b.kind <= bitmap && b.raw <= (b.kind==bitmap?maxBmpBatch:maxBatch) &&
+            check(b.raw && b.kind <= jpegRecipe && b.raw <= (b.kind==bitmap?maxBmpBatch:maxBatch) &&
                   b.stored && b.stored <= indexStart - wire, "Invalid GSA1 batch");
             const U blocks = (b.raw + 16383) / 16384;
             if (b.kind == ordinary)
                 check(b.stored >= 52 + 6 * blocks && b.stored <= 52 + b.raw + 5 * blocks,
                       "Invalid GSA1 byte batch size");
-            else if(b.kind==pictures)check(b.stored < b.raw, "Invalid GSA1 image batch size");
+            else if(b.kind==pictures||b.kind==jpegRecipe){
+                check(b.stored < b.raw,"Invalid GSA1 image batch size");
+                if(b.kind==jpegRecipe)check(b.stored>=source::headerBytes+25,"Invalid GSA1 JPEG source size");
+            }
             else check(b.stored>=source::headerBytes+8&&
                        (b.stored<b.raw||(b.raw>maxBatch&&b.stored==b.raw+source::headerBytes)),
                        "Invalid GSA1 BMP batch size");
@@ -211,7 +215,7 @@ struct Catalog {
             const auto ranges = pieces(b);
             if (b.kind == pictures)
                 check(!ranges.empty() && ranges.size() <= maxPng, "Invalid GSA1 PNG batch count");
-            if(b.kind==bitmap)check(ranges.size()==1,"Invalid GSA1 BMP batch count");
+            if(b.kind==bitmap||b.kind==jpegRecipe)check(ranges.size()==1,"Invalid GSA1 source batch count");
             for (const auto& p : ranges) {
                 Entry& e = entries[p.id];
                 if (b.kind == pictures) {
@@ -219,6 +223,8 @@ struct Catalog {
                     e.png = true;
                 } else if(b.kind==bitmap){
                     check(!p.offset && p.size==e.size,"Split file in GSA1 BMP batch");e.bmp=true;
+                } else if(b.kind==jpegRecipe){
+                    check(!p.offset&&p.size==e.size,"Split file in GSA1 JPEG batch");e.jpeg=true;
                 }
                 // A shared compressed batch has no per-file boundary. Assign
                 // proportional shares without losing bytes to rounding.
@@ -265,6 +271,12 @@ U bmpBudget(const Entry& e) {
     if(!file.read(reinterpret_cast<char*>(h),sizeof(h)))return 0;
     try{return bmp::Layout::readHeader(h,sizeof(h),size_t(e.size)).raster;}
     catch(const Error&){return 0;}
+}
+
+bool jpegCandidate(const Entry& e){
+    if(e.size<128||!image_source::matchesExtension(image_source::jpeg,lowerAscii(e.source.extension().u8string())))return false;
+    Byte h[3];std::ifstream input(e.source,std::ios::binary);
+    return bool(input.read(reinterpret_cast<char*>(h),sizeof(h)))&&image_source::detect(h,sizeof(h))==image_source::jpeg;
 }
 
 // Only new archives use these working-set limits. Older archives retain the
@@ -332,10 +344,12 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
         const bool fitsBmp=e.size<=limits.bytes||(e.size>maxBatch&&e.size<=limits.bmpBytes);
         const U bmpRows=fitsBmp?bmpBudget(e):0;
         e.bmp=bmpRows!=0;
+        e.jpeg=!fast&&e.size<=limits.bytes&&jpegCandidate(e);
     });
     std::sort(c.entries.begin(), c.entries.end(), [](const Entry& a, const Entry& b) {
         if (a.directory != b.directory) return a.directory;
         if(a.bmp!=b.bmp)return !a.bmp;
+        if(a.jpeg!=b.jpeg)return !a.jpeg;
         if (bool(a.pngRows) != bool(b.pngRows)) return !a.pngRows;
         return a.name < b.name;
     });
@@ -351,8 +365,8 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
     };
     for (const Entry& e : c.entries) {
         if (!e.size) continue;
-        if(e.bmp){
-            newBatch(bitmap);c.batches.back().raw=U(e.size);cursor+=e.size;continue;
+        if(e.bmp||e.jpeg){
+            newBatch(e.bmp?bitmap:jpegRecipe);c.batches.back().raw=U(e.size);cursor+=e.size;continue;
         }
         if (e.pngRows) {
             if (c.batches.empty() || c.batches.back().kind != pictures || pngCount == maxPng ||
@@ -463,6 +477,11 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
         if (!large&&jobs > 1 && index + 1 < c.batches.size()&&c.batches[index+1].raw<=maxBatch)
             pending = std::async(std::launch::async, prepare, index + 1, jobs - 1 - unsigned(overlap));
         auto& raw = packet.raw;
+        if(b.kind==jpegRecipe){
+            check(packet.parts.size()==1&&raw.size()==b.raw,"Incorrect GSA1 JPEG input");
+            encoded=source::tryJpegRecipe(raw);
+            if(encoded.empty())b.kind=ordinary;
+        }
         if(b.kind==bitmap){
             check(packet.parts.size()==1&&raw.size()==b.raw,"Incorrect GSA1 BMP input");
             encoded=source::tryBmpRecipe(codec,png,raw,fast);
@@ -576,6 +595,14 @@ struct Archive : Catalog {
                    (h.method==source::raw&&b.raw>maxBatch&&b.stored==b.raw+source::headerBytes)),
                   "Invalid GSA1 BMP source header");
             e.originalBmp=h.method==source::raw;
+        }
+        for(const Batch& b:batches)if(b.kind==jpegRecipe){
+            const auto ranges=pieces(b);
+            const auto hbytes=readAt(file,b.wire,U(source::headerBytes));
+            const auto h=source::Header::read(hbytes.data(),hbytes.size(),b.stored);
+            check(h.sourceMarker==source::imageMarker&&h.method==source::jpegCpu&&h.format==image_source::jpeg&&
+                  h.original==b.raw&&h.digest==entries[ranges.front().id].hash,
+                  "Invalid GSA1 JPEG source header");
         }
     }
 
@@ -697,6 +724,10 @@ struct Archive : Catalog {
                 png.makeRoom(2ull * b.raw + (2u << 20));
                 raw = codec.decode(data.data(), data.size());
                 check(raw.size() == b.raw, "GSA1 decoded length mismatch");
+            } else if(b.kind==jpegRecipe){
+                check(ranges.size()==1,"Invalid GSA1 JPEG batch count");
+                raw=source::restoreJpegRecipe(data,b.raw,entries[ranges.front().id].hash);
+                check(raw.size()==b.raw,"Invalid GSA1 JPEG original length");
             } else if(b.kind==bitmap){
                 check(ranges.size()==1,"Invalid GSA1 BMP batch count");
                 const auto h=source::Header::read(data.data(),data.size(),data.size());
@@ -739,7 +770,7 @@ Summary visit(const fs::path& path, const std::function<void(const Summary&)>& b
     begin(info);
     for (size_t i=0;i<a.entries.size();++i) {
         const auto& e = a.entries[i];
-        entry(i, {e.name, e.hash, e.size, e.stored, e.mode, e.directory, e.png, e.originalPng, e.bmp, e.originalBmp});
+        entry(i, {e.name, e.hash, e.size, e.stored, e.mode, e.directory, e.png, e.originalPng, e.bmp, e.originalBmp, e.jpeg});
     }
     return info;
 }
