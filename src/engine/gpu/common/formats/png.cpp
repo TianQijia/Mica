@@ -142,7 +142,9 @@ void interlaced(Context& ctx, const png::File& f, Device input, Buffer& source,
 Bytes Codec::encodePng(const Bytes& file, Preset preset) {
     png::File f(file);
     U w=f.width, h=f.height, c=f.output(), n=w*h*c;
-    png::exportLayout(w,h,c);
+    auto metadata=pngmeta::collect(file,f.type,c);
+    check(Wide(png::exportLayout(w,h,c).bytes)+metadata.pre.size()+metadata.post.size()<=pngmeta::limit,
+          "GSC PNG export with metadata exceeds 512 MiB");
     Buffer source{ctx}, chunks{ctx}, idat{ctx}, color{ctx}, desc{ctx};
     auto input=source.reserve(file.size());
     ctx.upload(input,file.data(),file.size());
@@ -185,14 +187,20 @@ Bytes Codec::encodePng(const Bytes& file, Preset preset) {
     auto raster=restore(Frame::read(frame.data,frame.size),frame.data,frame.size);
     ctx.run("gsc_compare",std::min(4096u,(n+255)/256),256,raster,original.data(),n,status.data());
     requireClean(ctx,status.data(),"GSC1 GPU readback changed the input pixels");
-    return frame.copy();
+    auto result=frame.copy();
+    pngmeta::append(result,metadata);
+    return result;
 }
 
 Bytes Codec::decodePng(const Bytes& stream) {
-    auto f=Frame::read(stream.data(),stream.size());
+    size_t rasterLength=0;
+    pngmeta::Trailer metadata;
+    auto f=Frame::readImageFile(stream.data(),stream.size(),&rasterLength,&metadata);
     check(f.mode!=Frame::bytes,"Expected a GSC1 image");
     const auto [blocks,zlen,length]=png::exportLayout(f.width,f.height,f.channels);
-    auto pixels=restore(f,stream.data(),stream.size());
+    check(Wide(length)+metadata.pre.size+metadata.post.size<=pngmeta::limit,
+          "GSC PNG export with metadata exceeds 512 MiB");
+    auto pixels=restore(f,stream.data(),rasterLength);
     auto dst=packet.reserve(length);
     auto partial=sums.reserve(8*blocks);
     ctx.run("gsc_png_store",blocks,256,pixels,f.width,f.height,f.channels,f.stride,dst,partial);
@@ -201,6 +209,7 @@ Bytes Codec::decodePng(const Bytes& stream) {
     ctx.run("gsc_big_crc",1,1,dst+41+zlen);
     Bytes bytes(length);
     ctx.download(bytes.data(),dst,bytes.size());
+    pngmeta::restore(bytes,metadata);
     return bytes;
 }
 }
