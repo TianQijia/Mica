@@ -166,12 +166,12 @@ def maximum(root):
 
 
 def queue_pressure(root):
-    # Four 1024² 24-bit BMPs exceed the dependency queue estimate together.
+    # Four 1600² 24-bit BMPs exceed the queue estimate together.
     # An oversize item must still advance alone. Mix directories and plain
     # entries into the scan so look-ahead and commit use the same credits.
     src = root / "pressure"
     src.mkdir()
-    for i, side in enumerate((1024, 1024, 1024, 1024, 1872, 256)):
+    for i, side in enumerate((1600, 1600, 1600, 1600, 3200, 256)):
         Image.new("RGB", (side, side), (i*17, 50, 31)).save(src / f"{i}.bmp")
     (src / "3a.txt").write_bytes(b"plain")
     (src / "5a").mkdir()

@@ -1171,10 +1171,10 @@ struct Writer:Index{
         ParallelWork preparationPool(jobs);
         const unsigned window=jobs==1?1:2*jobs;
         const unsigned forceWidth=(!opt.layers&&!opt.dict&&!opt.gpu)?jobs:std::min(jobs,3u);
-        // Keep small inputs pipelined even at high job counts. A dependency
-        // search holds its own decoded FIFO. Independent workers can spend
-        // more on frames since they release the canvas before commit.
-        const u64 queueLimit=(opt.layers||opt.dict?32:96)*MiB;
+        // Keep small inputs pipelined while bounding queue growth independently
+        // of jobs. Independent packs have no decoded reference FIFO and can
+        // use more of that space for overlapping full-frame work.
+        const u64 queueLimit=(opt.layers||opt.dict?96:192)*MiB;
         u64 inflight=0,queued=0;
         size_t next=0;
         for(size_t i=0;i<files.size();i++){
