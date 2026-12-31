@@ -16,8 +16,8 @@ if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-(?:alpha|be
 DIST = ROOT / "dist" / VERSION
 NOTICES = {"LICENSE.txt": ROOT / "LICENSE", "PROVENANCE.md": ROOT / "docs/PROVENANCE.md"}
 APPS = {
-    "Studio": ROOT / "src/Mica Studio.app",
-    "Archive": ROOT / "src/archive/Mica Archive.app",
+    "Studio": ROOT / "build/macos/studio/Mica Studio.app",
+    "Archive": ROOT / "build/macos/archive/Mica Archive.app",
 }
 ARCH = "macOS-arm64"
 

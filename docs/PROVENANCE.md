@@ -14,9 +14,9 @@ Mica 源自早期插画压缩实验。最初导入的文件包括 `fitted.cpp`�
 
 ## Model files · 模型文件
 
-The files in `src/image/models/` match the SHA-256 digests in the original training logs. Studio, `shc` and the native SHC decoder embed these parameters for the streams below. Changing a model can break decoding of existing files. MGD1 fits parameters separately for each image using Metal or Direct3D and writes them into the stream for integer CPU decoding.
+The files in `src/engine/image/models/` match the SHA-256 digests in the original training logs. Studio, `shc` and the native SHC decoder embed these parameters for the streams below. Changing a model can break decoding of existing files. MGD1 fits parameters separately for each image using Metal or Direct3D and writes them into the stream for integer CPU decoding.
 
-`src/image/models/` 下的文件与原训练日志中的 SHA-256 一致。Studio、`shc` 和原生 SHC 解码库内嵌这些参数，用于下表所列码流。更换模型可能导致旧文件无法解码。MGD1 另用 Metal 或 Direct3D 逐图拟合，将参数写入码流，由 CPU 以整数运算解码。
+`src/engine/image/models/` 下的文件与原训练日志中的 SHA-256 一致。Studio、`shc` 和原生 SHC 解码库内嵌这些参数，用于下表所列码流。更换模型可能导致旧文件无法解码。MGD1 另用 Metal 或 Direct3D 逐图拟合，将参数写入码流，由 CPU 以整数运算解码。
 
 | File · 文件 | Stream · 码流 | SHA-256 |
 |---|---|---|
@@ -43,6 +43,12 @@ The training inventory identifies [The Battle for Wesnoth](https://github.com/we
 | [Core](https://github.com/wesnoth/wesnoth/tree/8b1156967b98277fabdb059e33973c25d460e59e/data/core/images/story) · `grim-altar`, `landscape-coast`, `landscape-hills` 01–02, `landscape-mountains` 01–05, `swamp` 01–03 | Emilien Rotival (LordBob) | 12 | GPL-2.0-or-later |
 | [Core](https://github.com/wesnoth/wesnoth/tree/8b1156967b98277fabdb059e33973c25d460e59e/data/core/images/story) · `landscape-battlefield`, `landscape-castle`, `landscape-plain` | Kathrin Polikeit (Kitty) | 3 | GPL-2.0-or-later |
 
+## NVIDIA CLI preview · NVIDIA 命令行预览版
+
+The preview uses original CUDA kernels for GSC1 and byte-exact PNG replay. Its fitted coefficients come from sparse samples of the image being encoded and travel with that image. The preview uses no external weights. The two embedded legacy models above retain their role when an older codec is selected. [NVRTC](https://docs.nvidia.com/cuda/archive/12.9.1/nvrtc/index.html) compiles the device code at build time. The CLI loads CUDA through the installed NVIDIA driver.
+
+命令行预览版的 GSC1 和 PNG 原件重建使用项目自有 CUDA 内核。拟合参数只来自当前图像的稀疏样本，随图存储，无需外部权重。原有两份嵌入模型继续服务旧格式。设计调研包括 [DietGPU](https://github.com/facebookresearch/dietgpu) 的并行 rANS、[TurboWave](https://github.com/shrekoverflow/turbowave) 的局部可逆变换、[GDeflate](https://github.com/microsoft/DirectStorage/tree/main/GDeflate) 的并行码流，以及 [preflate-rs](https://github.com/microsoft/preflate-rs) 的原始压缩决策重建。这些项目不作为本程序的编解码依赖分发。
+
 ## Research references · 研究参考
 
 Earlier design notes cited the following ideas. The module names identify where to inspect Mica’s approach. The papers’ benchmark results belong to their authors.
@@ -53,8 +59,8 @@ Earlier design notes cited the following ideas. The module names identify where 
 |---|---|
 | [Fitted Neural Lossless Image Compression](https://openaccess.thecvf.com/content/CVPR2025/papers/Zhang_Fitted_Neural_Lossless_Image_Compression_CVPR_2025_paper.pdf) (CVPR 2025) | Fitting at encode time. FIT1 uses per-image regression in `fitted.cpp`. 编码时拟合。FIT1 在 `fitted.cpp` 中按图做回归。 |
 | [Lossless image compression method using vector quantization based on minimizing mean absolute error](https://doi.org/10.24425/bpasts.2025.154734) (2025) | Image-specific dictionaries. DIC1 maintains a color cache as pixels are reconstructed in `dict.cpp`. 逐图字典。DIC1 在 `dict.cpp` 中随像素重建更新颜色缓存。 |
-| [Deep Lossy Plus Residual Coding for Lossless and Near-Lossless Image Compression](https://doi.org/10.1109/TPAMI.2023.3348486) (TPAMI 2024) | A base plus a residual. FUS1 can use a JPEG prediction and exact corrections in `fusion.cpp` and `lattice.cpp`. 基底加残差。FUS1 可使用 JPEG 预测和精确修正。 |
-| [Practical Full Resolution Learned Lossless Image Compression](https://arxiv.org/abs/1811.12817) (L3C, CVPR 2019) and [Learned Lossless Image Compression with Interleaved Parallel Inference and Irregular Causal Reasoning](https://doi.org/10.1145/3770855.3817757) (KDD 2026) | Multiscale probability models and grouped inference, explored in `pyramid.cpp` and `lanes.inl`. 多尺度概率模型与分组推理，参见 PYM1、PYF1。 |
+| [Deep Lossy Plus Residual Coding for Lossless and Near-Lossless Image Compression](https://doi.org/10.1109/TPAMI.2023.3348486) (TPAMI 2024) | A base plus a residual. FUS1 can use a JPEG prediction and exact corrections in `fusion.cpp` and `common/jpeg_correction.hpp`. 基底加残差。FUS1 可使用 JPEG 预测和精确修正。 |
+| [Practical Full Resolution Learned Lossless Image Compression](https://arxiv.org/abs/1811.12817) (L3C, CVPR 2019) and [Learned Lossless Image Compression with Interleaved Parallel Inference and Irregular Causal Reasoning](https://doi.org/10.1145/3770855.3817757) (KDD 2026) | Multiscale probability models and grouped inference, explored in `pyramid.cpp` and `parallel_pyramid.cpp`. 多尺度概率模型与分组推理，参见 PYM1、PYF1。 |
 | [PerLIC](https://arxiv.org/abs/2611.37389) (preprint · 预印本) | Related reading on small integer CPU decoders. 小型整数 CPU 解码器的相关读物。 |
 
 ## JPEG XL and WebP in Mica 1.1.0 · JPEG XL 与 WebP 的来源

@@ -38,7 +38,7 @@ See [Build and test](docs/BUILD.md) for prerequisites. Run commands from the rep
 ## Compatibility checks for image and archive changes
 
 - Keep older `.shc` and `.shpack` files readable. Add tests for old files and new round trips. Document changes to the format and how older readers handle new data.
-- Studio and Archive share `imageExtensions()`, `canConvert()` and `imagePixels()` in [src/archive](src/archive/convert.hpp) and [image limits](src/image_limits.hpp). Keep GUI open, drag-and-drop and previews, CLI help and tests in sync. Check identical `build/bin/shc --formats` and `build/bin/shpack --formats` output and run the same images through both tools.
+- Studio and Archive share `imageExtensions()`, `canConvert()` and `imagePixels()` in [src/engine/image/input](src/engine/image/input/convert.hpp) and [image limits](src/engine/common/image_limits.hpp). Keep GUI open, drag-and-drop and previews, CLI help and tests in sync. Check identical `build/bin/shc --formats` and `build/bin/shpack --formats` output and run the same images through both tools.
 - **SHC** must preserve the decoded dimensions and every RGBA value, including RGB under zero alpha. Give a clear error for unsupported inputs.
 - **SHPACK** must restore every included file with its relative path, original name, permissions and bytes. Check lengths and SHA-256 after extraction, including embedded metadata and nested archives. Never re-encode JPEG lossily. Store unsupported images as ordinary files. Skip `.DS_Store` at all levels on creation only. Optimization must preserve every old entry and write a separate archive no larger than its input.
 

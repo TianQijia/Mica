@@ -12,7 +12,7 @@ from hosted import SETS, check_trials
 from record import LABELS, mark_frontier
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGET = ROOT / "src/image/native/scores.hpp"
+TARGET = ROOT / "src/engine/image/services/scores.hpp"
 RUNS = ROOT / "benchmark"
 
 

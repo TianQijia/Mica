@@ -6,6 +6,7 @@ endif()
 option(MICA_BUILD_TOOLS "Build the Studio and Archive command lines" ON)
 option(MICA_BUILD_GUI "Build the two Win32 applications" ON)
 option(MICA_BUILD_BENCHMARK "Build the in-memory QOI benchmark worker" OFF)
+option(MICA_BUILD_CUDA "Enable experimental GSC1 in the x64 command lines" OFF)
 include(CTest)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,7 +30,7 @@ string(REGEX MATCH "^[0-9]+[.][0-9]+[.][0-9]+" mica_number "${mica_version}")
 string(REPLACE "." "," mica_number "${mica_number}")
 function(mica_version_info target description type)
     set(resource "${CMAKE_BINARY_DIR}/${target}_version.rc")
-    configure_file(src/windows/version.rc.in "${resource}" @ONLY)
+    configure_file(src/frontends/windows/version.rc.in "${resource}" @ONLY)
     target_sources(${target} PRIVATE "${resource}")
 endfunction()
 
@@ -58,7 +59,7 @@ target_link_libraries(mica_jxl INTERFACE "${jxl}/lib/libjxl_cms.a" "${jxl}/lib/l
 
 # Generate the same byte arrays as src/decoder/weights.sh.
 function(mica_weights variable file)
-    set(model "${CMAKE_SOURCE_DIR}/src/image/models/${file}.bin")
+    set(model "${CMAKE_SOURCE_DIR}/src/engine/image/models/${file}.bin")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${model}")
     file(READ "${model}" hex HEX)
     string(REGEX REPLACE "(..)" "0x\\1," bytes "${hex}")
@@ -68,21 +69,27 @@ mica_weights(pyramidWeights pyramid)
 mica_weights(contextWeights extended)
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/weights.inc" CONTENT "${weights}")
 
-# One compilation of all platform-independent codecs. Only pyramid.cpp
-# needs two variants, so shc.dll remains independent of the GPU runtime.
-set(native src/image/native)
+# Compile platform-independent codecs once. Build the two pyramid formats
+# with a separate CPU-only model for shc.dll and its standalone decoder.
+set(image src/engine/image)
+set(archive src/engine/archive)
+set(pyramid_sources ${image}/codecs/pyramid.cpp ${image}/codecs/parallel_pyramid.cpp)
+set(input_sources ${image}/input/convert.cpp ${image}/input/png.cpp ${image}/input/jpeg.cpp
+    ${image}/input/webp.cpp ${image}/input/bmp.cpp ${image}/input/heif.cpp ${image}/input/gif.cpp)
+set(recipe_sources ${archive}/formats/formats.cpp ${archive}/formats/png_recipe.cpp
+    ${archive}/formats/png_ng.cpp ${archive}/formats/webp_recipe.cpp)
 set(codecs context dense chroma turbo fitted prism best fusion dict quickchroma graph vivid hue speed jxl webp)
-list(TRANSFORM codecs PREPEND "${native}/")
+list(TRANSFORM codecs PREPEND "${image}/codecs/")
 list(TRANSFORM codecs APPEND ".cpp")
-add_library(mica_codecs STATIC ${codecs} src/windows/memory.cpp)
+add_library(mica_codecs STATIC ${codecs} src/engine/platform/windows/memory.cpp)
 target_link_libraries(mica_codecs PUBLIC mica_jpeg mica_webp mica_jxl mica_zlib)
-add_library(shc_decoder SHARED src/decoder/decode.cpp ${native}/pyramid.cpp)
+add_library(shc_decoder SHARED src/decoder/decode.cpp ${pyramid_sources})
 target_include_directories(shc_decoder PRIVATE "${CMAKE_BINARY_DIR}" PUBLIC src/decoder)
 target_compile_definitions(shc_decoder PRIVATE SHC_BUILD_DLL)
 target_link_libraries(shc_decoder PRIVATE mica_codecs)
 set_target_properties(shc_decoder PROPERTIES PREFIX "" OUTPUT_NAME shc IMPORT_PREFIX "" IMPORT_SUFFIX ".lib")
 mica_version_info(shc_decoder "Mica SHC decoder" VFT_DLL)
-add_library(mica_input STATIC src/archive/convert.cpp src/windows/wic.cpp)
+add_library(mica_input STATIC ${input_sources} src/engine/platform/windows/wic.cpp)
 target_link_libraries(mica_input PUBLIC mica_codecs mica_png PRIVATE windowscodecs ole32 uuid)
 
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
@@ -93,44 +100,58 @@ function(mica_resources app)
     add_custom_command(OUTPUT "${icon}"
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/windows-icon.py" "${source}" "${icon}"
         DEPENDS scripts/windows-icon.py "${source}" VERBATIM)
-    configure_file(src/windows/ui/app.rc.in "${resource}" @ONLY)
+    configure_file(src/frontends/windows/gui/app.rc.in "${resource}" @ONLY)
     set_source_files_properties("${resource}" PROPERTIES OBJECT_DEPENDS
-        "${icon};${CMAKE_SOURCE_DIR}/src/windows/ui/app.manifest")
+        "${icon};${CMAKE_SOURCE_DIR}/src/frontends/windows/gui/app.manifest")
     add_library(mica_${app}_resources OBJECT "${resource}" "${icon}")
-    target_include_directories(mica_${app}_resources PRIVATE "${CMAKE_BINARY_DIR}" src/windows/ui)
+    target_include_directories(mica_${app}_resources PRIVATE "${CMAKE_BINARY_DIR}" src/frontends/windows/gui)
 endfunction()
 mica_resources(studio)
 mica_resources(archive)
 
 if(MICA_BUILD_TOOLS)
-    include(src/windows/gpu.cmake)
-    add_library(mica_studio STATIC ${native}/core.cpp ${native}/archive.cpp ${native}/pyramid.cpp)
+    include(src/engine/gpu/d3d11/gpu.cmake)
+    add_library(mica_studio STATIC ${image}/services/core.cpp ${image}/services/archive.cpp ${pyramid_sources})
     target_compile_definitions(mica_studio PRIVATE SH_D3D11)
     target_include_directories(mica_studio PRIVATE "${CMAKE_BINARY_DIR}")
     target_link_libraries(mica_studio PUBLIC mica_input mica_gpu PRIVATE bcrypt)
-    add_executable(shc src/windows/cli.cpp $<TARGET_OBJECTS:mica_studio_resources>)
+    add_executable(shc src/frontends/windows/cli/cli.cpp src/frontends/cli/image_commands.cpp
+        $<TARGET_OBJECTS:mica_studio_resources>)
     target_link_libraries(shc PRIVATE mica_studio)
     mica_version_info(shc "Mica Studio CLI" VFT_APP)
-    add_executable(shpack src/windows/cli.cpp $<TARGET_OBJECTS:mica_archive_resources>
-        src/archive/shpack.cpp src/archive/png_ng.cpp
-        src/archive/jpeg_exact.cpp src/archive/formats.cpp src/archive/layers.cpp src/archive/tiles.cpp)
+    add_library(mica_archive STATIC
+        ${archive}/container/shpack.cpp ${archive}/container/catalog.cpp
+        ${archive}/container/index.cpp ${archive}/container/reader.cpp
+        ${archive}/container/image_records.cpp
+        ${archive}/packing/input.cpp ${archive}/packing/writer.cpp
+        ${archive}/packing/blocks.cpp ${archive}/packing/images.cpp
+        ${recipe_sources} ${archive}/formats/jpeg_exact.cpp
+        ${archive}/layers/layers.cpp ${archive}/layers/tiles.cpp)
+    target_compile_definitions(mica_archive PRIVATE SHP_PNG_NG)
+    target_include_directories(mica_archive PRIVATE "${CMAKE_BINARY_DIR}")
+    target_link_libraries(mica_archive PUBLIC mica_studio mica_gpu PRIVATE mica_zstd mica_zng bcrypt)
+    add_executable(shpack src/frontends/windows/cli/cli.cpp
+        src/frontends/cli/archive_commands.cpp src/frontends/cli/archive_output.cpp
+        $<TARGET_OBJECTS:mica_archive_resources>)
     target_compile_definitions(shpack PRIVATE MICA_ARCHIVE SHP_PNG_NG)
-    target_include_directories(shpack PRIVATE "${CMAKE_BINARY_DIR}")
-    target_link_libraries(shpack PRIVATE mica_studio mica_gpu mica_zstd mica_zng bcrypt)
+    target_link_libraries(shpack PRIVATE mica_archive)
     mica_version_info(shpack "Mica Archive CLI" VFT_APP)
     foreach(cli shc shpack)
         target_link_options(${cli} PRIVATE -municode)
     endforeach()
     if(MICA_BUILD_GUI)
-        add_subdirectory(src/windows/ui)
+        add_subdirectory(src/frontends/windows/gui)
         mica_version_info(mica_studio_gui "Mica Studio" VFT_APP)
         mica_version_info(mica_archive_gui "Mica Archive" VFT_APP)
     endif()
     if(MICA_BUILD_BENCHMARK)
-        include(src/windows/benchmark.cmake)
+        include(scripts/benchmarks/windows.cmake)
+    endif()
+    if(MICA_BUILD_CUDA)
+        include(src/engine/gpu/cuda/cuda.cmake)
     endif()
 endif()
 
 if(BUILD_TESTING)
-    include(src/windows/tests.cmake)
+    include(tests/windows.cmake)
 endif()

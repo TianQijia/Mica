@@ -18,10 +18,10 @@ Keep the apps in their final location. Re-run this script if they move.
 
 Default / 默认
   Install all available tools from /Applications, ~/Applications, the script
-  directory, its parent, then local builds in src/ and src/archive/.
+  directory, its parent, then local builds under build/macos/.
   No sudo required. Your shell profile is unchanged.
-  依次查找以上两个应用目录、脚本所在目录及其上一级，最后查找本地构建的
-  src/ 和 src/archive/。找到哪个就装哪个。
+  依次查找以上两个应用目录、脚本所在目录及其上一级，最后查找
+  build/macos/ 下的本地构建。找到哪个就装哪个。
   无需管理员权限，不会修改终端配置。
 HELP
 }
@@ -51,7 +51,7 @@ done
 
 unset CDPATH
 here=$(cd -P -- "$(dirname "$0")" && pwd -P)
-dirs=(/Applications "$HOME/Applications" "$here" "$here/.." "$here/../src" "$here/../src/archive")
+dirs=(/Applications "$HOME/Applications" "$here" "$here/.." "$here/../build/macos/studio" "$here/../build/macos/archive")
 if [ -n "$apps" ]; then dirs=("$apps"); fi
 
 find_binary() {

@@ -6,11 +6,17 @@ Mica’s own code and documentation use the [MIT License](LICENSE). Keep the MIT
 
 Mica 自有代码和文档采用 [MIT 许可证](LICENSE)。再分发时请保留 MIT 声明及适用的第三方声明。有关 AI 辅助开发、研究文献、模型哈希和训练作品署名，参见[来源记录](docs/PROVENANCE.md)。
 
+## Optional CUDA CLI · 可选 CUDA 命令行
+
+The experimental Windows x64 CUDA build uses [NVIDIA NVRTC 12.9.86](https://pypi.org/project/nvidia-cuda-nvrtc-cu12/12.9.86/) as a build tool under the [CUDA Toolkit license](https://docs.nvidia.com/cuda/archive/12.9.1/eula/index.html). The [build helper](scripts/cuda-kernels.py) checks the Windows wheel digest and keeps the compiler and license on the build host. Runtime code uses the installed NVIDIA driver. The CUDA kernels are Mica source. No NVRTC DLLs, nvCOMP binaries or third-party GPU codec sources are shipped in this CLI.
+
+Windows x64 实验构建使用 NVIDIA NVRTC 12.9.86 编译自有 CUDA 内核。构建机保留编译器和许可文本。运行时调用系统 NVIDIA 驱动。实验包不分发 NVRTC、nvCOMP 或其他项目的 GPU 编解码源码。设计参考与复测方法见 [CUDA CLI](docs/CUDA.md)。
+
 ## Linked libraries · 链接库
 
-Mica 1.2.0 links JPEG XL and WebP into Studio 1.6, Archive 1.6 and the SHC decoder 1.3. The [JPEG XL build](scripts/build-jxl.sh) pins libjxl, Highway, Brotli and skcms. The [PNG reconstruction build](src/archive/build-zng.sh) pins zlib-ng. Both scripts check the source archives against fixed SHA-256 digests. Homebrew versions in the table describe the local validation host and may differ on CI. For a particular download, see its `THIRD-PARTY.txt` and [release build log](https://github.com/TianQijia/Mica/actions/workflows/release.yml).
+Mica 1.3.0 links JPEG XL and WebP into Studio 1.6, Archive 1.7 and the SHC decoder 1.3. The [JPEG XL build](scripts/build-jxl.sh) pins libjxl, Highway, Brotli and skcms. The [PNG reconstruction build](scripts/macos/build-zng.sh) pins zlib-ng. Both scripts check the source archives against fixed SHA-256 digests. Homebrew versions in the table describe the local validation host and may differ on CI. For a particular download, see its `THIRD-PARTY.txt` and [release build log](https://github.com/TianQijia/Mica/actions/workflows/release.yml).
 
-Mica 1.2.0 的 Studio 1.6、Archive 1.6 和 SHC 解码库 1.3 均内置 JPEG XL 和 WebP 相关库。[JPEG XL 构建脚本](scripts/build-jxl.sh)固定 libjxl、Highway、Brotli 和 skcms 的来源版本，[PNG 重建构建脚本](src/archive/build-zng.sh)固定 zlib-ng 的版本。两个脚本都核对源码包的 SHA-256。表中 Homebrew 库的版本来自本地验证环境，云端构建可能不同。各下载包的实际版本和声明见包内 `THIRD-PARTY.txt` 及相应的[发布构建日志](https://github.com/TianQijia/Mica/actions/workflows/release.yml)。
+Mica 1.3.0 的 Studio 1.6、Archive 1.7 和 SHC 解码库 1.3 均内置 JPEG XL 和 WebP 相关库。[JPEG XL 构建脚本](scripts/build-jxl.sh)固定 libjxl、Highway、Brotli 和 skcms 的来源版本，[PNG 重建构建脚本](scripts/macos/build-zng.sh)固定 zlib-ng 的版本。两个脚本都核对源码包的 SHA-256。表中 Homebrew 库的版本来自本地验证环境，云端构建可能不同。各下载包的实际版本和声明见包内 `THIRD-PARTY.txt` 及相应的[发布构建日志](https://github.com/TianQijia/Mica/actions/workflows/release.yml)。
 
 | Library · 库 | Where used · 用途 | Upstream notices · 上游声明 |
 |---|---|---|
@@ -25,7 +31,7 @@ Mica 1.2.0 的 Studio 1.6、Archive 1.6 和 SHC 解码库 1.3 均内置 JPEG XL 
 | zlib-ng 2.2.4 | Archive / `shpack` · PNG reconstruction / PNG 重建 | [zlib-ng license](https://github.com/zlib-ng/zlib-ng/blob/2.2.4/LICENSE.md) |
 | System zlib · 系统 zlib | Studio / `shc`, native SHC decoder / 原生 SHC 解码器, Archive / `shpack` | [zlib license](https://zlib.net/zlib_license.html) |
 
-The macOS builds use system zlib and Apple system APIs, including AppKit, Core Graphics, Image I/O, CommonCrypto and optionally Metal for archive compression. The operating system supplies these components. To check the static libraries used by a specific build, review the [Studio](src/image/build-mac.sh), [native decoder](src/decoder/build-mac.sh), [Archive](src/archive/build.sh) and [zlib-ng](src/archive/build-zng.sh) scripts. `otool -L` reports dynamic dependencies only.
+The macOS builds use system zlib and Apple system APIs, including AppKit, Core Graphics, Image I/O, CommonCrypto and optionally Metal for archive compression. The operating system supplies these components. To check the static libraries used by a specific build, review the [Studio](scripts/macos/build-studio.sh), [native decoder](src/decoder/build-mac.sh), [Archive](scripts/macos/build-archive.sh) and [zlib-ng](scripts/macos/build-zng.sh) scripts. `otool -L` reports dynamic dependencies only.
 
 macOS 构建还使用系统提供的 zlib、AppKit、Core Graphics、Image I/O、CommonCrypto 等组件，归档压缩可选用 Metal。核对静态链接项时请查看上方链接的 Studio、原生解码库、Archive、JPEG XL 和 zlib-ng 构建脚本。`otool -L` 仅显示动态依赖。
 

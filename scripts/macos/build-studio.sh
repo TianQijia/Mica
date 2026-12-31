@@ -1,0 +1,95 @@
+#!/bin/bash
+# Only developers need the C++ toolchain and static image libraries.
+set -eu
+cd "$(dirname "$0")/../.."
+name='Mica Studio'
+scratch=$(mktemp -d -t shbuild)
+trap 'rm -r "$scratch"' EXIT
+app="$scratch/$name.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+webp=$(brew --prefix webp)
+png=$(brew --prefix libpng)
+jpg=$(brew --prefix jpeg-turbo)
+jxl=${MICA_JXL_DIR:-"$PWD/build/jxl"}
+[[ -f "$jxl/libmica-jxl.a" ]] || ./scripts/build-jxl.sh "$jxl"
+./scripts/bundle-notices.sh "$app/Contents/Resources"
+cp src/frontends/macos/gui/studio/AppInfo.plist "$app/Contents/Info.plist"
+./scripts/mac-icon.sh assets/mica-studio.svg "$scratch/Mica.iconset" "$app/Contents/Resources/Mica.icns"
+{
+  echo "static const unsigned char pyramidWeights[]={"
+  xxd -i < src/engine/image/models/pyramid.bin
+  echo "};"
+  echo "static const unsigned char contextWeights[]={"
+  xxd -i < src/engine/image/models/extended.bin
+  echo "};"
+} > "$scratch/weights.inc"
+# Reuse the same compiled backend in AppKit and in the pre-install tests.
+flags=(-std=c++17 -O3 -ffp-contract=off -fobjc-arc -fblocks -DNDEBUG -DSH_METAL
+       -I"$jxl/include" -DJXL_STATIC_DEFINE -DJXL_THREADS_STATIC_DEFINE -DJXL_CMS_STATIC_DEFINE
+       -mmacosx-version-min=26.0 -I"$scratch" -I"$webp/include" -I"$png/include" -I"$jpg/include")
+libs=("$webp/lib/libwebp.a" "$webp/lib/libsharpyuv.a" "$jxl/libmica-jxl.a" "$jpg/lib/libturbojpeg.a" "$png/lib/libpng.a" -lz
+      -framework Foundation -framework Cocoa -framework Metal -framework UniformTypeIdentifiers
+      -framework ImageIO -framework CoreGraphics -Wl,-dead_strip)
+codecs=src/engine/image/codecs
+units=(src/engine/image/input/{convert,png,jpeg,webp,bmp,heif,gif}.cpp
+       src/engine/platform/macos/imageio.mm
+       src/engine/image/services/core.cpp src/engine/gpu/metal/metal.mm
+       "$codecs"/{pyramid,parallel_pyramid,context,dense,chroma,turbo,fitted,prism,best,fusion,dict,quickchroma}.cpp
+       src/engine/image/services/archive.cpp "$codecs/graph.cpp" src/engine/gpu/metal/learn.mm
+       "$codecs"/{vivid,hue,speed,jxl,webp}.cpp)
+if [[ "${1:-}" != "--benchmark" ]]; then units+=(src/frontends/cli/image_commands.cpp); fi
+pids=()
+finish_jobs() {
+  local failed=0
+  for pid in "${pids[@]}"; do wait "$pid" || failed=$?; done
+  pids=()
+  return "$failed"
+}
+for unit in "${units[@]}"; do
+  # Preserve the directory in the object name. Reading WebP and encoding
+  # the WBP1 pixel stream intentionally use separate webp.cpp files.
+  clang++ "${flags[@]}" -c "$unit" -o "$scratch/${unit//\//_}.o" &
+  pids+=("$!")
+  if ((${#pids[@]}==4));then finish_jobs; fi
+done
+if ((${#pids[@]})); then finish_jobs; fi
+if [[ "${1:-}" == "--benchmark" ]]; then
+  mkdir -p build/bin
+  clang++ "${flags[@]}" ./scripts/benchmarks/image.mm "$scratch"/*.o "${libs[@]}" -o build/bin/mica-bench
+  exit
+fi
+if [[ "${1:-}" == "--test-viewer" ]]; then
+  clang++ "${flags[@]}" tests/macos/viewer_test.mm "$scratch"/*.o "${libs[@]}" -o "$scratch/test"
+  "$scratch/test" "$2" "$3"
+  exit $?
+fi
+if [[ -n "${MICA_BINDIR:-}" ]]; then
+  mkdir -p "$MICA_BINDIR"
+  clang++ "${flags[@]}" src/frontends/macos/cli/cli.mm "$scratch"/*.o "${libs[@]}" -o "$MICA_BINDIR/shc"
+  strip -x "$MICA_BINDIR/shc"
+  codesign --force --sign - "$MICA_BINDIR/shc"
+fi
+bin="$app/Contents/MacOS/$name"
+clang++ "${flags[@]}" src/frontends/macos/gui/studio/app.mm "$scratch"/*.o "${libs[@]}" -o "$bin"
+plutil -replace CFBundleDocumentTypes.1.LSItemContentTypes -json "$("$bin" --image-types-json)" "$app/Contents/Info.plist"
+"$bin" --cli --formats
+strip -x "$app/Contents/MacOS/$name"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+if [[ "${1:-}" == "--stage" ]]; then
+  [[ -n "${2:-}" && ! -e "$2" ]] || exit 3
+  ditto "$app" "$2"
+  codesign --verify --strict "$2"
+  exit
+fi
+mkdir -p build/macos/studio
+cd build/macos/studio
+if [[ -e "$name.app" ]];then
+  [[ -f "$name.app/Contents/Info.plist" && $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$name.app/Contents/Info.plist") == io.github.tianqijia.mica.studio ]] || exit 3
+  mv "$name.app" "$scratch/old.app"
+fi
+if ! ditto "$app" "$name.app"; then
+  if [[ -d "$scratch/old.app" ]]; then ditto "$scratch/old.app" "$name.app";fi
+  exit 4
+fi
+otool -L "$name.app/Contents/MacOS/$name"

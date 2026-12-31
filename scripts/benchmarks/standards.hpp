@@ -1,5 +1,9 @@
 #pragma once
-// In-memory standard-format references. Include after core.cpp in the benchmark only.
+// In-memory standard-format references for the benchmark worker.
+#include "../../src/engine/common/image_limits.hpp"
+#include <cstdint>
+#include <vector>
+#include <png.h>
 #include <jxl/decode.h>
 #include <jxl/encode.h>
 #include <jxl/resizable_parallel_runner.h>
@@ -13,7 +17,12 @@
 #include <string>
 
 namespace reference {
+using Byte=std::uint8_t;
+using Buf=std::vector<Byte>;
 namespace detail {
+inline uint32_t read32(const Byte* p) {
+    return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24;
+}
 inline void check(bool ok,const char* reason) {
     if(!ok)throw std::runtime_error(reason);
 }

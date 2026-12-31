@@ -17,3 +17,27 @@ jobs:
   verify:
     name: Verify
     uses: ./.github/workflows/build.yml
+
+  cuda-cli:
+    name: Compile NVIDIA CLI / Windows x64
+    if: github.event_name == 'pull_request'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r scripts/windows-requirements.txt
+      # No NVIDIA device on the hosted runner. Check the embedded kernels
+      # and legacy CLI operation from an extracted ZIP without a CUDA SDK.
+      - name: Cross-compile GPU kernels and verify the standalone CLI package
+        run: .\.venv\Scripts\python.exe scripts/build-windows.py --arch x64 --cuda --benchmark --package

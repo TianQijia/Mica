@@ -51,8 +51,6 @@ CMakeCache.txt
 *.7z
 *.new
 weights.inc
-/src/archive/shpack
-/src/archive/THIRD-PARTY.txt
 /src/decoder/LICENSE-turbojpeg.md
 /src/decoder/LICENSE-jxl-webp.txt
 /src/decoder/README.ijg
@@ -78,5 +76,5 @@ weights.inc
 *.avif
 *.gif
 *.bin
-!/src/image/models/pyramid.bin
-!/src/image/models/extended.bin
+!/src/engine/image/models/pyramid.bin
+!/src/engine/image/models/extended.bin

@@ -2,13 +2,13 @@
 build:
 	./scripts/build.sh
 benchmark-tools:
-	./src/image/build-mac.sh --benchmark
+	./scripts/macos/build-studio.sh --benchmark
 test:
 	./scripts/test.sh
 test-gui:
 	./scripts/test.sh --gui
 test-large:
-	python3 -B src/archive/tests/test_large_images.py --square
+	python3 -B tests/integration/test_large_images.py --square
 package:
 	python3 -B scripts/package.py
 release:
