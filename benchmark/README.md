@@ -8,6 +8,7 @@ The combined table aligns sizes, savings, times and menu scores. Full runs, 13-i
 
 | Date · 日期 | System · 平台 | Reports · 报告 | Data · 数据 |
 |---|---|---|---|
+| 2026-12-31 | Windows x64 · RTX 5060 | [NVIDIA CLI 预览版 · 同进程、冷启动与归档](2026-12-31-windows-x64-cuda/) | [分组](2026-12-31-windows-x64-cuda/images.csv) · [归档](2026-12-31-windows-x64-cuda/archive.csv) · [冷启动](2026-12-31-windows-x64-cuda/cold-start.csv) |
 | 2026-12-30 | Windows x64 · CPU | [SPD1、FUS1、JXL1 与 WBP1 补测](2026-12-30-windows-x64-menu/) | [Images](2026-12-30-windows-x64-menu/images.csv) · [Groups](2026-12-30-windows-x64-menu/groups.csv) |
 | 2026-12-30 | Windows x64 · Core Ultra 7 265 · RTX 5060 | [中文](2026-12-30-windows-x64-rtx5060/README.zh-CN.md) · [English](2026-12-30-windows-x64-rtx5060/) · [Method](2026-12-30-windows-x64-rtx5060/method.md) | [Images](2026-12-30-windows-x64-rtx5060/images.csv) · [Groups](2026-12-30-windows-x64-rtx5060/groups.csv) · [Archive](2026-12-30-windows-x64-rtx5060/archive.csv) |
 | 2026-12-30 | Windows x64 · CPU · NVIDIA · Intel | [同机对照](2026-12-30-windows-gpu/README.zh-CN.md) · [Paired GPU tests](2026-12-30-windows-gpu/) | [Per image](2026-12-30-windows-gpu/per-image.csv) · [RTX 5060](2026-12-30-windows-gpu/nvidia.csv) · [Intel](2026-12-30-windows-gpu/intel.csv) |
