@@ -19,7 +19,7 @@ struct Member {
     const std::array<std::uint8_t,32>& hash;
     std::uint64_t size, stored;
     std::uint32_t mode;
-    bool directory, png, originalPng, bmp, originalBmp, jpeg;
+    bool directory, png, originalPng, bmp, originalBmp, jpeg, tiff;
 };
 Summary visit(const std::filesystem::path& path,
               const std::function<void(const Summary&)>& begin,
