@@ -41,4 +41,3 @@ Bytes restoreTiffRecipe(Codec& codec,PngBatches& scratch,const Bytes& stream,con
 void validateTiffOriginal(const Bytes& data,const TiffReplay& plan,bool hash=true);
 }
 }
-
