@@ -267,4 +267,3 @@ inline bool same(const Layout& a,const Layout& b) {
     return true;
 }
 }
-
