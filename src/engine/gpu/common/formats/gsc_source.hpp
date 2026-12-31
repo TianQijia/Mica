@@ -11,6 +11,7 @@ namespace source {
 // failed GPU integrity checks still abort the writer.
 Bytes tryBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& input,bool fast);
 Bytes storeBmpSource(const Bytes& input);
+Bytes restoreStoredBmpSource(const Bytes& stream,U original,const std::array<Byte,32>& digest);
 Bytes restoreBmpSource(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
                        const std::array<Byte,32>& digest);
 

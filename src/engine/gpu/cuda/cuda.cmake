@@ -58,6 +58,7 @@ target_sources(shc PRIVATE "${gsc_cli}/gsc_commands.cpp")
 target_sources(shpack PRIVATE
     "${gsc_cli}/gsc_commands.cpp" "${gsc_cli}/gsa_commands.cpp"
     "${gsc}/../common/formats/gsa1.cpp")
+target_link_libraries(shpack PRIVATE mica_zstd)
 if(TARGET mica-bench)
     mica_cuda_cli(mica-bench)
 endif()

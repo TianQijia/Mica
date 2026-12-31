@@ -55,9 +55,10 @@ public:
 // thread with jobs>=3. The caller owns all device callbacks, and never needs
 // to perform file reads or wait on a preceding CPU result if a prepared
 // GPU packet is ready. The writer's packet remains charged until completion.
-template<class IsCpu,class Charge,class Cpu,class Prepare,class Gpu,class NeedsGpu,class Sink>
-Stats runPrepared(size_t count,unsigned jobs,size_t maxBytes,IsCpu isCpu,Charge charge,
-                  Cpu cpu,Prepare prepare,Gpu gpu,NeedsGpu needsGpu,Sink sink){
+template<class IsCpu,class Charge,class Cpu,class Prepare,class Gpu,class NeedsGpu,class Sink,class CpuFallback,class NeedsCpu>
+Stats runPreparedWithFallback(size_t count,unsigned jobs,size_t maxBytes,IsCpu isCpu,Charge charge,
+                  Cpu cpu,Prepare prepare,Gpu gpu,NeedsGpu needsGpu,Sink sink,
+                  CpuFallback cpuFallback,NeedsCpu needsCpu){
     using Result=decltype(cpu(size_t(0)));
     enum State {cpuPending,prepPending,cpuRunning,prepRunning,gpuPending,ready};
     struct Node {
@@ -105,7 +106,13 @@ Stats runPrepared(size_t count,unsigned jobs,size_t maxBytes,IsCpu isCpu,Charge 
             ++activePrep;++stats.prepTasks;
         }
         for(auto& n:window)if(n.state==cpuPending&&activeCpu<cpuLimit&&activeCpu+activePrep<workers){
-            n.future=pool.submit([&,i=n.index]{return cpu(i);});n.state=cpuRunning;
+            if(n.result){
+                auto prior=std::move(*n.result);n.result.reset();
+                n.future=pool.submit([&,i=n.index,prior=std::move(prior)]() mutable{
+                    return cpuFallback(i,std::move(prior));
+                });
+            }else n.future=pool.submit([&,i=n.index]{return cpu(i);});
+            n.state=cpuRunning;
             ++activeCpu;++stats.cpuTasks;stats.peakCpu=std::max(stats.peakCpu,activeCpu);
         }
         stats.peakWorkers=std::max(stats.peakWorkers,activeCpu+activePrep);
@@ -128,7 +135,7 @@ Stats runPrepared(size_t count,unsigned jobs,size_t maxBytes,IsCpu isCpu,Charge 
             if(activePrep)++stats.gpuWhilePrep;
             if(writer.valid())++stats.gpuWhileWriter;
             auto result=gpu(it->index,std::move(it->result));
-            it->result.emplace(std::move(result));it->state=ready;continue;
+            it->result.emplace(std::move(result));it->state=needsCpu(*it->result)?cpuPending:ready;continue;
         }
         // No ready device work. A short wait for any host progress avoids
         // blocking indefinitely on an unrelated slow writer/CPU recipe.
@@ -142,4 +149,13 @@ Stats runPrepared(size_t count,unsigned jobs,size_t maxBytes,IsCpu isCpu,Charge 
     }
     return stats;
 }
+template<class IsCpu,class Charge,class Cpu,class Prepare,class Gpu,class NeedsGpu,class Sink>
+Stats runPrepared(size_t count,unsigned jobs,size_t maxBytes,IsCpu isCpu,Charge charge,
+                  Cpu cpu,Prepare prepare,Gpu gpu,NeedsGpu needsGpu,Sink sink){
+    using Result=decltype(cpu(size_t(0)));
+    return runPreparedWithFallback(count,jobs,maxBytes,isCpu,charge,cpu,prepare,gpu,needsGpu,sink,
+        [](size_t,Result)->Result{throw std::runtime_error("Unexpected CPU fallback");},
+        [](const Result&){return false;});
+}
+
 }

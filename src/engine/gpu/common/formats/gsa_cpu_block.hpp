@@ -13,12 +13,32 @@ inline bool compressedSource(const Byte* p,size_t n){
     const auto type=image_source::detect(p,n);
     if(type!=image_source::unknown&&type!=image_source::tiff)return true;
     using image_source::equal;
+    if(equal(p,n,4,"ftyp",4)&&n>=16){
+        const U length=image_source::big(p);
+        if(length>=16&&length%4==0){
+            const size_t end=std::min({size_t(length),n,size_t(256)});
+            for(size_t at=8;at+4<=end;at+=4){
+                if(at==12)continue;
+                if(equal(p,n,at,"qt  ",4)||equal(p,n,at,"isom",4)||equal(p,n,at,"iso",3)||
+                   equal(p,n,at,"mp41",4)||equal(p,n,at,"mp42",4)||equal(p,n,at,"avc1",4)||
+                   equal(p,n,at,"M4A ",4)||equal(p,n,at,"M4V ",4)||equal(p,n,at,"3gp",3)||
+                   equal(p,n,at,"dash",4))return true;
+            }
+        }
+    }
+    // Recognizable compressed audio framing. Do not classify arbitrary
+    // .mp3/.ogg extensions as media without their actual signature.
+    if(equal(p,n,0,"ID3",3)&&n>=10&&p[3]>=2&&p[3]<=4&&
+       !(p[6]&128)&&!(p[7]&128)&&!(p[8]&128)&&!(p[9]&128))return true;
+    if(n>=4&&p[0]==0xff&&(p[1]&0xe0)==0xe0&&(p[1]&0x18)!=0x08&&
+       (p[1]&6)!=0&&(p[2]&0xf0)!=0xf0&&(p[2]&0x0c)!=0x0c)return true;
     return equal(p,n,0,"\x89PNG\r\n\x1a\n",8)||
            equal(p,n,0,"PK\x03\x04",4)||equal(p,n,0,"PK\x05\x06",4)||
            equal(p,n,0,"PK\x07\x08",4)||equal(p,n,0,"\x1f\x8b",2)||
            equal(p,n,0,"\xfd" "7zXZ\0",6)||equal(p,n,0,"7z\xbc\xaf\x27\x1c",6)||
            equal(p,n,0,"Rar!\x1a\x07",6)||equal(p,n,0,"BZh",3)||
            equal(p,n,0,"\x28\xb5\x2f\xfd",4)||
+           equal(p,n,0,"fLaC",4)||equal(p,n,0,"OggS",4)||
            equal(p,n,0,"GSA1\r\n\x1a\n",8)||equal(p,n,0,"GSC1",4);
 }
 struct Block {U kind;Bytes payload;};

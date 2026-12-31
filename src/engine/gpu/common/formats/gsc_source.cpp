@@ -107,14 +107,18 @@ Bytes storeBmpSource(const Bytes& input){
     check(h.sourceMarker==bmpMarker,"BMP input changed during packing");
     h.method=raw;h.payload=h.original;return h.write(input);
 }
+Bytes restoreStoredBmpSource(const Bytes& stream,U original,const std::array<Byte,32>& digest){
+    const auto h=Header::read(stream.data(),stream.size(),stream.size());
+    check(h.sourceMarker==bmpMarker&&h.method==raw&&h.original==original&&h.digest==digest,
+          "Invalid stored BMP1 source header");
+    Bytes result(stream.begin()+headerBytes,stream.end());validate(h,result);return result;
+}
 Bytes restoreBmpSource(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
                        const std::array<Byte,32>& digest){
     const auto h=Header::read(stream.data(),stream.size(),stream.size());
     check(h.sourceMarker==bmpMarker&&h.original==original&&h.digest==digest,
           "Invalid GSA1 BMP source header");
-    if(h.method==raw){
-        Bytes result(stream.begin()+headerBytes,stream.end());validate(h,result);return result;
-    }
+    if(h.method==raw)return restoreStoredBmpSource(stream,original,digest);
     check(h.method==bmpRaster&&stream.size()<original,"Invalid GSA1 BMP recipe");
     return decodeBmp(codec,scratch,stream.data()+headerBytes,h);
 }

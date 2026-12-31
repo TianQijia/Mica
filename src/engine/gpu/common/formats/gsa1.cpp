@@ -5,6 +5,7 @@
 #include "gpb1.hpp"
 #include "gsc_source.hpp"
 #include "gsc_common_source.hpp"
+#include "gsa_cpu_block.hpp"
 #include "bmp_layout.hpp"
 #include "../../../archive/container/archive_hash.hpp"
 #include "../../../common/file_io.hpp"
@@ -43,6 +44,7 @@ constexpr char magic[] = "GSA1\r\n\x1a\n", trailer[] = "GSAEND1\n";
 constexpr U footer = 8 + 32 + 8;
 static_assert(sizeof(magic) == 9 && sizeof(trailer) == 9);
 constexpr U ordinary = 0, pictures = 1, bitmap = 2, jpegRecipe = 3;
+constexpr U cpuZstd=cpu_block::zstd,cpuStore=cpu_block::store;
 
 void put(Bytes& b, U value) {
     for (int j = 0; j < 4; ++j) b.push_back(Byte(value >> (8 * j)));
@@ -87,10 +89,11 @@ Bytes readAt(std::ifstream& file, Wide position, U count) {
 struct Entry {
     string name;
     fs::path source;
+    fs::file_time_type modified{};
     Hash hash{};
     Wide at = 0, size = 0, stored = 0;
-    U mode = 0, pngRows = 0;
-    bool directory = false, png = false, originalPng = false, bmp = false, originalBmp = false, jpeg = false;
+    U mode = 0, pngRows = 0,bmpRows=0;
+    bool directory = false, png = false, originalPng = false, bmp = false, originalBmp = false, jpeg = false, storeOnly=false, cpuCompressed=false, cpuStored=false, legacyBytes=false;
 };
 struct Batch {
     U kind = ordinary, raw = 0, stored = 0;
@@ -179,7 +182,7 @@ struct Catalog {
             Batch b;
             b.kind = r.word(); b.raw = r.word(); b.stored = r.word(); b.hash = r.digest();
             b.at = logical; b.wire = wire;
-            check(b.raw && b.kind <= jpegRecipe && b.raw <= (b.kind==bitmap?maxBmpBatch:maxBatch) &&
+            check(b.raw && (b.kind<=jpegRecipe||b.kind==cpuZstd||b.kind==cpuStore) && b.raw <= (b.kind==bitmap?maxBmpBatch:maxBatch) &&
                   b.stored && b.stored <= indexStart - wire, "Invalid GSA1 batch");
             const U blocks = (b.raw + 16383) / 16384;
             if (b.kind == ordinary)
@@ -189,9 +192,11 @@ struct Catalog {
                 check(b.stored < b.raw,"Invalid GSA1 image batch size");
                 if(b.kind==jpegRecipe)check(b.stored>=source::headerBytes+25,"Invalid GSA1 JPEG source size");
             }
-            else check(b.stored>=source::headerBytes+8&&
+            else if(b.kind==bitmap)check(b.stored>=source::headerBytes+8&&
                        (b.stored<b.raw||(b.raw>maxBatch&&b.stored==b.raw+source::headerBytes)),
                        "Invalid GSA1 BMP batch size");
+            else if(b.kind==cpuZstd)check(b.stored<b.raw,"Invalid GSA1 CPU Zstd block size");
+            else check(b.stored==b.raw,"Invalid GSA1 CPU stored block size");
             wire += b.stored;
             logical += b.raw;
             batches.push_back(b);
@@ -227,7 +232,9 @@ struct Catalog {
                     check(!p.offset && p.size==e.size,"Split file in GSA1 BMP batch");e.bmp=true;
                 } else if(b.kind==jpegRecipe){
                     check(!p.offset&&p.size==e.size,"Split file in GSA1 JPEG batch");e.jpeg=true;
-                }
+                } else if(b.kind==cpuZstd)e.cpuCompressed=true;
+                else if(b.kind==cpuStore)e.cpuStored=true;
+                else if(b.kind==ordinary)e.legacyBytes=true;
                 // A shared compressed batch has no per-file boundary. Assign
                 // proportional shares without losing bytes to rounding.
                 e.stored += Wide(p.pos + p.size) * b.stored / b.raw - Wide(p.pos) * b.stored / b.raw;
@@ -281,6 +288,13 @@ bool jpegCandidate(const Entry& e){
     return bool(input.read(reinterpret_cast<char*>(h),sizeof(h)))&&image_source::detect(h,sizeof(h))==image_source::jpeg;
 }
 
+bool storeCandidate(const Entry& e){
+    if(e.directory||!e.size)return false;
+    Byte head[256]{};std::ifstream input(e.source,std::ios::binary);
+    input.read(reinterpret_cast<char*>(head),sizeof(head));
+    return cpu_block::compressedSource(head,size_t(input.gcount()));
+}
+
 // Only new archives use these working-set limits. Older archives retain the
 // full wire limits. Reserve room for the PNG block index, token decisions,
 // predictor workspace and raster frame processing alongside the upload.
@@ -295,7 +309,7 @@ struct BatchLimits {
     }
 };
 
-void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits limits, bool fast,bool cpuJpeg) {
+void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_ptr<Codec>& device,bool fast,bool cpuJpeg) {
     struct Node { fs::path path; string name; };
     vector<Node> pending;
     for (const auto& arg : sources) {
@@ -323,7 +337,7 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
             Entry e;
             e.name = node.name; e.source = node.path; e.mode = mode; e.directory = directory;
             if (!directory) {
-                e.size = fs::file_size(node.path);
+                e.size = fs::file_size(node.path);e.modified=fs::last_write_time(node.path);
                 if (!e.size) e.hash = empty;
             }
             c.entries.push_back(std::move(e));
@@ -336,23 +350,28 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
             }
         }
     }
-    parallel(c.entries.size(), jobs, [&](size_t i) {
-        auto& e = c.entries[i];
-        const U rows = e.size <= limits.bytes ? rowBudget(e) : 0;
-        // Larger individual images may span ordinary GPU byte frames.
-        e.pngRows = rows <= limits.rows ? rows : 0;
-        if (fast && PngBatches::fastByteBatch(e.size, rows)) e.pngRows = 0;
-        // Small BMP fallback must also fit the ordinary writer budget.
-        const bool fitsBmp=e.size<=limits.bytes||(e.size>maxBatch&&e.size<=limits.bmpBytes);
-        const U bmpRows=fitsBmp?bmpBudget(e):0;
-        e.bmp=bmpRows!=0;
-        e.jpeg=cpuJpeg&&!fast&&e.size<=limits.bytes&&jpegCandidate(e);
+    const U cpuBytes=U(std::min<size_t>(maxBatch,std::max<size_t>(1u<<20,mixed::budget(shlimit::budgetBytes())/4)));
+    parallel(c.entries.size(),jobs,[&](size_t i){
+        auto& e=c.entries[i];
+        e.pngRows=rowBudget(e);e.bmpRows=bmpBudget(e);e.storeOnly=storeCandidate(e);
+        e.jpeg=cpuJpeg&&!fast&&e.size<=cpuBytes&&jpegCandidate(e);
     });
+    if(std::any_of(c.entries.begin(),c.entries.end(),[](const Entry& e){return e.pngRows||e.bmpRows;}))
+        device=std::make_unique<Codec>();
+    const BatchLimits limits(device?device->context().limit:0);
+    for(auto& e:c.entries){
+        const U rows=e.pngRows;
+        e.pngRows=e.size<=limits.bytes&&rows<=limits.rows?rows:0;
+        if(fast&&PngBatches::fastByteBatch(e.size,rows))e.pngRows=0;
+        const bool fitsBmp=e.size<=limits.bytes||(e.size>maxBatch&&e.size<=limits.bmpBytes);
+        e.bmp=fitsBmp&&e.bmpRows!=0;
+    }
     std::sort(c.entries.begin(), c.entries.end(), [](const Entry& a, const Entry& b) {
         if (a.directory != b.directory) return a.directory;
         if(a.bmp!=b.bmp)return !a.bmp;
         if(a.jpeg!=b.jpeg)return !a.jpeg;
         if (bool(a.pngRows) != bool(b.pngRows)) return !a.pngRows;
+        if(!a.bmp&&!a.jpeg&&!a.pngRows&&a.storeOnly!=b.storeOnly)return !a.storeOnly;
         return a.name < b.name;
     });
     // Ordinary files retain the same shared batches. Interleave independent
@@ -407,11 +426,12 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
             cursor += e.size;
             continue;
         }
+        const U kind=e.storeOnly?cpuStore:cpuZstd;
         for (Wide left = e.size; left;) {
-            if (c.batches.empty() || c.batches.back().raw == limits.bytes ||
-                c.batches.back().kind != ordinary) newBatch(ordinary);
+            if (c.batches.empty() || c.batches.back().raw == cpuBytes ||
+                c.batches.back().kind != kind) newBatch(kind);
             Batch& b = c.batches.back();
-            const U take = U(std::min<Wide>(limits.bytes - b.raw, left));
+            const U take = U(std::min<Wide>(cpuBytes-b.raw,left));
             b.raw += take;
             cursor += take;
             left -= take;
@@ -438,8 +458,13 @@ struct Input {
     }
 };
 
-void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool fast) {
-    PngBatches png(codec, fast);
+void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsigned jobs,bool fast){
+    std::unique_ptr<PngBatches> scratch;
+    auto gpuScratch=[&]() -> PngBatches& {
+        check(bool(device),"GSA1 GPU recipe not admitted");
+        if(!scratch)scratch=std::make_unique<PngBatches>(*device,fast);
+        return *scratch;
+    };
     vector<std::unique_ptr<Input>> inputs(c.entries.size());
     auto read = [&](Piece p, Byte* dst) {
         auto& entry = c.entries[p.id];
@@ -456,6 +481,19 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
             entry.hash = state->digest.end();
             state.reset();
         }
+    };
+    // Ordinary CPU blocks can be prepared concurrently even when a file
+    // spans multiple blocks. Each worker reads its own explicit offset;
+    // the ordered writer hashes exactly those source bytes in file order.
+    auto readIndependent=[&](Piece p,Byte* dst){
+        const auto& e=c.entries[p.id];
+        check(fs::last_write_time(e.source)==e.modified,"Input changed before GSA1 CPU read");
+        std::ifstream file(shfile::inputPath(e.source),std::ios::binary|std::ios::ate);
+        check(file.tellg()==std::streamoff(e.size),"Input length changed before GSA1 CPU read");
+        file.seekg(std::streamoff(p.offset));
+        check(bool(file.read(reinterpret_cast<char*>(dst),p.size)),"Input changed during GSA1 CPU read");
+        check(fs::file_size(e.source)==e.size&&fs::last_write_time(e.source)==e.modified,
+              "Input changed during GSA1 CPU read");
     };
     output.write(reinterpret_cast<const Byte*>(magic), 8);
     parallel(c.entries.size(), jobs, [&](size_t i) {
@@ -485,112 +523,92 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
         {
             packet.raw.resize(b.raw);
             parallel(parts.size(), workers, [&](size_t i) {
-                read(parts[i], packet.raw.data() + parts[i].pos);
+                if(b.kind==cpuZstd||b.kind==cpuStore)readIndependent(parts[i],packet.raw.data()+parts[i].pos);
+                else read(parts[i], packet.raw.data() + parts[i].pos);
             });
         }
         return packet;
     };
-    auto encodeDevice=[&](size_t index,Ready& packet,Bytes& encoded){
-        auto& b=c.batches[index];
-        auto& raw=packet.raw;
-        check(b.kind!=jpegRecipe,"CPU JPEG dispatched on GPU owner");
+    struct Encoded {Ready packet;Bytes bytes;bool unhashed=false,needsCpu=false;};
+    struct OrderedHash {shp::SHA digest;Wide consumed=0;};
+    vector<std::unique_ptr<OrderedHash>> hashes(c.entries.size());
+    const size_t cap=mixed::budget(shlimit::budgetBytes());
+    auto charge=[&](size_t index){
+        const auto raw=c.batches[index].raw;const size_t weight=4ull*raw+(1u<<20);
+        return raw>maxBatch?std::max(weight,cap+1):weight;
+    };
+    auto cpuCompress=[&](size_t index,Encoded result){
+        auto& b=c.batches[index];auto& raw=result.packet.raw;
+        if(b.kind==jpegRecipe){
+            result.bytes=source::tryJpegRecipe(raw);
+            if(!result.bytes.empty()){Bytes{}.swap(raw);return result;}
+            b.kind=cpuStore; // JPEG is already compressed; don't trial Zstd.
+        }else if(b.kind==bitmap&&b.raw>maxBatch){
+            // Large BMP retains its existing exact BMP1 raw envelope,
+            // since ordinary CPU records have the 32 MiB wire cap.
+            result.bytes=source::storeBmpSource(raw);Bytes{}.swap(raw);
+            result.needsCpu=false;return result;
+        }else if(b.kind==bitmap)b.kind=cpuZstd;
+        else if(b.kind==pictures){
+            // Unprofitable PNG reconstruction: store exact original files,
+            // not a second compression attempt on their compressed IDAT.
+            raw.reserve(b.raw);
+            for(const auto& image:result.packet.images)append(raw,image);
+            vector<Bytes>{}.swap(result.packet.images);b.kind=cpuStore;
+        }
+        check(raw.size()==b.raw&&(b.kind==cpuZstd||b.kind==cpuStore),"Invalid CPU GSA1 source block");
+        // Keep unhashed ordinary source bytes for the ordered file SHA;
+        // dedicated image candidates were hashed by their prep reader.
+        auto encoded=cpu_block::encode(result.unhashed?Bytes(raw):std::move(raw),b.kind==cpuStore,fast);
+        b.kind=encoded.kind;result.bytes=std::move(encoded.payload);result.needsCpu=false;return result;
+    };
+    auto cpu=[&](size_t index){
+        const auto kind=c.batches[index].kind;
+        return cpuCompress(index,Encoded{prepare(index,1),{},kind==cpuZstd||kind==cpuStore,false});
+    };
+    auto prepareGpu=[&](size_t index){return Encoded{prepare(index,1),{},false,false};};
+    auto gpu=[&](size_t index,std::optional<Encoded> prior){
+        check(bool(prior)&&bool(device),"GSA1 GPU packet not prepared");
+        auto result=std::move(*prior);auto& b=c.batches[index];
+        auto& png=gpuScratch();auto& codec=*device;
         if(b.kind==bitmap){
-            check(packet.parts.size()==1&&raw.size()==b.raw,"Incorrect GSA1 BMP input");
-            encoded=source::tryBmpRecipe(codec,png,raw,fast);
-            if(encoded.empty()){
-                if(b.raw<=maxBatch)b.kind=ordinary;
-                else encoded=source::storeBmpSource(raw);
+            check(result.packet.parts.size()==1&&result.packet.raw.size()==b.raw,"Incorrect GSA1 BMP input");
+            result.bytes=source::tryBmpRecipe(codec,png,result.packet.raw,fast);
+        }else if(b.kind==pictures){
+            if(!png.encode(result.packet.images,result.bytes))result.bytes.clear();
+        }else throw Error("CPU GSA1 block dispatched on GPU owner");
+        result.needsCpu=result.bytes.empty();
+        if(!result.needsCpu){
+            Bytes{}.swap(result.packet.raw);vector<Bytes>{}.swap(result.packet.images);
+        }
+        return result;
+    };
+    auto write=[&](size_t index,Encoded result){
+        auto& b=c.batches[index];
+        if(result.unhashed){
+            for(const auto& p:result.packet.parts){
+                auto& h=hashes[p.id];if(!h)h=std::make_unique<OrderedHash>();
+                check(h->consumed==p.offset,"GSA1 CPU original hash offset mismatch");
+                h->digest.add(result.packet.raw.data()+p.pos,p.size);h->consumed+=p.size;
+                auto& e=c.entries[p.id];
+                if(h->consumed==e.size){e.hash=h->digest.end();h.reset();}
             }
         }
-        if (b.kind == pictures && !png.encode(packet.images, encoded)) {
-            b.kind = ordinary;
-            raw.reserve(b.raw);
-            for (const auto& image : packet.images) append(raw, image);
-        }
-        if (b.kind == ordinary) {
-            check(raw.size() == b.raw, "Incorrect GSA1 batch size");
-            png.makeRoom(4ull * b.raw + (2u << 20));
-            encoded = codec.encodeBytes(raw.data(), raw.size());
-        }
-    };
-    auto mark=[&](const Batch& b,const Ready& packet){
-        for(const auto& p:packet.parts){
+        b.stored=U(result.bytes.size());b.hash=shp::sha(result.bytes);output.write(result.bytes);
+        for(const auto& p:result.packet.parts){
             const auto& e=c.entries[p.id];
-            progress.step(p.id,e.name,b.kind==jpegRecipe?"CPU JPEG 编码":"GPU 编码",
-                          double(p.offset+p.size)/double(e.size));
+            progress.step(p.id,e.name,b.kind==jpegRecipe?"CPU JPEG 编码":
+                b.kind==cpuZstd?"CPU Zstd":b.kind==cpuStore?"CPU STORE":
+                b.kind==bitmap&&b.stored==b.raw+source::headerBytes?"CPU STORE BMP":"GPU 图像编码",
+                double(p.offset+p.size)/double(e.size));
         }
     };
-    const bool mixedCpu=std::any_of(c.batches.begin(),c.batches.end(),[](const Batch& b){return b.kind==jpegRecipe;});
-    if(mixedCpu){
-        struct Encoded {Ready packet;Bytes bytes;bool fallback=false;};
-        const size_t cap=mixed::budget(shlimit::budgetBytes());
-        auto charge=[&](size_t index){
-            const auto raw=c.batches[index].raw;
-            const size_t weight=4ull*raw+(1u<<20);
-            return raw>maxBatch?std::max(weight,cap+1):weight;
-        };
-        auto cpu=[&](size_t index){
-            Encoded result{prepare(index,1),{},false};
-            const auto& b=c.batches[index];
-            check(result.packet.parts.size()==1&&result.packet.raw.size()==b.raw,"Incorrect GSA1 JPEG input");
-            result.bytes=source::tryJpegRecipe(result.packet.raw);
-            result.fallback=result.bytes.empty();
-            if(!result.fallback)Bytes{}.swap(result.packet.raw);
-            return result;
-        };
-        auto prepareGpu=[&](size_t index){return Encoded{prepare(index,1),{},false};};
-        auto gpu=[&](size_t index,std::optional<Encoded> prior){
-            check(bool(prior),"GSA1 GPU packet not prepared");
-            Encoded result=std::move(*prior);
-            if(result.fallback){c.batches[index].kind=ordinary;result.fallback=false;}
-            encodeDevice(index,result.packet,result.bytes);
-            Bytes{}.swap(result.packet.raw);vector<Bytes>{}.swap(result.packet.images);
-            return result;
-        };
-        auto write=[&](size_t index,Encoded result){
-            auto& b=c.batches[index];b.stored=U(result.bytes.size());b.hash=shp::sha(result.bytes);
-            output.write(result.bytes);mark(b,result.packet);
-        };
-        const auto stats=mixed::runPrepared(c.batches.size(),jobs,cap,
-            [&](size_t index){return c.batches[index].kind==jpegRecipe;},charge,cpu,prepareGpu,gpu,
-            [](const Encoded& r){return r.fallback;},write);
-        mixed::report("gsa-pack",stats);
-    }else{
-    // At most one additional batch may be read and hashed while the current
-    // one is on the GPU. A split file is always read in order by one owner.
-    std::future<Ready> pending;
-    // Keep at most one write in flight. Its owner computes the batch
-    // digest and writes sequentially while the next batch uses the GPU.
-    const bool overlap = PngBatches::pipeline(fast) && jobs >= 3 && c.batches.size() > 1;
-    std::future<Bytes> finished;
-    Bytes encoded;
-    for (size_t index = 0; index < c.batches.size(); ++index) {
-        auto& b = c.batches[index];
-        const bool large=b.raw>maxBatch;
-        if(large){if(finished.valid())(void)finished.get();Bytes{}.swap(encoded);}
-        auto packet = pending.valid() ? pending.get() : prepare(index, jobs);
-        if (!large&&jobs > 1 && index + 1 < c.batches.size()&&c.batches[index+1].raw<=maxBatch)
-            pending = std::async(std::launch::async, prepare, index + 1, jobs - 1 - unsigned(overlap));
-        encodeDevice(index,packet,encoded);
-        b.stored = U(encoded.size());
-        if (overlap&&!large) {
-            Bytes reusable;
-            if (finished.valid()) reusable = finished.get();
-            finished = std::async(std::launch::async, [&output, &b](Bytes bytes) {
-                b.hash = shp::sha(bytes);
-                output.write(bytes);
-                return bytes;
-            }, std::move(encoded));
-            encoded = std::move(reusable);
-        } else {
-            b.hash = shp::sha(encoded);
-            output.write(encoded);
-            if(large)Bytes{}.swap(encoded);
-        }
-        mark(b,packet);
-    }
-    if (finished.valid()) (void)finished.get();
-    }
+    const auto stats=mixed::runPreparedWithFallback(c.batches.size(),jobs,cap,
+        [&](size_t index){const auto kind=c.batches[index].kind;return kind==jpegRecipe||kind==cpuZstd||kind==cpuStore;},
+        charge,cpu,prepareGpu,gpu,[](const Encoded&){return false;},write,cpuCompress,
+        [](const Encoded& result){return result.needsCpu;});
+    mixed::report("gsa-pack",stats);
+    for(const auto& state:hashes)check(!state,"Incomplete GSA1 CPU original hash");
     const auto index = c.serialize();
     Bytes footerData;
     put64(footerData, index.size());
@@ -676,8 +694,17 @@ struct Archive : Catalog {
         }
     }
 
-    void restore(Codec& codec, const fs::path& destination, string selection, unsigned jobs, bool pipeline = true) {
-        PngBatches png(codec);
+    void restore(std::unique_ptr<Codec>& device,const fs::path& destination,string selection,unsigned jobs,bool pipeline=true){
+        std::unique_ptr<PngBatches> scratch;
+        auto gpuScratch=[&]() -> PngBatches&{
+            if(!device)device=std::make_unique<Codec>();
+            if(!scratch)scratch=std::make_unique<PngBatches>(*device);
+            return *scratch;
+        };
+        auto cpuKind=[](const Batch& b){
+            return b.kind==jpegRecipe||b.kind==cpuZstd||b.kind==cpuStore||
+                   (b.kind==bitmap&&b.stored==b.raw+source::headerBytes);
+        };
         const bool verify = destination.empty();
         if (!selection.empty()) {
             std::replace(selection.begin(), selection.end(), '\\', '/');
@@ -776,7 +803,8 @@ struct Archive : Catalog {
             const auto& b=batches[packet.index];
             const auto& data=packet.data;const auto& ranges=packet.ranges;
             const bool large=b.raw>maxBatch;
-            check(b.kind!=jpegRecipe,"CPU JPEG dispatched on GPU owner");
+            check(!cpuKind(b),"CPU GSA1 block dispatched on GPU owner");
+            auto& png=gpuScratch();auto& codec=*device;
             if (b.kind == ordinary) {
                 const auto frame = Frame::read(data.data(), data.size());
                 check(frame.mode == Frame::bytes && frame.size == b.raw, "Unexpected GSA1 inner frame");
@@ -800,7 +828,7 @@ struct Archive : Catalog {
         };
         vector<size_t> work;
         bool mixedCpu=false;
-        for(size_t i=0;i<batches.size();++i)if(batches[i].kind==jpegRecipe){
+        for(size_t i=0;i<batches.size();++i)if(cpuKind(batches[i])){
             const auto ranges=pieces(batches[i]);
             if(std::any_of(ranges.begin(),ranges.end(),[&](Piece p){return selected(entries[p.id]);})){
                 mixedCpu=true;break;
@@ -822,9 +850,15 @@ struct Archive : Catalog {
             struct Decoded{vector<Piece> ranges;Bytes raw;vector<Bytes> images;Bytes encoded;};
             auto cpu=[&](size_t i){
                 auto packet=read(i);const auto& b=batches[packet.index];
-                check(packet.ranges.size()==1,"Invalid GSA1 JPEG batch count");
-                auto raw=source::restoreJpegRecipe(packet.data,b.raw,entries[packet.ranges.front().id].hash);
-                check(raw.size()==b.raw,"Invalid GSA1 JPEG original length");
+                Bytes raw;
+                if(b.kind==cpuZstd||b.kind==cpuStore)raw=cpu_block::decode(std::move(packet.data),b.kind,b.raw);
+                else{
+                    check(packet.ranges.size()==1,"Invalid GSA1 image source batch count");
+                    const auto& digest=entries[packet.ranges.front().id].hash;
+                    if(b.kind==jpegRecipe)raw=source::restoreJpegRecipe(packet.data,b.raw,digest);
+                    else raw=source::restoreStoredBmpSource(packet.data,b.raw,digest);
+                }
+                check(raw.size()==b.raw,"Invalid GSA1 CPU original length");
                 return Decoded{std::move(packet.ranges),std::move(raw),{},{}};
             };
             auto prepareGpu=[&](size_t i){
@@ -838,7 +872,7 @@ struct Archive : Catalog {
             };
             const size_t cap=mixed::budget(shlimit::budgetBytes());
             const auto stats=mixed::runPrepared(work.size(),jobs,cap,
-                [&](size_t i){return batches[work[i]].kind==jpegRecipe;},
+                [&](size_t i){return cpuKind(batches[work[i]]);},
                 [&](size_t i){
                     const auto& b=batches[work[i]];
                     const size_t weight=3ull*b.raw+b.stored+(1u<<20);
@@ -890,22 +924,22 @@ Summary visit(const fs::path& path, const std::function<void(const Summary&)>& b
     begin(info);
     for (size_t i=0;i<a.entries.size();++i) {
         const auto& e = a.entries[i];
-        entry(i, {e.name, e.hash, e.size, e.stored, e.mode, e.directory, e.png, e.originalPng, e.bmp, e.originalBmp, e.jpeg});
+        entry(i, {e.name, e.hash, e.size, e.stored, e.mode, e.directory, e.png, e.originalPng, e.bmp, e.originalBmp,e.jpeg,e.cpuCompressed,e.cpuStored,e.legacyBytes});
     }
     return info;
 }
 
 Summary pack(const fs::path& output, const vector<string>& sources, unsigned jobs, bool fast,bool cpuJpeg) {
     progress.phase(0, "扫描目录");
-    Codec codec;
+    std::unique_ptr<Codec> codec;
     Catalog c;
-    scan(c, sources, jobs, BatchLimits(codec.context().limit), fast,cpuJpeg);
+    scan(c,sources,jobs,codec,fast,cpuJpeg);
     Stage stage(output);
     auto path = stage.dir / "bundle";
     Output file(path, 0644);
     progress.interval(0, 65);
     beginProgress(c);
-    progress.phase(1, cpuJpeg?"混合编码 (GPU / CPU JPEG)":"GPU 批量编码");
+    progress.phase(1, "混合编码 (CPU Zstd / STORE / GPU 图像)");
     writeArchive(c, codec, file, jobs, fast);
     progress.interval(65, 99);
     progress.phase(0, "复核归档");
@@ -924,16 +958,16 @@ Summary pack(const fs::path& output, const vector<string>& sources, unsigned job
     progress.interval(0, 100);
     progress.phase(100, "打包并校验完成");
     return {c.entries.size(), c.batches.size(), saved.original, saved.packed,
-            codec.context().peak, codec.context().limit};
+            codec?codec->context().peak:0, codec?codec->context().limit:0};
 }
 
 Summary restore(const fs::path& path, const fs::path& destination, const string& selection, unsigned jobs) {
     progress.phase(0, "读取归档目录");
     Archive archive(path);
-    Codec codec;
+    std::unique_ptr<Codec> codec;
     archive.restore(codec, destination, selection, jobs);
     progress.phase(100, destination.empty() ? "校验通过" : "解压完成");
     return {archive.entries.size(), archive.batches.size(), archive.original, archive.packed,
-            codec.context().peak, codec.context().limit};
+            codec?codec->context().peak:0, codec?codec->context().limit:0};
 }
 } // namespace mica::gsc::gsa1

@@ -14,7 +14,7 @@ using std::vector;
 using shp::progress;
 
 void reportBuffers(const gsa1::Summary& info) {
-    std::cout << " · " << backend << " 缓冲峰值 " << info.peak << " / " << info.budget << " B\n";
+    std::cout << " · " << (info.budget?backend:"CPU-only") << " 缓冲峰值 " << info.peak << " / " << info.budget << " B\n";
 }
 
 void list(const fs::path& path, bool json, bool tsv) {
@@ -27,8 +27,11 @@ void list(const fs::path& path, bool json, bool tsv) {
     };
     auto entry=[&](size_t i,const gsa1::Member& e) {
         const char* kind = e.directory ? "dir" : e.originalPng ? "store" : e.originalBmp ? "store-BMP" :
-                           e.jpeg ? "JER1-CPU" : e.bmp ? "GSC1-BMP" : e.png ? "GSC1-PNG" : "GSC1";
-        const char* codec = e.directory || e.originalPng || e.originalBmp ? "" : kind;
+                           e.jpeg ? "JER1-CPU" : e.bmp ? "GSC1-BMP" : e.png ? "GSC1-PNG" :
+                           e.legacyBytes&&(e.cpuCompressed||e.cpuStored)?"CPU/GPU-mixed":
+                           e.cpuCompressed&&e.cpuStored?"CPU-ZSTD+STORE":
+                           e.cpuCompressed?"CPU-ZSTD":e.cpuStored?"CPU-STORE":"GSC1";
+        const char* codec = e.directory || e.originalPng || e.originalBmp || (e.cpuStored&&!e.cpuCompressed&&!e.legacyBytes) ? "" : kind;
         if (tsv) {
             out << e.size << '\t' << e.stored << '\t' << kind << '\t' << codec
                 << "\t0\t0\t0\t" << e.name << '\n';
@@ -90,7 +93,7 @@ int archiveMain(const vector<string>& args) {
             const auto start = args.begin() + vector<string>::difference_type(i + 1);
             const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast,cpuJpeg);
             std::cout << "GSA1 · " << info.entries << " 项 · " << info.blocks
-                      << " 个 " << backend << " 批次 · " << info.original << " → " << info.packed << " B";
+                      << " 个批次 · " << info.original << " → " << info.packed << " B";
             reportBuffers(info);
             return 0;
         }
