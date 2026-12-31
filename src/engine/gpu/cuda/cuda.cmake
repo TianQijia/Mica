@@ -44,9 +44,10 @@ set_source_files_properties("${gsc_out}/kernels.rc" PROPERTIES OBJECT_DEPENDS "$
 add_library(mica_cuda_resources OBJECT "${gsc_out}/kernels.rc")
 add_library(mica_cuda STATIC
     "${gsc}/../common/formats/gsc1.cpp" "${gsc}/../common/formats/png.cpp" "${gsc}/../common/formats/mpr1.cpp"
-    "${gsc}/../common/formats/gpb1.cpp" "${gsc}/../common/formats/gsc_source.cpp")
+    "${gsc}/../common/formats/gpb1.cpp" "${gsc}/../common/formats/gsc_source.cpp"
+    "${gsc}/../common/formats/gsc_common_source.cpp")
 target_compile_definitions(mica_cuda PUBLIC MICA_CUDA)
-target_link_libraries(mica_cuda PRIVATE mica_codecs bcrypt)
+target_link_libraries(mica_cuda PRIVATE mica_codecs mica_jpeg_exact bcrypt)
 function(mica_cuda_cli target)
     target_link_libraries(${target} PRIVATE mica_cuda)
     target_sources(${target} PRIVATE $<TARGET_OBJECTS:mica_cuda_resources>)

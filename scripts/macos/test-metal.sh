@@ -22,7 +22,7 @@ trap 'rm -rf "$work"' EXIT
 source scripts/macos/gsc-metal.sh
 embed_gsc_metal "$work"
 clang++ -std=c++17 -O3 -ffp-contract=off -Wall -Wextra -DNDEBUG -fobjc-arc -DMICA_METAL \
-    -mmacosx-version-min=26.0 -I"$work" "${gsc_core[@]}" tests/cuda/roundtrip.cpp \
+    -mmacosx-version-min=26.0 -I"$work" "${gsc_core[@]}" "${gsc_cpu_source[@]}" tests/cuda/roundtrip.cpp \
     -lz -framework Foundation -framework Metal -o "$work/test_metal"
 export MICA_GPU=metal
 "$work/test_metal"

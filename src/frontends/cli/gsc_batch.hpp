@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <future>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -43,9 +44,9 @@ std::vector<Item> plan(const fs::path& root, Validate validate, OutputExtension 
         if (!fs::is_regular_file(type))
             throw std::runtime_error("Batch input contains a non-regular file: " + entry.path().u8string());
         const auto ext=extension(entry);
-        if(ext.empty())continue;
+        if(!ext)continue;
         auto relative = entry.path().lexically_relative(root);
-        relative.replace_extension(ext);
+        relative.replace_extension(*ext);
         if (!names.insert(fold(relative.generic_u8string())).second)
             throw std::runtime_error("Batch output name collision: " + relative.u8string());
         for (auto parent = relative.parent_path(); !parent.empty(); parent = parent.parent_path()) {
@@ -70,9 +71,10 @@ std::vector<Item> plan(const fs::path& root, Validate validate, OutputExtension 
 // legacy batch naming contract.
 template<class Validate>
 std::vector<Item> plan(const fs::path& root,bool packing,Validate validate){
-    return plan(root,validate,[&](const fs::directory_entry& entry)->std::string{
+    return plan(root,validate,[&](const fs::directory_entry& entry)->std::optional<std::string>{
         const auto ext=fold(entry.path().extension().u8string());
-        return ext==(packing?".png":".gsc")?(packing?".gsc":".png"):"";
+        if(ext!=(packing?".png":".gsc"))return std::nullopt;
+        return packing?".gsc":".png";
     });
 }
 

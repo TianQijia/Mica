@@ -2,6 +2,7 @@
 #ifndef MICA_ARCHIVE
 #include "gsc_batch.hpp"
 #include "../../engine/gpu/common/formats/gsc_source.hpp"
+#include "../../engine/gpu/common/formats/gsc_common_source.hpp"
 #include "../../engine/gpu/common/formats/bmp_layout.hpp"
 #endif
 #include "../../engine/gpu/common/formats/gsc1.hpp"
@@ -90,22 +91,37 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
     const auto root = shfile::inputPath(fs::u8path(input));
     auto items = batch::plan(root, [](const fs::path& path) {
         (void)shfile::inputPath(path);
-    },[&](const fs::directory_entry& entry)->std::string {
-        const auto ext=batch::fold(entry.path().extension().u8string());
-        if(packing)return ext==".png"||(!pixelsOnly&&ext==".bmp")?".gsc":"";
-        if(ext!=".gsc")return "";
+    },[&](const fs::directory_entry& entry)->std::optional<std::string> {
+        const auto originalExt=entry.path().extension().u8string();
+        const auto ext=batch::fold(originalExt);
+        if(packing){
+            if(ext==".png"||(!pixelsOnly&&ext==".bmp"))return ".gsc";
+            if(!pixelsOnly&&image_source::supportedExtension(ext))return originalExt+".gsc";
+            return std::nullopt;
+        }
+        if(ext!=".gsc")return std::nullopt;
         std::ifstream in(shfile::inputPath(entry.path()),std::ios::binary);
         Byte head[source::headerBytes]{};
         in.read(reinterpret_cast<char*>(head),sizeof(head));
         const size_t n=size_t(in.gcount());
         if(source::exact(head,n)){
             const auto h=source::Header::read(head,n,entry.file_size());
-            return h.sourceMarker==source::bmpMarker?".bmp":".png";
+            if(h.sourceMarker==source::imageMarker){
+                const auto ext=batch::fold(entry.path().stem().extension().u8string());
+                if(image_source::matchesExtension(h.format,ext))return std::string{}; // remove .gsc
+            }
+            return source::sourceExtension(h);
         }
         return ".png";
     });
     shfile::Stage stage(fs::u8path(output));
-    Codec codec;
+    std::unique_ptr<Codec> device;
+    std::unique_ptr<source::Session> session;
+    auto gpu=[&]() -> Codec& {if(!device)device=std::make_unique<Codec>();return *device;};
+    auto original=[&]() -> source::Session& {
+        if(!session)session=std::make_unique<source::Session>(gpu(),fast);
+        return *session;
+    };
     auto load = [](const batch::Item& item) {
         try {
             return read(item.source.u8string(),item.size);
@@ -113,7 +129,12 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             throw Error(item.source.u8string()+": "+e.what());
         }
     };
+    std::array<size_t,5> methods{};
     auto save = [&](const batch::Item& item,const Bytes& data) {
+        if(packing&&source::exact(data.data(),data.size())){
+            const auto h=source::Header::read(data.data(),data.size(),data.size());
+            ++methods.at(h.method);
+        }
         const auto path=stage.dir/item.relative;
         fs::create_directories(path.parent_path());
         shfile::Output out(path,0644);
@@ -121,17 +142,19 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
     };
     if(packing&&pixelsOnly){
         batch::run(items,load,[&](const batch::Item&,Bytes& data){
+            auto& codec=gpu();
             return retryPixels(codec,[&]{releasePixelScratch(codec);},[&]{
                 return codec.encodePng(data,fast?Preset::fast:Preset::normal);
             });
         },save);
     } else {
-        source::Session original(codec,fast);
         if(packing)for(auto& item:items){
             std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
-            Byte head[2]{};
+            Byte head[256]{};
             in.read(reinterpret_cast<char*>(head),sizeof(head));
-            if(bmp::signature(head,size_t(in.gcount())))item.solitary=true;
+            const size_t n=size_t(in.gcount());
+            if(bmp::signature(head,n)||image_source::detect(head,n)!=image_source::unknown||
+               image_source::supportedExtension(batch::fold(item.source.extension().u8string())))item.solitary=true;
         }
         if(!packing)for(auto& item:items){
             std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
@@ -141,7 +164,7 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             if(source::exact(head,n)){
                 const auto h=source::Header::read(head,n,item.size);
                 item.budget=std::max(item.size,uintmax_t(h.original));item.rows=h.rows;
-                if(h.sourceMarker==source::bmpMarker)item.solitary=true;
+                if(h.sourceMarker!=source::marker)item.solitary=true;
             } else {
                 // Packed raster size does not bound restored PNG memory.
                 // Drain previous writes and do not prefetch the next group.
@@ -151,20 +174,39 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
         batch::runGrouped(items,source::maxBatch,source::maxRows,load,
             [&](batch::Group g,std::vector<Bytes>& data){
                 try {
-                    if(packing)return original.encode(data);
+                    if(packing){
+                        if(data.size()==1){
+                            const auto kind=image_source::detect(data.front().data(),data.front().size());
+                            const auto ext=batch::fold(items[g.begin].source.extension().u8string());
+                            if(kind!=image_source::unknown||image_source::supportedExtension(ext)){
+                                check(image_source::matchesExtension(kind,ext),"Image source signature does not match extension");
+                                std::vector<Bytes> result;
+                                result.push_back(source::encodeCommonImage(data.front(),fast));return result;
+                            }
+                        }
+                        return original().encode(data);
+                    }
                     if(source::exact(data.front().data(),data.front().size())){
                         // Reject a source whose marker changed after output
                         // extension planning, even when its length stayed the same.
                         for(size_t j=0;j<data.size();++j){
                             const auto h=source::Header::read(data[j].data(),data[j].size(),data[j].size());
-                            const bool wantsBmp=items[g.begin+j].relative.extension()==".bmp";
-                            check(wantsBmp==(h.sourceMarker==source::bmpMarker),"Batch GSC source type changed");
+                            const auto ext=batch::fold(items[g.begin+j].relative.extension().u8string());
+                            const bool compatible=h.sourceMarker==source::imageMarker?
+                                image_source::matchesExtension(h.format,ext):ext==source::sourceExtension(h);
+                            check(compatible,"Batch GSC source type changed");
                         }
-                        return original.decode(data);
+                        const auto h=source::Header::read(data.front().data(),data.front().size(),data.front().size());
+                        if(h.sourceMarker==source::imageMarker){
+                            check(data.size()==1,"Invalid common image source batch");
+                            std::vector<Bytes> result;result.push_back(source::decodeCommonImage(data.front()));return result;
+                        }
+                        return original().decode(data);
                     }
                     check(data.size()==1&&items[g.begin].relative.extension()==".png","Invalid legacy GSC batch");
+                    auto& codec=gpu();
                     std::vector<Bytes> legacy;
-                    legacy.push_back(retryPixels(codec,[&]{original.release();},[&]{
+                    legacy.push_back(retryPixels(codec,[&]{if(session)session->release();else releasePixelScratch(codec);},[&]{
                         return codec.decodePng(data.front());
                     }));
                     return legacy;
@@ -174,8 +216,11 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             },save);
     }
     stage.commit(stage.dir);
-    std::cout << "GSC1 · " << backend << " · " << items.size()
-              << (packing ? " images packed" : " images unpacked") << '\n';
+    std::cout << "GSC1 · " << items.size()
+              << (packing ? " images packed" : " images unpacked");
+    if(packing&&!pixelsOnly)std::cout<<" · GPU recipes/bytes "<<(methods[source::recipe]+methods[source::bytes]+methods[source::bmpRaster])
+        <<" · JER1-CPU "<<methods[source::jpegCpu]<<" · store-original "<<methods[source::raw];
+    std::cout<<'\n';
     return 0;
 }
 #endif
@@ -228,12 +273,12 @@ std::optional<int> route(const std::vector<std::string>& args) {
                      "  shpack unpack IN.gsa NEWDIR [条目]\n"
                      "  GSA1 按字节还原文件。旧 SHPACK1 命令不变。\n\n";
 #else
-        std::cout << "  shc pack gsc1 [--fast] [--pixels] INPUT.png|INPUT.bmp OUT.gsc\n"
+        std::cout << "  shc pack gsc1 [--fast] [--pixels] INPUT_IMAGE OUT.gsc\n"
                      "  shc pack gsc1 [--fast] [--pixels] --batch INPUTDIR NEWDIR\n"
                      "  shc info|verify IN.gsc\n"
-                     "  shc unpack IN.gsc OUT.png|OUT.bmp\n"
+                     "  shc unpack IN.gsc OUT_IMAGE\n"
                      "  shc unpack --batch INPUTDIR NEWDIR\n"
-                     "  GSC1 默认逐字节恢复 PNG / 24-32 bit BI_RGB BMP 原件；--pixels 选择旧式像素码流。多文件归档请用 shpack pack "
+                     "  GSC1 默认逐字节恢复原件：PNG/BMP GPU，JPEG JER1-CPU 或 store-original；其他常见图片 store-original。--pixels 仅 PNG。多文件归档请用 shpack pack "
                   << packFlag << "。\n\n";
 #endif
         return {};
@@ -267,21 +312,24 @@ std::optional<int> route(const std::vector<std::string>& args) {
         check(args.size() == i + 2, "Usage: shc pack gsc1 [--fast] [--pixels] [--batch] INPUT OUTPUT");
         if (many) return batchMain(args[i], args[i+1], true, fast,pixelsOnly);
         auto file = read(args[i]);
-        Codec codec;
         Bytes stream;
         if(pixelsOnly){
-            check(!bmp::signature(file.data(),file.size()),"--pixels applies to PNG only");
+            Codec codec;
+            check(!bmp::signature(file.data(),file.size())&&image_source::detect(file.data(),file.size())==image_source::unknown,"--pixels applies to PNG only");
             stream=codec.encodePng(file,fast?Preset::fast:Preset::normal);
         }
         else {
-            source::Session original(codec,fast);
+            stream=source::encodeCommonImage(file,fast);
+            if(stream.empty()){
+            Codec codec;source::Session original(codec,fast);
             std::vector<Bytes> files;files.push_back(std::move(file));
             auto encoded=original.encode(files);stream=std::move(encoded.front());
+            }
         }
         shfile::writeNew(fs::u8path(args.back()),stream);
         if(source::exact(stream.data(),stream.size())){
             const auto h=source::Header::read(stream.data(),stream.size(),stream.size());
-            std::cout<<"GSC1 · "<<backend<<" · "<<h.width<<" × "<<h.height
+            std::cout<<"GSC1 · "<<source::methodName(h)<<" · "<<source::sourceExtension(h)
                      <<" · 原件 SHA-256 校验通过 · "<<h.original<<" → "<<stream.size()<<" B\n";
         }else describe(Frame::readImageFile(stream.data(),stream.size()),stream.size());
         return 0;
@@ -301,12 +349,15 @@ std::optional<int> route(const std::vector<std::string>& args) {
         auto stream = read(args[pos]);
         if(source::exact(stream.data(),stream.size())){
             const auto h=source::Header::read(stream.data(),stream.size(),stream.size());
-            Codec codec;
-            source::Session original(codec);
-            std::vector<Bytes> frames;frames.push_back(std::move(stream));
-            auto decoded=original.decode(frames);auto data=std::move(decoded.front());
+            Bytes data;
+            if(h.sourceMarker==source::imageMarker)data=source::decodeCommonImage(stream);
+            else{
+                Codec codec;source::Session original(codec);
+                std::vector<Bytes> frames;frames.push_back(std::move(stream));
+                auto decoded=original.decode(frames);data=std::move(decoded.front());
+            }
             if(unpack)shfile::writeNew(fs::u8path(args[pos+1]),data);
-            std::cout<<"GSC1 · "<<backend<<" · "<<h.width<<" × "<<h.height
+            std::cout<<"GSC1 · "<<source::methodName(h)<<" · "<<source::sourceExtension(h)
                      <<" · 原件 SHA-256 校验通过 · "<<h.original<<" B\n";
             return 0;
         }

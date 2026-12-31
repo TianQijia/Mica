@@ -37,6 +37,23 @@ inline Kind detect(const Byte* p,size_t n){
     }
     return h265?heic:isoImage?heif:unknown;
 }
+inline bool matchesExtension(U k,const std::string& ext){
+    switch(k){
+        case jpeg:return ext==".jpg"||ext==".jpeg"||ext==".jpe";
+        case webp:return ext==".webp";
+        case tiff:return ext==".tif"||ext==".tiff";
+        case gif:return ext==".gif";
+        case avif:return ext==".avif";
+        case heic:return ext==".heic"||ext==".heif"||ext==".hif";
+        case heif:return ext==".heif"||ext==".hif";
+        case jxl:return ext==".jxl";
+        default:return false;
+    }
+}
+inline bool supportedExtension(const std::string& ext){
+    for(U k=jpeg;k<=jxl;++k)if(matchesExtension(k,ext))return true;
+    return false;
+}
 inline bool valid(U k){return k>=jpeg&&k<=jxl;}
 inline const char* extension(U k){
     switch(k){
