@@ -166,4 +166,3 @@ void validateTiffOriginal(const Bytes& data,const TiffReplay& plan,bool hash) {
     if(hash)check(shp::sha(data.data(),data.size())==plan.header.digest,"TIFF original SHA-256 mismatch");
 }
 }
-
