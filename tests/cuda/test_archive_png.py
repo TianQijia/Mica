@@ -12,14 +12,16 @@ import tempfile
 import zipfile
 import zlib
 
+from backend import BUDGET, DEVICE, PACK
+
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def run(*args, ok=True, budget=None):
     command = [exe, *args]
-    env = {**os.environ, "MICA_GPU": "nvidia"}
+    env = {**os.environ, "MICA_GPU": DEVICE}
     if budget is not None:
-        env["MICA_CUDA_MEMORY_MIB"] = str(budget)
+        env[BUDGET] = str(budget)
     result = subprocess.run(command, env=env,
                             capture_output=True, timeout=240)
     assert result.returncode == (0 if ok else 1), (args, result.returncode, result.stderr.decode())
@@ -91,7 +93,7 @@ def check(folder):
     for name, payload in files.items():
         (source / name).write_bytes(payload)
     output = folder / "images.gsa"
-    run("pack", "--cuda", "--jobs", "5", output, source)
+    run("pack", PACK, "--jobs", "5", output, source)
     run("verify", output)
     info = json.loads(run("info", output))
     assert info["blocks"] == 1 and len(info["entries"]) == len(files)
@@ -138,7 +140,7 @@ def mixed(folder):
     for path, data in files.items():
         (source / path).write_bytes(data)
     archive = folder / "mixed.gsa"
-    run("pack", "--cuda", "--jobs", "5", archive, source)
+    run("pack", PACK, "--jobs", "5", archive, source)
     info = json.loads(run("info", archive))
     kinds = {row["path"]: row["kind"] for row in info["entries"]}
     assert info["blocks"] == 2 and len(kinds) == len(files)
@@ -157,7 +159,7 @@ def limits(folder):
     for i in range(513):
         (path / f"{i:03d}.png").write_bytes(source)
     packed = folder / "many.gsa"
-    run("pack", "--cuda", packed, path)
+    run("pack", PACK, packed, path)
     assert json.loads(run("info", packed))["blocks"] == 2
     w, h = 5461, 1600
     # Four streams of 25 MiB of filtered rows must split even on a large GPU.
@@ -169,7 +171,7 @@ def limits(folder):
     for path in images:
         path.write_bytes(image)
     packed = folder / "rows.gsa"
-    run("pack", "--cuda", packed, *images)
+    run("pack", PACK, packed, *images)
     assert 2 <= json.loads(run("info", packed))["blocks"] <= 4
     run("verify", packed)
     print("PNG batch limits passed")
@@ -219,7 +221,7 @@ def memory(folder):
         for i, shape in enumerate(dimensions):
             (src / f"{i}.png").write_bytes(huffman_image(*shape, i * 4))
         package = folder / (label + ".gsa")
-        summary = run("pack", "--cuda", package, src)
+        summary = run("pack", PACK, package, src)
         limit = int(re.search(rb"/ (\d+) B", summary)[1])
         info = json.loads(run("info", package))
         if label == "single" and limit < 2432 << 20:
@@ -238,7 +240,7 @@ def memory(folder):
             for p in src.iterdir():
                 assert p.read_bytes() == (out / p.name).read_bytes()
             compact = folder / f"{label}-{budget}.gsa"
-            run("pack", "--cuda", compact, src, budget=budget)
+            run("pack", PACK, compact, src, budget=budget)
             run("verify", compact)
             info = json.loads(run("info", compact))
             if label == "group":

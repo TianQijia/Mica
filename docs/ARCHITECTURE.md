@@ -21,11 +21,11 @@
 | Archive listing | [visitDirectory](../src/engine/archive/container/catalog.hpp) visits entries in index order. [archive_output.cpp](../src/frontends/cli/archive_output.cpp) formats the current row as text, JSON for `shpack info` or TSV for the Windows list without copying the whole directory. |
 | Reconstruction | [formats.cpp](../src/engine/archive/formats/formats.cpp) validates recipe framing and dispatches [PNG](../src/engine/archive/formats/png_recipe.cpp) and [WebP](../src/engine/archive/formats/webp_recipe.cpp). [BMP](../src/engine/image/input/bmp.cpp) preserves row padding and unused bytes. [JPEG](../src/engine/archive/formats/jpeg_exact.cpp) preserves coefficients. [Layers](../src/engine/archive/layers/layers.cpp) and [tiles](../src/engine/archive/layers/tiles.cpp) identify cross-image reuse. |
 
-### NVIDIA command lines
+### Native GPU command lines
 
-The [optional Windows x64 build](CUDA.md) routes requests through [cuda_commands.cpp](../src/frontends/cli/cuda_commands.cpp) and [cuda_archive_commands.cpp](../src/frontends/cli/cuda_archive_commands.cpp). Each format has one implementation in [gpu/cuda/formats](../src/engine/gpu/cuda/formats/). GSC1 is the pixel and byte codec. GSA1 adds names, file metadata, batch offsets and checksums. GPB1 and MPR1 are internal records. A preset changes encoder decisions only. The frame header tells the decoder how to reconstruct the data.
+The [Apple silicon Metal CLI](METAL.md) and [optional Windows x64 CUDA CLI](CUDA.md) route requests through [gsc_commands.cpp](../src/frontends/cli/gsc_commands.cpp) and [gsa_commands.cpp](../src/frontends/cli/gsa_commands.cpp). Each format has one implementation in [gpu/common/formats](../src/engine/gpu/common/formats/). GSC1 is the pixel and byte codec. GSA1 adds names, file metadata, batch offsets and checksums. GPB1 and MPR1 are internal records. A preset changes encoder decisions only. The frame header tells the decoder how to reconstruct the data.
 
-The [frame layout](../src/engine/gpu/cuda/runtime/frame_layout.cuh) is compiled by the host and the device. [Kernel order](../src/engine/gpu/cuda/cuda.cmake) is explicit. The [reference readers and round trips](../tests/cuda/) check CPU-authored and GPU-authored frames independently of the older SHC decoder.
+The [frame layout](../src/engine/gpu/common/runtime/frame_layout.cuh) is compiled by the host and the device. Both backends share the [image predictors](../src/engine/gpu/common/image/), [byte-frame rules](../src/engine/gpu/common/entropy/) and [PNG forecast and replay](../src/engine/gpu/common/png/). The [Metal build](../scripts/macos/gsc-metal.sh) embeds MSL for the system compiler. The [CUDA build](../src/engine/gpu/cuda/cuda.cmake) embeds native modules and PTX. The [reference readers and round trips](../tests/cuda/) check CPU-authored and GPU-authored frames independently of the older SHC decoder.
 
 ### Platform boundaries
 
@@ -105,11 +105,11 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 | 归档列表 | [visitDirectory](../src/engine/archive/container/catalog.hpp) 按索引顺序提供条目。[archive_output.cpp](../src/frontends/cli/archive_output.cpp) 逐行输出文本、`shpack info` 所需的 JSON 或 Windows 列表所需的 TSV，无需复制整个目录。 |
 | 原文件重建 | [formats.cpp](../src/engine/archive/formats/formats.cpp) 校验配方头并分派给 [PNG](../src/engine/archive/formats/png_recipe.cpp) 和 [WebP](../src/engine/archive/formats/webp_recipe.cpp) 重建模块。[BMP](../src/engine/image/input/bmp.cpp) 保留行尾填充和未使用字节，[JPEG](../src/engine/archive/formats/jpeg_exact.cpp) 保留系数。[图层](../src/engine/archive/layers/layers.cpp)和[像素块](../src/engine/archive/layers/tiles.cpp)负责跨图复用。 |
 
-### NVIDIA 命令行
+### 原生 GPU 命令行
 
-[可选的 Windows x64 构建](CUDA.md)由 [cuda_commands.cpp](../src/frontends/cli/cuda_commands.cpp) 和 [cuda_archive_commands.cpp](../src/frontends/cli/cuda_archive_commands.cpp) 处理参数与输出。每种格式在 [gpu/cuda/formats](../src/engine/gpu/cuda/formats/) 中有一个同名实现文件。GSC1 负责像素和字节，GSA1 加上路径、文件属性、批次偏移和校验。GPB1 与 MPR1 仅为内部记录。快速档改变编码选择，读取时按帧内容自动识别。
+[Apple 芯片 Mac 的 Metal CLI](METAL.md) 和[可选的 Windows x64 CUDA CLI](CUDA.md) 共用 [gsc_commands.cpp](../src/frontends/cli/gsc_commands.cpp) 和 [gsa_commands.cpp](../src/frontends/cli/gsa_commands.cpp) 处理参数与输出。每种格式在 [gpu/common/formats](../src/engine/gpu/common/formats/) 中有一个同名实现文件。GSC1 负责像素和字节，GSA1 加上路径、文件属性、批次偏移和校验。GPB1 与 MPR1 仅为内部记录。快速档改变编码选择，读取时按帧内容自动识别。
 
-主机和设备共同编译[帧布局常量](../src/engine/gpu/cuda/runtime/frame_layout.cuh)，构建脚本显式列出[内核顺序](../src/engine/gpu/cuda/cuda.cmake)。[独立参考解码与回归](../tests/cuda/)用于交叉检验 CPU 构造帧和 GPU 生成帧。
+主机和设备共同编译[帧布局常量](../src/engine/gpu/common/runtime/frame_layout.cuh)，两端共用[图像预测](../src/engine/gpu/common/image/)、[字节帧规则](../src/engine/gpu/common/entropy/)和 [PNG 匹配及回放](../src/engine/gpu/common/png/)。[Metal 构建](../scripts/macos/gsc-metal.sh)内嵌 MSL，由系统编译。[CUDA 构建](../src/engine/gpu/cuda/cuda.cmake)内嵌原生模块与 PTX。[独立参考解码与回归](../tests/cuda/)用于交叉检验 CPU 构造帧和 GPU 生成帧。[真机样本](../tests/cuda/INTEROP.md)还覆盖两个平台间的双向互读。
 
 ### 平台边界
 

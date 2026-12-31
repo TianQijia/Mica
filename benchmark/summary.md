@@ -2,6 +2,8 @@
 
 [分列 CSV](summary.csv) · [历次报告](README.md) · [716 张透明图](2026-12-30-comparison.md) · [CPU、Intel 核显与 NVIDIA 同机对照](2026-12-30-windows-gpu/README.zh-CN.md)
 
+2026-12-31 · [GSC1 和 GSA1 双端实测](2026-12-31-macos-m4-metal/README.zh-CN.md) · [Metal 与 CUDA 对照 CSV](2026-12-31-macos-m4-metal/comparison.csv) · [Windows 原始报告](2026-12-31-windows-x64-cuda/)。默认档归档打包和解包合计，Apple M4 用 17.48 秒，RTX 5060 用 17.65 秒，M4 归档体积变化为 +1.88%。单图、逐次启动和相同选块策略的结果单列。下表保留 12 月 30 日的原始口径。
+
 2026-12-30 · [Windows x64](2026-12-30-windows-x64-rtx5060/README.zh-CN.md) 使用 Core Ultra 7 265 与 RTX 5060。[Mac](2026-12-30-macos-m4/README.zh-CN.md) 使用 Apple M4。全量 2,843 张 PNG 共 1,076.56 MiB，抽样每组取一张，共 13 张、12.67 MiB。节省比例按该行输入的 PNG 字节数计算。
 
 单图列出总 MiB、节省比例和平均每张编码 / 解码毫秒数。**分数**依次为省空间 / 压缩 / 打开，各自以本机同组 FUS1 为 100，越高越好。**◆** 标记本机全量 SHC 档位的帕累托前沿。跨机器请比较字节和耗时。— 表示该组未测或不适用。

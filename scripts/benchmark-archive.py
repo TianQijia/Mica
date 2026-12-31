@@ -94,6 +94,9 @@ def measure(cli, source, work, flags, jobs, expected, pixels, original):
     timed(cli, "verify", *jobs, pack)
     check_tree(out, expected)
     info = json.loads(subprocess.check_output([cli, "info", pack]))
+    native = "--metal" in flags or "--cuda" in flags
+    if native and info.get("format") != "GSA1":
+        raise ValueError("expected a native GPU archive")
     size = pack.stat().st_size
     files = [row for row in info["entries"] if row["kind"] != "dir"]
     indexed = {row["path"]: (row["size"], row["sha256"]) for row in files}
@@ -101,7 +104,8 @@ def measure(cli, source, work, flags, jobs, expected, pixels, original):
             or info["original"] != original or info["packed"] != size):
         raise ValueError("shpack info differs from the input manifest or archive size")
     kinds = Counter(row["kind"] for row in files)
-    # Store and zstd are ordinary storage. In fast mode they are intentional.
+    # A GPB1 original is a deliberate byte-preserving record. Count it
+    # separately from device-coded frames and legacy compression fallbacks.
     ordinary = {k: kinds[k] for k in ("store", "zstd") if kinds[k]}
     return dict(archive_bytes=size, bytes_per_image=size / len(files), bpp=8 * size / pixels,
                 saved_pct=100 * (1 - size / original), h0_bits_per_byte=file_entropy(pack),
@@ -109,7 +113,7 @@ def measure(cli, source, work, flags, jobs, expected, pixels, original):
                 unpack_ms_per_image=1000 * dec / len(files), pack_mpix_s=pixels / enc / 1e6,
                 unpack_mpix_s=pixels / dec / 1e6, pack_peak_bytes=enc_peak, unpack_peak_bytes=dec_peak,
                 verified_files=len(files), kinds=dict(kinds), ordinary_kinds=ordinary,
-                fallback_kinds={} if "--fast" in flags else ordinary,
+                fallback_kinds={} if native or "--fast" in flags else ordinary,
                 codecs=dict(Counter(row["codec"] for row in files if row.get("codec"))))
 
 
@@ -138,7 +142,7 @@ def main():
     sample.add_argument("--per-group", type=positive, default=1)
     sample.add_argument("--all", action="store_true")
     modes = ("fast", "balanced", "max")
-    parser.add_argument("--modes", nargs="+", choices=(*modes, "cuda", "cuda-fast"), default=modes)
+    parser.add_argument("--modes", nargs="+", choices=(*modes, "cuda", "cuda-fast", "metal", "metal-fast"), default=modes)
     parser.add_argument("--budget", type=positive, default=60, help="extra trial seconds for max")
     parser.add_argument("--runs", type=positive, default=1)
     parser.add_argument("--warmup", action="store_true")
@@ -149,14 +153,15 @@ def main():
     args = parser.parse_args()
     if len(set(args.modes)) != len(args.modes) or args.budget > 86400:
         parser.error("use distinct modes and a budget of 1 to 86400 seconds")
-    if args.cpu and any(mode.startswith("cuda") for mode in args.modes):
-        parser.error("CUDA archive modes cannot run with --cpu")
+    if args.cpu and any(mode.startswith(("cuda", "metal")) for mode in args.modes):
+        parser.error("Native GPU archive modes cannot run with --cpu")
     if args.json and args.json.exists():
         parser.error("choose a new JSON output path")
     cli = args.shpack.resolve(strict=True)
     version = subprocess.check_output([cli, "--version"], text=True).strip()
     flags = {"fast": ["--fast"], "balanced": [], "max": ["--max", "--budget", str(args.budget)],
-             "cuda": ["--cuda"], "cuda-fast": ["--cuda", "--fast"]}
+             "cuda": ["--cuda"], "cuda-fast": ["--cuda", "--fast"],
+             "metal": ["--metal"], "metal-fast": ["--metal", "--fast"]}
     if args.cpu:
         for mode in flags:
             flags[mode].append("--cpu")

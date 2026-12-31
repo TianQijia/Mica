@@ -1,0 +1,149 @@
+"""Run synthetic GSC1/GSA1 interchange checks and optionally read the two hardware ZIPs."""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from struct import pack, unpack_from
+import subprocess
+import tempfile
+from zipfile import ZipFile
+from zlib import compress
+
+from backend import DEVICE, PACK
+from image_reference import decode_image, png_chunk, read_png
+
+PRESETS = (("default", ()), ("fast", ("--fast",)))
+HARDWARE = {
+    "89ffedaf333c544ec24fd5599a8100868d3a67ab5b75b4e61a9befa264c0f3ac": "Apple M4",
+    "e111455996e6dadb1c110be7136d24268a24fe16217cd6cdf80778cf679e26cf": "RTX 5060",
+}
+
+
+def run(cli, *args, reject=False, device=DEVICE):
+    result = subprocess.run([cli, *args], env={**os.environ, "MICA_GPU": device},
+                            capture_output=True, timeout=120)
+    if result.returncode != int(reject):
+        raise AssertionError((args, result.returncode, result.stderr.decode(errors="replace")))
+    return result.stdout
+
+
+def raster(w, h, channels=4, colours=0, ramp=False):
+    data = bytearray()
+    for y in range(h):
+        for x in range(w):
+            if ramp:
+                g = (x * 5 + y * 7 + (x * y >> 8)) & 255
+                pixel = ((g + (x * y >> 6)) & 255, g, (g + ((x*x + y*y) >> 7)) & 255,
+                         0 if (x + y) % 13 == 0 else 255)
+            else:
+                i = (x + y * 3) % (colours or 256)
+                blue = i * 3 + 7 if colours else x * x + y
+                pixel = (i, (i * 5 + 11) & 255, blue & 255, 0 if i % 3 == 0 else 255)
+            data.extend(pixel[:channels])
+    return w, h, channels, bytes(data)
+
+
+def original_png(image, level=6):
+    w, h, c, data = image
+    header = pack(">II5B", w, h, 8, 2 if c == 3 else 6, 0, 0, 0)
+    rows = b"".join(b"\0" + data[i:i + w*c] for i in range(0, len(data), w*c))
+    body = compress(rows, level)
+    # Split both the zlib header and the Adler-32 trailer across chunks.
+    parts = (body[:1], b"", body[1:-2], body[-2:])
+    return (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", header) + png_chunk(b"tEXt", b"Mica\0Cross-check")
+            + b"".join(png_chunk(b"IDAT", x) for x in parts) + png_chunk(b"IEND", b""))
+
+
+def digest(data):
+    return sha256(data).hexdigest() if data is not None else None
+
+
+def check(shc, shpack, work, bundle=None):
+    images = {"tiled": raster(35, 17, 3), "palette": raster(11, 17, 4, 7),
+              "indexed": raster(513, 33, 4, 23), "adaptive": raster(129, 128),
+              "rgba": raster(517, 199, ramp=True)}
+    files = {
+        "empty-dir": None, "nested": None, "nested/原件": None, "zero-length.bin": b"",
+        "nested/ordinary.bin": bytes(range(235)) * 532 + b"Mica\x1a\n\x01",
+        "note.txt": "Mica · GSA1\nA byte-exact original.\n".encode(),
+        "nested/原件/透明.png": original_png(raster(53, 33, 4, 23), 0),
+        "nested/rgb-stored.png": original_png(raster(78, 65, 3), 0),
+        "nested/rgb-dynamic.png": original_png(raster(65, 127, 3)),
+        "nested/原件/color-ramp.png": original_png(images["rgba"]),
+        "nested/medium.png": original_png(raster(219, 176, ramp=True)),
+    }
+    modes = set()
+    for name, image in images.items():
+        src = work / (name + ".png")
+        src.write_bytes(original_png(image))
+        for preset, flags in PRESETS:
+            frame = work / f"{name}-{preset}.gsc"
+            if bundle:
+                frame.write_bytes(bundle.read("gsc/" + frame.name))
+            else:
+                run(shc, "pack", "gsc1", *flags, src, frame)
+            data = frame.read_bytes()
+            mode = unpack_from("<I", data, 4)[0]
+            modes.add(mode)
+            if mode >= 3:
+                assert decode_image(data) == image
+            run(shc, "verify", frame)
+            out = frame.with_suffix(".png")
+            run(shc, "unpack", frame, out)
+            assert read_png(out.read_bytes(), *image[:3]) == image[3]
+    assert modes == {1, 2, 3, 4, 5}
+    blocked = work / "blocked.gsc"
+    run(shc, "pack", "gsc1", work / "adaptive.png", blocked, device="cpu", reject=True)
+    run(shc, "unpack", work / "adaptive-default.gsc", blocked, device="cpu", reject=True)
+    assert not blocked.exists()
+
+    src = work / "originals"
+    src.mkdir()
+    for name, data in files.items():
+        if data is None:
+            (src / name).mkdir()
+        else:
+            # The local zlib version can emit a different valid PNG.
+            # Compare to the exact archived input from the pinned exchange.
+            if bundle:
+                files[name] = bundle.read("originals/" + name)
+            (src / name).write_bytes(files[name])
+    for preset, flags in PRESETS:
+        archive = work / (preset + ".gsa")
+        if bundle:
+            archive.write_bytes(bundle.read("gsa/" + archive.name))
+        else:
+            run(shpack, "pack", PACK, *flags, archive, src)
+        info = json.loads(run(shpack, "info", archive, device="cpu"))
+        assert info["format"] == "GSA1"
+        assert {e["path"]: e["sha256"] for e in info["entries"] if e["kind"] != "dir"} == {
+            name: digest(data) for name, data in files.items() if data is not None}
+        run(shpack, "verify", archive)
+        out = work / preset
+        run(shpack, "unpack", archive, out)
+        assert {p.relative_to(out).as_posix(): p.read_bytes() if p.is_file() else None
+                for p in out.rglob("*")} == files
+        member = "nested/原件/透明.png"
+        selected = work / (preset + "-selected")
+        run(shpack, "unpack", archive, selected, member)
+        assert (selected / member).read_bytes() == files[member]
+        assert sum(p.is_file() for p in selected.rglob("*")) == 1
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("shc", type=Path)
+    parser.add_argument("shpack", type=Path)
+    parser.add_argument("exchange", type=Path, nargs="*", help="hardware ZIPs listed in INTEROP.md")
+    args = parser.parse_args()
+    for path in args.exchange or [None]:
+        with tempfile.TemporaryDirectory(prefix="mica-gsc-interop-") as temp:
+            if path:
+                device = HARDWARE[digest(path.read_bytes())]
+                with ZipFile(path) as z:
+                    check(args.shc.resolve(), args.shpack.resolve(), Path(temp), z)
+            else:
+                device = DEVICE
+                check(args.shc.resolve(), args.shpack.resolve(), Path(temp))
+            print(f"PASS {device} to {DEVICE}, 10 GSC1 images, 2 GSA1 archives and single-file extraction")

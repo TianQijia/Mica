@@ -1,4 +1,4 @@
-"""Run both PNG directions through the embedded CUDA modules in one process."""
+"""Run both PNG directions through the embedded GPU kernels in one process."""
 import argparse
 from hashlib import sha256
 import io
@@ -85,6 +85,14 @@ def fixtures():
         yield split_idat(flushed_image(w, h, adam)), (w, h, "flush", adam)
     for w in (1, 67):
         yield split_idat(flushed_image(w, 131, True, indexed=True)), (w, "Adam7 indexed 2-bit with tRNS")
+    # Exercise the zero RGBA key beside its nearest nonzero key and the
+    # 256/257-colour boundary. Every pixel is transparent.
+    for colours in (1, 2, 256, 257):
+        pixels = bytes(v for i in range(131 * 73)
+                       for v in ((i % colours) & 255, (i % colours) >> 8, 0, 0))
+        out = io.BytesIO()
+        Image.frombytes("RGBA", (131, 73), pixels).save(out, "PNG")
+        yield split_idat(out.getvalue()), (colours, "hidden RGB")
     rand = random.Random(311)
     for size in ((1, 1), (31, 9), (513, 127)):
         for mode in ("1", "L", "LA", "RGB", "RGBA", "P"):
@@ -135,7 +143,7 @@ def main():
             assert manifest.hexdigest() == "019c85dbd28af8dbb8294b0c001ce4f79ea67b94c0a20f2829a213355cf1254b"
         worker.stdin.close()
         if worker.wait():
-            raise RuntimeError("CUDA worker failed")
+            raise RuntimeError("GPU worker failed")
 
 
 if __name__ == "__main__":

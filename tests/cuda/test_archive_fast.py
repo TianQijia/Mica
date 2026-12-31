@@ -1,4 +1,4 @@
-"""Test the optional CUDA fast archive writer and the shared ordered reader."""
+"""Test the native GPU fast archive writer and the shared ordered reader."""
 import argparse
 from hashlib import sha256
 import json
@@ -8,6 +8,8 @@ import struct
 import subprocess
 import tempfile
 import zlib
+
+from backend import DEVICE, PACK
 
 
 def chunk(kind, data):
@@ -22,7 +24,7 @@ def png(level):
             + chunk(b"IDAT", stream[:1]) + chunk(b"IDAT", stream[1:]) + chunk(b"IEND", b""))
 
 
-def run(*args, ok=True, reader=None, gpu="nvidia"):
+def run(*args, ok=True, reader=None, gpu=DEVICE):
     env = {**os.environ, "MICA_GPU": gpu, "SHPACK_PROGRESS": "1"}
     p = subprocess.run([reader or cli, *args], env=env, capture_output=True, timeout=90)
     assert p.returncode == (0 if ok else 1), (args, p.returncode, p.stderr.decode())
@@ -61,11 +63,11 @@ def exercise(root, reader):
         (src / f"tiny-{n}.png").write_bytes(png(6))
     (src / "stored.png").write_bytes(png(0))
     expected = files(src)
-    assert b"--cuda [--fast]" in run("--help")
+    assert (PACK+" [--fast]").encode() in run("--help")
     packets = []
     for jobs in (1, 2, 3, 5, 8):
         archive = root / f"new-{jobs}.gsa"
-        run("pack", "--jobs", str(jobs), "--cuda", "--fast", "--progress", archive, src)
+        run("pack", "--jobs", str(jobs), PACK, "--fast", "--progress", archive, src)
         info = json.loads(run("info", archive, gpu="cpu"))
         assert info["format"] == "GSA1" and info["blocks"] >= 3
         entries = [e for e in info["entries"] if e["kind"] != "dir"]
@@ -80,18 +82,18 @@ def exercise(root, reader):
     run("unpack", archive, selected, "parts", reader=reader)
     assert files(selected) == {"parts/跨批.bin": expected["parts/跨批.bin"]}
     run("verify", archive, reader=reader)
-    run("pack", "--cuda", root / "standard.gsa", src, reader=reader)
+    run("pack", PACK, root / "standard.gsa", src, reader=reader)
     run("unpack", "--jobs", "5", root / "standard.gsa", root / "old")
     assert files(root / "old") == expected
     if reader:
-        run("pack", "--cuda", root / "control.gsa", src)
+        run("pack", PACK, root / "control.gsa", src)
         assert (root / "control.gsa").read_bytes() == (root / "standard.gsa").read_bytes()
-    run("pack", "--cuda", "--fast", archive, src, ok=False)
+    run("pack", PACK, "--fast", archive, src, ok=False)
     assert archive.read_bytes() == packets[-1]
-    for flags in (("--cuda", "--fast", "--fast"), ("--cuda", "--fast", "--cpu"), ("--cuda", "--fast", "--jobs", "0")):
+    for flags in ((PACK, "--fast", "--fast"), (PACK, "--fast", "--cpu"), (PACK, "--fast", "--jobs", "0")):
         run("pack", *flags, root / "wrong", src, ok=False)
-    run("pack", "--cuda", "--fast", root / "wrong", src, gpu="cpu", ok=False)
-    run("verify", "--cuda", "--fast", archive, ok=False)
+    run("pack", PACK, "--fast", root / "wrong", src, gpu="cpu", ok=False)
+    run("verify", PACK, "--fast", archive, ok=False)
     assert not (root / "wrong").exists()
     damaged = bytearray(packets[-1])
     index_size = struct.unpack_from("<Q", damaged, len(damaged) - 48)[0]

@@ -1,7 +1,6 @@
 namespace mica_png {
 // Rows are tightly packed. For packed palette images use channels=1 and
 // width=bytes per row. An Adam7 pass is one independent non-empty job.
-struct Plane { U filtered,pixels,filters,width,height,channels; };
 __device__ __forceinline__ U predict(U f,U a,U b,U c){
     if(!f)return 0;
     if(f==1)return a;

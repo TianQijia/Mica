@@ -2,6 +2,7 @@
 // Minimal Windows x64 CUDA Driver API bindings. Loading is explicit so
 // the existing SHC, SHPACK1 and D3D11 paths need no CUDA installation.
 #include <windows.h>
+#include "../../common/runtime/types.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
@@ -13,20 +14,8 @@
 #include <utility>
 #include <vector>
 
-namespace mica::cuda {
-using Byte = unsigned char;
-using Bytes = std::vector<Byte>;
-using U = uint32_t;
-using Wide = uint64_t;
-using Device = uint64_t;
+namespace mica::gsc {
 using Handle = void*;
-using Error = std::runtime_error;
-struct BudgetError : Error { using Error::Error; };
-
-inline void check(bool ok, const char* message) {
-    if (!ok) throw Error(message);
-}
-
 class Driver {
     HMODULE library;
     template<typename Fn> Fn load(const char* name) {
@@ -121,6 +110,15 @@ class Context {
         if (context) api.destroy(context);
     }
 public:
+    static constexpr size_t rasterBatch = 1;
+    static constexpr U historyThreads = 32;
+    static constexpr U candidatesPerGroup = 1;
+    static constexpr U histogramCopies = 1;
+    static constexpr U lookupWords(U, U tokens) { return tokens / 2; }
+    static constexpr U paletteLookup = 40960;
+    static constexpr U paletteProbe = 256;
+    static constexpr U paletteWorkspace = 8192;
+    static std::pair<U, U> predictionGrid(U count, U) { return {count * 32, count * 128}; }
     Driver::Api api = driver.bind();
     std::vector<Card> cards;
     int version = 0;
@@ -212,9 +210,10 @@ public:
     void copy(Device dst, Device src, size_t bytes) {
         if (bytes) call(api.copy(dst, src, bytes), "device copy");
     }
-    void zero(Device dst, size_t bytes) {
-        if (bytes) call(api.memset(dst, 0, bytes), "clear buffer");
+    void fill(Device dst, Byte value, size_t bytes) {
+        if (bytes) call(api.memset(dst, value, bytes), "fill buffer");
     }
+    void zero(Device dst, size_t bytes) { fill(dst, 0, bytes); }
 };
 
 class Buffer {
@@ -251,4 +250,71 @@ public:
     }
     Device data() const { return ptr; }
 };
+
+class HostBuffer {
+    Context& ctx;
+    Byte* pinned = nullptr;
+    size_t reserved = 0;
+    Bytes pageable;
+public:
+    void reset() noexcept;
+    explicit HostBuffer(Context& context) : ctx(context) {}
+    HostBuffer(const HostBuffer&) = delete;
+    HostBuffer& operator=(const HostBuffer&) = delete;
+    ~HostBuffer() { reset(); }
+    bool owns(const Byte* p, size_t n) const { return pinned && p == pinned && n <= reserved; }
+    Device upload(Buffer& staging, const Byte* data, size_t length) {
+        auto in = staging.reserve(length);
+        if (owns(data, length))
+            ctx.call(ctx.api.uploadAsync(in,data,length,nullptr), "upload pinned packet");
+        else ctx.upload(in, data, length);
+        return in;
+    }
+    View read(Buffer& buffer, size_t n, Device flag = 0, U* result = nullptr);
+};
+
+inline void HostBuffer::reset() noexcept {
+    if (pinned) ctx.api.hostFree(pinned);
+    pinned = nullptr;
+    reserved = 0;
+}
+
+inline View HostBuffer::read(Buffer& buffer, size_t n, Device flag, U* result) {
+    Device src = buffer.data();
+    if (!n) {
+        if (flag) ctx.download(result,flag,sizeof(U));
+        return {nullptr,0};
+    }
+    // Bound locked memory even for very large valid inputs. In low-memory
+    // conditions ordinary host RAM still supports the same GPU data path.
+    constexpr size_t limit = 128u << 20;
+    if (n > reserved && n <= limit) {
+        reset();
+        size_t next = 64u << 10;
+        while (next < n) next *= 2;
+        void* p = nullptr;
+        int rc = ctx.api.hostAlloc(&p, next + sizeof(U));
+        if (rc && rc != 2) ctx.call(rc, "page-locked host allocation");
+        if (!rc) {
+            pinned = static_cast<Byte*>(p);
+            reserved = next;
+        }
+    }
+    if (n <= reserved) {
+        if (!pageable.empty()) Bytes().swap(pageable);
+        // Enqueue the status copy on the same stream as the synchronous
+        // data copy. Expose the view only after both are complete.
+        if (flag) ctx.call(ctx.api.downloadAsync(pinned+reserved,flag,sizeof(U),nullptr),
+                           "readback status");
+        ctx.download(pinned,src,n);
+        if (flag) std::memcpy(result,pinned+reserved,sizeof(U));
+        return {pinned,n};
+    }
+    reset();
+    pageable.resize(n);
+    if (flag) ctx.download(result,flag,sizeof(U));
+    ctx.download(pageable.data(),src,n);
+    return {pageable.data(),n};
+}
+
 }

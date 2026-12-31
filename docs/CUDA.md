@@ -1,8 +1,8 @@
 # Windows x64 NVIDIA CLI · GPU 2 预览版
 
-[使用方法 · Quick start](CUDA-CLI.md) · [构建 Windows 版](WINDOWS.md) · [基准方法](BENCHMARK.md) · [第三方声明](../THIRD-PARTY.md)
+[使用方法 · Quick start](CUDA-CLI.md) · [Apple silicon Metal](METAL.md) · [构建 Windows 版](WINDOWS.md) · [基准方法](BENCHMARK.md) · [第三方声明](../THIRD-PARTY.md)
 
-这里使用一套 GSC1 编解码核心。单图保留像素，归档保留完整原件。两个入口都可以在打包时添加 `--fast`，同一个解码器按文件头读取两档结果。旧版 SHC、SRA1 和 SHPACK1 命令保持兼容。v1.3.0 稳定包、GUI 和 SHC 解码 SDK 无法读取预览文件。请保留原件和对应版本的阅读器。
+Windows CUDA 和 macOS Metal 共用 GSC1 编解码核心，两端可[互读](../tests/cuda/INTEROP.md)。单图保留像素，归档保留完整原件。两个入口都可以在打包时添加 `--fast`，同一个解码器按文件头读取两档结果。旧版 SHC、SRA1 和 SHPACK1 命令保持兼容。v1.3.0 稳定包、GUI 和 SHC 解码 SDK 无法读取预览文件。请保留原件和对应版本的阅读器。
 
 | 目标 | 命令 | 解包得到 |
 |---|---|---|
@@ -40,10 +40,11 @@ $bin = "$PWD\build\cuda-x64\bin"
 
 | 区域 | 入口 |
 |---|---|
-| 命令 | [设备和单图命令](../src/frontends/cli/cuda_commands.cpp)与[归档命令](../src/frontends/cli/cuda_archive_commands.cpp) |
-| 单图 | [gsc1.cpp](../src/engine/gpu/cuda/formats/gsc1.cpp) 负责帧布局、检查、编码和解码调度。[png.cpp](../src/engine/gpu/cuda/formats/png.cpp) 负责 PNG 输入和导出。 |
-| 归档 | [gsa1.cpp](../src/engine/gpu/cuda/formats/gsa1.cpp) 负责目录、批次和归档读写。[gpb1.cpp](../src/engine/gpu/cuda/formats/gpb1.cpp) 和 [mpr1.cpp](../src/engine/gpu/cuda/formats/mpr1.cpp) 分别处理内部图片批与原件重建配方。 |
-| 共享实现 | [设备与帧布局](../src/engine/gpu/cuda/runtime/) · [字节编码](../src/engine/gpu/cuda/entropy/) · [图像编码](../src/engine/gpu/cuda/image/) · [PNG](../src/engine/gpu/cuda/png/) |
+| 命令 | [设备和单图命令](../src/frontends/cli/gsc_commands.cpp)与[归档命令](../src/frontends/cli/gsa_commands.cpp) |
+| 单图 | [gsc1.cpp](../src/engine/gpu/common/formats/gsc1.cpp) 负责帧布局、检查、编码和解码调度。[png.cpp](../src/engine/gpu/common/formats/png.cpp) 负责 PNG 输入和导出。 |
+| 归档 | [gsa1.cpp](../src/engine/gpu/common/formats/gsa1.cpp) 负责目录、批次和归档读写。[gpb1.cpp](../src/engine/gpu/common/formats/gpb1.cpp) 和 [mpr1.cpp](../src/engine/gpu/common/formats/mpr1.cpp) 分别处理内部图片批与原件重建配方。 |
+| 共享实现 | [帧布局](../src/engine/gpu/common/runtime/frame_layout.cuh) · [预测](../src/engine/gpu/common/image/) · [字节规则](../src/engine/gpu/common/entropy/) · [原件回放](../src/engine/gpu/common/png/) |
+| CUDA 内核 | [驱动](../src/engine/gpu/cuda/runtime/) · [字节编码](../src/engine/gpu/cuda/entropy/) · [图像编码](../src/engine/gpu/cuda/image/) · [PNG](../src/engine/gpu/cuda/png/) |
 | 构建和测试 | [内核清单](../src/engine/gpu/cuda/cuda.cmake) · [独立参考解码和回归测试](../tests/cuda/) |
 
 GSC1 按图选择调色板、局部预测或拟合预测。绿色分量先编码，色差和透明度随后处理。独立区域内按 `x + 2y` 顺序交错 32 路 rANS。较小的预测区域能减少每个 warp 的串行工作。拟合区域用图内稀疏样本和两轮加权求解构建定点参数，解码使用整数计算。快速档在大图上仍可启用拟合。区域划分和参数都由帧决定，无外部模型依赖。

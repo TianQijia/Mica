@@ -1,12 +1,14 @@
-#include "../../src/engine/gpu/cuda/formats/gsc1.hpp"
+#include "../../src/engine/gpu/common/formats/gsc1.hpp"
 #include "png_replay.hpp"
+#ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#endif
 #include <iostream>
 #include <random>
 #include <zlib.h>
 
-using namespace mica::cuda;
+using namespace mica::gsc;
 
 namespace {
 U checksum(const Bytes& data) {
@@ -22,6 +24,26 @@ void reject(Codec& codec, const Bytes& stream) {
     throw Error("Accepted a damaged frame");
 }
 
+void views(Codec& codec) {
+    constexpr U w = 257, h = 67;
+    Bytes data(w * h * 4);
+    for (U i = 0; i < w * h; ++i) {
+        data[4*i] = Byte(i);
+        data[4*i+1] = Byte(i/w);
+    }
+    const Bytes unrelated(1u << 18, 42);
+    const auto other = codec.encodeBytes(unrelated.data(), unrelated.size());
+    const auto encoded = codec.encodeImage(data.data(), w, h, 4);
+    const auto snapshot = encoded.copy();
+    const auto pixels = codec.decodeImage(encoded.data, encoded.size);
+    codec.verify(other.data(), other.size());
+    check(encoded.copy() == snapshot && pixels.copy() == data, "Verify invalidated a live view");
+    check(codec.decode(other.data(), other.size()) == unrelated, "Unrelated decode failed");
+    check(encoded.copy() == snapshot, "Decode invalidated the original packet");
+    check(codec.decode(encoded.data, encoded.size) == data, "Cannot reuse a previous packet");
+    codec.releaseScratch();
+}
+
 void roundtrip(Codec& codec, const Bytes& data, U w = 0, U h = 0, U c = 0, U stride = 0) {
     auto stream = w ? codec.encodeImage(data.data(), w, h, c, stride).copy()
                     : codec.encodeBytes(data.data(), data.size());
@@ -32,7 +54,7 @@ void roundtrip(Codec& codec, const Bytes& data, U w = 0, U h = 0, U c = 0, U str
     std::memcpy(&trailer, stream.data() + stream.size() - 4, 4);
     check(trailer == crc32(0, stream.data(), U(stream.size() - 4)), "Incorrect packet CRC-32");
     auto decoded = codec.decode(stream.data(), stream.size());
-    check(decoded == data, "CUDA bytes changed");
+    check(decoded == data, "GPU bytes changed");
     codec.verify(stream.data(), stream.size());
     stream.back() ^= 2;
     reject(codec, stream);
@@ -43,10 +65,12 @@ void roundtrip(Codec& codec, const Bytes& data, U w = 0, U h = 0, U c = 0, U str
     reject(codec, stream);
 }
 
-// Binary pipe for the independent Python reference. Only built by CTest.
+// Binary pipe for the independent Python reference. Test executables only.
 int vectors(Codec& codec) {
+#ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
+#endif
     U request[2], reply[2];
     while (std::cin.read(reinterpret_cast<char*>(request), sizeof(request))) {
         check(request[0] >= 1 && request[0] <= 3 && request[1] <= (64u << 20), "Bad test request");
@@ -77,7 +101,14 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::string(argv[1]) == "--vectors") return vectors(codec);
         png::test::replay(codec.device());
         auto& ctx = codec.context();
+        const auto persistent = ctx.allocated;
+        views(codec);
+        check(ctx.allocated == persistent, "Scratch buffers survived release");
+#ifdef MICA_METAL
+        std::cout << ctx.name << " Metal" << std::endl;
+#else
         std::cout << ctx.cards.at(ctx.selected).name << (ctx.native ? " cubin" : " PTX") << std::endl;
+#endif
         std::mt19937 rng(778);
         for (U n : {0, 1, 2, 3, 31, 32, 33, 255, 4095, 4096, 4097, 8192, 16383, 16384,
                     16385, 32769, 1048575, 4194305, 8388611}) {

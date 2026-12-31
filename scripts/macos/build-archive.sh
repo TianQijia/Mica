@@ -13,6 +13,9 @@ source ./scripts/macos/build-zng.sh
 src/decoder/weights.sh > "$tmp/weights.inc"
 case "${SHPACK_BACKEND:-metal}" in
   metal) backend=(src/engine/gpu/metal/{gpu_metal,learn,metal}.mm -DSH_METAL -framework Metal)
+    source scripts/macos/gsc-metal.sh
+    embed_gsc_metal "$tmp"
+    backend+=(-DMICA_ARCHIVE -DMICA_METAL src/frontends/cli/gsc_commands.cpp "${gsc_core[@]}" "${gsc_archive[@]}")
     if [[ "${SHPACK_METAL_ZSTD:-1}" == 1 ]]; then
       # Metal compiles a single source string at runtime. Embed the same
       # match finder that the Windows compiler includes directly.

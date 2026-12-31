@@ -1,6 +1,6 @@
 """Independent GSC1 image decoder for tests only, using the Python standard library.
 
-Run with the CUDA-enabled shc executable. The CLI encodes synthetic PNGs and
+Run with the GPU-enabled shc executable. The CLI encodes synthetic PNGs and
 this reader reconstructs their original samples using scalar rANS, cumulative
 frequencies and pixel arrays. It does not call the product decoder.
 """
@@ -255,7 +255,7 @@ def fit_correction(coeff, component, pixel, neighbors, values, med, baseline, ro
             q = 1 + 8192 // (dist * dist + 8)
             weights.append(q if i < 2 else q // 2)
         numerator = 8 * sum(w * v for w, v in zip(weights, features))
-        # CUDA's signed quotient truncates toward zero, unlike Python //.
+        # The device's signed quotient truncates toward zero, unlike Python //.
         mean = abs(numerator) // sum(weights)
         if numerator < 0:
             mean = -mean
@@ -431,7 +431,7 @@ def single_tile(mode, width, height, channels, pixels, model, block):
 
 
 def independent_frames():
-    """Construct short, legal streams without calling the CUDA encoder."""
+    """Construct short, legal streams without calling the GPU encoder."""
     w = 113
     # Every green token is 12, followed by a 3-bit suffix. Each additional
     # component has residual zero. Unused lanes stay at their initial state.
@@ -631,6 +631,6 @@ def run_cli(executable):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("shc", type=Path, help="path to the CUDA-enabled shc executable")
+    parser.add_argument("shc", type=Path, help="path to the GPU-enabled shc executable")
     args = parser.parse_args()
     run_cli(args.shc.resolve())

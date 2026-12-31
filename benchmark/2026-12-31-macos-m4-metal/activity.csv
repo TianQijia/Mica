@@ -1,0 +1,8 @@
+schedule,window,samples,device_mean_pct,device_median_pct,device_min_pct,device_max_pct
+rotating,observed,410,35.59,35.0,20,65
+rotating,images-1276-1400,57,38.32,39,28,54
+sustained,observed,254,58.03,58.0,15,83
+sustained,images-1276-1400,13,53.92,53,46,63
+archive,observed,235,89.97,95,13,98
+control,observed,355,92.05,96,14,99
+cpu,observed,740,23.81,23.0,15,44

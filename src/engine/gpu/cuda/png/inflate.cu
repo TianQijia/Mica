@@ -1,3 +1,4 @@
+#include "png_layout.cuh"
 // Standard PNG zlib streams. The wire format here is RFC 1950 / RFC 1951.
 // All metadata arrays live on the device. Each input is the concatenation
 // of its IDAT payloads, without the PNG chunk headers or CRC fields.
@@ -11,12 +12,6 @@ enum Error : U {
     sizeMismatch, adlerMismatch, indexFull, restartRequired, pngFilter,
     again=all
 };
-struct Job { U input,bytes,output,size,index,capacity; };
-// Bit offsets are relative to the first BFINAL bit, after the 2-byte
-// zlib header. The header slice [begin,body) is kept verbatim for replay.
-// [source,limit) refers to filtered output bytes within this job.
-struct Block { U begin,body,end,source,limit; };
-struct Status { U code,count,tokens,bits; };
 struct Stream {
     const Byte* in;
     U n;

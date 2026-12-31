@@ -130,7 +130,7 @@ def main():
                            type=lambda key: ALIASES.get(key, key),
                            help="defaults to 19 Studio modes and standard formats. "
                                 "Use cpu gpu fastcpu fastgpu for paired PYM1 and PYF1 measurements. "
-                                "Use gsc1 with the optional CUDA worker on Windows x64.")
+                                "Use gsc1 with a Metal or CUDA worker.")
     parser.add_argument("--runs", type=positive, default=1)
     parser.add_argument("--warmup", action="store_true", help="add one untimed run per image and mode")
     parser.add_argument("--csv", type=Path, help="new file for per-image measurements")

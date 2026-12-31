@@ -53,9 +53,15 @@ for unit in "${units[@]}"; do
   if ((${#pids[@]}==4));then finish_jobs; fi
 done
 if ((${#pids[@]})); then finish_jobs; fi
+# The preview belongs to the standalone CLI and the in-process benchmark.
+# Keep the AppKit executable and C decoder on their existing entry points.
+if [[ "${1:-}" == "--benchmark" || -n "${MICA_BINDIR:-}" ]]; then
+  source scripts/macos/gsc-metal.sh
+  embed_gsc_metal "$scratch"
+fi
 if [[ "${1:-}" == "--benchmark" ]]; then
   mkdir -p build/bin
-  clang++ "${flags[@]}" ./scripts/benchmarks/image.mm "$scratch"/*.o "${libs[@]}" -o build/bin/mica-bench
+  clang++ "${flags[@]}" -DMICA_METAL "${gsc_core[@]}" ./scripts/benchmarks/image.mm "$scratch"/*.o "${libs[@]}" -o build/bin/mica-bench
   exit
 fi
 if [[ "${1:-}" == "--test-viewer" ]]; then
@@ -65,7 +71,8 @@ if [[ "${1:-}" == "--test-viewer" ]]; then
 fi
 if [[ -n "${MICA_BINDIR:-}" ]]; then
   mkdir -p "$MICA_BINDIR"
-  clang++ "${flags[@]}" src/frontends/macos/cli/cli.mm "$scratch"/*.o "${libs[@]}" -o "$MICA_BINDIR/shc"
+  clang++ "${flags[@]}" -DMICA_METAL "${gsc_core[@]}" src/frontends/cli/gsc_commands.cpp \
+    src/frontends/macos/cli/cli.mm "$scratch"/*.o "${libs[@]}" -o "$MICA_BINDIR/shc"
   strip -x "$MICA_BINDIR/shc"
   codesign --force --sign - "$MICA_BINDIR/shc"
 fi

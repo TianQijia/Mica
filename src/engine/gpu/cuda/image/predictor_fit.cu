@@ -1,104 +1,6 @@
 // Per-image GSC1 mode 5. Compiled after wavefront_rans.cu in the same NVRTC unit.
 namespace gsc_fit {
-using namespace gsc_pred;
 using gsc_pred::all;
-// Quantized predictors. The fit is image-local. Decoding uses signed integer
-// dot products only, so reconstruction is independent of the decoding
-// GPU's floating-point behavior. All operands are causal with respect to x+2y.
-constexpr U taps=gsc_layout::taps, groups=gsc_layout::groups, axes=gsc_layout::channels;
-constexpr U coeffs=taps*groups*axes;
-
-struct Features {
-    int f[taps];
-    U group;
-    int baseline;
-    U rough;
-
-    __device__ __forceinline__ int sum(const short* coeff) const {
-        int result=0;
-        #pragma unroll
-        for (U j=0;j<taps;++j) result+=f[j]*int(coeff[group*taps+j]);
-        return result;
-    }
-};
-// The fractional prediction and the previous channel's error select the
-// more probable sign first. Both are known before reading this residual.
-__device__ __forceinline__ bool reverseSign(U k,int delta,int previous) {
-    int fraction=((delta+512)&1023)-512;
-    int guide=k==1?-previous:k==2?previous:0;
-    return fraction+32*guide<0;
-}
-struct Neighborhood : Neighbors {
-    U ttl,ttr,tll,lll,ttt,ttll;
-    __device__ __forceinline__ static int weight(int g,int r,U neighbor,bool blue) {
-        int delta=abs(g-channel(neighbor,0))+(blue?abs(r-color(neighbor,1)):0);
-        return 8192/(delta*delta+8)+1;
-    }
-    __device__ __forceinline__ Features feature(U k, U pixel) const {
-        int l=color(left,k),t=color(above,k),ul=color(corner,k),ur=color(right,k);
-        int ll=color(west,k),tt=color(north,k);
-        int med=median(l,t,ul);
-        U ax=abs(l-ul)+abs(t-tt),ay=abs(t-ul)+abs(l-ll),rough=ax+ay;
-        U edge=ax>ay*2?0:ay>ax*2?1:(l-ul)*(t-ul)>0?2:3;
-        Features d;
-        d.f[0]=l-med;d.f[1]=t-med;d.f[2]=ul-med;d.f[3]=ur-med;
-        d.rough=rough;
-        if (k==0 || k==3) {
-            d.baseline=med;
-            d.group=edge+4*((rough>4)+(rough>24)+(rough>80)+4*(med>249 || med<6));
-            d.f[4]=l-ll;d.f[5]=t-tt;
-            d.f[6]=t-color(ttl,k);d.f[7]=t-color(ttr,k);
-            d.f[8]=ul-color(tll,k);d.f[9]=l-color(lll,k);
-            d.f[10]=t-color(ttt,k);d.f[11]=ul-color(ttll,k);
-        } else {
-            int g=channel(pixel,0), r=color(pixel,1);
-            int L=channel(left,0),T=channel(above,0),D=channel(corner,0);
-            int eg=g-median(L,T,D);
-            int base=g+med;
-            d.baseline=base;
-            d.group=k*groups+edge+4*((rough>15)+2*((base>249 || base<6)+2*(abs(eg)>4)));
-            d.f[4]=eg; d.f[5]=clamp8(base)-base;
-            d.f[6]=median(L+l,T+t,D+ul)-base;
-            int a=weight(g,r,left,k==2), b=weight(g,r,above,k==2);
-            int c=weight(g,r,corner,k==2)/2,e=weight(g,r,right,k==2)/2;
-            d.f[7]=8*(a*d.f[0]+b*d.f[1]+c*d.f[2]+e*d.f[3])/(a+b+c+e);
-            d.f[8]=g-L; d.f[9]=g-T;
-            d.f[10]=k==2?r-color(left,1):g-D;
-            d.f[11]=k==2?r-color(above,1):g-channel(right,0);
-        }
-        return d;
-    }
-    __device__ __forceinline__ Prediction predict(U k,U pixel,U cross,const short* coeff,bool interior,int previous) const {
-        auto f=feature(k,pixel);
-        int delta=interior && k<3?f.sum(coeff):0;
-        int p=clamp8(f.baseline+((delta+512)>>10));
-        U energy=f.rough+4*(channel(el,k)+channel(et,k)+abs(p-f.baseline))+2*(channel(ed,k)+channel(er,k));
-        U level=min(9u,31u-__clz(energy+1));
-        U border=p==0 || p==255;
-        U bin=k==1||k==2?(k==1?1:4)+(cross>0)+(cross>6):(k==3?7:0);
-        return {p,level+10*(border+2*bin),reverseSign(k,delta,previous)};
-    }
-};
-struct FitHistory {
-    U a=0,b=0,c=0,d=0,e=0,f=0;
-    U ea=0,eb=0,ec=0;
-    __device__ __forceinline__ Neighborhood neighbors(U x,U y,U w) const {
-        U t=__shfl_up_sync(all,b,1), ul=__shfl_up_sync(all,c,1);
-        U ur=__shfl_up_sync(all,a,1), tt=__shfl_up_sync(all,d,2);
-        U et=__shfl_up_sync(all,eb,1), ed=__shfl_up_sync(all,ec,1), er=__shfl_up_sync(all,ea,1);
-        U ttl=__shfl_up_sync(all,e,2), ttr=__shfl_up_sync(all,c,2), tll=__shfl_up_sync(all,d,1);
-        U ttt=__shfl_up_sync(all,f,3), ttll=__shfl_up_sync(all,f,2);
-        return {{x?a:0, y?t:0, x&&y?ul:0, y&&x+1<w?ur:0, x>1?b:0, y>1?tt:0,
-                x?ea:0, y?et:0, x&&y?ed:0, y&&x+1<w?er:0},
-                y>1&&x?ttl:0, y>1&&x+1<w?ttr:0, x>1&&y?tll:0,
-                x>2?c:0, y>2?ttt:0, x>1&&y>1?ttll:0};
-    }
-    __device__ __forceinline__ void push(U v,U err) {
-        f=e;e=d;d=c;c=b;b=a;a=v;
-        ec=eb;eb=ea;ea=err;
-    }
-};
-
 using Acc = unsigned long long;
 constexpr U terms=taps*(taps+3)/2;
 __device__ __forceinline__ U term(U i,U j) {
@@ -255,14 +157,14 @@ __device__ __forceinline__ void residuals(const B* src,U W,U Ht,U channels,
         U z=reverse?fold(255-v,255-p):fold(v,p),mag=abs(v-p);
         previous=v-p;
         U bin=k==1||k==2?(k==1?1:4)+(cross>0)+(cross>6):(k==3?7:0);
-        U label=k?2*bin+(p==0||p==255):copyGroup(nb);
+        U label=k?2*bin+(p==0||p==255):copyGroup(nb.basic);
         U energy=min(511u,f.rough+(fitted?4u*U(abs(p-f.baseline)):0u));
         contexts[k]=energy|(label<<12);
         result.errors|=mag<<(8*k);
         result.codes|=z<<(8*k);
         if (k<2)cross+=mag*(k+1);
     }
-    const U code=greenCode(nb,pixel,result.errors,result.codes&255);
+    const U code=greenCode(nb.basic,pixel,result.errors,result.codes&255);
     if (code>=copyFirst) {
         contexts[0]|=2048;
         result.codes=code;
@@ -324,6 +226,7 @@ extern "C" __global__ void gsc_fit_decode(const B* payload,U length,const U* off
     }
     __syncwarp();
     if (__any_sync(all,bad)) {fail(error);return;}
-    decodeRegion<FitHistory>(payload,length,offsets,W,Ht,channels,lookup,dst,error,local);
+    if (channels==3) decodeRegion<FitHistory,3>(threadIdx.x,blockIdx.x,gridDim.x,payload,length,offsets,W,Ht,lookup,dst,error,local);
+    else decodeRegion<FitHistory,4>(threadIdx.x,blockIdx.x,gridDim.x,payload,length,offsets,W,Ht,lookup,dst,error,local);
 }
 }
