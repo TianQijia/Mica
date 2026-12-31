@@ -3,6 +3,7 @@
 // The decoder obtains those samples from registers, never from another CTA.
 namespace gsc_pred {
 using B = unsigned char;
+using Record = unsigned long long;
 using H = unsigned short;
 using U = unsigned;
 constexpr U all = 0xffffffffu;
@@ -23,7 +24,6 @@ struct Tile {
         h = min(height, Ht - y);
     }
     __device__ U steps() const { return w + (h - 1) * 2; }
-    __device__ U start(U W) const { return y * W + x * h; }
     __device__ U activeStart(U t) const { return t < w ? 0 : (t - w + 2) / 2; }
     __device__ U activeEnd(U t) const { return min(h, t / 2 + 1); }
 };
@@ -128,13 +128,12 @@ __device__ __forceinline__ void count(U* hist,U context,U tok,bool live) {
     if (live && threadIdx.x==U(__ffs(peers)-1)) atomicAdd(hist+key,U(__popc(peers)));
 }
 
-// The first record of each pixel uses 9 value bits (0..260) and 7 context
-// bits. Remaining records use 8+8 bits. Skipped component records have no
-// coding cost and preserve the fixed-size scratch layout.
-extern "C" __global__ void gsc_analyze(const B* src,U W,U Ht,U channels,H* records,U* hist) {
+// One aligned 64-bit record per pixel in raster order. Green uses 9 value
+// bits and 7 context bits. R, B and alpha use 8+8 bits. Skipped components
+// never update the rANS state.
+extern "C" __global__ void gsc_analyze(const B* src,U W,U Ht,U channels,Record* records,U* hist) {
     const U lane=threadIdx.x;
     Tile tile(W,Ht);
-    U pos=tile.start(W)*channels;
     History history;
     for (U t=0;t<tile.steps();++t) {
         U first=tile.activeStart(t),end=tile.activeEnd(t),x=t-2*lane;
@@ -157,17 +156,16 @@ extern "C" __global__ void gsc_analyze(const B* src,U W,U Ht,U channels,H* recor
         const U code=greenCode(nb,pixel,errors,deltas&255);
         const U context=labels&255;
         count(hist,context,greenToken(code),live);
-        if (live) records[pos+lane-first]=H((context<<9)|code);
-        pos+=end-first;
+        Record packed=(context<<9)|code;
         #pragma unroll
         for (U k=1;k<4;++k) {
             if (k>=channels) break;
             const U z=(deltas>>(8*k))&255;
             const U c=(labels>>(8*k))&255;
             count(hist,c,token(z),live && code<copyFirst);
-            if (live) records[pos+lane-first]=H(code<copyFirst?(c<<8)|z:skip);
-            pos+=end-first;
+            packed|=Record(code<copyFirst?(c<<8)|z:skip)<<(16*k);
         }
+        if (live) records[(tile.y+lane)*W+tile.x+x]=packed;
         history.push(pixel,live?errors:0);
     }
 }
@@ -273,13 +271,39 @@ __device__ __forceinline__ bool emit(B* out,U& available,U& state,bool need) {
 namespace gsc_pred {
 // A byte tag and 32 states precede the interleaved 16-bit words. Blocks
 // ending up larger than the original pixels use an uncompressed rectangle.
+// Load channel distributions in parallel before updating the shared rANS state.
+struct Event {
+    U freq,lo,bits,tail,reciprocal,limit;
+    template<bool green>
+    __device__ __forceinline__ void prepare(U entry,const U* model) {
+        const bool active=entry!=skip;
+        const U symbol=active?(green?entry&511:entry&255):0;
+        const U tok=green?greenToken(symbol):token(symbol);
+        bits=green?greenBits(tok):suffix(tok);
+        const U context=entry>>(green?9:8);
+        const U idx=context*alphabet+tok;
+        const U pdf=active?model[idx]:(scale<<16);
+        reciprocal=active?model[idx+models*alphabet]:all/scale;
+        freq=pdf>>16;lo=pdf&65535;
+        limit=freq<<(32-precision-bits);
+        tail=symbol&((1u<<bits)-1);
+    }
+    __device__ __forceinline__ bool push(B* out,U& at,U& state) const {
+        bool ok=emit(out,at,state,limit && state>=limit);
+        state=(state<<bits)|tail;
+        U q=__umulhi(state,reciprocal);
+        U r=state-q*freq;
+        if(r>=freq){r-=freq;++q;}
+        state=q*scale+r+lo;
+        return ok;
+    }
+};
 extern "C" __global__ void gsc_pred_encode(const B* src,U W,U Ht,U channels,
-                                           const H* records,const U* model,
+                                           const Record* records,const U* model,
                                            B* slots,U* sizes) {
     const U lane=threadIdx.x;
     Tile tile(W,Ht);
     U bytes=tile.w*tile.h*channels,at=bytes;
-    U pos=(tile.start(W)+tile.w*tile.h)*channels;
     B* out=slots+(blockIdx.x+1)*pitch-bytes;
     U state=lower;
     flush::Encoder stateHeader(bytes);
@@ -288,28 +312,19 @@ extern "C" __global__ void gsc_pred_encode(const B* src,U W,U Ht,U channels,
         stateHeader.enter(out,at,state,t,tile.w);
         const U first=tile.activeStart(t),end=tile.activeEnd(t);
         const bool live=lane>=first && lane<end;
-        #pragma unroll
-        for (U i=0;i<4;++i) {
-            if (i>=channels) break;
-            pos-=end-first;
-            const U entry=live?records[pos+lane-first]:skip;
-            const bool active=entry!=skip,green=i+1==channels;
-            const U symbol=active?(green?entry&511:entry&255):0;
-            const U tok=green?greenToken(symbol):token(symbol);
-            const U bits=green?greenBits(tok):suffix(tok);
-            const U context=entry>>(green?9:8);
-            const U idx=context*alphabet+tok;
-            const U pdf=active?model[idx]:(scale<<16);
-            const U reciprocal=active?model[idx+models*alphabet]:all/scale;
-            const U freq=pdf>>16,lo=pdf&65535;
-            const U bound=freq<<(32-precision-bits);
-            if (!emit(out,at,state,bound && state>=bound)) {keep=false; break;}
-            state=(state<<bits)|(symbol&((1u<<bits)-1));
-            U q=__umulhi(state,reciprocal);
-            U r=state-q*freq;
-            if (r>=freq) {r-=freq; ++q;}
-            state=q*scale+r+lo;
+        const U i=(tile.y+lane)*W+tile.x+t-2*lane;
+        const Record items=live?records[i]:~Record(0);
+        Event g,r,b,a;
+        g.prepare<true>(H(items),model);
+        r.prepare<false>(H(items>>16),model);
+        b.prepare<false>(H(items>>32),model);
+        if(channels==4) {
+            a.prepare<false>(H(items>>48),model);
+            keep&=a.push(out,at,state);
         }
+        keep&=b.push(out,at,state);
+        keep&=r.push(out,at,state);
+        keep&=g.push(out,at,state);
     }
     if (keep) {
         stateHeader.finish(out,at,state,tile.h);

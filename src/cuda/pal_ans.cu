@@ -1,7 +1,8 @@
 // GSC1 mode 4: predictive palette indices.
-// One independent 512 x 32 region per warp. Source indices are produced by
+// One 256-thread CTA per 512 x 32 region. Source indices are produced by
 // pal_map. The palette and the 4-byte model per color are stored in frame aux.
 // All device pointers except index and payload point to aligned u32 buffers.
+// The lookup buffer needs 40 KiB: 8*4096 bytes and 8*256 model words.
 namespace gsc_pal_ans {
 using B = unsigned char;
 using U = unsigned;
@@ -107,6 +108,8 @@ __device__ __forceinline__ U cumulative(U prefix, U total) {
 template<bool encode>
 __device__ __forceinline__ void makeTable(U* work, const U* weights, U k, U* lookup, U* error) {
     const U t=threadIdx.x, c=blockIdx.x;
+    B* symbols=reinterpret_cast<B*>(lookup);
+    U* values=lookup?lookup+8192:nullptr;
     if (blockDim.x!=256 || c>=contexts || !k || k>256) {
         if constexpr (!encode) fail(error);
         return;
@@ -129,7 +132,8 @@ __device__ __forceinline__ void makeTable(U* work, const U* weights, U k, U* loo
     }
     if (!sum) {
         if constexpr (!encode) {
-            for (U i=t;i<scale;i+=256) lookup[c*scale+i]=absent;
+            for (U i=t;i<scale;i+=256) symbols[c*scale+i]=0;
+            values[c*bins+t]=absent;
         }
         return;
     }
@@ -141,17 +145,19 @@ __device__ __forceinline__ void makeTable(U* work, const U* weights, U k, U* loo
         work[model+c*bins+t]=(freq<<precision)|start;
         work[reciprocal+c*bins+t]=freq?0xffffffffu/freq:0u;
     } else {
-        // 8-bit index, 12-bit (frequency-1), 12-bit cumulative frequency.
+        // The low byte still carries the index, followed by 12-bit
+        // (frequency - 1) and 12-bit cumulative frequency.
         const U entry=t|((freq-1)<<8)|(start<<20);
+        values[c*bins+t]=entry;
         const U lane=t&31;
         U large=__ballot_sync(mask,freq>32);
-        if (freq<=32) for (U i=0;i<freq;++i) lookup[c*scale+start+i]=entry;
+        if (freq<=32) for (U i=0;i<freq;++i) symbols[c*scale+start+i]=B(t);
         while (large) {
             const U owner=__ffs(large)-1;
             const U pos=__shfl_sync(mask,start,owner);
             const U n=__shfl_sync(mask,freq,owner);
-            const U item=__shfl_sync(mask,entry,owner);
-            for (U i=lane;i<n;i+=32) lookup[c*scale+pos+i]=item;
+            const U item=__shfl_sync(mask,t,owner);
+            for (U i=lane;i<n;i+=32) symbols[c*scale+pos+i]=B(item);
             large&=large-1;
         }
     }
@@ -192,53 +198,87 @@ extern "C" __global__ void pal_ans_prepare(const unsigned* weights, unsigned k,
     gsc_pal_ans::makeTable<false>(nullptr,weights,k,lookup,error);
 }
 
+// Wire-compatible GSC1 mode 4. Launch one CTA of 256 threads per region.
+// The first pass computes all diagonal symbols. A warp then encodes them
+// in reverse order, reusing retired symbol words for the renormalization
+// stream. No emitted word can precede the remaining unread symbols.
+namespace gsc_pal_ans {
+__device__ __forceinline__ U diagonals(U d,U h) {
+    U p=min(d,h);
+    return p*(d+d+1-p)/2;
+}
+}
 extern "C" __global__ void pal_ans_encode(const unsigned char* index, unsigned width,
                                           unsigned height, unsigned k, const unsigned* work,
                                           unsigned char* slots, unsigned* sizes) {
     using namespace gsc_pal_ans;
     const U lane=threadIdx.x;
-    if (blockDim.x!=32 || !valid(width,height,k) ||
+    if (blockDim.x!=256 || !valid(width,height,k) ||
         blockIdx.x>=groups(width,side)*groups(height,rows)) return;
     const Region t(width,height);
     const U n=t.w*t.h;
     const B* input=index+t.y*width+t.x;
     B* out=slots+Wide(blockIdx.x)*pitch;
-    __shared__ unsigned short stream[8192];
-    U state=low,words=0,different=0;
+    __shared__ unsigned short pool[16384];
+    __shared__ U models[4096];
+    for (U j=lane;j<4096;j+=256) models[j]=work[model+j];
+    U different=0;
     const U first=input[0];
+    for (U i=lane;i<n;i+=256) {
+        U y=i/t.w,x=i-y*t.w,d=x+y;
+        const B* q=input+y*width+x;
+        different|=U(*q)^first;
+        U lo=d<t.w?0:d-t.w+1;
+        U offset=diagonals(d,t.h)-(lo?diagonals(lo-1,t.h):0);
+        pool[offset+y-lo]=static_cast<unsigned short>(symbol(q,x,y,width,k));
+    }
+    const bool mono=!__syncthreads_or(different!=0);
+    if (lane>=32) return;
     bool raw=4*t.h>=n;
-    for (int d=int(t.w+t.h)-2; !raw && d>=0; --d) {
-        const U x=U(d)-lane;
-        const bool live=lane<t.h && x<t.w;
-        U s=0;
-        if (live) {
-            const B* q=input+lane*width+x;
-            different|=U(*q)^first;
-            s=symbol(q,x,lane,width,k);
+    U state=low,words=0,position=n;
+    for (int d=int(t.w+t.h)-2;!raw && d>=0;d-=4) {
+        // Prefetch four diagonals before the dependent rANS steps.
+        U symbols[4],entries[4],inverse[4];
+        bool live[4];
+        #pragma unroll
+        for (U j=0;j<4;++j) {
+            const bool exists=U(d)>=j;
+            U diagonal=exists?U(d)-j:0;
+            U lo=diagonal<t.w?0:diagonal-t.w+1, hi=min(t.h,diagonal+1);
+            live[j]=exists && lane>=lo && lane<hi;
+            if (exists) position-=hi-lo;
+            symbols[j]=live[j]?pool[position+lane-lo]:0;
         }
-        const U entry=work[model+s], inv=work[reciprocal+s];
-        const bool emit=live && state>=((entry>>precision)<<(31-precision));
-        const U todo=__ballot_sync(mask,emit);
-        words+=__popc(todo);
-        raw=4*t.h+2*words>=n;
-        if (raw) break;
-        if (emit) {
-            stream[8192-words+rank(todo,lane)]=static_cast<unsigned short>(state);
-            state>>=16;
+        #pragma unroll
+        for (U j=0;j<4;++j) {
+            entries[j]=models[symbols[j]];
+            inverse[j]=models[2048+symbols[j]];
         }
-        if (live) state=advance(state,entry,inv);
+        __syncwarp();
+        #pragma unroll
+        for (U j=0;j<4;++j) {
+            bool emit=live[j] && state>=((entries[j]>>precision)<<(31-precision));
+            U todo=__ballot_sync(mask,emit);
+            words+=__popc(todo);
+            raw=4*t.h+2*words>=n;
+            if (raw) break;
+            if (emit) {
+                pool[16384-words+rank(todo,lane)]=static_cast<unsigned short>(state);
+                state>>=16;
+            }
+            if (live[j]) state=advance(state,entries[j],inverse[j]);
+        }
     }
     __syncwarp();
     if (raw) {
-        if (!lane) { out[0]=0; sizes[blockIdx.x]=n+1; }
-        for (U i=lane;i<n;i+=32) out[1+i]=input[(i/t.w)*width+i%t.w];
-    } else if (!__any_sync(mask,different!=0)) {
-        if (!lane) { out[0]=1; out[1]=B(first); sizes[blockIdx.x]=2; }
+        if (!lane) {out[0]=0;sizes[blockIdx.x]=n+1;}
+        for(U i=lane;i<n;i+=32)out[1+i]=input[(i/t.w)*width+i%t.w];
+    } else if (mono) {
+        if (!lane) {out[0]=1;out[1]=B(first);sizes[blockIdx.x]=2;}
     } else {
-        if (!lane) { out[0]=2; sizes[blockIdx.x]=1+4*t.h+2*words; }
+        if (!lane) {out[0]=2;sizes[blockIdx.x]=1+4*t.h+2*words;}
         if (lane<t.h) put32(out+1+4*lane,state);
-        for (U i=lane;i<words;i+=32)
-            put16(out+1+4*t.h+2*i,stream[8192-words+i]);
+        for(U i=lane;i<words;i+=32)put16(out+1+4*t.h+2*i,pool[16384-words+i]);
     }
 }
 
@@ -247,7 +287,7 @@ extern "C" __global__ void pal_ans_decode(const unsigned char* payload, unsigned
                                           unsigned height, unsigned k, const unsigned* lookup,
                                           unsigned char* index, unsigned* error) {
     using namespace gsc_pal_ans;
-    if (!valid(width,height,k) || blockDim.x!=32) { fail(error); return; }
+    if (!valid(width,height,k) || blockDim.x!=256) { fail(error); return; }
     const U blocks=groups(width,side)*groups(height,rows);
     if (blockIdx.x>=blocks) return;
     const Region t(width,height);
@@ -263,21 +303,34 @@ extern "C" __global__ void pal_ans_decode(const unsigned char* payload, unsigned
     if (mode<=1) {
         if (size!=(mode?2u:n+1)) { fail(error); return; }
         U bad=0;
-        for (U i=lane;i<n;i+=32) {
+        for (U i=lane;i<n;i+=256) {
             const U value=src[mode?1:1+i];
             bad|=U(value>=k);
             out[(i/t.w)*width+i%t.w]=B(value);
         }
-        if (__any_sync(mask,bad)) fail(error);
+        if (__syncthreads_or(bad)) fail(error);
         return;
     }
-    U pos=1+4*t.h;
+    const U pos=1+4*t.h;
     if (mode!=2 || size<pos || size>n || ((size-pos)&1)) { fail(error); return; }
+    // A byte per slot selects the frequency tuple. Each CTA stages the
+    // 40 KiB model and the first 4096 words of the renormalization stream.
+    __shared__ U dense[8192],value[2048];
+    __shared__ unsigned short stream[4096];
+    const B* symbols=reinterpret_cast<const B*>(dense);
+    for (U i=lane;i<8192;i+=256)dense[i]=lookup[i];
+    for (U i=lane;i<2048;i+=256)value[i]=lookup[8192+i];
+    const U words=(size-pos)>>1;
+    const B* body=src+pos;
+    for (U i=lane;i<min(words,4096u);i+=256)stream[i]=static_cast<unsigned short>(read16(body+2*i));
+    __syncthreads();
+    if (lane>=32) return;
+
     U state=lane<t.h?read32(src+1+4*lane):low;
     if (__any_sync(mask,state<low || state>=0x80000000u)) { fail(error); return; }
     // One row per lane. At diagonal d the previous lane has already
     // reconstructed the pixel immediately above. No inter-warp barrier.
-    U l=0,ul=0;
+    U l=0,ul=0,used=0,bad=0;
     for (U d=0;d<t.w+t.h-1;++d) {
         const U x=d-lane;
         const bool live=lane<t.h && x<t.w;
@@ -285,22 +338,26 @@ extern "C" __global__ void pal_ans_decode(const unsigned char* payload, unsigned
         if (!lane) u=0;
         const U c=above(l,u,ul);
         const U slot=state&(scale-1);
-        const U entry=lookup[c*scale+slot];
-        if (__any_sync(mask,live && entry==absent)) { fail(error); return; }
+        const U token=symbols[c*scale+slot];
+        const U entry=value[c*256+token];
+        bad|=live && entry==absent;
         const U freq=((entry>>8)&(scale-1))+1, start=entry>>20;
         U prev=freq*(state>>precision)+slot-start;
         const bool refill=live && prev<low;
         const U todo=__ballot_sync(mask,refill);
-        const U bytes=2*__popc(todo);
-        if (bytes>size-pos) { fail(error); return; }
-        if (refill) prev=(prev<<16)|read16(src+pos+2*rank(todo,lane));
-        pos+=bytes;
+        const U count=__popc(todo);
+        if (count>words-used) {fail(error);return;}
+        if (refill) {
+            U p=used+rank(todo,lane);
+            prev=(prev<<16)|(p<4096?stream[p]:read16(body+2*p));
+        }
+        used+=count;
         if (live) {
-            l=restore(entry&255,predict(l,u,ul),k);
+            l=restore(token,predict(l,u,ul),k);
             out[lane*width+x]=B(l);
             ul=u;
             state=prev;
         }
     }
-    if (pos!=size || __any_sync(mask,state!=low)) fail(error);
+    if (used!=words || __any_sync(mask,bad||state!=low)) fail(error);
 }

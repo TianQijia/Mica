@@ -37,7 +37,8 @@ public:
     HostBuffer(const HostBuffer&) = delete;
     HostBuffer& operator=(const HostBuffer&) = delete;
     ~HostBuffer() { reset(); }
-    View read(Device src, size_t n);
+    bool owns(const Byte* p, size_t n) const { return pinned && p == pinned && n <= reserved; }
+    View read(Device src, size_t n, Device flag = 0, U* result = nullptr);
 };
 
 class Codec {
@@ -50,8 +51,8 @@ class Codec {
     Buffer features{cuda}, stats{cuda};
     void crc(Device src, U n, Device length, Device dest, Device error = 0);
     void fit(Device src, U w, U h, U channels, Device coeff, Device records, Device hist);
-    View encode(U size, U w, U h, U channels, U stride, bool image = true);
-    Device restore(const Frame& frame, const Byte* data, size_t length);
+    View encode(U size, U w, U h, U channels, U stride, bool fitImage = true, bool archive = false);
+    Device restore(const Frame& frame, const Byte* data, size_t length, View* result = nullptr);
 public:
     explicit Codec(bool fitImages = true);
     const Context& context() const { return cuda; }

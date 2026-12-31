@@ -67,6 +67,8 @@ public:
         Fn<int, const char**> error;
         Fn<void**, size_t> hostAlloc;
         Fn<void*> hostFree;
+        Fn<void*, Device, size_t, Handle> downloadAsync;
+        Fn<Device, const void*, size_t, Handle> uploadAsync;
     };
     Api bind() {
 #define MICA_DRIVER(member, name) load<decltype(Api::member)>(name)
@@ -82,7 +84,9 @@ public:
             MICA_DRIVER(download, "cuMemcpyDtoH_v2"), MICA_DRIVER(copy, "cuMemcpyDtoD_v2"),
             MICA_DRIVER(memset, "cuMemsetD8_v2"), MICA_DRIVER(memory, "cuMemGetInfo_v2"),
             MICA_DRIVER(error, "cuGetErrorString"), MICA_DRIVER(hostAlloc, "cuMemAllocHost_v2"),
-            MICA_DRIVER(hostFree, "cuMemFreeHost")
+            MICA_DRIVER(hostFree, "cuMemFreeHost"),
+            MICA_DRIVER(downloadAsync, "cuMemcpyDtoHAsync_v2"),
+            MICA_DRIVER(uploadAsync, "cuMemcpyHtoDAsync_v2")
         };
 #undef MICA_DRIVER
     }

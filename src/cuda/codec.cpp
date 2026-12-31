@@ -94,8 +94,11 @@ void HostBuffer::reset() noexcept {
     reserved = 0;
 }
 
-View HostBuffer::read(Device src, size_t n) {
-    if (!n) return {nullptr,0};
+View HostBuffer::read(Device src, size_t n, Device flag, U* result) {
+    if (!n) {
+        if (flag) ctx.download(result,flag,sizeof(U));
+        return {nullptr,0};
+    }
     // Bound locked memory even for very large valid inputs. In low-memory
     // conditions ordinary host RAM still supports the same GPU data path.
     constexpr size_t limit = 128u << 20;
@@ -104,7 +107,7 @@ View HostBuffer::read(Device src, size_t n) {
         size_t next = 64u << 10;
         while (next < n) next *= 2;
         void* p = nullptr;
-        int rc = ctx.api.hostAlloc(&p, next);
+        int rc = ctx.api.hostAlloc(&p, next + sizeof(U));
         if (rc && rc != 2) ctx.call(rc, "page-locked host allocation");
         if (!rc) {
             pinned = static_cast<Byte*>(p);
@@ -113,11 +116,17 @@ View HostBuffer::read(Device src, size_t n) {
     }
     if (n <= reserved) {
         if (!pageable.empty()) Bytes().swap(pageable);
+        // Enqueue the status copy on the same stream as the synchronous
+        // data copy. Expose the view only after both are complete.
+        if (flag) ctx.call(ctx.api.downloadAsync(pinned+reserved,flag,sizeof(U),nullptr),
+                           "readback status");
         ctx.download(pinned,src,n);
+        if (flag) std::memcpy(result,pinned+reserved,sizeof(U));
         return {pinned,n};
     }
     reset();
     pageable.resize(n);
+    if (flag) ctx.download(result,flag,sizeof(U));
     ctx.download(pageable.data(),src,n);
     return {pageable.data(),n};
 }
@@ -143,7 +152,7 @@ Bytes Codec::encodeRaster(Device input, U w, U h, U c) {
     if (c>=3) validateImage(w,h,c,w*c,0);
     else check(n<=maxBytes, "Packed PNG exceeds byte frame limit");
     cuda.copy(raw.reserve(n),input,n);
-    return (c>=3 ? encode(n,w,h,c,w*c,false) : encode(n,0,0,0,0)).copy();
+    return (c>=3 ? encode(n,w,h,c,w*c,false,true) : encode(n,0,0,0,0)).copy();
 }
 
 void Codec::decodeRaster(const Byte* stream, size_t length, Device dest, U w, U h, U c) {
@@ -180,7 +189,7 @@ void Codec::fit(Device src, U w, U h, U c, Device coeff, Device records, Device 
     cuda.run("gsc_fit_histogram", groups(pixels, 256), 256, src, w, h, c, samples, records, hist);
 }
 
-View Codec::encode(U n, U w, U h, U c, U stride, bool image) {
+View Codec::encode(U n, U w, U h, U c, U stride, bool fitImage, bool archive) {
     U aux = 0, mode = Frame::bytes, symbols = n;
     auto src = raw.data();
     if (w && stride == w * c) {
@@ -212,7 +221,7 @@ View Codec::encode(U n, U w, U h, U c, U stride, bool image) {
     }
     if (w && mode == Frame::bytes && stride == w * c && n >= 2 * modelSize &&
         Wide(regions(w, h, Frame::predictive)) * predPitch <= cuda.limit / 3) {
-        bool train = image && fitting && w >= 32 && h >= 16 && w * h >= 16384 &&
+        bool train = fitImage && fitting && w >= 32 && h >= 16 && w * h >= 16384 &&
                      Wide(w) * h * 40 <= cuda.limit;
         mode = train ? Frame::regression : Frame::predictive;
         aux = modelSize + (train ? coefficientSize : 0);
@@ -231,13 +240,19 @@ View Codec::encode(U n, U w, U h, U c, U stride, bool image) {
     auto store = slots.reserve(size_t(blocks) * (predictive ? predPitch : pitch));
     auto lens = sizes.reserve(size_t(blocks) * 4);
     if (predictive) {
-        auto records = transformed.reserve(size_t(n) * 2);
+        auto records = transformed.reserve(8ull * w * h);
         auto hist = model.reserve(4 * modelSize);
         cuda.zero(hist, 2 * modelSize);
         Device table = out + sizeof(Frame);
         if (mode == Frame::regression) {
             fit(src, w, h, c, table, records, hist);
             table += coefficientSize;
+        } else if (Wide(w)*h*40 <= cuda.limit && !archive) {
+            // The raster is already available at encode time. No pixel
+            // has to wait for the previous diagonal to compute its error.
+            auto tmp = features.reserve(16ull*w*h);
+            cuda.run("gsc_med_residuals", groups(w*h,256), 256, src, w, h, c, tmp);
+            cuda.run("gsc_fit_histogram", groups(w*h,256), 256, src, w, h, c, tmp, records, hist);
         } else cuda.run("gsc_analyze", blocks, 32, src, w, h, c, records, hist);
         cuda.run("gsc_model", contexts, 32, hist, table);
         cuda.run("gsc_model_pack", 1, 256, table, contexts, table, status.data() + 4);
@@ -247,7 +262,7 @@ View Codec::encode(U n, U w, U h, U c, U stride, bool image) {
         cuda.zero(work, 17408);
         cuda.run("pal_ans_hist", palGrid(symbols), 256, src, w, h, aux / 8, work);
         cuda.run("pal_ans_build", 8, 256, work, aux / 8);
-        cuda.run("pal_ans_encode", blocks, 32, src, w, h, aux / 8, work, store, lens);
+        cuda.run("pal_ans_encode", blocks, 256, src, w, h, aux / 8, work, store, lens);
         cuda.copy(out + sizeof(Frame), palette.data() + 16, aux / 2);
         cuda.copy(out + sizeof(Frame) + aux / 2, work, aux / 2);
     } else {
@@ -262,14 +277,21 @@ View Codec::encode(U n, U w, U h, U c, U stride, bool image) {
     crc(raw.data(), n, 0, out + offsetof(Frame, checksum));
     crc(out, cap - 4, status.data(), out);
     U total = 0;
-    cuda.download(&total, status.data(), sizeof(total));
+    // A bounded extra copy for small images saves one driver round trip.
+    const bool single = cap <= (384u << 10);
+    View result{};
+    if (single) result = encodedHost.read(out,cap,status.data(),&total);
+    else cuda.download(&total, status.data(), sizeof(total));
     check(total >= body - aux + 4 && total <= cap && total <= maxFrame, "GSC1 encoded frame too large");
+    if (single) return {result.data,total};
     return encodedHost.read(out,total);
 }
 
-Device Codec::restore(const Frame& f, const Byte* data, size_t length) {
+Device Codec::restore(const Frame& f, const Byte* data, size_t length, View* result) {
     auto in = packet.reserve(length);
-    cuda.upload(in, data, length);
+    if (encodedHost.owns(data,length))
+        cuda.call(cuda.api.uploadAsync(in,data,length,nullptr),"upload pinned packet");
+    else cuda.upload(in, data, length);
     const auto error = status.data();
     cuda.zero(error, 4);
     crc(in, U(length - 4), 0, in + length - 4, error);
@@ -290,9 +312,9 @@ Device Codec::restore(const Frame& f, const Byte* data, size_t length) {
             cuda.run("gsc_pred_decode", f.blocks, 32, in + f.body(), f.payload, in + f.offset(),
                      f.width, f.height, f.channels, lut, dst, error);
     } else if (f.mode == Frame::indexed) {
-        auto lut = lookup.reserve(131072);
+        auto lut = lookup.reserve(40960);
         cuda.run("pal_ans_prepare", 8, 256, in + sizeof(Frame) + f.aux / 2, f.aux / 8, lut, error);
-        cuda.run("pal_ans_decode", f.blocks, 32, in + f.body(), f.payload, in + f.offset(),
+        cuda.run("pal_ans_decode", f.blocks, 256, in + f.body(), f.payload, in + f.offset(),
                  f.width, f.height, f.aux / 8, lut, symbols, error);
         cuda.run("pal_expand", palGrid(n), 256, symbols, n, f.channels, in + sizeof(Frame),
                  f.aux / 8, dst, error);
@@ -305,7 +327,8 @@ Device Codec::restore(const Frame& f, const Byte* data, size_t length) {
                  f.width, f.height, f.stride, f.channels);
     crc(dst, f.size, 0, in + offsetof(Frame, checksum), error);
     U code = 0;
-    cuda.download(&code, error, 4);
+    if (result) *result = decodedHost.read(dst,f.size,error,&code);
+    else cuda.download(&code, error, 4);
     check(!code, "GSC1 invalid stream or checksum mismatch");
     return dst;
 }
@@ -316,8 +339,9 @@ Bytes Codec::decode(const Byte* data, size_t length) {
 
 View Codec::decodeImage(const Byte* data, size_t length) {
     auto f = Frame::read(data, length);
-    auto out = restore(f, data, length);
-    return decodedHost.read(out,f.size);
+    View result{};
+    restore(f,data,length,&result);
+    return result;
 }
 
 void Codec::verify(const Byte* data, size_t length) {

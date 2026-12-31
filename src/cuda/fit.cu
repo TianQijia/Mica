@@ -226,8 +226,9 @@ extern "C" __global__ void gsc_solve(const long long* moments,short* coeff) {
 // magnitude, folded residual and partial context before looking up any
 // neighbors' prediction errors. Only decoding needs the wavefront.
 struct Symbols { U errors, codes, low, high; };
-extern "C" __global__ void gsc_fit_residuals(const B* src,U W,U Ht,U channels,
-                                        Symbols* out,const short* coeff) {
+template<bool fitted>
+__device__ __forceinline__ void residuals(const B* src,U W,U Ht,U channels,
+                                         Symbols* out,const short* coeff) {
     U i=blockIdx.x*blockDim.x+threadIdx.x;
     if (i>=W*Ht) return;
     U x=i%W,y=i/W,tx=x%width,ty=y%height;
@@ -240,12 +241,12 @@ extern "C" __global__ void gsc_fit_residuals(const B* src,U W,U Ht,U channels,
     for (U k=0;k<4;++k) {
         if (k>=channels) break;
         auto f=nb.feature(k,pixel);
-        int p=(coeff && tx && ty && k<3)?f.correct(coeff):clamp8(f.baseline);
+        int p=(fitted && tx && ty && k<3)?f.correct(coeff):clamp8(f.baseline);
         int v=channel(pixel,k);
         U z=fold(v,p),mag=abs(v-p);
         U bin=k==1||k==2?(k==1?1:4)+(cross>0)+(cross>6):(k==3?7:0);
         U label=k?2*bin+(p==0||p==255):copyGroup(nb);
-        U energy=min(511u,f.rough+4u*U(abs(p-f.baseline)));
+        U energy=min(511u,f.rough+(fitted?4u*U(abs(p-f.baseline)):0u));
         contexts[k]=energy|(label<<12);
         result.errors|=mag<<(8*k);
         result.codes|=z<<(8*k);
@@ -260,28 +261,27 @@ extern "C" __global__ void gsc_fit_residuals(const B* src,U W,U Ht,U channels,
     result.high=contexts[2]|(contexts[3]<<16);
     out[i]=result;
 }
-__device__ __forceinline__ U before(U t,U rows) {
-    U n=min(rows,(t+1)/2);
-    return n*(t+1-n);
+extern "C" __global__ void gsc_fit_residuals(const B* src,U W,U Ht,U channels,
+                                              Symbols* out,const short* coeff) {
+    residuals<true>(src,W,Ht,channels,out,coeff);
+}
+extern "C" __global__ void gsc_med_residuals(const B* src,U W,U Ht,U channels,Symbols* out) {
+    residuals<false>(src,W,Ht,channels,out,nullptr);
 }
 extern "C" __global__ void gsc_fit_histogram(const B*,U W,U Ht,U channels,const Symbols* src,
-                                         H* records,U* hist) {
+                                         Record* records,U* hist) {
     U i=blockIdx.x*blockDim.x+threadIdx.x;
     bool live=i<W*Ht;
     U ix=live?i:0;
     U X=ix%W,Y=ix/W,x=X%width,y=Y%height;
-    U w=min(width,W-X+x),h=min(height,Ht-Y+y);
+    U w=min(width,W-X+x);
     U el=x?src[ix-1].errors:0;
     U et=y?src[ix-W].errors:0;
     U ed=x&&y?src[ix-W-1].errors:0;
     U er=y&&x+1<w?src[ix-W+1].errors:0;
-    U t=x+2*y;
-    U first=t<w?0:(t-w+2)/2;
-    U length=min(h,t/2+1)-first;
-    U base=before(t,h)-(t>=w?before(t-w,h):0);
-    U pos=((Y-y)*W+(X-x)*h+base)*channels+y-first;
     auto a=src[ix];
     bool literal=!(a.low&2048);
+    Record packed=0;
     #pragma unroll
     for (U k=0;k<4;++k) {
         if (k>=channels) break;
@@ -296,9 +296,9 @@ extern "C" __global__ void gsc_fit_histogram(const B*,U W,U Ht,U channels,const 
         U key=ctx*alphabet+tok;
         U peers=__match_any_sync(all,active?key:all);
         if (active && (threadIdx.x&31)==U(__ffs(peers)-1)) atomicAdd(hist+key,U(__popc(peers)));
-        if (live) records[pos]=active?H((ctx<<(k?8:9))|z):H(skip);
-        pos+=length;
+        packed|=Record(active?((ctx<<(k?8:9))|z):skip)<<(16*k);
     }
+    if(live) records[ix]=packed;
 }
 
 // Load the model once per warp and range-check its signed coefficients.
