@@ -142,7 +142,10 @@ and images, use GSA1 rather than standalone GSC.
 
 GSC batch JPEG and other common-source CPU work uses a bounded worker queue
 with a single independent GPU owner for PNG/BMP. --jobs N (1–8) sets a
-worker budget; jobs=1 is serial. Ordered output and exact SHA validation
+maximum host worker budget including the device owner; jobs=1 is serial.
+For pure-GPU PNG/BMP or pixel-only batches, jobs=2 permits one reader,
+and jobs>=3 permits a reader and ordered writer (at most three host threads
+for this pipeline). Ordered output and exact SHA validation
 are retained. Single-image JPEG JER1 remains CPU-only. See the GSA1
 scheduling discussion for MICA_MIXED_STATS and queue bounds. GSA default
 intentionally skips the CPU JPEG trial; its --cpu-jpeg opt-in is separate.

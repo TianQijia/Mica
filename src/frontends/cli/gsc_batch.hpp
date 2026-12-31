@@ -81,16 +81,19 @@ std::vector<Item> plan(const fs::path& root,bool packing,Validate validate){
 
 // At most one prefetched input and one pending output; oversized buffers
 // are processed synchronously instead of multiplying peak host memory.
+// jobs counts the invoking device owner: 1 is synchronous, 2 adds reader
+// overlap, and >=3 adds an ordered writer (the pure GPU pipeline needs no
+// additional host workers).
 inline constexpr uintmax_t overlapBytes = 64u << 20;
 
 template<class Read, class Convert, class Write>
-void run(const std::vector<Item>& items, Read read, Convert convert, Write write) {
+void run(const std::vector<Item>& items, unsigned jobs, Read read, Convert convert, Write write) {
     using Buffer = decltype(read(items.front()));
     std::future<Buffer> next;
     std::future<void> previous;
     for (size_t i = 0; i < items.size(); ++i) {
         auto input = next.valid() ? next.get() : read(items[i]);
-        if (input.size() <= overlapBytes && i + 1 < items.size() &&
+        if (jobs >= 2 && input.size() <= overlapBytes && i + 1 < items.size() &&
             items[i+1].size <= overlapBytes) {
             next = std::async(std::launch::async, [&, i] { return read(items[i+1]); });
         }
@@ -98,7 +101,7 @@ void run(const std::vector<Item>& items, Read read, Convert convert, Write write
         auto output = convert(items[i], input); // only this thread may use the GPU context
         Buffer{}.swap(input); // release input before queueing output
         if (previous.valid()) previous.get();
-        if (output.size() <= overlapBytes) {
+        if (jobs >= 3 && output.size() <= overlapBytes) {
             previous = std::async(std::launch::async,
                 [&, i, data=std::move(output)] { write(items[i], data); });
         } else {
@@ -133,7 +136,7 @@ inline std::vector<Group> groups(const std::vector<Item>& items,
 
 template<class Read,class Convert,class Write>
 void runGrouped(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxRows,
-                Read read,Convert convert,Write write){
+                unsigned jobs,Read read,Convert convert,Write write){
     using Buffer=decltype(read(items.front()));
     using Buffers=std::vector<Buffer>;
     const auto batches=groups(items,maxBytes,maxRows);
@@ -147,7 +150,7 @@ void runGrouped(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxR
     for(size_t i=0;i<batches.size();++i){
         const auto g=batches[i];
         auto input=next.valid()?next.get():readGroup(g);
-        if(g.bytes<=maxBytes&&i+1<batches.size()&&batches[i+1].bytes<=maxBytes)
+        if(jobs>=2&&g.bytes<=maxBytes&&i+1<batches.size()&&batches[i+1].bytes<=maxBytes)
             next=std::async(std::launch::async,[&,i]{return readGroup(batches[i+1]);});
         if(g.bytes>maxBytes&&previous.valid())previous.get();
         auto output=convert(g,input);
@@ -158,7 +161,7 @@ void runGrouped(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxR
         auto emit=[&,g](const Buffers& data){
             for(size_t j=g.begin;j<g.end;++j)write(items[j],data[j-g.begin]);
         };
-        if(outputBytes<=maxBytes)
+        if(jobs>=3&&outputBytes<=maxBytes)
             previous=std::async(std::launch::async,[emit,data=std::move(output)]{emit(data);});
         else emit(output);
     }

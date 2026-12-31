@@ -150,7 +150,7 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
         out.write(data);out.finish();
     };
     if(packing&&pixelsOnly){
-        batch::run(items,load,[&](const batch::Item&,Bytes& data){
+        batch::run(items,jobs,load,[&](const batch::Item&,Bytes& data){
             auto& codec=gpu();
             return retryPixels(codec,[&]{releasePixelScratch(codec);},[&]{
                 return codec.encodePng(data,fast?Preset::fast:Preset::normal);
@@ -302,7 +302,7 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             const auto stats=batch::runGroupedMixed(items,source::maxBatch,source::maxRows,jobs,
                 mixed::budget(shlimit::budgetBytes()),load,cpuConvert,deviceConvert,save);
             mixed::report(packing?"gsc-pack":"gsc-unpack",stats);
-        }else batch::runGrouped(items,source::maxBatch,source::maxRows,load,deviceConvert,save);
+        }else batch::runGrouped(items,source::maxBatch,source::maxRows,jobs,load,deviceConvert,save);
     }
     stage.commit(stage.dir);
     std::cout << "GSC1 · " << items.size()
