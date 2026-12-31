@@ -5,6 +5,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 import os
+import random
 import subprocess
 from pathlib import Path
 from struct import pack, pack_into, unpack_from
@@ -222,6 +223,30 @@ def fallback_fixtures():
     return dict(sorted(result.items()))
 
 
+def unprofitable_fixture():
+    # Legal supported classic layout with deliberately incompressible
+    # synthetic raster, so even a real device trial must not bloat output.
+    data, _, offsets=classic("<",4)
+    p=bytearray(data);rng=random.Random(59371)
+    for i,offset in enumerate(offsets):
+        count=min(17,129-i*17)*257*4
+        p[offset:offset+count]=rng.randbytes(count)
+    return bytes(p)
+
+
+def check_unprofitable(shc,root):
+    data=unprofitable_fixture();src=root/"random.tiff";src.write_bytes(data)
+    for preset,flags in PRESETS:
+        frame=root/f"random-{preset}.gsc";out=root/f"random-{preset}-restored.tiff"
+        run(shc,"pack","gsc1",*flags,src,frame)
+        record=frame.read_bytes()
+        assert record[:8]==b"GSC1IMG1" and unpack_from("<I",record,8)[0]==0,("Unprofitable TIFF expanded",preset)
+        assert record[36:68]==sha256(data).digest()
+        run(shc,"verify",frame,device="cpu")
+        run(shc,"unpack",frame,out,device="cpu")
+        assert out.read_bytes()==data
+
+
 def check_one(shc, root, files, native):
     for i,(name,data) in enumerate(files.items()):
         src=root/name;src.write_bytes(data)
@@ -263,10 +288,11 @@ def check_one(shc, root, files, native):
             packet.unlink();out.unlink()
 
 
-def mixed(shc,shpack,root):
+def mixed(shc,shpack,root,cpu_ordinary=False):
     files={"native/"+k:v for k,v in native_fixtures().items()}
     files["fallback/multipage.tif"]=fallback_fixtures()["multipage.tiff"]
     files["fallback/deflate.TIFF"]=fallback_fixtures()["deflate.tiff"]
+    files["fallback/random.tiff"]=unprofitable_fixture()
     files["images/photo.png"]=original_png(raster(517,199,4,7),level=0)
     files["images/bitmap.bmp"]=make_bmp(513,129,24)
     # A baseline grayscale JPEG, 1x1, constant sample 128, real Huffman
@@ -286,6 +312,7 @@ def mixed(shc,shpack,root):
         run(shc,"pack","gsc1",*flags,"--batch",src,packed)
         for name in native_fixtures():
             assert (packed/("native/"+name+".gsc")).read_bytes()[:8]==b"GSC1TIF1"
+        assert (packed/"fallback/random.tiff.gsc").read_bytes()[:12]==b"GSC1IMG1\0\0\0\0"
         run(shc,"unpack","--batch",packed,out)
         assert {p.relative_to(out).as_posix():p.read_bytes() for p in out.rglob("*") if p.is_file()}==files
     # Include mixed documents after the image-only GSC CLI test.
@@ -304,6 +331,8 @@ def mixed(shc,shpack,root):
         assert all(rows[k]["sha256"]==sha256(v).hexdigest() for k,v in files.items())
         assert all(rows["native/"+k]["kind"]=="GSC1-TIFF" for k in native_fixtures())
         assert all(rows[k]["kind"]!="GSC1-TIFF" for k in files if not k.startswith("native/"))
+        allowed={"CPU-ZSTD","CPU-STORE","CPU-ZSTD+STORE"} if cpu_ordinary else {"GSC1"}
+        assert all(rows[k]["kind"] in allowed for k in files if k.startswith("fallback/")),rows
         run(shpack,"verify",archive)
         run(shpack,"unpack",archive,out)
         assert {p.relative_to(out).as_posix():p.read_bytes() for p in out.rglob("*") if p.is_file()}==files
@@ -333,7 +362,7 @@ def mixed(shc,shpack,root):
         run(shpack,"verify",broken,reject=True)
         run(shpack,"unpack",broken,target,reject=True)
         assert not target.exists()
-    print("TIFF mixed GSC/GSA: 6 native classic TIFF variants, exact fallback, both presets, selector and malformed replay")
+    print("TIFF mixed GSC/GSA: 6 native classic TIFF variants, exact unsupported and unprofitable fallback, both presets, selector and malformed replay")
 
 
 if __name__=="__main__":
@@ -341,6 +370,7 @@ if __name__=="__main__":
     p.add_argument("shc",type=Path,nargs="?");p.add_argument("shpack",type=Path,nargs="?")
     p.add_argument("--fixtures",type=Path,help="only generate TIFF fixtures for host parser tests")
     p.add_argument("--host-parser",type=Path,help="run host-only TIFF contract test")
+    p.add_argument("--cpu-ordinary",action="store_true",help="expect new GSA CPU-ZSTD/STORE fallback records")
     args=p.parse_args()
     if args.host_parser:
         with tempfile.TemporaryDirectory(prefix="mica-tiff-host-") as tmp:
@@ -359,4 +389,5 @@ if __name__=="__main__":
             (root/"native").mkdir();(root/"fallback").mkdir()
             check_one(args.shc.resolve(),root/"native",native_fixtures(),True)
             check_one(args.shc.resolve(),root/"fallback",fallback_fixtures(),False)
-            mixed(args.shc.resolve(),args.shpack.resolve(),root)
+            check_unprofitable(args.shc.resolve(),root)
+            mixed(args.shc.resolve(),args.shpack.resolve(),root,args.cpu_ordinary)
