@@ -35,6 +35,7 @@ static_assert(sizeof(std::streamoff) >= 8, "GSA1 requires 64-bit file offsets");
 constexpr Wide maxFile = std::numeric_limits<std::streamoff>::max();
 constexpr U maxFiles = 250000, maxIndex = 96u << 20, maxBatch = 32u << 20;
 constexpr U maxRows = 96u << 20, maxPng = 512, recordBytes = 44;
+constexpr U minBmpCandidate = 4u << 10; // keep tiny BMPs in shared byte batches
 constexpr char magic[] = "GSA1\r\n\x1a\n", trailer[] = "GSAEND1\n";
 constexpr U footer = 8 + 32 + 8;
 static_assert(sizeof(magic) == 9 && sizeof(trailer) == 9);
@@ -256,7 +257,10 @@ U rowBudget(const Entry& e) {
 // Admission based on the fixed BMP header; the encoder reparses the
 // complete bytes after reading, so a changed or unsupported source is ordinary.
 U bmpBudget(const Entry& e) {
-    if(e.size<54||e.size>maxBatch||lowerAscii(e.source.extension().u8string())!=".bmp")return 0;
+    // Even a profitable tiny raster does not warrant a separate batch,
+    // frame envelope and GPU dispatch; preserve ordinary batching.
+    if(e.size<minBmpCandidate||e.size>maxBatch||
+       lowerAscii(e.source.extension().u8string())!=".bmp")return 0;
     Byte h[54];
     std::ifstream file(e.source,std::ios::binary);
     if(!file.read(reinterpret_cast<char*>(h),sizeof(h)))return 0;
