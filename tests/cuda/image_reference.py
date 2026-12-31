@@ -368,7 +368,6 @@ def predictive_tile(block, w, h, channels, tables, coeff):
 def decode_image(data):
     """Return width, height, channel count and interleaved RGB(A) bytes."""
     require(52 <= len(data) <= 512 << 20)
-    require(crc32(data[:-4]) == unpack_from("<I", data, len(data) - 4)[0])
     tag, mode, size, w, h, stride, c, blocks, aux, length, checksum = unpack_from("<4s10I", data)
     require(tag == b"GSC1" and mode in WIDTH)
     require(1 <= w <= 32768 and 1 <= h <= 32768 and w * h <= 1 << 28)
@@ -376,7 +375,25 @@ def decode_image(data):
     width = WIDTH[mode]
     require(blocks == ((w + width - 1) // width) * ((h + 31) // 32))
     start = 44 + aux + (blocks + 1) * 4
-    require(start + length + 4 == len(data))
+    raster_end = start + length + 4
+    require(raster_end <= len(data))
+    if raster_end != len(data):
+        tail = data[raster_end:]
+        require(len(tail) >= 16)
+        magic, pre, post = unpack_from("<4sII", tail)
+        require(magic == b"GSM1" and pre + post > 0 and pre + post + 16 == len(tail))
+        require(crc32(data[raster_end-4:-4]) == unpack_from("<I", tail, len(tail)-4)[0])
+        for region in (tail[12:12+pre], tail[12+pre:-4]):
+            pos = 0
+            while pos < len(region):
+                require(len(region)-pos >= 12)
+                length_i = unpack_from(">I", region, pos)[0]
+                end = pos + 8 + length_i
+                require(end + 4 <= len(region))
+                require(crc32(region[pos+4:end]) == unpack_from(">I", region, end)[0])
+                pos = end+4
+        data = data[:raster_end]
+    require(crc32(data[:-4]) == unpack_from("<I", data, len(data)-4)[0])
     offsets = unpack_from(f"<{blocks + 1}I", data, 44 + aux)
     require(offsets[0] == 0 and offsets[-1] == length)
     require(all(2 <= b - a for a, b in zip(offsets, offsets[1:])))
