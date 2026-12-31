@@ -1,5 +1,6 @@
 """Run synthetic GSC1/GSA1 interchange checks and optionally read the two hardware ZIPs."""
 import argparse
+from base64 import b64decode
 from hashlib import sha256
 import json
 import os
@@ -55,6 +56,58 @@ def original_png(image, level=6):
             + b"".join(png_chunk(b"IDAT", x) for x in parts) + png_chunk(b"IEND", b""))
 
 
+def metadata_chunks(data):
+    result = [[], []]
+    pos, post = 8, False
+    while pos < len(data):
+        n, kind = unpack_from(">I4s", data, pos)
+        end = pos + 12 + n
+        assert end <= len(data)
+        if kind == b"IDAT":
+            post = True
+        elif kind not in (b"IHDR", b"IEND"):
+            result[int(post)].append(data[pos:end])
+        pos = end
+    return result
+
+
+# A synthetic LCMS-created sRGB ICC profile with a fixed creation date.
+# Already zlib-compressed for iCCP; no Pillow or ICC decoder dependency.
+ICC_ZLIB = b64decode(
+    "eJx1kb1Lw1AUxU9bpaKVDjqIOGSo4tCCKIij1qFLkVIrWHVJXpNGSNLwkiDFVXBxKDiILn4N/ge6Cq4KgqAIIs6Ofi1S4n1NoUXa+3i5P07uudzcAOGswUynZx4wLZfnM2lptbgmRd8RotMImTn2Qi6XRdf4eQxqH1KiV/e6jjFQUh0GhPqIZ5nNXWKaBtkt1xa8RzzMdLlEfEKc5DQg8a3QlYDfBJcD/hLMC/lFICx6SuU2VtqY6dwkniROmIbHmvOIL4mp1soy5VG6Y3CQRwZpSFDgYRMGXKQoW7Szzr6phm8JFfIwetqogpOjDJ28SVI96qpS1khX6Rioir3/36ejzUwH3WNpoPfV9z/Hgeg+UK/5/u+p79fPgMgLcG21/BXa09w36bWWljgG4jvA5U1LUw6Aq11g5NmWudyQInTDmgZ8XACDRWDoHuhfD3bVfI/zJ6CwTb/oDjg8AiaoPr7xBz4rZ7A="
+)
+
+
+def exif():
+    # TIFF IFD0 orientation=6 plus a complete latitude/longitude GPS IFD,
+    # with deliberately synthetic (not personal) coordinates.
+    def ascii_entry(tag, val):
+        return pack("<HHI4s", tag, 2, 2, val + b"\0\0\0")
+
+    return (pack("<2sHIH", b"II", 42, 8, 2)
+            + pack("<HHI4s", 0x112, 3, 1, pack("<H", 6) + b"\0\0")
+            + pack("<HHIII", 0x8825, 4, 1, 38, 0)
+            + pack("<H", 4)
+            + ascii_entry(1, b"N") + pack("<HHII", 2, 5, 3, 92)
+            + ascii_entry(3, b"E") + pack("<HHIII", 4, 5, 3, 116, 0)
+            + pack("<12I", 22, 1, 0, 1, 0, 1, 114, 1, 0, 1, 0, 1))
+
+
+def with_metadata(image):
+    raw = original_png(image)
+    color = (png_chunk(b"iCCP", b"Mica Synthetic sRGB\0\0" + ICC_ZLIB) if image[2] == 4
+             else png_chunk(b"gAMA", pack(">I", 45455)) + png_chunk(b"sRGB", b"\0"))
+    before = (color
+              + png_chunk(b"pHYs", pack(">IIB", 2835, 2835, 1))
+              + png_chunk(b"eXIf", exif())
+              + png_chunk(b"iTXt", b"XML:com.adobe.xmp\0\0\0\0\0<x/>")
+              + png_chunk(b"vpAg", bytes(range(19))))
+    after = (png_chunk(b"tEXt", b"Comment\0Retained after IDAT")
+             + png_chunk(b"zTXt", b"Remark\0\0" + compress(b"compressed annotation"))
+             + png_chunk(b"tIME", pack(">H5B", 2026, 1, 1, 12, 3, 4)))
+    return raw[:33] + before + raw[33:-12] + after + raw[-12:]
+
+
 def digest(data):
     return sha256(data).hexdigest() if data is not None else None
 
@@ -76,13 +129,13 @@ def check(shc, shpack, work, bundle=None):
     modes = set()
     for name, image in images.items():
         src = work / (name + ".png")
-        src.write_bytes(original_png(image))
+        src.write_bytes(original_png(image) if bundle else with_metadata(image))
         for preset, flags in PRESETS:
             frame = work / f"{name}-{preset}.gsc"
             if bundle:
                 frame.write_bytes(bundle.read("gsc/" + frame.name))
             else:
-                run(shc, "pack", "gsc1", *flags, src, frame)
+                run(shc, "pack", "gsc1", "--pixels", *flags, src, frame)
             data = frame.read_bytes()
             mode = unpack_from("<I", data, 4)[0]
             modes.add(mode)
@@ -91,10 +144,26 @@ def check(shc, shpack, work, bundle=None):
             run(shc, "verify", frame)
             out = frame.with_suffix(".png")
             run(shc, "unpack", frame, out)
-            assert read_png(out.read_bytes(), *image[:3]) == image[3]
+            exported = out.read_bytes()
+            assert read_png(exported, *image[:3]) == image[3]
+            if name in ("palette", "indexed", "adaptive") and not bundle:
+                # These synthetic rasters are intentionally compressible.
+                # Include a margin for preserved metadata, but fail the
+                # former full stored-buffer exporter.
+                metadata_size = sum(len(chunk) for region in metadata_chunks(exported) for chunk in region)
+                assert len(exported) < len(image[3]) + image[1] + metadata_size
+            # The old pinned hardware exchange predates GSM1. New files must
+            # contain exactly the source metadata, including order and CRC.
+            if not bundle:
+                assert metadata_chunks(out.read_bytes()) == metadata_chunks(src.read_bytes())
+                bad = work / "bad-metadata.gsc"
+                bad.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+                run(shc, "verify", bad, reject=True)
+                run(shc, "unpack", bad, work / "bad-output.png", reject=True)
+                assert not (work / "bad-output.png").exists()
     assert modes == {1, 2, 3, 4, 5}
     blocked = work / "blocked.gsc"
-    run(shc, "pack", "gsc1", work / "adaptive.png", blocked, device="cpu", reject=True)
+    run(shc, "pack", "gsc1", "--pixels", work / "adaptive.png", blocked, device="cpu", reject=True)
     run(shc, "unpack", work / "adaptive-default.gsc", blocked, device="cpu", reject=True)
     assert not blocked.exists()
 

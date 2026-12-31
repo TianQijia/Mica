@@ -177,7 +177,7 @@ def timed(*command):
 def measure(shc, src, mode, size, rgba):
     with TemporaryDirectory(dir=src.parent) as scratch:
         packed, restored = Path(scratch) / "out.shc", Path(scratch) / "out.png"
-        options = ["gsc1", "--fast"] if mode == "gsc1-fast" else [mode]
+        options = ["gsc1", "--pixels", "--fast"] if mode == "gsc1-fast" else (["gsc1", "--pixels"] if mode == "gsc1" else [mode])
         pack, pack_rss = timed(shc, "pack", *options, src, packed)
         unpack, unpack_rss = timed(shc, "unpack", packed, restored)
         timed(shc, "verify", packed)

@@ -368,7 +368,6 @@ def predictive_tile(block, w, h, channels, tables, coeff):
 def decode_image(data):
     """Return width, height, channel count and interleaved RGB(A) bytes."""
     require(52 <= len(data) <= 512 << 20)
-    require(crc32(data[:-4]) == unpack_from("<I", data, len(data) - 4)[0])
     tag, mode, size, w, h, stride, c, blocks, aux, length, checksum = unpack_from("<4s10I", data)
     require(tag == b"GSC1" and mode in WIDTH)
     require(1 <= w <= 32768 and 1 <= h <= 32768 and w * h <= 1 << 28)
@@ -376,7 +375,25 @@ def decode_image(data):
     width = WIDTH[mode]
     require(blocks == ((w + width - 1) // width) * ((h + 31) // 32))
     start = 44 + aux + (blocks + 1) * 4
-    require(start + length + 4 == len(data))
+    raster_end = start + length + 4
+    require(raster_end <= len(data))
+    if raster_end != len(data):
+        tail = data[raster_end:]
+        require(len(tail) >= 16)
+        magic, pre, post = unpack_from("<4sII", tail)
+        require(magic == b"GSM1" and pre + post > 0 and pre + post + 16 == len(tail))
+        require(crc32(data[raster_end-4:-4]) == unpack_from("<I", tail, len(tail)-4)[0])
+        for region in (tail[12:12+pre], tail[12+pre:-4]):
+            pos = 0
+            while pos < len(region):
+                require(len(region)-pos >= 12)
+                length_i = unpack_from(">I", region, pos)[0]
+                end = pos + 8 + length_i
+                require(end + 4 <= len(region))
+                require(crc32(region[pos+4:end]) == unpack_from(">I", region, end)[0])
+                pos = end+4
+        data = data[:raster_end]
+    require(crc32(data[:-4]) == unpack_from("<I", data, len(data)-4)[0])
     offsets = unpack_from(f"<{blocks + 1}I", data, 44 + aux)
     require(offsets[0] == 0 and offsets[-1] == length)
     require(all(2 <= b - a for a, b in zip(offsets, offsets[1:])))
@@ -508,9 +525,31 @@ def read_png(data, w, h, c):
     filtered = decompress(body)
     stride = 1 + w * c
     require(len(filtered) == h * stride)
-    # The current GPU exporter writes unfiltered rows in stored blocks.
-    require(not any(filtered[::stride]))
-    return b"".join(filtered[i + 1:i + stride] for i in range(0, len(filtered), stride))
+    # Independent inverse for all five PNG filters, including the legacy
+    # filter-zero stored exporter. Verify exact straight RGB(A) bytes.
+    out = bytearray(w * h * c)
+    for y in range(h):
+        f = filtered[y * stride]
+        require(f <= 4)
+        base = y * (stride - 1)
+        for x in range(stride - 1):
+            a = out[base + x - c] if x >= c else 0
+            b = out[base + x - (stride - 1)] if y else 0
+            d = out[base + x - (stride - 1) - c] if y and x >= c else 0
+            if f == 0:
+                pred = 0
+            elif f == 1:
+                pred = a
+            elif f == 2:
+                pred = b
+            elif f == 3:
+                pred = (a + b) // 2
+            else:
+                p = a + b - d
+                da, db, dd = abs(p - a), abs(p - b), abs(p - d)
+                pred = a if da <= db and da <= dd else b if db <= dd else d
+            out[base+x] = (filtered[y * stride + 1 + x] + pred) & 255
+    return bytes(out)
 
 
 def fixtures():
@@ -604,7 +643,7 @@ def run_cli(executable):
             src, dst = root / f"源图-{i}.png", root / f"encoded-{i}.gsc"
             src.write_bytes(png(w, h, c, pixels))
             flags = ["--fast"] if mode == 3 else []
-            subprocess.run([executable, "pack", "gsc1", *flags, src, dst], check=True, stdout=subprocess.PIPE)
+            subprocess.run([executable, "pack", "gsc1", "--pixels", *flags, src, dst], check=True, stdout=subprocess.PIPE)
             packet = dst.read_bytes()
             require(unpack_from("<I", packet, 4)[0] == mode)
             if decode_image(packet) != (w, h, c, pixels):

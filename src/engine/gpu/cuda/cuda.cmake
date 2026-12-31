@@ -43,9 +43,10 @@ file(GENERATE OUTPUT "${gsc_out}/kernels.rc" CONTENT "${resources}")
 set_source_files_properties("${gsc_out}/kernels.rc" PROPERTIES OBJECT_DEPENDS "${modules}")
 add_library(mica_cuda_resources OBJECT "${gsc_out}/kernels.rc")
 add_library(mica_cuda STATIC
-    "${gsc}/../common/formats/gsc1.cpp" "${gsc}/../common/formats/png.cpp" "${gsc}/../common/formats/mpr1.cpp")
+    "${gsc}/../common/formats/gsc1.cpp" "${gsc}/../common/formats/png.cpp" "${gsc}/../common/formats/mpr1.cpp"
+    "${gsc}/../common/formats/gpb1.cpp" "${gsc}/../common/formats/gsc_source.cpp")
 target_compile_definitions(mica_cuda PUBLIC MICA_CUDA)
-target_link_libraries(mica_cuda PRIVATE mica_codecs)
+target_link_libraries(mica_cuda PRIVATE mica_codecs bcrypt)
 function(mica_cuda_cli target)
     target_link_libraries(${target} PRIVATE mica_cuda)
     target_sources(${target} PRIVATE $<TARGET_OBJECTS:mica_cuda_resources>)
@@ -55,7 +56,7 @@ mica_cuda_cli(shpack)
 target_sources(shc PRIVATE "${gsc_cli}/gsc_commands.cpp")
 target_sources(shpack PRIVATE
     "${gsc_cli}/gsc_commands.cpp" "${gsc_cli}/gsa_commands.cpp"
-    "${gsc}/../common/formats/gsa1.cpp" "${gsc}/../common/formats/gpb1.cpp")
+    "${gsc}/../common/formats/gsa1.cpp")
 if(TARGET mica-bench)
     mica_cuda_cli(mica-bench)
 endif()
@@ -84,6 +85,10 @@ if(BUILD_TESTING)
              "${gsc_tests}/image_reference.py" "$<TARGET_FILE:shc>")
     add_test(NAME cuda_interop COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc_tests}/test_interop.py" "$<TARGET_FILE:shc>" "$<TARGET_FILE:shpack>")
-    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_archive_fast cuda_image_reference cuda_interop
+    add_test(NAME cuda_batch COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+             "${gsc_tests}/test_batch_cli.py" "$<TARGET_FILE:shc>")
+    add_test(NAME cuda_source_exact COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+             "${gsc_tests}/test_source_exact.py" "$<TARGET_FILE:shc>")
+    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_archive_fast cuda_image_reference cuda_interop cuda_batch cuda_source_exact
         PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
 endif()

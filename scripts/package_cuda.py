@@ -44,13 +44,16 @@ def package(root, llvm, versions, *, test):
         for binary in CLI:
             shutil.copy2(build / "bin" / binary, folder)
         shutil.copy2(root / "docs/PROVENANCE.md", folder)
-        for doc in ("GSA1.md", "MPR1.md"):
+        for doc in ("GSA1.md", "MPR1.md", "GSC1-METADATA.md", "GSC1-SOURCE.md"):
             text = (root / "docs" / doc).read_text(encoding="utf-8")
             for ref in ("ARCHITECTURE.md", "BUILD.md"):
                 text = text.replace(f"]({ref})", f"](https://github.com/TianQijia/Mica/blob/main/docs/{ref})")
             (docs / doc).write_text(text, encoding="utf-8", newline="\n")
         shutil.copy2(root / "LICENSE", folder / "LICENSE.txt")
-        shutil.copy2(root / "docs/CUDA-CLI.md", folder / "README.md")
+        manual = (root / "docs/CUDA-CLI.md").read_text(encoding="utf-8")
+        (folder / "README.md").write_text(
+            manual.replace("](GSC1-METADATA.md)", "](docs/GSC1-METADATA.md)").replace("](GSC1-SOURCE.md)", "](docs/GSC1-SOURCE.md)"),
+            encoding="utf-8", newline="\n")
         (folder / "THIRD-PARTY.txt").write_text(
             notices(root / "build/deps", llvm, versions), encoding="utf-8", newline="\n")
         draft = Path(scratch) / target.name

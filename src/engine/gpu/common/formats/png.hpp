@@ -3,8 +3,8 @@
 #include "../runtime/png_layout.cuh"
 
 namespace mica::gsc::png {
-// GSC1 exports a single IDAT containing zlib stored blocks. Validate the
-// same bound in both directions before allocating an image on the device.
+// Conservative worst-case (stored-block) bound for GSC1 PNG export.
+// The default writer emits a compressed IDAT with adaptive row filters.
 struct ExportLayout { U blocks, compressed, bytes; };
 ExportLayout exportLayout(U width, U height, U channels);
 

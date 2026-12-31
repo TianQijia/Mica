@@ -69,6 +69,22 @@ Frame Frame::read(const Byte* data, size_t length) {
     return f;
 }
 
+Frame Frame::readImageFile(const Byte* data, size_t length, size_t* rasterLength,
+                           pngmeta::Trailer* metadata) {
+    check(data && length >= sizeof(Frame)+8 && length <= maxFrame,"Invalid GSC1 image file length");
+    Frame header;
+    std::memcpy(&header,data,sizeof(header));
+    const Wide body=sizeof(Frame)+Wide(header.aux)+4*(Wide(header.blocks)+1)+header.payload+4;
+    check(body<=length,"Invalid GSC1 image frame length");
+    auto f=Frame::read(data,size_t(body));
+    if(body!=length && f.mode!=Frame::bytes)
+        validateImage(f.width,f.height,f.channels,f.stride,length);
+    const auto m=pngmeta::read(data,length,size_t(body),f.channels);
+    if(rasterLength) *rasterLength=size_t(body);
+    if(metadata) *metadata=m;
+    return f;
+}
+
 Codec::Codec() {
     ctx.open();
     ctx.run("gsc_crc_table", 4, 256, crcTable.reserve(32 * 1024 * sizeof(U)));
@@ -396,13 +412,16 @@ Bytes Codec::decode(const Byte* data, size_t length) {
 }
 
 View Codec::decodeImage(const Byte* data, size_t length) {
-    auto f = Frame::read(data, length);
+    size_t rasterLength=0;
+    auto f = Frame::readImageFile(data,length,&rasterLength);
     View result{};
-    restore(f,data,length,&result);
+    restore(f,data,rasterLength,&result);
     return result;
 }
 
 void Codec::verify(const Byte* data, size_t length) {
-    restore(Frame::read(data, length), data, length);
+    size_t rasterLength=0;
+    auto f=Frame::readImageFile(data,length,&rasterLength);
+    restore(f,data,rasterLength);
 }
 }

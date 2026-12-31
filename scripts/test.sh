@@ -23,6 +23,12 @@ trap 'rm -r "$work"' EXIT
 clang++ -std=c++17 -O3 -ffp-contract=off -Wall -Wextra -Werror \
     tests/gpu/test_mgd.cpp src/decoder/libshc.a -lz -Wl,-dead_strip -o "$work/test_mgd"
 "$work/test_mgd"
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_png_metadata.cpp -o "$work/gsc_png_metadata"
+"$work/gsc_png_metadata"
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_png_export.cpp -lz -o "$work/gsc_png_export"
+"$work/gsc_png_export"
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_source_layout.cpp -o "$work/gsc_source_layout"
+"$work/gsc_source_layout"
 HOME="$work" ./scripts/install-cli.sh --bin-dir "$work/cli" >/dev/null
 [[ -x "$work/cli/shc" && -x "$work/cli/shpack" ]]
 HOME="$work" ./scripts/install-cli.sh --apps-dir "$PWD/build/macos/studio" --bin-dir "$work/studio" >/dev/null
