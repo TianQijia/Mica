@@ -132,7 +132,11 @@ records, JPEG source replay runs on bounded CPU workers, never the device
 owner thread. The ordered writer commits packets in index order, but the
 single GPU owner may submit later ready GPU batches while a CPU JPEG is
 pending. A failed JPEG trial returns ordinary bytes to the GPU owner;
-workers never call a GPU kernel. The queue reserves at most a quarter of
+workers never call a GPU kernel. For mixed jobs, a persistent host pool reads/prehashes GPU input in a distinct
+preparation slot (when jobs>=4), and an independent ordered writer verifies
+originals and writes results when jobs>=3. The GPU owner still executes necessary
+codec-specific host/device API work, including bounded parser and kernel readback.
+The queue reserves at most a quarter of
 the detected host budget (maximum 256 MiB) in estimated in-flight bytes,
 and at most jobs+1 packets. Individually oversized packets run alone.
 This is a host packet reservation, not a process RSS or GPU-memory
@@ -143,7 +147,7 @@ natural PNG/BMP groups rather than collecting CPU work at the end.
 
 Set MICA_MIXED_STATS=1 to report cpu/gpu task counts, gpu_while_cpu_pending
 (device submission started with an unresolved CPU future), peak reservations,
-and waits. This is a scheduling counter, not a measured kernel overlap or
+prep/writer tasks and unresolved prep/writer overlap counters, and waits. This is a scheduling counter, not a measured kernel overlap or
 guaranteed speedup; all-JPEG workloads have no GPU image work to overlap.
 
 ```

@@ -15,7 +15,7 @@
 #endif
 #include "../../../archive/container/validation.hpp"
 #include "../runtime/batch_workers.hpp"
-#include "../runtime/mixed_ordered.hpp"
+#include "../runtime/mixed_prepared.hpp"
 #include "../../../common/image_limits.hpp"
 #include "../../../archive/container/progress.hpp"
 #include <fstream>
@@ -538,8 +538,10 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
             if(!result.fallback)Bytes{}.swap(result.packet.raw);
             return result;
         };
+        auto prepareGpu=[&](size_t index){return Encoded{prepare(index,1),{},false};};
         auto gpu=[&](size_t index,std::optional<Encoded> prior){
-            Encoded result=prior?std::move(*prior):Encoded{prepare(index,1),{},false};
+            check(bool(prior),"GSA1 GPU packet not prepared");
+            Encoded result=std::move(*prior);
             if(result.fallback){c.batches[index].kind=ordinary;result.fallback=false;}
             encodeDevice(index,result.packet,result.bytes);
             Bytes{}.swap(result.packet.raw);vector<Bytes>{}.swap(result.packet.images);
@@ -549,8 +551,8 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
             auto& b=c.batches[index];b.stored=U(result.bytes.size());b.hash=shp::sha(result.bytes);
             output.write(result.bytes);mark(b,result.packet);
         };
-        const auto stats=mixed::run(c.batches.size(),jobs,cap,
-            [&](size_t index){return c.batches[index].kind==jpegRecipe;},charge,cpu,gpu,
+        const auto stats=mixed::runPrepared(c.batches.size(),jobs,cap,
+            [&](size_t index){return c.batches[index].kind==jpegRecipe;},charge,cpu,prepareGpu,gpu,
             [](const Encoded& r){return r.fallback;},write);
         mixed::report("gsa-pack",stats);
     }else{
@@ -817,27 +819,31 @@ struct Archive : Catalog {
                 check(shp::sha(data)==b.hash,"GSA1 batch checksum mismatch");
                 return Ready{index,std::move(ranges),std::move(data)};
             };
-            struct Decoded{vector<Piece> ranges;Bytes raw;vector<Bytes> images;};
+            struct Decoded{vector<Piece> ranges;Bytes raw;vector<Bytes> images;Bytes encoded;};
             auto cpu=[&](size_t i){
                 auto packet=read(i);const auto& b=batches[packet.index];
                 check(packet.ranges.size()==1,"Invalid GSA1 JPEG batch count");
                 auto raw=source::restoreJpegRecipe(packet.data,b.raw,entries[packet.ranges.front().id].hash);
                 check(raw.size()==b.raw,"Invalid GSA1 JPEG original length");
-                return Decoded{std::move(packet.ranges),std::move(raw),{}};
+                return Decoded{std::move(packet.ranges),std::move(raw),{},{}};
             };
-            auto gpu=[&](size_t i,std::optional<Decoded>){
-                auto packet=read(i);Bytes raw;vector<Bytes> images;
-                decodeDevice(packet,raw,images);
-                return Decoded{std::move(packet.ranges),std::move(raw),std::move(images)};
+            auto prepareGpu=[&](size_t i){
+                auto packet=read(i);return Decoded{std::move(packet.ranges),{},{},std::move(packet.data)};
+            };
+            auto gpu=[&](size_t i,std::optional<Decoded> prior){
+                check(bool(prior),"GSA1 GPU restore packet not prepared");
+                Ready packet{work[i],std::move(prior->ranges),std::move(prior->encoded)};
+                Bytes raw;vector<Bytes> images;decodeDevice(packet,raw,images);
+                return Decoded{std::move(packet.ranges),std::move(raw),std::move(images),{}};
             };
             const size_t cap=mixed::budget(shlimit::budgetBytes());
-            const auto stats=mixed::run(work.size(),jobs,cap,
+            const auto stats=mixed::runPrepared(work.size(),jobs,cap,
                 [&](size_t i){return batches[work[i]].kind==jpegRecipe;},
                 [&](size_t i){
                     const auto& b=batches[work[i]];
                     const size_t weight=3ull*b.raw+b.stored+(1u<<20);
                     return b.raw>maxBatch?std::max(weight,cap+1):weight;
-                },cpu,gpu,[](const Decoded&){return false;},
+                },cpu,prepareGpu,gpu,[](const Decoded&){return false;},
                 [&](size_t,Decoded result){save(std::move(result.ranges),std::move(result.raw),std::move(result.images),1);});
             mixed::report(verify?"gsa-verify":"gsa-unpack",stats);
         }else{

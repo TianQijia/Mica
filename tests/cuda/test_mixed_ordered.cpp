@@ -1,4 +1,4 @@
-#include "../../src/engine/gpu/common/runtime/mixed_ordered.hpp"
+#include "../../src/engine/gpu/common/runtime/mixed_prepared.hpp"
 #include <cassert>
 #include <atomic>
 #include <iostream>
@@ -51,6 +51,44 @@ int main(){
             [](const Result&){return false;},[](size_t,Result){});
     }catch(const std::runtime_error&){threw=true;}
     assert(threw);
+    std::promise<void> cpuStarted,cpuRelease,writerStarted,writerRelease;
+    auto cs=cpuStarted.get_future(),cr=cpuRelease.get_future(),ws=writerStarted.get_future(),wr=writerRelease.get_future();
+    std::atomic<bool> cpuActive{false},writerActive{false};
+    ordered.clear();
+    const auto prepared=mixed::runPrepared(3,4,12,[](size_t i){return i==0;},[](size_t){return 4;},
+        [&](size_t i){
+            assert(std::this_thread::get_id()!=owner);cpuActive=true;cpuStarted.set_value();
+            assert(cr.wait_for(std::chrono::seconds(5))==std::future_status::ready);
+            cpuActive=false;return Result{i};
+        },
+        [&](size_t i){
+            assert(std::this_thread::get_id()!=owner);
+            if(i==2)assert(ws.wait_for(std::chrono::seconds(5))==std::future_status::ready);
+            return Result{i};
+        },
+        [&](size_t i,std::optional<Result> prior){
+            assert(std::this_thread::get_id()==owner&&prior);
+            if(i==1){
+                assert(cs.wait_for(std::chrono::seconds(5))==std::future_status::ready&&cpuActive);
+                cpuRelease.set_value();
+            }else{
+                assert(writerActive);writerRelease.set_value();
+            }
+            return Result{i};
+        },[](const Result&){return false;},
+        [&](size_t i,Result r){
+            assert(std::this_thread::get_id()!=owner&&i==r.index);
+            if(i==0){
+                writerActive=true;writerStarted.set_value();
+                assert(wr.wait_for(std::chrono::seconds(5))==std::future_status::ready);
+                writerActive=false;
+            }
+            ordered.push_back(i);
+        });
+    assert((ordered==std::vector<size_t>{0,1,2}));
+    assert(prepared.cpuTasks==1&&prepared.prepTasks==2&&prepared.writerTasks==3);
+    assert(prepared.gpuWhileCpu>=1&&prepared.gpuWhileWriter>=1&&prepared.peakWorkers<=2&&prepared.peakBytes==12);
+    mixed::report("prepared-test",prepared);
     mixed::report("scheduler-test",stats);
     std::cout<<"Mixed scheduler: CPU/GPU overlap, ordered sink, budget/worker limits, fallback and exceptions passed\n";
 }

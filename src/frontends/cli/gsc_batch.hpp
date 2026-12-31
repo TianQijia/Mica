@@ -1,5 +1,5 @@
 #pragma once
-#include "../../engine/gpu/common/runtime/mixed_ordered.hpp"
+#include "../../engine/gpu/common/runtime/mixed_prepared.hpp"
 // Host-only batch orchestration shared by CUDA and Metal. GPU work remains
 // on the invoking thread, so a single device context and its scratch buffers
 // can be reused without cross-thread driver calls.
@@ -180,14 +180,18 @@ mixed::Stats runGroupedMixed(const std::vector<Item>& items,uintmax_t maxBytes,u
         return data;
     };
     auto cpu=[&](size_t i){auto data=readGroup(i);return cpuConvert(batches[i],data);};
-    auto gpu=[&](size_t i,std::optional<Buffers>){auto data=readGroup(i);return deviceConvert(batches[i],data);};
-    return mixed::run(batches.size(),jobs,cap,
+    auto prepare=[&](size_t i){return readGroup(i);};
+    auto gpu=[&](size_t i,std::optional<Buffers> data){
+        if(!data)throw std::runtime_error("GSC GPU packet not prepared");
+        return deviceConvert(batches[i],*data);
+    };
+    return mixed::runPrepared(batches.size(),jobs,cap,
         [&](size_t i){const auto g=batches[i];return g.end==g.begin+1&&items[g.begin].cpuOnly;},
         [&](size_t i){
             const auto g=batches[i];
             const size_t weight=4ull*g.bytes+g.rows+(1u<<20);
             return g.bytes>maxBytes||g.rows>maxRows?std::max(weight,cap+1):weight;
-        },cpu,gpu,[](const Buffers&){return false;},
+        },cpu,prepare,gpu,[](const Buffers&){return false;},
         [&](size_t i,Buffers data){
             const auto g=batches[i];
             if(data.size()!=g.end-g.begin)throw std::runtime_error("Invalid GSC batch result count");
