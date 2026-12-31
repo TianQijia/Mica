@@ -79,6 +79,9 @@ if(BUILD_TESTING)
              "${gsc_tests}/test_archive.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_archive_png COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc_tests}/test_archive_png.py" "$<TARGET_FILE:shpack>")
+    add_test(NAME cuda_mixed_documents COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+             "${gsc_tests}/test_mixed_documents.py" "$<TARGET_FILE:shpack>")
+    set_tests_properties(cuda_mixed_documents PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
     add_test(NAME cuda_archive_fast COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc_tests}/test_archive_fast.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_image_reference COMMAND "${Python3_EXECUTABLE}" -B -X utf8
