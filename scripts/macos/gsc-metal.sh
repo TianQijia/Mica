@@ -26,7 +26,7 @@ embed_gsc_metal() {
         printf '\n)gscmetal"\n'
     } > "$1/gsc_metal.inc"
 }
-gsc_core=("$metal"/runtime/driver.mm "$gsc"/{gsc1,png,mpr1,gpb1,gsc_source,gsc_common_source}.cpp)
+gsc_core=("$metal"/runtime/driver.mm "$gsc"/{gsc1,png,mpr1,gpb1,gsc_source,gsc_common_source,gsc_tiff_source}.cpp)
 gsc_archive=("$gsc"/gsa1.cpp src/frontends/cli/gsa_commands.cpp)
 
 gsc_cpu_source=(src/engine/archive/formats/jpeg_exact.cpp)
