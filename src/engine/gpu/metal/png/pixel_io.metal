@@ -4,9 +4,7 @@ namespace gsc_png {
 using namespace gsc_frame;
 using mica_png::Chunk;
 using mica_png::Pass;
-inline void big(device B* p, U v) {
-    p[0]=B(v>>24); p[1]=B(v>>16); p[2]=B(v>>8); p[3]=B(v);
-}
+
 
 struct gsc_png_chunksArgs {
     device const B* src;
@@ -79,75 +77,47 @@ GSC_KERNEL(gsc_png_pixels) {
     }
 }
 
-// PNG export uses RFC 1951 stored blocks. This keeps file writing on the
-// GPU without feeding the reconstructed pixels to a host PNG encoder.
-// Each threadgroup emits one block and its contribution to the zlib Adler-32.
-struct gsc_png_storeArgs {
+// Choose the reversible PNG predictor with least signed-byte residual
+// magnitude per row. Rows are independent; hidden RGB is never discarded.
+struct gsc_png_adaptive_filterArgs {
     device const B* pixels;
     alignas(8) U w;
-    alignas(8) U h;
     alignas(8) U c;
     alignas(8) U stride;
     device B* out;
-    device U* sums;
 };
-GSC_KERNEL(gsc_png_store) {
-    auto [pixels, w, h, c, stride, out, sums] = args;
-    U line=w*c+1,n=line*h;
-    U start=gid*65535,count=min(65535u,n-start);
-    device B* p=out+43+start+gid*5;
-    U t=tid;
-    if (!t) {
-        p[0]=B(start+count==n);
-        p[1]=B(count);p[2]=B(count>>8);p[3]=B(~count);p[4]=B(~(count>>8));
+GSC_KERNEL(gsc_png_adaptive_filter) {
+    auto [pixels,w,c,stride,out]=args;
+    U y=gid,t=tid,line=w*c,base=y*stride;
+    U local[5]={0,0,0,0,0};
+    for(U x=t;x<line;x+=groupSize){
+        U p=pixels[base+x],a=x>=c?pixels[base+x-c]:0;
+        U b=y?pixels[base+x-stride]:0,d=y&&x>=c?pixels[base+x-stride-c]:0;
+        for(U f=0;f<5;++f){
+            U v=(p-mica_png::predict(f,a,b,d))&255u;
+            local[f]+=min(v,256u-v);
+        }
     }
-    U a=0;
-    ulong b=0;
-    for (U j=t;j<count;j+=groupSize) {
-        U i=start+j,y=i/line,x=i%line;
-        U v=x?pixels[y*stride+x-1]:0;
-        p[5+j]=B(v);
-        a+=v;
-        b+=static_cast<ulong>(n-i)*v;
-    }
-    threadgroup U sa[256],sb[256];
-    sa[t]=a;sb[t]=U(b%65521);
+    threadgroup U scores[5][256],chosen;
+    for(U f=0;f<5;++f)scores[f][t]=local[f];
     syncGroup();
-    for (U s=128;s;s/=2) {
-        if (t<s) {sa[t]+=sa[t+s];sb[t]+=sb[t+s];}
+    for(U step=128;step;step/=2){
+        if(t<step)for(U f=0;f<5;++f)scores[f][t]+=scores[f][t+step];
         syncGroup();
     }
-    if (!t) {sums[gid*2]=sa[0]%65521;sums[gid*2+1]=sb[0]%65521;}
+    device B* row=out+y*(line+1);
+    if(!t){
+        U best=0;
+        for(U f=1;f<5;++f)if(scores[f][0]<scores[best][0])best=f;
+        chosen=best;row[0]=B(best);
+    }
+    syncGroup();
+    for(U x=t;x<line;x+=groupSize){
+        U a=x>=c?pixels[base+x-c]:0,b=y?pixels[base+x-stride]:0;
+        U d=y&&x>=c?pixels[base+x-stride-c]:0;
+        row[x+1]=B(pixels[base+x]-mica_png::predict(chosen,a,b,d));
+    }
 }
-struct gsc_png_headerArgs {
-    device B* out;
-    alignas(8) U w;
-    alignas(8) U h;
-    alignas(8) U c;
-    alignas(8) U blocks;
-    device const U* sums;
-    device const U* table;
-};
-GSC_KERNEL(gsc_png_header) {
-    auto [out, w, h, c, blocks, sums, table] = args;
-    U n=(w*c+1)*h,zlen=n+5*blocks+6;
-    U a=1,b=n%65521;
-    for (U i=0;i<blocks;++i) {a+=sums[2*i]; b+=sums[2*i+1];}
-    big(out,0x89504e47u);big(out+4,0x0d0a1a0au);
-    big(out+8,13);big(out+12,0x49484452u);big(out+16,w);big(out+20,h);
-    out[24]=8;out[25]=c==3?2:6;out[26]=out[27]=out[28]=0;
-    big(out+29,crc(out+12,17,table));
-    big(out+33,zlen);big(out+37,0x49444154u);
-    out[41]=120;out[42]=1;
-    big(out+41+zlen-4,((b%65521)<<16)|(a%65521));
-    device B* tail=out+45+zlen;
-    big(tail,0);big(tail+4,0x49454e44u);big(tail+8,0xae426082u);
-}
-struct gsc_big_crcArgs {
-    device B* p;
-};
-GSC_KERNEL(gsc_big_crc) {
-    auto [p] = args; big(p,load(p)); }
 struct gsc_compareArgs {
     device const B* a;
     device const B* b;

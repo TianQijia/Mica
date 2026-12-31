@@ -525,9 +525,31 @@ def read_png(data, w, h, c):
     filtered = decompress(body)
     stride = 1 + w * c
     require(len(filtered) == h * stride)
-    # The current GPU exporter writes unfiltered rows in stored blocks.
-    require(not any(filtered[::stride]))
-    return b"".join(filtered[i + 1:i + stride] for i in range(0, len(filtered), stride))
+    # Independent inverse for all five PNG filters, including the legacy
+    # filter-zero stored exporter. Verify exact straight RGB(A) bytes.
+    out = bytearray(w * h * c)
+    for y in range(h):
+        f = filtered[y * stride]
+        require(f <= 4)
+        base = y * (stride - 1)
+        for x in range(stride - 1):
+            a = out[base + x - c] if x >= c else 0
+            b = out[base + x - (stride - 1)] if y else 0
+            d = out[base + x - (stride - 1) - c] if y and x >= c else 0
+            if f == 0:
+                pred = 0
+            elif f == 1:
+                pred = a
+            elif f == 2:
+                pred = b
+            elif f == 3:
+                pred = (a + b) // 2
+            else:
+                p = a + b - d
+                da, db, dd = abs(p - a), abs(p - b), abs(p - d)
+                pred = a if da <= db and da <= dd else b if db <= dd else d
+            out[base+x] = (filtered[y * stride + 1 + x] + pred) & 255
+    return bytes(out)
 
 
 def fixtures():

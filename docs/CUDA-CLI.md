@@ -25,7 +25,7 @@ GTX 1650 属于这一代支持目标。开发机实测 RTX 5060。固件版本�
 
 如更看重打包和解包速度，在 `--cuda` 后加 `--fast`。它减少低收益的 PNG 试压，可能增大归档。两个档位都使用 GSA1，解包命令相同。新格式均不使用跨图片图层或图块字典依赖。提取单个文件会访问它所在的批次。
 
-**需要完整像素和兼容的 PNG 元数据**时，单图命令保留直通 RGB/RGBA，包括完全透明处的颜色。支持静态 PNG，含 Adam7 和低位深索引或灰度图。16 位图和动画不受支持。输入和重建 PNG 分别限 512 MiB。新 PNG 使用无压缩的 DEFLATE 块，兼容的元数据按原始块保存（含 EXIF、ICC、文本/XMP、色彩和 DPI 等）；文件体积、压缩方式和散列值仍会变化。不支持无损转换的附加块会报错，请用 GSA 保存原件。详见 [GSC PNG 元数据](GSC1-METADATA.md)。
+**需要完整像素和兼容的 PNG 元数据**时，单图命令保留直通 RGB/RGBA，包括完全透明处的颜色。支持静态 PNG，含 Adam7 和低位深索引或灰度图。16 位图和动画不受支持。输入和重建 PNG 分别限 512 MiB。新 PNG 使用 GPU 自适应行滤波和主机 zlib 快速压缩，兼容的元数据按原始块保存（含 EXIF、ICC、文本/XMP、色彩和 DPI 等）；文件体积、压缩方式和散列值仍会变化。不支持无损转换的附加块会报错，请用 GSA 保存原件。详见 [GSC PNG 元数据](GSC1-METADATA.md)。
 
 ~~~powershell
 .\shc.exe pack gsc1 .\input.png .\photo.gsc
@@ -41,7 +41,7 @@ GTX 1650 属于这一代支持目标。开发机实测 RTX 5060。固件版本�
 Extract the ZIP and open PowerShell in the directory containing both executables. The commands above use an NVIDIA GPU of compute capability 7.5 or later on x64 Windows. Run the device list and both self-tests first. The installed NVIDIA driver must support one of the embedded CUDA binaries or the PTX fallback. The CUDA Toolkit is only used during development. Tests on an RTX 5060 do not establish the speed of other devices.
 
 - Use `shpack pack --cuda` for byte-exact file recovery. Use `--cuda --fast` to reduce PNG trials at the cost of some space. Both presets use the same GSA1 reader. Verify the archive and check its inventory. The archiver skips `.DS_Store` and omits timestamps and access control lists.
-- Use `shc pack gsc1` or `gsc1 --fast` for lossless pixels in supported static PNG images. Hidden RGB under zero alpha is preserved. Compatible PNG metadata is preserved as original chunks, but PNG compression and file bytes change. If metadata cannot be safely copied to RGB(A), the encoder rejects the input; use GSA instead. See [the metadata contract](GSC1-METADATA.md). The encoder rejects 16-bit and animated inputs. Input and exported PNG files each have a 512 MiB limit.
+- Use `shc pack gsc1` or `gsc1 --fast` for lossless pixels in supported static PNG images. Hidden RGB under zero alpha is preserved. Compatible PNG metadata is preserved as original chunks. GPU adaptive row filters and host zlib fast compression produce ordinary compressed PNG files; file bytes change. If metadata cannot be safely copied to RGB(A), the encoder rejects the input; use GSA instead. See [the metadata contract](GSC1-METADATA.md). The encoder rejects 16-bit and animated inputs. Input and exported PNG files each have a 512 MiB limit.
 - Choose new, unused output paths. Keep your originals and this reader while the formats are experimental. The stable release, graphical apps and SHC decoder SDK cannot read these new formats.
 
 For CLI options use `--help`. The package includes the format notes, third-party notices and license.

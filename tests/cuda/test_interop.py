@@ -144,7 +144,14 @@ def check(shc, shpack, work, bundle=None):
             run(shc, "verify", frame)
             out = frame.with_suffix(".png")
             run(shc, "unpack", frame, out)
-            assert read_png(out.read_bytes(), *image[:3]) == image[3]
+            exported = out.read_bytes()
+            assert read_png(exported, *image[:3]) == image[3]
+            if name in ("palette", "indexed", "adaptive") and not bundle:
+                # These synthetic rasters are intentionally compressible.
+                # Include a margin for preserved metadata, but fail the
+                # former full stored-buffer exporter.
+                metadata_size = sum(len(chunk) for region in metadata_chunks(exported) for chunk in region)
+                assert len(exported) < len(image[3]) + image[1] + metadata_size
             # The old pinned hardware exchange predates GSM1. New files must
             # contain exactly the source metadata, including order and CRC.
             if not bundle:

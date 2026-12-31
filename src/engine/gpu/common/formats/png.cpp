@@ -1,5 +1,6 @@
 #include "gsc1.hpp"
 #include "png.hpp"
+#include "png_export.hpp"
 #include "mpr1.hpp"
 #include <array>
 #include "../../../common/image_limits.hpp"
@@ -203,20 +204,15 @@ Bytes Codec::decodePng(const Bytes& stream) {
     pngmeta::Trailer metadata;
     auto f=Frame::readImageFile(stream.data(),stream.size(),&rasterLength,&metadata);
     check(f.mode!=Frame::bytes,"Expected a GSC1 image");
-    const auto [blocks,zlen,length]=png::exportLayout(f.width,f.height,f.channels);
-    check(Wide(length)+metadata.pre.size+metadata.post.size<=pngmeta::limit,
-          "GSC PNG export with metadata exceeds 512 MiB");
+    (void)png::exportLayout(f.width,f.height,f.channels);
+    const Wide count=(Wide(f.width)*f.channels+1)*f.height;
     auto pixels=restore(f,stream.data(),rasterLength);
-    auto dst=packet.reserve(length);
-    auto partial=sums.reserve(8*blocks);
-    ctx.run("gsc_png_store",blocks,256,pixels,f.width,f.height,f.channels,f.stride,dst,partial);
-    ctx.run("gsc_png_header",1,1,dst,f.width,f.height,f.channels,blocks,partial,crcTable.data());
-    crc(dst+37,zlen+4,0,dst+41+zlen);
-    ctx.run("gsc_big_crc",1,1,dst+41+zlen);
-    Bytes bytes;
-    bytes.reserve(Wide(length)+metadata.pre.size+metadata.post.size);
-    bytes.resize(length);
-    ctx.download(bytes.data(),dst,bytes.size());
+    auto dst=packet.reserve(size_t(count));
+    ctx.run("gsc_png_adaptive_filter",f.height,256,pixels,f.width,f.channels,f.stride,dst);
+    Bytes filtered(size_t(count),0);
+    ctx.download(filtered.data(),dst,filtered.size());
+    auto bytes=pngexport::compressed(f.width,f.height,f.channels,filtered,
+                                     metadata.pre.size+metadata.post.size);
     pngmeta::restore(bytes,metadata);
     return bytes;
 }

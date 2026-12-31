@@ -6,7 +6,7 @@
 
 ## 选择保存内容
 
-单图用 `shc` 保存静态 PNG 的直通 RGB8 或 RGBA8，含 alpha 为零时的隐藏颜色。支持低位深灰度和索引、tRNS 及 Adam7。16 位或动画 PNG 会报错。输入和重建的 PNG 各限 512 MiB。导出的 PNG 使用未压缩的 DEFLATE 块，尺寸、像素和通道保持一致，兼容的元数据按原始块保留，PNG 压缩方式会变化；不能安全重写的附加块会报错，应改用 GSA 保存原件。详见 [GSC PNG 元数据](GSC1-METADATA.md)。
+单图用 `shc` 保存静态 PNG 的直通 RGB8 或 RGBA8，含 alpha 为零时的隐藏颜色。支持低位深灰度和索引、tRNS 及 Adam7。16 位或动画 PNG 会报错。输入和重建的 PNG 各限 512 MiB。导出的 PNG 使用 GPU 自适应行滤波和主机 zlib 快速压缩，尺寸、像素和通道保持一致，兼容的元数据按原始块保留，PNG 压缩方式会变化；不能安全重写的附加块会报错，应改用 GSA 保存原件。详见 [GSC PNG 元数据](GSC1-METADATA.md)。
 
 ```sh
 build/bin/shc pack gsc1 input.png image.gsc
@@ -33,7 +33,7 @@ build/bin/shpack unpack originals.gsa selected subfolder/photo.png
 - [公共前端](../src/frontends/cli/gsc_commands.cpp)识别命令和签名，旧 SHC、SRA1、SHPACK1 仍交给各自的原读写路径。GSC1、GSA1、GPB1、MPR1 与 PNG 的布局、界限检查和调度在 [gpu/common/formats](../src/engine/gpu/common/formats/)。
 - 两种后端共享[波前遍历和概率归一化](../src/engine/gpu/common/image/wavefront.cuh)、[预测残差 rANS](../src/engine/gpu/common/entropy/predictive_rans.cuh)、[预测特征](../src/engine/gpu/common/image/prediction.cuh)、[调色板](../src/engine/gpu/common/image/palette.cuh)、[字节编码规则](../src/engine/gpu/common/entropy/bytes.cuh)、[匹配预测](../src/engine/gpu/common/png/forecast.cuh)及[配方记录和回放](../src/engine/gpu/common/png/recipe.cuh)。解码使用帧内的量化系数和整数运算。
 - [Metal 驱动](../src/engine/gpu/metal/runtime/driver.mm)在本机编译程序内嵌的 MSL，使用统一内存和 32 路 SIMD 组。对适用的图像，GPU 先判断颜色数，再通过间接调度选择索引或预测编码。归档的 PNG 像素可直接交给帧编解码器。内存视图只在命令完成后交给调用方。
-- GPU 执行变换、拟合、熵编码与解码、GSC1 双 CRC、PNG 过滤与逆过滤、DEFLATE 处理、Adler 校验和 PNG 原件组装。主机处理 I/O、路径、目录、容器边界、调度及独立的归档 SHA-256。打包完成后重新打开归档逐项校验。归档可直接保留低收益的原件。GPU 失败会中止内容操作。
+- GPU 执行变换、拟合、熵编码与解码、GSC1 双 CRC、PNG 过滤与逆过滤、DEFLATE 处理、Adler 校验和 PNG 原件组装。主机处理 I/O、路径、目录、容器边界、调度、单图导出 PNG 的 zlib 压缩及独立的归档 SHA-256。打包完成后重新打开归档逐项校验。归档可直接保留低收益的原件。GPU 失败会中止内容操作。
 
 运行要求是 macOS 26+、Apple 芯片和支持二级参数缓冲的 Metal 设备。可将 `MICA_GPU` 留空，或设为 `auto`、`metal`。设为 `cpu` 会拒绝 GSC1 和 GSA1 内容编解码。归档目录的 `info` 和 `list` 可在没有 GPU 时使用。
 
@@ -75,4 +75,4 @@ MICA_GPU=metal python3 -B scripts/benchmark-archive.py --all --jobs 5 \
 
 Build the standalone macOS 26+ CLI with `make build` on Apple silicon. Run `make test-metal` for native round trips, independent reference checks and interchange tests. The extended run also checks the full local QOI corpus, large files and constrained device memory.
 
-Use `shc pack gsc1 [--fast] INPUT.png OUT.gsc` for straight RGB or RGBA samples, including hidden colours at alpha zero. Use `shpack pack --metal [--fast] OUT.gsa PATH...` for byte-exact originals with relative paths. The [Windows NVIDIA CLI](CUDA-CLI.md#english) uses `--cuda` when creating archives. Each platform can verify and unpack either writer's files with the same commands. The GPU performs the content coding, frame checksums and PNG replay. The host checks independent SHA-256 digests for archives. A device failure aborts the operation. Existing SHC and SHPACK1 files keep their original readers.
+Use `shc pack gsc1 [--fast] INPUT.png OUT.gsc` for straight RGB or RGBA samples, including hidden colours at alpha zero. Use `shpack pack --metal [--fast] OUT.gsa PATH...` for byte-exact originals with relative paths. The [Windows NVIDIA CLI](CUDA-CLI.md#english) uses `--cuda` when creating archives. Each platform can verify and unpack either writer's files with the same commands. The GPU performs content coding, frame checksums, PNG replay and standalone PNG adaptive row filtering; zlib compresses the standalone PNG output on the host. The host checks independent SHA-256 digests for archives. A device failure aborts the operation. Existing SHC and SHPACK1 files keep their original readers.
