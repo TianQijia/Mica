@@ -44,7 +44,7 @@ def package(root, llvm, versions, *, test):
         for binary in CLI:
             shutil.copy2(build / "bin" / binary, folder)
         shutil.copy2(root / "docs/PROVENANCE.md", folder)
-        for doc in ("GSA1.md", "MPR1.md"):
+        for doc in ("GSA1.md", "MPR1.md", "GSC1-METADATA.md"):
             text = (root / "docs" / doc).read_text(encoding="utf-8")
             for ref in ("ARCHITECTURE.md", "BUILD.md"):
                 text = text.replace(f"]({ref})", f"](https://github.com/TianQijia/Mica/blob/main/docs/{ref})")
