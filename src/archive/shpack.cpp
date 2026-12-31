@@ -1,5 +1,6 @@
 // SHPACK1: individually addressable files, independently checksummed blocks,
 // a topologically ordered picture graph and an index at the end of the file.
+#include "jobs.hpp"
 #include "../image_limits.hpp"
 #include "../image/native/choice.hpp"
 #include "../image/native/pixel_codec.hpp"
@@ -56,7 +57,7 @@ using u32=uint32_t;
 using u64=uint64_t;
 static_assert(sizeof(std::streamoff)>=8,"SHPACK requires 64-bit file offsets");
 using Clock=std::chrono::steady_clock;
-unsigned jobs=std::clamp(std::thread::hardware_concurrency()/2,1u,6u);
+unsigned jobs=shjobs::automatic();
 // The main thread owns the index and cache; independent file workers use
 // only immutable entries, a separately synchronized archive reader and
 // their own codec scratch space. Reservations live until the output is
@@ -417,6 +418,10 @@ struct Input{
         // Process uncertain dimensions one at a time until parsed.
         return shlimit::estimate(knownArea?area:shlimit::maxPixels,row.size);
     }
+    // Admission estimate for results waiting for ordered commit. Charge
+    // RGBA plus both source and fallback candidate. Scratch space and
+    // unknown dimensions remain covered by the larger OS reservation.
+    u64 queueBytes()const{return 4*area+2*row.size;}
     double weight()const{
         const double perPixel=native?3.0:jpeg?4.0:20.0;
         return std::max(double(row.size),perPixel*area);
@@ -524,8 +529,10 @@ Bytes readExtended(const Bytes& b,const Entry& e){
     Reader r{b,16};
     auto encoded=r.bytes(imageCap);Picture p;
     require(readImage(encoded,p,e.w,e.h),"SHC 像素校验失败");
+    Bytes().swap(encoded);
     auto alpha=r.bytes(alphaCap);
     if(!alpha.empty())append(p.rgb,inflateBlock(alpha,size_t(e.w)*e.h));
+    Bytes().swap(alpha);
     require(r.word()==crc(p.rgb.data(),p.rgb.size()),"颜色与透明度校验失败");
     require(r.pos+8<b.size());
     auto n=b.size()-r.pos-8;
@@ -967,6 +974,7 @@ struct Writer:Index{
         Bytes alpha=a.alpha.empty()?Bytes{}:compressBlock(a.alpha,6);
         framePart(data,alpha,alphaCap);
         if(!alpha.empty())append(a.p->rgb,a.alpha);
+        Bytes().swap(alpha);Bytes().swap(a.alpha);
         put(data,crc(a.p->rgb.data(),a.p->rgb.size()));
         progress.step(id,e.name,"保存格式修正数据",.78);
         std::unique_ptr<ZSTD_CCtx,decltype(&ZSTD_freeCCtx)> ctx(ZSTD_createCCtx(),ZSTD_freeCCtx);
@@ -975,6 +983,7 @@ struct Writer:Index{
         size_t bytes=ZSTD_compress_usingDict(ctx.get(),residual.data(),residual.size(),a.file.data(),
                                  e.size,a.p->rgb.data(),a.p->rgb.size(),5);
         require(!ZSTD_isError(bytes),"图片修正数据编码失败");
+        ctx.reset();
         residual.resize(bytes);append(data,residual);sealFrame(data,a.file);
         Bytes().swap(residual);a.p.reset();
         progress.step(id,e.name,"校验原始图片",.9,true);
@@ -1126,6 +1135,7 @@ struct Writer:Index{
         // bitstream is reproducible, not just the decoded pixels.
         if(native&&useLayer&&(std::memcmp(a.file.data(),"FUS1",4)||encode(p)!=a.file))useLayer=false;
         if(useLayer){
+            Bytes().swap(shc);
             // Check only the chosen predictor, with its actual saved order.
             vector<const Picture*> parents;
             vector<Tile> local=e.layers;
@@ -1142,6 +1152,7 @@ struct Writer:Index{
             require(predicted.rgb==p.rgb,"跨图预测回读失败");
             if(!selectPayload(e,delta,true,a.file,prepared))return;
         }else{
+            Bytes().swap(delta);
             const auto &src=native?a.file:shc;
             e.type=rootKind(src);require(e.type!=Plain);e.layers.clear();e.depth=0;
             if(!selectPayload(e,src,false,a.file,prepared))return;
@@ -1160,7 +1171,12 @@ struct Writer:Index{
         ParallelWork preparationPool(jobs);
         const unsigned window=jobs==1?1:2*jobs;
         const unsigned forceWidth=(!opt.layers&&!opt.dict&&!opt.gpu)?jobs:std::min(jobs,3u);
-        u64 inflight=0;size_t next=0;
+        // Keep small inputs pipelined even at high job counts. A dependency
+        // search holds its own decoded FIFO. Independent workers can spend
+        // more on frames since they release the canvas before commit.
+        const u64 queueLimit=(opt.layers||opt.dict?32:96)*MiB;
+        u64 inflight=0,queued=0;
+        size_t next=0;
         for(size_t i=0;i<files.size();i++){
             const auto& f=files[i];Entry e=f.row;
             if(e.type!=Dir)progress.step(i,e.name,"准备打包",.001);
@@ -1171,12 +1187,15 @@ struct Writer:Index{
                     if(!more.area){++next;continue;}
                     u64 work=more.reservation();
                     const auto budget=shlimit::budgetBytes();
-                    // Prefer reducing read-ahead over evicting useful images.
+                    // Admit one oversize item alone so the head always advances.
+                    // Charge finished futures until the owner takes their data.
+                    const auto queueBudget=std::min(queueLimit,budget/8);
                     if(!tasks.empty()&&(!more.knownArea||!files[i].knownArea||
+                       queued+more.queueBytes()>queueBudget||
                        inflight+work+cache.used+jpegBytes>budget||
                        (opt.forceShc&&tasks.size()>=forceWidth)))break;
                     if(tasks.empty()&&more.knownArea&&work<=budget)fitCaches(work,budget);
-                    inflight+=work;
+                    inflight+=work;queued+=more.queueBytes();
                     auto task=std::make_shared<std::packaged_task<Loaded()>>([&files,j,this]{
                         codecThreadCap=perFileThreads();
                         auto a=preparePicture(files[j],j,opt.forceShc);
@@ -1261,7 +1280,7 @@ struct Writer:Index{
                     ++next;
                 }
                 auto a=tasks.at(i).get();tasks.erase(i);
-                inflight-=f.reservation();
+                inflight-=f.reservation();queued-=f.queueBytes();
                 if(!a.p&&!a.independentPrepared&&!a.retain&&a.packedJpeg.empty()){
                     ++kept;
                     if(notes.size()<8)notes.push_back(e.name+" · "+a.reason);
@@ -1973,15 +1992,15 @@ void usage(){
 #ifdef _WIN32
           "  shpack --devices   列出 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|amd|intel|cpu|设备编号\n"
 #endif
-          "  shpack pack [--codec MODE] [--progress] [--fast|--max [--budget SEC]|--force-shc] [--cpu|--gpu] [--gpu-zstd] [--independent|--no-dict|--dict-only] OUT.shpack PATH...\n"
-          "  shpack optimize IN.shpack OUT.shpack [--cross-image] [--codec MODE] [--fast|--max [--budget SEC]] [--cpu|--gpu] [--progress]\n"
-          "  shpack list [--tsv] FILE.shpack\n  shpack info FILE.shpack\n  shpack verify [--progress] FILE.shpack\n"
-          "  shpack unpack [--progress] FILE.shpack NEWDIR [单个条目或目录]\n"
+          "  shpack pack [--jobs N] [--codec MODE] [--progress] [--fast|--max [--budget SEC]|--force-shc] [--cpu|--gpu] [--gpu-zstd] [--independent|--no-dict|--dict-only] OUT.shpack PATH...\n"
+          "  shpack optimize [--jobs N] IN.shpack OUT.shpack [--cross-image] [--codec MODE] [--fast|--max [--budget SEC]] [--cpu|--gpu] [--progress]\n"
+          "  shpack list [--tsv] FILE.shpack\n  shpack info FILE.shpack\n  shpack verify [--jobs N] [--progress] FILE.shpack\n"
+          "  shpack unpack [--jobs N] [--progress] FILE.shpack NEWDIR [单个条目或目录]\n"
           "  64 位版本在内存充足时支持 16K。用 --limits 查看实际预算。内存不足时打包保留原文件。\n"
           "  默认智能均衡。--max 极致压图，额外试压预算 1–86400 秒，默认 60 秒。--fast 极致快速。\n"
           "  --codec 可手选编码，详见 --codecs。--fast 不重编码。\n"
           "  智能均衡抽样比较 SPD1、FUS1、DIC1、HUE1、VIV1 和 TUR1，选编解码合计最快的。--max 从双路选优开始。\n"
-          "  --jobs N 分配 1–8 个并行归档任务。计时不含基础编码、校验，单次试压完成后再检查预算。\n"
+          "  --jobs N 分配 1–8 个并行归档任务，默认取逻辑处理器数的一半，最少 1、最多 6。计时不含基础编码、校验，单次试压完成后再检查预算。\n"
           "  打包跳过各级 .DS_Store。--force-shc 强制重编码，可能增大。优化保留旧包全部条目并另存。\n"
           "  --independent 先独立并行归档；optimize --cross-image 可另存跨图层和字典优化包，只在整体更小时采用。\n";
 }
@@ -2055,7 +2074,7 @@ int main(int argc,char** argv){
                 }
                 if(flag=="--jobs"||flag=="--budget"){
                     require(++i<argc,"缺少数值："+flag);
-                    if(flag=="--jobs")jobs=number(argv[i],8);
+                    if(flag=="--jobs")jobs=number(argv[i],shjobs::limit);
                     else{opts.seconds=number(argv[i],86400);budgetSet=true;}
                     continue;
                 }
@@ -2098,7 +2117,7 @@ int main(int argc,char** argv){
             while(i<argc&&string(argv[i]).rfind("--",0)==0){
                 string flag=argv[i++];
                 if(flag=="--progress")progress.enable();
-                else if(flag=="--jobs"&&i<argc)jobs=number(argv[i++],8);
+                else if(flag=="--jobs"&&i<argc)jobs=number(argv[i++],shjobs::limit);
                 else if(flag=="--")break;
                 else fail("未知选项或缺少数值："+flag);
             }

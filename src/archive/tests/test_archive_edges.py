@@ -165,6 +165,28 @@ def maximum(root):
 
 
 
+def queue_pressure(root):
+    # Four 1024² 24-bit BMPs exceed the dependency queue estimate together.
+    # An oversize item must still advance alone. Mix directories and plain
+    # entries into the scan so look-ahead and commit use the same credits.
+    src = root / "pressure"
+    src.mkdir()
+    for i, side in enumerate((1024, 1024, 1024, 1024, 1872, 256)):
+        Image.new("RGB", (side, side), (i*17, 50, 31)).save(src / f"{i}.bmp")
+    (src / "3a.txt").write_bytes(b"plain")
+    (src / "5a").mkdir()
+    (src / "5a" / "alias.bmp").write_bytes((src / "0.bmp").read_bytes())
+    archive = root / "pressure.shpack"
+    for invalid in ("0", "9"):
+        call(PACK, "pack", "--jobs", invalid, archive, src, success=False)
+        assert not archive.exists()
+    call(PACK, "pack", "--cpu", "--codec", "speed", "--jobs", "8", archive, src, meter=True)
+    call(PACK, "verify", "--jobs", "2", archive)
+    out = root / "pressure-out"
+    call(PACK, "unpack", "--jobs", "4", archive, out)
+    assert digest(out) == digest(src)
+
+
 def parallel_independent(root):
     # Exercise real per-file coding workers, plain blocks and aliases in
     # one archive. A corrupt final block must not publish a partial tree.
@@ -342,6 +364,6 @@ def legacy_alias(root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="mica-archive-") as tmp:
-        for test in (directories, composites, cross_second_pass, dependency_budget, maximum, parallel_independent, parallel_plain_blocks, parallel_extended, fixed_lane_parallel, legacy_alias):
+        for test in (directories, composites, cross_second_pass, dependency_budget, maximum, queue_pressure, parallel_independent, parallel_plain_blocks, parallel_extended, fixed_lane_parallel, legacy_alias):
             test(Path(tmp))
             print("PASS", test.__name__)

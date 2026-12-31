@@ -65,6 +65,8 @@ Run `shpack --codecs` for the full list. Studio samples up to 65,536 pixels with
 
 The last two presets allow manual overrides with `--codec`. Archive can choose ordinary storage after including reconstruction costs.
 
+**Archive concurrency.** In Mica Archive, choose 并发任务 on macOS or 并发 on Windows. Auto uses half the logical CPU count, rounded down and clamped to 1–6. Choose 1–8 to set the file task limit for packing, optimizing, verifying and extracting. The equivalent CLI option is `--jobs N`. Internal codec threads can raise the process thread count. For independent CPU packing, choose Balanced and check 独立 CPU. This disables cross-image references and selects CPU processing. The default keeps cross-image search. For a repeatable codec use `shpack pack --cpu --jobs 5 --independent --codec speed out.shpack folder`. Studio and `shc` handle one image at a time.
+
 **Compatibility.** Existing files still open. New streams such as TUR1 and QCH1 require Archive 1.6 even when wrapped in IMG1. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `shpack pack --fast`. Optimizing a package can retain its existing streams.
 
 ## Install the macOS CLI
