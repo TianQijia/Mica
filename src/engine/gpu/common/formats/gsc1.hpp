@@ -1,6 +1,7 @@
 #pragma once
 #include "../runtime/driver.hpp"
 #include "../runtime/frame_layout.cuh"
+#include "png_metadata.hpp"
 
 namespace mica::gsc {
 // All fields are little-endian. For a byte frame the dimensions are zero.
@@ -14,6 +15,9 @@ struct Frame {
         predictive = gsc_layout::predictive, indexed = gsc_layout::indexed, regression = gsc_layout::regression
     };
     static Frame read(const Byte* data, size_t length);
+    // Standalone image files may carry an optional host-only metadata trailer.
+    static Frame readImageFile(const Byte* data, size_t length, size_t* rasterLength = nullptr,
+                               pngmeta::Trailer* metadata = nullptr);
     U bits() const;
     U symbols() const;
     size_t offset() const { return sizeof(Frame) + size_t(aux); }
