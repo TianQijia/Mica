@@ -27,6 +27,8 @@ clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_png_metadata.cpp -o "
 "$work/gsc_png_metadata"
 clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_png_export.cpp -lz -o "$work/gsc_png_export"
 "$work/gsc_png_export"
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_source_layout.cpp -o "$work/gsc_source_layout"
+"$work/gsc_source_layout"
 HOME="$work" ./scripts/install-cli.sh --bin-dir "$work/cli" >/dev/null
 [[ -x "$work/cli/shc" && -x "$work/cli/shpack" ]]
 HOME="$work" ./scripts/install-cli.sh --apps-dir "$PWD/build/macos/studio" --bin-dir "$work/studio" >/dev/null

@@ -3,6 +3,8 @@
 // bytes verbatim; this test does not exercise, emulate or validate kernels.
 #include "src/frontends/cli/gsc_commands.hpp"
 #include "src/engine/gpu/common/formats/gsc1.hpp"
+#include "src/engine/gpu/common/formats/gsc_source.hpp"
+#include "src/engine/gpu/common/formats/gpb1.hpp"
 #include <iostream>
 namespace mica::gsc {
 struct Context::Impl {};
@@ -29,6 +31,34 @@ Bytes Codec::encodePng(const Bytes& in, Preset) {
 }
 Bytes Codec::decodePng(const Bytes& stream) {
     Frame::read(stream.data(), stream.size()); return Bytes(stream.begin()+4,stream.end());
+}
+namespace source {
+Session::Session(Codec& frames,bool quick):codec(frames),fast(quick){}
+Session::~Session()=default;
+static std::array<Byte,32> mockDigest(const Bytes& data){
+    std::array<Byte,32> digest{};size_t i=0;
+    for(auto b:data){digest[i%32]=Byte(digest[i%32]*31u+b);++i;}
+    return digest;
+}
+std::vector<Bytes> Session::encode(const std::vector<Bytes>& files){
+    std::vector<Bytes> result;
+    for(const auto& f:files){
+        check(f.size()>=57&&!std::memcmp(f.data(),"\211PNG\r\n\032\n",8),"Mock invalid PNG");
+        Header h;h.method=raw;h.original=h.payload=U(f.size());h.width=h.height=h.rows=1;
+        h.digest=mockDigest(f);result.push_back(h.write(f));
+    }
+    return result;
+}
+std::vector<Bytes> Session::decode(const std::vector<Bytes>& frames){
+    std::vector<Bytes> result;
+    for(const auto& f:frames){
+        auto h=Header::read(f.data(),f.size(),f.size());
+        Bytes data(f.begin()+headerBytes,f.end());
+        check(mockDigest(data)==h.digest,"Mock original digest mismatch");
+        result.push_back(std::move(data));
+    }
+    return result;
+}
 }
 void Codec::verify(const Byte* p, size_t n) { Frame::read(p,n); }
 }

@@ -643,7 +643,7 @@ def run_cli(executable):
             src, dst = root / f"源图-{i}.png", root / f"encoded-{i}.gsc"
             src.write_bytes(png(w, h, c, pixels))
             flags = ["--fast"] if mode == 3 else []
-            subprocess.run([executable, "pack", "gsc1", *flags, src, dst], check=True, stdout=subprocess.PIPE)
+            subprocess.run([executable, "pack", "gsc1", "--pixels", *flags, src, dst], check=True, stdout=subprocess.PIPE)
             packet = dst.read_bytes()
             require(unpack_from("<I", packet, 4)[0] == mode)
             if decode_image(packet) != (w, h, c, pixels):

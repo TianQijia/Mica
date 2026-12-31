@@ -135,7 +135,7 @@ def check(shc, shpack, work, bundle=None):
             if bundle:
                 frame.write_bytes(bundle.read("gsc/" + frame.name))
             else:
-                run(shc, "pack", "gsc1", *flags, src, frame)
+                run(shc, "pack", "gsc1", "--pixels", *flags, src, frame)
             data = frame.read_bytes()
             mode = unpack_from("<I", data, 4)[0]
             modes.add(mode)
@@ -163,7 +163,7 @@ def check(shc, shpack, work, bundle=None):
                 assert not (work / "bad-output.png").exists()
     assert modes == {1, 2, 3, 4, 5}
     blocked = work / "blocked.gsc"
-    run(shc, "pack", "gsc1", work / "adaptive.png", blocked, device="cpu", reject=True)
+    run(shc, "pack", "gsc1", "--pixels", work / "adaptive.png", blocked, device="cpu", reject=True)
     run(shc, "unpack", work / "adaptive-default.gsc", blocked, device="cpu", reject=True)
     assert not blocked.exists()
 

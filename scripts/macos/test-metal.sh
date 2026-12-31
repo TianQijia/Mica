@@ -30,6 +30,7 @@ python3 -B tests/cuda/byte_reference.py "$work/test_metal"
 python3 -B tests/cuda/image_reference.py "$tool"
 python3 -B tests/cuda/test_interop.py "$tool" "$archive"
 python3 -B tests/cuda/test_batch_cli.py "$tool"
+python3 -B tests/cuda/test_source_exact.py "$tool"
 python3 -B tests/cuda/png_roundtrip.py "$work/test_metal" ${png[@]+"${png[@]}"}
 python3 -B tests/cuda/test_archive_fast.py "$archive"
 python3 -B tests/cuda/test_archive.py "$archive" ${large[@]+"${large[@]}"}

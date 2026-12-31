@@ -1,6 +1,7 @@
 #include "gsc_commands.hpp"
 #ifndef MICA_ARCHIVE
 #include "gsc_batch.hpp"
+#include "../../engine/gpu/common/formats/gsc_source.hpp"
 #endif
 #include "../../engine/gpu/common/formats/gsc1.hpp"
 #include "../../engine/common/file_io.hpp"
@@ -52,7 +53,7 @@ int selfTest() {
 Bytes read(const std::string& path, std::optional<uintmax_t> expected = {}) {
     std::ifstream input(shfile::inputPath(fs::u8path(path)), std::ios::binary | std::ios::ate);
     auto n = input.tellg();
-    check(n > 0 && n <= std::streamoff(512u << 20), "Cannot open GSC1 input or length exceeds 512 MiB");
+    check(n > 0 && n <= std::streamoff(source::maxStream), "Cannot open GSC1 input or length exceeds 512 MiB");
     if (expected) check(static_cast<uintmax_t>(n) == *expected, "Batch source changed since enumeration");
     Bytes data(static_cast<size_t>(n));
     input.seekg(0);
@@ -67,51 +68,54 @@ void describe(const Frame& f, size_t size) {
 }
 // Stage the entire output tree on the destination volume. Neither a
 // failed image nor a competing writer may publish a partial batch.
-int batchMain(const std::string& input, const std::string& output, bool packing, bool fast) {
+int batchMain(const std::string& input, const std::string& output, bool packing, bool fast, bool pixelsOnly=false) {
     const auto root = shfile::inputPath(fs::u8path(input));
-    const auto items = batch::plan(root, packing, [](const fs::path& path) {
+    auto items = batch::plan(root, packing, [](const fs::path& path) {
         (void)shfile::inputPath(path);
     });
     shfile::Stage stage(fs::u8path(output));
     Codec codec;
-    batch::run(items, [](const batch::Item& item) {
+    auto load = [](const batch::Item& item) {
         try {
-            // Check the opened stream length before allocation so a changed
-            // source cannot invalidate the planner's prefetch bound.
-            return read(item.source.u8string(), item.size);
-        } catch (const std::exception& e) {
-            throw Error(item.source.u8string() + ": " + e.what());
+            return read(item.source.u8string(),item.size);
+        } catch(const std::exception& e) {
+            throw Error(item.source.u8string()+": "+e.what());
         }
-    }, [&](const batch::Item& item, Bytes& data) {
-        auto convert = [&] {
-            return packing ? codec.encodePng(data, fast ? Preset::fast : Preset::normal)
-                           : codec.decodePng(data);
-        };
-        try {
-            Bytes result;
-            try { result = convert(); }
-            catch (const BudgetError&) {
-                // A previous larger image may have retained scratch. Retry
-                // once with a clean work set; never hide real GPU errors.
-#ifdef MICA_METAL
-                codec.device().discard();
-#endif
-                codec.releaseScratch();
-                result = convert();
-            }
-            const auto& ctx = codec.context();
-            if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();
-            return result;
-        } catch (const std::exception& e) {
-            throw Error(item.source.u8string() + ": " + e.what());
-        }
-    }, [&](const batch::Item& item, const Bytes& data) {
-        const auto path = stage.dir / item.relative;
+    };
+    auto save = [&](const batch::Item& item,const Bytes& data) {
+        const auto path=stage.dir/item.relative;
         fs::create_directories(path.parent_path());
-        shfile::Output out(path, 0644);
-        out.write(data);
-        out.finish();
-    });
+        shfile::Output out(path,0644);
+        out.write(data);out.finish();
+    };
+    if(packing&&pixelsOnly){
+        batch::run(items,load,[&](const batch::Item&,Bytes& data){
+            return codec.encodePng(data,fast?Preset::fast:Preset::normal);
+        },save);
+    } else {
+        source::Session original(codec,fast);
+        if(!packing)for(auto& item:items){
+            std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
+            Byte head[source::headerBytes]{};
+            in.read(reinterpret_cast<char*>(head),sizeof(head));
+            const size_t n=size_t(in.gcount());
+            if(source::exact(head,n)){
+                const auto h=source::Header::read(head,n,item.size);
+                item.budget=std::max(item.size,uintmax_t(h.original));item.rows=h.rows;
+            } else item.solitary=true; // pre-SRC1 raster frames may expand far beyond input bytes
+        }
+        batch::runGrouped(items,source::maxBatch,source::maxRows,load,
+            [&](batch::Group g,std::vector<Bytes>& data){
+                try {
+                    if(packing)return original.encode(data);
+                    if(source::exact(data.front().data(),data.front().size()))return original.decode(data);
+                    check(data.size()==1,"Invalid legacy GSC batch");
+                    std::vector<Bytes> legacy;legacy.push_back(codec.decodePng(data.front()));return legacy;
+                } catch(const std::exception& e) {
+                    throw Error(items[g.begin].source.u8string()+": "+e.what());
+                }
+            },save);
+    }
     stage.commit(stage.dir);
     std::cout << "GSC1 · " << backend << " · " << items.size()
               << (packing ? " images packed" : " images unpacked") << '\n';
@@ -167,12 +171,12 @@ std::optional<int> route(const std::vector<std::string>& args) {
                      "  shpack unpack IN.gsa NEWDIR [条目]\n"
                      "  GSA1 按字节还原文件。旧 SHPACK1 命令不变。\n\n";
 #else
-        std::cout << "  shc pack gsc1 [--fast] INPUT.png OUT.gsc\n"
-                     "  shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR\n"
+        std::cout << "  shc pack gsc1 [--fast] [--pixels] INPUT.png OUT.gsc\n"
+                     "  shc pack gsc1 [--fast] [--pixels] --batch INPUTDIR NEWDIR\n"
                      "  shc info|verify IN.gsc\n"
                      "  shc unpack IN.gsc OUT.png\n"
                      "  shc unpack --batch INPUTDIR NEWDIR\n"
-                     "  GSC1 保留 PNG 像素及兼容元数据，PNG 输入与输出各限 512 MiB。保留原始文件请用 shpack pack "
+                     "  GSC1 默认逐字节恢复 PNG 原件；--pixels 选择旧式像素码流。多文件归档请用 shpack pack "
                   << packFlag << "。\n\n";
 #endif
         return {};
@@ -194,21 +198,32 @@ std::optional<int> route(const std::vector<std::string>& args) {
 #else
     if (op == "pack" && args.size() >= 3 && args[2] == "gsc1") {
         size_t i = 3;
-        bool fast = false, many = false;
+        bool fast = false, many = false, pixelsOnly = false;
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
             if (flag == "--fast" && !fast) fast = true;
             else if (flag == "--batch" && !many) many = true;
+            else if (flag == "--pixels" && !pixelsOnly) pixelsOnly = true;
             else throw Error("Unknown or repeated GSC1 option: " + flag);
         }
-        check(args.size() == i + 2, "Usage: shc pack gsc1 [--fast] [--batch] INPUT OUTPUT");
-        if (many) return batchMain(args[i], args[i+1], true, fast);
+        check(args.size() == i + 2, "Usage: shc pack gsc1 [--fast] [--pixels] [--batch] INPUT OUTPUT");
+        if (many) return batchMain(args[i], args[i+1], true, fast,pixelsOnly);
         auto file = read(args[i]);
         Codec codec;
-        auto stream = codec.encodePng(file,fast ? Preset::fast : Preset::normal);
-        shfile::writeNew(fs::u8path(args.back()), stream);
-        describe(Frame::readImageFile(stream.data(), stream.size()), stream.size());
+        Bytes stream;
+        if(pixelsOnly)stream=codec.encodePng(file,fast?Preset::fast:Preset::normal);
+        else {
+            source::Session original(codec,fast);
+            std::vector<Bytes> files;files.push_back(std::move(file));
+            auto encoded=original.encode(files);stream=std::move(encoded.front());
+        }
+        shfile::writeNew(fs::u8path(args.back()),stream);
+        if(source::exact(stream.data(),stream.size())){
+            const auto h=source::Header::read(stream.data(),stream.size(),stream.size());
+            std::cout<<"GSC1 · "<<backend<<" · "<<h.width<<" × "<<h.height
+                     <<" · 原件 SHA-256 校验通过 · "<<h.original<<" → "<<stream.size()<<" B\n";
+        }else describe(Frame::readImageFile(stream.data(),stream.size()),stream.size());
         return 0;
     }
     const bool unpack = op == "unpack";
@@ -224,6 +239,17 @@ std::optional<int> route(const std::vector<std::string>& args) {
         if (args.size() != pos + (unpack ? 2 : 1)) return {};
         if (pos == 2 && !signature(args[2], "GSC1")) return {};
         auto stream = read(args[pos]);
+        if(source::exact(stream.data(),stream.size())){
+            const auto h=source::Header::read(stream.data(),stream.size(),stream.size());
+            Codec codec;
+            source::Session original(codec);
+            std::vector<Bytes> frames;frames.push_back(std::move(stream));
+            auto decoded=original.decode(frames);auto data=std::move(decoded.front());
+            if(unpack)shfile::writeNew(fs::u8path(args[pos+1]),data);
+            std::cout<<"GSC1 · "<<backend<<" · "<<h.width<<" × "<<h.height
+                     <<" · 原件 SHA-256 校验通过 · "<<h.original<<" B\n";
+            return 0;
+        }
         auto f = Frame::readImageFile(stream.data(), stream.size());
         check(f.mode != Frame::bytes, "Expected a GSC1 pixel stream");
         Codec codec;

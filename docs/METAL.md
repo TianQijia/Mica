@@ -6,7 +6,7 @@
 
 ## 选择保存内容
 
-单图用 `shc` 保存静态 PNG 的直通 RGB8 或 RGBA8，含 alpha 为零时的隐藏颜色。支持低位深灰度和索引、tRNS 及 Adam7。16 位或动画 PNG 会报错。输入和重建的 PNG 各限 512 MiB。导出的 PNG 使用 GPU 自适应行滤波和主机 zlib 快速压缩，尺寸、像素和通道保持一致，兼容的元数据按原始块保留，PNG 压缩方式会变化；不能安全重写的附加块会报错，应改用 GSA 保存原件。详见 [GSC PNG 元数据](GSC1-METADATA.md)。
+默认单图 GSC 复用 GSA1 的 GPU PNG 原件重建，逐字节还原原 PNG（包括压缩信息、调色板、元数据和 SHA-256）。不适合配方的图像按原件字节保存。详见 [SRC1](GSC1-SOURCE.md)。显式选择 `--pixels` 时，旧像素模式保存静态 PNG 的直通 RGB8 或 RGBA8，含 alpha 为零时的隐藏颜色。支持低位深灰度和索引、tRNS 及 Adam7。16 位或动画 PNG 会报错。输入和重建的 PNG 各限 512 MiB。导出的 PNG 使用 GPU 自适应行滤波和主机 zlib 快速压缩，尺寸、像素和通道保持一致，兼容的元数据按原始块保留，PNG 压缩方式会变化；不能安全重写的附加块会报错，应改用 GSA 保存原件。详见 [GSC PNG 元数据](GSC1-METADATA.md)。
 
 ```sh
 build/bin/shc pack gsc1 input.png image.gsc
@@ -83,10 +83,10 @@ MICA_GPU=metal python3 -B scripts/benchmark-archive.py --all --jobs 5 \
 
 Build the standalone macOS 26+ CLI with `make build` on Apple silicon. Run `make test-metal` for native round trips, independent reference checks and interchange tests. The extended run also checks the full local QOI corpus, large files and constrained device memory.
 
-Use `shc pack gsc1 [--fast] INPUT.png OUT.gsc` for straight RGB or RGBA samples, including hidden colours at alpha zero. Use `shpack pack --metal [--fast] OUT.gsa PATH...` for byte-exact originals with relative paths. The [Windows NVIDIA CLI](CUDA-CLI.md#english) uses `--cuda` when creating archives. Each platform can verify and unpack either writer's files with the same commands. The GPU performs content coding, frame checksums, PNG replay and standalone PNG adaptive row filtering; zlib compresses the standalone PNG output on the host. The host checks independent SHA-256 digests for archives. A device failure aborts the operation. Existing SHC and SHPACK1 files keep their original readers.
+Default `shc pack gsc1 [--fast] INPUT.png OUT.gsc` preserves PNG source bytes through GPU recipe replay or exact byte storage; see [SRC1](GSC1-SOURCE.md). Select `--pixels` for straight RGB or RGBA samples, including hidden colours at alpha zero. Use `shpack pack --metal [--fast] OUT.gsa PATH...` for byte-exact originals with relative paths. The [Windows NVIDIA CLI](CUDA-CLI.md#english) uses `--cuda` when creating archives. Each platform can verify and unpack either writer's files with the same commands. The GPU performs content coding, frame checksums, PNG replay and standalone PNG adaptive row filtering; zlib compresses the standalone PNG output on the host. The host checks independent SHA-256 digests for archives. A device failure aborts the operation. Existing SHC and SHPACK1 files keep their original readers.
 
 
-Batch CLI: `shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR` and `shc unpack --batch INPUTDIR NEWDIR`. Process supported extensions recursively, preserve the relative paths of images, reuse one GPU context, and keep each frame independently decodable. The target must not exist; failures do not publish a partial directory. Large host buffers run synchronously to limit overlap memory.
+Batch CLI: `shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR` and `shc unpack --batch INPUTDIR NEWDIR`. Process supported extensions recursively, preserve the relative paths of images, group original PNG members for GPU recipe processing, reuse one GPU context, and keep each frame independently decodable. The target must not exist; failures do not publish a partial directory. Large host buffers run synchronously to limit overlap memory.
 
 For host-only batch regression tests without a GPU, run `bash tests/cuda/test_batch_host.sh`. On Linux it also builds the real routing code with a test-only fake codec to exercise publication and failure paths. It does not emulate GPU kernels or measure device performance.
 

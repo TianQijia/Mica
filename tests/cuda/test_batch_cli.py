@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import tempfile
 
-from test_interop import PRESETS, original_png, raster, run
+from test_interop import PRESETS, original_png, with_metadata, raster, run
 from image_reference import read_png
 
 
@@ -17,7 +17,7 @@ def check(shc, root):
     for name, image in images.items():
         path = src / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(original_png(image))
+        path.write_bytes(with_metadata(image))
     (src / "ignored.txt").write_text("not an image", encoding="utf8")
     for preset, flags in PRESETS:
         packed = root / (preset + "-frames")
@@ -32,12 +32,26 @@ def check(shc, root):
         run(shc, "unpack", "--batch", packed, restored)
         for name, image in images.items():
             out = restored / Path(name).with_suffix(".png")
+            assert out.read_bytes() == (src / name).read_bytes()
             assert read_png(out.read_bytes(), *image[:3]) == image[3]
+            # One file can be decoded without any neighbouring frame.
+            independent = root / (preset + "-independent-" + str(len(name)) + ".png")
+            run(shc, "unpack", packed / Path(name).with_suffix(".gsc"), independent)
+            assert independent.read_bytes() == (src / name).read_bytes()
+            independent.unlink()
+        # Old raster-only GSC is still available and remains readable.
+        pixel_frames = root / (preset + "-pixel-frames")
+        pixel_out = root / (preset + "-pixel-output")
+        run(shc, "pack", "gsc1", "--pixels", *flags, "--batch", src, pixel_frames)
+        run(shc, "unpack", "--batch", pixel_frames, pixel_out)
+        for name, image in images.items():
+            assert read_png((pixel_out / Path(name).with_suffix(".png")).read_bytes(), *image[:3]) == image[3]
         before = {p: p.read_bytes() for p in packed.rglob("*.gsc")}
         run(shc, "pack", "gsc1", "--batch", src, packed, reject=True)
         assert all(p.read_bytes() == data for p, data in before.items())
         bad = packed / "zzz.gsc"
-        bad.write_bytes(b"GSC1broken")
+        frame = (packed / Path(next(iter(images))).with_suffix(".gsc")).read_bytes()
+        bad.write_bytes(frame[:-1]+bytes([frame[-1]^1]))
         rejected = root / (preset + "-rejected-unpack")
         run(shc, "unpack", "--batch", packed, rejected, reject=True)
         assert not rejected.exists()
@@ -60,7 +74,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="mica-gsc-batch-") as folder:
         check(args.shc.resolve(), Path(folder))
-    print("GSC1 batch CLI: both presets, independent streams, pixel equality and rollback passed")
+    print("GSC1 batch CLI: both presets, independent streams, exact originals, legacy pixels and rollback passed")
 
 
 if __name__ == "__main__":
