@@ -54,6 +54,16 @@ int main(int argc, char** argv) {
             throw std::runtime_error("write failed");
         });
     }));
+    fs::create_directories(root / "a.gsc");
+    std::ofstream(root / "a.gsc" / "c.png") << 'c';
+    assert(throws([&] { b::plan(root, true, valid); }));
+    fs::remove_all(root / "a.gsc");
+    fs::create_directories(root / "Nested");
+    if (!fs::equivalent(root / "Nested", root / "nested")) {
+        std::ofstream(root / "Nested" / "c.png") << 'c';
+        assert(throws([&] { b::plan(root, true, valid); }));
+        fs::remove_all(root / "Nested");
+    }
     std::ofstream(root / "a.png") << 'c';
     if (!fs::equivalent(root / "a.PNG", root / "a.png"))
         assert(throws([&] { b::plan(root, true, valid); }));

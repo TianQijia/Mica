@@ -49,10 +49,11 @@ int selfTest() {
 #endif
 
 #ifndef MICA_ARCHIVE
-Bytes read(const std::string& path) {
+Bytes read(const std::string& path, std::optional<uintmax_t> expected = {}) {
     std::ifstream input(shfile::inputPath(fs::u8path(path)), std::ios::binary | std::ios::ate);
     auto n = input.tellg();
     check(n > 0 && n <= std::streamoff(512u << 20), "Cannot open GSC1 input or length exceeds 512 MiB");
+    if (expected) check(static_cast<uintmax_t>(n) == *expected, "Batch source changed since enumeration");
     Bytes data(static_cast<size_t>(n));
     input.seekg(0);
     check(bool(input.read(reinterpret_cast<char*>(data.data()), data.size())) && input.peek() == EOF,
@@ -75,13 +76,9 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
     Codec codec;
     batch::run(items, [](const batch::Item& item) {
         try {
-            // The planner's lengths also bound prefetch memory. Fail if a
-            // source changed before reading; read() checks the opened length.
-            check(fs::file_size(shfile::inputPath(item.source)) == item.size,
-                  "Batch source changed since enumeration");
-            auto data = read(item.source.u8string());
-            check(data.size() == item.size, "Batch source changed while reading");
-            return data;
+            // Check the opened stream length before allocation so a changed
+            // source cannot invalidate the planner's prefetch bound.
+            return read(item.source.u8string(), item.size);
         } catch (const std::exception& e) {
             throw Error(item.source.u8string() + ": " + e.what());
         }

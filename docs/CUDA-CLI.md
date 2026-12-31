@@ -55,3 +55,5 @@ Extract the ZIP and open PowerShell in the directory containing both executables
 For CLI options use `--help`. The package includes the format notes, third-party notices and license.
 
 Batch CLI: `shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR` and `shc unpack --batch INPUTDIR NEWDIR`. Process supported extensions recursively, preserve the relative paths of images, reuse one GPU context, and keep each frame independently decodable. The target must not exist; failures do not publish a partial directory. Large host buffers run synchronously to limit overlap memory.
+
+For host-only batch regression tests without a GPU, run `bash tests/cuda/test_batch_host.sh`. On Linux it also builds the real routing code with a test-only fake codec to exercise publication and failure paths. It does not emulate GPU kernels or measure device performance.

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <future>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -30,6 +31,7 @@ std::vector<Item> plan(const fs::path& root, bool packing, Validate validate) {
         throw std::runtime_error("Batch input must be a real directory");
     std::vector<Item> items;
     std::set<std::string> names;
+    std::map<std::string, std::string> directories;
     for (const auto& entry : fs::recursive_directory_iterator(root)) {
         validate(entry.path()); // Windows also rejects name-surrogate reparse points
         const auto type = entry.symlink_status();
@@ -43,8 +45,17 @@ std::vector<Item> plan(const fs::path& root, bool packing, Validate validate) {
         relative.replace_extension(packing ? ".gsc" : ".png");
         if (!names.insert(fold(relative.generic_u8string())).second)
             throw std::runtime_error("Batch output name collision: " + relative.u8string());
+        for (auto parent = relative.parent_path(); !parent.empty(); parent = parent.parent_path()) {
+            const auto exact = parent.generic_u8string();
+            auto [it, inserted] = directories.emplace(fold(exact), exact);
+            if (!inserted && it->second != exact)
+                throw std::runtime_error("Batch output directory collision: " + exact);
+        }
         items.push_back({entry.path(), std::move(relative), entry.file_size()});
     }
+    for (const auto& dir : directories)
+        if (names.count(dir.first))
+            throw std::runtime_error("Batch output file conflicts with directory: " + dir.second);
     if (items.empty()) throw std::runtime_error("No supported images in batch input");
     std::sort(items.begin(), items.end(), [](const Item& a, const Item& b) {
         return a.relative.generic_u8string() < b.relative.generic_u8string();
