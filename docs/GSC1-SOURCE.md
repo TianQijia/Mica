@@ -95,3 +95,46 @@ layout has host-side synthetic coverage; hardware throughput and CUDA/Metal
 cross-decode still require native validation.
 
 The same complete BMP1 method-3 record is used by [GSA1 kind 2](GSA1.md#bmp1--exact-bmp-reconstruction).
+
+
+## IMG1 · common image originals and explicit CPU JPEG
+
+The standalone CLI can also preserve recognizable JPEG, WebP, TIFF/BigTIFF,
+GIF, AVIF, HEIC/HEIF and JPEG XL containers. This is a source-preserving
+contract, not universal pixel decoding. Identification is by a bounded
+signature check (including the initial ISO BMFF file-type box for AVIF/HEIF),
+not by successful rendering. The original bytes, including metadata, frame
+data, alpha, profiles, embedded thumbnails and trailing data, are preserved.
+
+IMG1 reuses the 68-byte GSC source envelope with marker ASCII IMG1. Width,
+height and rows are zero because opaque sources do not require raster parsing.
+Format is a type ID: JPEG=1, WebP=2, TIFF=3, GIF=4, AVIF=5, HEIC=6, HEIF=7,
+JPEG XL=8. Method 0 (store-original) is the original source verbatim; it adds
+68 bytes of envelope overhead, and is deliberately not called compression.
+JPEG default may select method 4 (JER1-CPU): the existing CPU baseline JPEG
+entropy replay codec, which reconstructs exact original scan and header
+bytes, without IDCT or requantization. The writer requires strict savings
+after the entire envelope and verifies exact replay. Unsupported JPEG variants,
+unprofitable trials and --fast use method 0. WebP/TIFF/GIF/AVIF/HEIF/JXL
+currently use method 0 without wasteful generic GPU re-compression trials.
+No native GPU image codec gains are claimed for IMG1.
+
+For example:
+
+```
+shc pack gsc1 photo.jpg photo.gsc
+shc info photo.gsc
+shc unpack photo.gsc restored.jpg
+shc pack gsc1 --fast --batch mixed-images records
+shc unpack --batch records restored
+```
+
+CLI pack/info/verify show JER1-CPU or store-original explicitly (and the
+batch pack reports method counts). These paths do not initialize a GPU for
+standalone common sources. PNG/BMP keep their preexisting GPU source paths.
+Mixed batch names for the new formats retain the source extension before
+.gsc (e.g. photo.jpeg.gsc); unpack strips .gsc if the extension matches the
+record type, otherwise uses the canonical type extension. PNG/BMP retain
+their historical naming; colliding output names are refused before writing.
+The old --pixels option remains PNG-only. For mixed arbitrary documents
+and images, use GSA1 rather than standalone GSC.

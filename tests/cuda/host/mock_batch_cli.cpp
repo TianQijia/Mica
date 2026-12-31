@@ -52,8 +52,10 @@ static std::array<Byte,32> mockDigest(const Bytes& data){
 }
 // Pure host dispatch is tested independently with the real SHA/JER1
 // implementation. The pre-existing mock here tests PNG batch scheduling.
+#ifndef MICA_TEST_REAL_COMMON
 Bytes encodeCommonImage(const Bytes&,bool){return {};}
 Bytes decodeCommonImage(const Bytes&){throw Error("Mock common image source not available");}
+#endif
 std::vector<Bytes> Session::encode(const std::vector<Bytes>& files){
     std::vector<Bytes> result;
     for(const auto& f:files){

@@ -101,3 +101,23 @@ GSA1 是 Metal 与 CUDA 互通的逐字节归档格式。在 Apple 芯片 Mac �
 `info` 和 `list` 可直接读索引。普通批的逐文件存储量为比例分摊，整档大小含索引和页尾。打包后重新打开暂存归档并逐文件校验，解压也仅在所选条目全部通过校验后才发布。校验用于发现数据损坏，无法证明发布者身份。
 
 CUDA 取总显存的一半与初始化后空闲显存的四分之三中较小者。Metal 取物理内存与设备建议工作集两者较小值的一半。环境变量 `MICA_CUDA_MEMORY_MIB` 或 `MICA_METAL_MEMORY_MIB` 可用正整数进一步调低预算。命令完成时显示本次设备缓冲分配峰值与有效预算，单位为字节，不含驱动、上下文、其他主机分配或其他进程。新建归档按上表缩小批次，单张超限图片可分成多个普通 GPU 字节帧。读取大显存机器生成的包时，解码器仍接受完整格式上限，按整张图片分组提交并按需释放中间缓冲。若单项仍无法容纳，会明确报错并清理暂存输出，不自动切换到 CPU 编解码。
+
+
+## IMG1/JER1 · exact baseline JPEG (CPU)
+
+Kind 3 stores one complete [GSC1IMG1 method-4 record](GSC1-SOURCE.md#img1--common-image-originals-and-explicit-cpu-jpeg)
+for a JPEG whose legacy CPU JER1 entropy replay is profitable after the
+envelope overhead. A record covers one complete source within the ordinary
+32 MiB batch cap and current writer budget. Header, batch, and restored
+original checksums/digests are independently verified, including all
+original source bytes. Listed as JER1-CPU, this explicitly is not GPU
+image compression. The default writer tries this for recognizable JPEG
+candidates; unsupported or unprofitable JPEGs and the --fast preset use
+ordinary GSC1 byte frames. Other common images and arbitrary documents
+continue to use ordinary exact-byte GSA records unless an independent
+PNG/BMP GPU recipe is selected. File names and directory structure are
+preserved, even with duplicate stems and distinct extensions.
+
+Earlier GSA readers reject the new kind 3; kind 0/1/2 records remain
+unchanged. CPU JER1 native GPU migration and specialized recipes for the
+remaining formats are separate future work. No GPU speedup is claimed.

@@ -517,7 +517,7 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
         }
         for (const auto& p : packet.parts) {
             const auto& e = c.entries[p.id];
-            progress.step(p.id, e.name, "GPU 编码", double(p.offset + p.size) / double(e.size));
+            progress.step(p.id, e.name, b.kind==jpegRecipe?"CPU JPEG 编码":"GPU 编码", double(p.offset + p.size) / double(e.size));
         }
     }
     if (finished.valid()) (void)finished.get();
@@ -785,7 +785,7 @@ Summary pack(const fs::path& output, const vector<string>& sources, unsigned job
     Output file(path, 0644);
     progress.interval(0, 65);
     beginProgress(c);
-    progress.phase(1, "GPU 批量编码");
+    progress.phase(1, "批量编码 (GPU / CPU JPEG)");
     writeArchive(c, codec, file, jobs, fast);
     progress.interval(65, 99);
     progress.phase(0, "复核归档");
