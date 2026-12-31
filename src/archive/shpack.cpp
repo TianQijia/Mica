@@ -1777,7 +1777,7 @@ void pack(fs::path dest,vector<fs::path> sources,Options opts){
         ParallelWork checks(jobs);
         const u64 budget=shlimit::budgetBytes();
         const size_t stride=std::max<size_t>(1,check.blocks.size()/4);
-        for(u32 i=0;i<check.blocks.size();++i)checks.submit(4*blockCap,budget,jobs,[&,i]{
+        for(u32 i=0;i<check.blocks.size();++i)checks.submit(4*blockCap,budget,jobs,[&,i,stride]{
             check.block(i);
             const auto n=++done;
             if(n%stride==0)progress.phase(95+int(n*4/check.blocks.size()),"校验数据块");
@@ -1987,7 +1987,7 @@ void optimize(const fs::path& source,const fs::path& dest,Options opts){
 }
 
 void usage(){
-    std::cout<<"Mica Archive 1.6 · .shpack\n"
+    std::cout<<"Mica Archive 1.7 · .shpack\n"
           "  shpack --formats | --codecs | --limits | --gpu-features\n"
 #ifdef _WIN32
           "  shpack --devices   列出 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|amd|intel|cpu|设备编号\n"
@@ -2054,7 +2054,7 @@ int main(int argc,char** argv){
             for(size_t i=0;i<names.size();i++)std::cout<<(i?" ":"")<<names[i];
             std::cout<<"\n";return 0;
         }
-        if(op=="--version"&&argc==2){std::cout<<"Mica Archive 1.6\n";return 0;}
+        if(op=="--version"&&argc==2){std::cout<<"Mica Archive 1.7\n";return 0;}
         if(op=="pack"||op=="optimize"){
             Options opts;
             bool flags=true,budgetSet=false;

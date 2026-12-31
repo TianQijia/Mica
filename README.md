@@ -9,7 +9,7 @@ Mica is a pair of offline tools for lossless images and archives on macOS and Wi
 | Goal | Choose | What comes back |
 |---|---|---|
 | Compress and browse images | Studio 1.6 · <code>shc</code> | A PNG with the same decoded RGB or RGBA pixels and dimensions, including RGB under fully transparent pixels |
-| Preserve the exact original files | Archive 1.6 · <code>shpack</code> | The original bytes and relative paths, including embedded EXIF and ICC data, checked with SHA-256 |
+| Preserve the exact original files | Archive 1.7 · <code>shpack</code> | The original bytes and relative paths, including embedded EXIF and ICC data, checked with SHA-256 |
 | Read pixels from a native application | [C decoder 1.3](src/decoder/shc.h) | RGB8 or straight RGBA8 in caller-provided memory |
 
 **Choose Archive for backups.** Studio saves decoded pixels to .shc and omits the original container, metadata and color profile. Re-encoding a JPEG as SHC cannot recover detail already lost in the JPEG. Keep the original files and a compatible decoder until you have verified your round trip.
@@ -68,6 +68,8 @@ The last two presets allow manual overrides with `--codec`. Archive can choose o
 **Archive concurrency.** In Mica Archive, choose 并发任务 on macOS or 并发 on Windows. Auto uses half the logical CPU count, rounded down and clamped to 1–6. Choose 1–8 to set the file task limit for packing, optimizing, verifying and extracting. The equivalent CLI option is `--jobs N`. Internal codec threads can raise the process thread count. For independent CPU packing, choose Balanced and check 独立 CPU. This disables cross-image references and selects CPU processing. The default keeps cross-image search. For a repeatable codec use `shpack pack --cpu --jobs 5 --independent --codec speed out.shpack folder`. Studio and `shc` handle one image at a time.
 
 **Compatibility.** Existing files still open. New streams such as TUR1 and QCH1 require Archive 1.6 even when wrapped in IMG1. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `shpack pack --fast`. Optimizing a package can retain its existing streams.
+
+To try cross-image compression after an independent pack, run `shpack optimize --cpu --jobs 5 --cross-image out.shpack optimized.shpack`. The output keeps the original archive bytes if the second pass saves no space. Choose a new output name for each run.
 
 ## Install the macOS CLI
 

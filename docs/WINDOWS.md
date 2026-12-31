@@ -1,6 +1,6 @@
 # Mica for Windows · Windows 使用与构建
 
-**日常使用选 x64。** 64 位 Windows 请解压 `Mica-1.2.0-Windows-x64.zip`。需要运行 32 位程序或接入 32 位应用时选 `Mica-1.2.0-Windows-x86.zip`。两版使用同一套 SHC、SRA1 和 SHPACK1 格式，可以互相读写。
+**日常使用选 x64。** 64 位 Windows 请解压 `Mica-1.3.0-Windows-x64.zip`。需要运行 32 位程序或接入 32 位应用时选 `Mica-1.3.0-Windows-x86.zip`。两版使用同一套 SHC、SRA1 和 SHPACK1 格式，可以互相读写。
 
 目标系统为 Windows 10 1903 及以上或 Windows 11。x86 需要支持 SSE2 的处理器。运行时无需安装 Python、CUDA、oneAPI 或编译工具。压缩包没有签名，解压整个文件夹后使用。校验文件 `SHA256SUMS.txt` 与 ZIP 放在同一发布目录。
 
@@ -21,6 +21,12 @@ Studio 保留解码后的 RGB 或非预乘 RGBA 像素，包括透明处的 RGB�
 | x64 | `x86_64-w64-mingw32-clang -municode example.c shc.lib -o example.exe` |
 
 示例使用宽字符文件名，向标准输出写入原始像素。可在 `cmd.exe` 中运行 `example.exe image.shc --rgba > pixels.rgba` 保存二进制结果。
+
+## 选择归档并发数
+
+Archive 1.7 的“并发”控制打包、优化、校验和提取任务数。自动取逻辑处理器数的一半，向下取整并限制在 1–6。可以手选 1–8，对应命令行的 `--jobs N`。编码器还可能使用内部线程。内存紧张时可降低并发数。
+
+智能均衡默认会寻找跨图引用。勾选“独立 CPU”可让图片分开处理。命令行支持分两步完成，先执行 `shpack pack --cpu --independent --jobs 4 first.shpack pictures`，需要进一步减小体积时再执行 `shpack optimize --cpu --cross-image --jobs 4 first.shpack second.shpack`。原包保持不变。
 
 ## 选择显卡
 
@@ -66,7 +72,7 @@ Remove-Item Env:MICA_GPU
 - Studio 可读取单帧 8 位 HEIC、HEIF 和 AVIF 的独立透明通道。对于非预乘的透明图，程序向系统分别请求颜色和透明度，合并后再编码。若系统未提供所需的透明平面，Studio 会明确报错，避免把半透明或透明区域保存成不透明。
 - 目前不支持动画、高位深、局部画面 GIF、预乘透明度，以及含不支持的深度图或增益图的 HEIF 文件。可用 Archive 原样归档这些文件。
 - 图像格式上限为单边 32,768、总计 268,435,456 像素，图片输入和 SHC 文件各不超过 512 MiB。x64 会根据可用物理内存、提交额度和地址空间调整预算。x86 的图像工作预算最多 1,024 MiB，扣除保留空间和文件缓冲后通常低于 2,936 万像素。用 `--limits` 查看实时值，`SHC_MEMORY_BUDGET_MIB` 只能下调预算。普通归档文件按块读写，支持超过 4 GiB 的偏移。
-- CLI 使用 Unicode 路径和 UTF-8 输出。目录树不跟随符号链接或重解析点。来自其他平台的归档可能含 Windows 保留名、末尾空格或大小写冲突，解压会报错并撤销暂存，不会自作主张改名或覆盖已有内容。
+- CLI 使用 Unicode 路径和 UTF-8 输出。目录树不跟随符号链接、目录联接或应用执行链接。来自其他平台的归档可能含 Windows 保留名、末尾空格或大小写冲突，解压会报错并撤销暂存，不会自作主张改名或覆盖已有内容。
 
 ## 从源码构建
 

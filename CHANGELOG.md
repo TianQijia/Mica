@@ -1,5 +1,23 @@
 # Release history · 版本记录
 
+## v1.3.0
+
+**Windows x86 / x64 · macOS 26+ on Apple silicon · Studio 1.6 · Archive 1.7 · SHC decoder 1.3**
+
+- Archive can now work on several independent files or large-file blocks at a time. The Windows and macOS versions of Archive let you choose Auto or 1–8 file tasks for packing, optimization, verification and extraction. Use `shpack --help` for the corresponding `--jobs N` options. Auto uses half the logical CPUs, rounded down and limited to 1–6. Memory limits may reduce concurrency.
+- For a folder of unrelated images, choose Balanced and enable 独立 CPU, or run `shpack pack --cpu --independent --jobs 4 first.shpack pictures`. To try cross-image compression later, run `shpack optimize --cpu --cross-image --jobs 4 first.shpack second.shpack`. The original stays intact. If the second pass saves no space, the output is a byte-for-byte copy of the first archive.
+- **Compatibility**　SHC, SRA1 and SHPACK1 are unchanged. Archive 1.6 can read the same streams. TUR1 and QCH1 still require Archive 1.6 or later, including streams inside IMG1. Studio and the decoder SDK are unchanged.
+
+[Installation and usage](https://github.com/TianQijia/Mica/blob/v1.3.0/README.md) · [Archive changes and measurements](https://github.com/TianQijia/Mica/pull/14) · [Library credits](https://github.com/TianQijia/Mica/blob/v1.3.0/THIRD-PARTY.md)
+
+- Archive 可并行处理独立文件和大文件的数据块。在 Windows 和 macOS 的归档界面中，可为打包、优化、校验和提取选择自动或 1–8 个并发任务，对应命令行的 `--jobs N`。自动取逻辑处理器数的一半，向下取整，最少 1、最多 6。内存不足时会减少并发。
+- 处理关联较少的图片时，可在智能均衡中勾选“独立 CPU”，或运行 `shpack pack --cpu --independent --jobs 4 first.shpack pictures`。之后可用 `shpack optimize --cpu --cross-image --jobs 4 first.shpack second.shpack` 尝试跨图压缩。原包保持不变。若二次优化未节省空间，输出与原包逐字节相同。
+- **兼容性**　SHC、SRA1 和 SHPACK1 格式不变。Archive 1.6 可读取相同的码流。使用 TUR1、QCH1 时仍需 Archive 1.6 或更高版本，包括封装在 IMG1 中的码流。Studio 和解码 SDK 版本不变。
+
+[中文安装与使用](https://github.com/TianQijia/Mica/blob/v1.3.0/README.zh-CN.md) · [Windows 说明](https://github.com/TianQijia/Mica/blob/v1.3.0/docs/WINDOWS.md) · [并发实现与测试](https://github.com/TianQijia/Mica/pull/14)
+
+Windows binaries and the macOS PKG are unsigned. Mac apps and CLIs use ad hoc signatures without Apple notarization. Windows 程序和 macOS 安装包未签名。Mac 应用与命令行程序使用本机临时签名，未经 Apple 公证。
+
 ## v1.2.0
 
 **Windows x86 / x64 · macOS 26+ on Apple silicon · Studio 1.6 · Archive 1.6 · SHC decoder 1.3**

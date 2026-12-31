@@ -9,7 +9,7 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 | 需求 | 推荐工具 | 还原内容 |
 |---|---|---|
 | 压缩或浏览单张图片 | Studio 1.6 · shc | 输出 PNG，保留解码后的 RGB 或 RGBA 像素、尺寸及全透明位置的 RGB |
-| 保存原始图片、文档和目录 | Archive 1.6 · shpack | 原文件名、相对路径、完整文件字节和文件内的 EXIF、ICC 等元数据，逐文件核对 SHA-256 |
+| 保存原始图片、文档和目录 | Archive 1.7 · shpack | 原文件名、相对路径、完整文件字节和文件内的 EXIF、ICC 等元数据，逐文件核对 SHA-256 |
 | 在自己的程序中解码 SHC | [C 解码库 1.3](src/decoder/shc.h) | 在调用方的缓冲区返回 RGB8 或非预乘 RGBA8 |
 
 **需要保留原始文件时请选择 Archive。** Studio 生成的 .shc 保存解码后的像素，省略源文件容器、色彩配置及元数据。JPEG 先前已损失的画面细节无法恢复。重要文件建议保留原件和兼容的解码工具，先实际解压并校验。
@@ -68,6 +68,8 @@ TUR1、SPD1、双路选优、JPEG XL 和 WebP 都由 CPU 编码。MGD1、VIV1 �
 **归档并发**　在 macOS 的“并发任务”菜单或 Windows 的“并发”下拉框中选择自动或 1–8。自动取逻辑处理器数的一半，向下取整，最少 1、最多 6。与命令行 `--jobs N` 一样，这项设置限制打包、优化、校验和解压时的并发任务数。编码器还可能使用内部线程。智能均衡默认保留跨图搜索。勾选“独立 CPU”后使用 CPU 并关闭跨图引用。固定 SPD1 可运行 `shpack pack --cpu --jobs 5 --independent --codec speed out.shpack folder`。Studio 和 `shc` 仍按单张图片处理。
 
 **版本兼容**　新版能打开旧文件。TUR1、QCH1 等新增归档码流需要 Archive 1.6，即使它们封装在 IMG1 内。含 JXL1 或 WBP1 码流的单图需要 Studio 1.5 或解码库 1.3，含这些码流的归档需要 Archive 1.4。给旧版用户分享单图时可以用 `shc pack fusion`。要转给旧版 Archive，请先解出原件，再用 `shpack pack --fast` 重新打包。优化已有归档可能保留新版码流。
+
+独立打包后，可运行 `shpack optimize --cpu --jobs 5 --cross-image out.shpack optimized.shpack` 另存跨图优化包。二次优化没有节省空间时，新文件与原包逐字节相同。每次运行请使用新的输出文件名。
 
 ## macOS 命令行安装
 
