@@ -38,10 +38,11 @@ public:
     SHA(const SHA&)=delete;
     SHA& operator=(const SHA&)=delete;
     ~SHA(){BCryptDestroyHash(ctx);}
-    void add(const Bytes& b){
-        if(b.size()>UINT32_MAX)throw std::runtime_error("摘要数据块过大");
-        if(!b.empty())check(BCryptHashData(ctx,const_cast<PUCHAR>(b.data()),ULONG(b.size()),0));
+    void add(const uint8_t* p,size_t n){
+        if(n>UINT32_MAX)throw std::runtime_error("摘要数据块过大");
+        if(n)check(BCryptHashData(ctx,const_cast<PUCHAR>(p),ULONG(n),0));
     }
+    void add(const Bytes& b){add(b.data(),b.size());}
     Hash end(){
         Hash h;
         check(BCryptFinishHash(ctx,h.data(),ULONG(h.size()),0));
@@ -52,9 +53,14 @@ public:
 struct SHA {
     CC_SHA256_CTX ctx;
     SHA(){CC_SHA256_Init(&ctx);}
-    void add(const Bytes& b){if(!b.empty())CC_SHA256_Update(&ctx,b.data(),(CC_LONG)b.size());}
+    void add(const uint8_t* p,size_t n){
+        if(n>UINT32_MAX)throw std::runtime_error("摘要数据块过大");
+        if(n)CC_SHA256_Update(&ctx,p,(CC_LONG)n);
+    }
+    void add(const Bytes& b){add(b.data(),b.size());}
     Hash end(){Hash h;CC_SHA256_Final(h.data(),&ctx);return h;}
 };
 #endif
-inline Hash sha(const Bytes& v){SHA h;h.add(v);return h.end();}
+inline Hash sha(const uint8_t* p,size_t n){SHA h;h.add(p,n);return h.end();}
+inline Hash sha(const Bytes& v){return sha(v.data(),v.size());}
 }
