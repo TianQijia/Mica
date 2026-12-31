@@ -220,7 +220,10 @@ vector<Bytes> Session::decode(const vector<Bytes>& streams) {
             validate(h,result[i]);
         }else if(h.method==bmpRaster){
             result[i]=decodeBmp(codec,*batches,p,h);
-        }else replayIndices.push_back(i);
+        }else{
+            check(h.sourceMarker==marker&&h.method==recipe,"Source recipe requires its dedicated decoder");
+            replayIndices.push_back(i);
+        }
     }
     size_t first=0;
     while(first<replayIndices.size()){
