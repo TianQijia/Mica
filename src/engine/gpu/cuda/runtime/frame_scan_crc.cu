@@ -1,12 +1,13 @@
 // GSC1 block placement and CRC-32/ISO-HDLC. Pointers and all sizes, including
 // the prefix table and the two checksums, stay on the device.
+#include "frame_layout.cuh"
 namespace gsc_frame {
 using U = unsigned;
 using B = unsigned char;
 constexpr U mask = 0xffffffffu;
-constexpr U page = 16384;
-constexpr U head = 44;
-constexpr U code = 0x31435347u; // GSC1
+constexpr U page = gsc_layout::chunkBytes;
+constexpr U head = gsc_layout::headerBytes;
+constexpr U code = gsc_layout::magic;
 
 // x^0 is the high bit in the reflected representation.
 __device__ __forceinline__ U product(U a, U b) {
@@ -111,7 +112,8 @@ extern "C" __global__ void gsc_scan(U* frame, const U* sizes, U blocks, U raw,
                                     U mode, U width, U height, U stride, U channels,
                                     U aux, U* total) {
     U t = threadIdx.x;
-    if (mode == 3 || mode == 5) aux = total[1] + (mode == 5 ? 2304 : 0);
+    if (mode == gsc_layout::predictive || mode == gsc_layout::regression)
+        aux = total[1] + (mode == gsc_layout::regression ? gsc_layout::coefficientBytes : 0);
     U* offsets = frame + head / 4 + aux / 4;
     __shared__ U sums[8];
     U carry = 0;

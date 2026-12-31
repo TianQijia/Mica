@@ -1,8 +1,8 @@
 // GPB1 preserves the PNG shell (including original chunk sizes, order and
 // CRCs). Only IDAT data bytes are replaced. Pixels are never mapped to host.
-#include "archive_png.hpp"
-#include "png_codec.hpp"
-#include "png_file.hpp"
+#include "gpb1.hpp"
+#include "mpr1.hpp"
+#include "png.hpp"
 
 namespace mica::cuda {
 namespace {

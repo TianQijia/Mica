@@ -1,10 +1,10 @@
-// Optional whole-byte LZ pass. Include before entropy.cu. Input and output
+// Optional whole-byte LZ pass. Include before byte_rans.cu. Input and output
 // remain on the device. The ordinary rANS slot wins all size ties.
 #define MICA_GSC_LZ 1
 namespace gsc_lz {
 using Byte = unsigned char;
 using Word = unsigned int;
-constexpr Word full = 0xffffffffu, slice = 4096, chunk = 4 * slice;
+constexpr Word full = 0xffffffffu, slice = gsc_layout::chunkBytes / 4, chunk = 4 * slice;
 constexpr Word threads = 128, stride = chunk + 4, bins = 2048;
 constexpr Word header = 9;
 

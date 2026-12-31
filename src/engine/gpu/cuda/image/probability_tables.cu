@@ -9,7 +9,7 @@ namespace gsc_model_io {
 using U = unsigned;
 using B = unsigned char;
 using H = unsigned short;
-constexpr U alphabet = 18, target = 4096, full = 0xffffffffu;
+constexpr U alphabet = gsc_layout::alphabet, target = 1u << gsc_layout::precision, full = 0xffffffffu;
 constexpr U maxRow = 2 * (alphabet - 1);
 
 // Exclusive byte offset for this row, and total unpadded payload bytes.

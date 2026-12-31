@@ -2,7 +2,7 @@
 #include "../../cli/commands.hpp"
 #include "../../../engine/gpu/d3d11/gpu_windows.hpp"
 #ifdef MICA_CUDA
-#include "../../../cuda/cli.hpp"
+#include "../../cli/cuda_commands.hpp"
 #endif
 #include <windows.h>
 #include <atomic>

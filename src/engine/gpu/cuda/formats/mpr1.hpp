@@ -1,5 +1,5 @@
 #pragma once
-#include "driver.hpp"
+#include "../runtime/driver.hpp"
 
 namespace mica::cuda::png {
 // One IDAT stream per image, with its original zlib header and Adler-32.

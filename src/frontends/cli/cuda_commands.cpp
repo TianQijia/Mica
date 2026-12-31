@@ -1,9 +1,6 @@
-#include "cli.hpp"
-#include "codec.hpp"
-#include "../engine/common/file_io.hpp"
-#ifdef MICA_ARCHIVE
-#include "archive.hpp"
-#endif
+#include "cuda_commands.hpp"
+#include "../../engine/gpu/cuda/formats/gsc1.hpp"
+#include "../../engine/common/file_io.hpp"
 #include <fstream>
 #include <iostream>
 
@@ -117,8 +114,8 @@ std::optional<int> route(const std::vector<std::string>& args) {
         const bool fast = args.size() == 6 && args[3] == "--fast";
         check(args.size() == 5 || fast, "Usage: shc pack gsc1 [--fast] INPUT.png OUTPUT.gsc");
         auto file = read(args[fast ? 4 : 3]);
-        Codec codec(!fast);
-        auto stream = codec.encodePng(file);
+        Codec codec;
+        auto stream = codec.encodePng(file,fast ? Preset::fast : Preset::normal);
         shfile::writeNew(fs::u8path(args.back()), stream);
         describe(Frame::read(stream.data(), stream.size()), stream.size());
         return 0;

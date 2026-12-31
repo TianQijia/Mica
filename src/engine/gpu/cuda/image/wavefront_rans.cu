@@ -1,15 +1,22 @@
 // GSC1 predictive RGB(A). A warp visits diagonals x + 2*y in an independent
 // rectangle. Left, up, upper-left and upper-right are all earlier diagonals.
 // The decoder obtains those samples from registers, never from another CTA.
+#include "frame_layout.cuh"
 namespace gsc_pred {
 using B = unsigned char;
 using Record = unsigned long long;
 using H = unsigned short;
 using U = unsigned;
 constexpr U all = 0xffffffffu;
-constexpr U medWidth = 128, fitWidth = 512, height = 32;
+using gsc_layout::medWidth;
+using gsc_layout::fitWidth;
+constexpr U height = gsc_layout::rows;
 __device__ constexpr U pitch(U width) { return width * height * 4 + 4; }
-constexpr U models = 250, alphabet = 18, precision = 12, scale = 1 << precision;
+using gsc_layout::models;
+using gsc_layout::alphabet;
+using gsc_layout::precision;
+constexpr U scale = 1 << precision;
+constexpr U chromaOffset = gsc_layout::greenContexts - 20;
 // The 16-bit renormalization word covers one entire token and its raw
 // suffix. Require enough frequency for rare tokens with >4 suffix bits.
 constexpr U lower = 1 << 16;
@@ -45,7 +52,7 @@ __device__ __forceinline__ U suffix(U sym) { return sym < 8 ? 0 : (sym - 8) / 2 
 __device__ __forceinline__ U minimum(U m,U t) {
     // Green has a distinct alphabet, including seven suffix bits for
     // token 16 and no suffix for the exact-prediction token 17.
-    if (m<110) return t==14?2u:t==15?4u:t==16?8u:1u;
+    if (m<gsc_layout::greenContexts) return t==14?2u:t==15?4u:t==16?8u:1u;
     return t<16?(t<14?1u:2u):4u;
 }
 __device__ __forceinline__ int channel(U v, U k) { return int((v >> (8 * k)) & 255); }
@@ -152,7 +159,7 @@ extern "C" __global__ void gsc_analyze(const B* src,U W,U Ht,U channels,Record* 
             const Prediction pr=nb.predict(k,pixel,cross);
             const int v=channel(pixel,k);
             const U z=fold(v,pr.p), mag=abs(v-pr.p);
-            const U context=k?pr.context+90:greenContext(nb,pr);
+            const U context=k?pr.context+chromaOffset:greenContext(nb,pr);
             labels|=context<<(8*k);
             deltas|=z<<(8*k);
             errors|=mag<<(8*k);
@@ -228,11 +235,12 @@ extern "C" __global__ void gsc_model(U* hist,H* model) {
 
 extern "C" __global__ void gsc_lookup(const H* model,U* lookup,U* error) {
     U m=blockIdx.x,k=threadIdx.x;
-    if (k>=32 || __shfl_sync(all,k?0u:atomicAdd(error,0u),0)) return;
+    if (__shfl_sync(all,k?0u:atomicAdd(error,0u),0)) return;
     U count=k<alphabet ? model[m*alphabet+k] : 0;
     U sum=scan(count);
     if (__any_sync(all,count&(minimum(m,k)-1)) || last(sum)!=scale) {
-        if(!k)atomicOr(error,8u); return;
+        if (!k) atomicOr(error,8u);
+        return;
     }
     U next=__shfl_down_sync(all,sum,1);
     if (k<alphabet && !(k&1)) lookup[(k>>1)*models+m]=sum|(next<<16);
@@ -274,8 +282,6 @@ __device__ __forceinline__ bool emit(B* out,U& available,U& state,bool need) {
 }
 
 namespace gsc_pred {
-// A byte tag and 32 states precede the interleaved 16-bit words. Blocks
-// ending up larger than the original pixels use an uncompressed rectangle.
 // Load channel distributions in parallel before updating the shared rANS state.
 struct Event {
     U freq,lo,bits,tail,reciprocal,limit;
@@ -303,6 +309,9 @@ struct Event {
         return ok;
     }
 };
+
+// A tag and compact states precede the interleaved 16-bit words. Store
+// an uncompressed rectangle if coding it would take more space.
 extern "C" __global__ void gsc_pred_encode(const B* src,U W,U Ht,U channels,
                                            const Record* records,const U* model,
                                            B* slots,U* sizes,U width) {
@@ -344,11 +353,11 @@ extern "C" __global__ void gsc_pred_encode(const B* src,U W,U Ht,U channels,
 }
 
 extern "C" __global__ void gsc_pred_compact(const B* slots,U* frame) {
-    const U* offsets=frame+11+frame[8]/4;
-    B* payload=reinterpret_cast<B*>(frame+11+frame[8]/4+frame[7]+1);
+    const U* offsets=frame+gsc_layout::headerBytes/4+frame[8]/4;
+    B* payload=reinterpret_cast<B*>(frame+gsc_layout::headerBytes/4+frame[8]/4+frame[7]+1);
     U i=blockIdx.x, a=offsets[i], n=offsets[i+1]-a;
     for (U j=threadIdx.x;j<n;j+=blockDim.x)
-        payload[a+j]=slots[(i+1)*pitch(frame[1]==5?fitWidth:medWidth)-n+j];
+        payload[a+j]=slots[(i+1)*pitch(frame[1]==gsc_layout::regression?fitWidth:medWidth)-n+j];
 }
 
 __device__ __forceinline__ void fail(U* error) {
@@ -392,7 +401,7 @@ __device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* 
         for (U k=0;k<4;++k) {
             if (k>=channels) break;
             const Prediction pr=nb.predict(k,pixel,cross,coeff,x&&lane,previous);
-            const U context=k?pr.context+90:greenContext(nb,pr);
+            const U context=k?pr.context+chromaOffset:greenContext(nb,pr);
             const bool active=live && literal;
             const U r=state&(scale-1);
             const U pdf=active?pick(local,context,r):(scale<<17);

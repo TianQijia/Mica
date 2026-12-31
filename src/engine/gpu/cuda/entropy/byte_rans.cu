@@ -4,7 +4,7 @@ namespace gsc_ans {
 using Byte = unsigned char;
 using Word = unsigned int;
 constexpr Word threads = 128;
-constexpr Word slice = 4096;
+constexpr Word slice = gsc_layout::chunkBytes / 4;
 constexpr Word chunk = 4 * slice;
 constexpr Word stride = chunk + 4;
 constexpr Word full = 0xffffffffu;

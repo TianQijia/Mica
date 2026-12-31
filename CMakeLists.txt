@@ -143,7 +143,7 @@ if(MICA_BUILD_TOOLS)
         include(scripts/benchmarks/windows.cmake)
     endif()
     if(MICA_BUILD_CUDA)
-        include(src/cuda/cuda.cmake)
+        include(src/engine/gpu/cuda/cuda.cmake)
     endif()
 endif()
 

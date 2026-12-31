@@ -14,7 +14,7 @@
 #include <cstdio>
 #include "standards.hpp"
 #ifdef MICA_CUDA
-#include "../../src/cuda/codec.hpp"
+#include "../../src/engine/gpu/cuda/formats/gsc1.hpp"
 #endif
 #include <array>
 #include <iostream>
@@ -88,8 +88,9 @@ void measure(const Raster& src,const std::string& name,int round){
         // Keep context initialization outside the same boundaries as prepare().
         // Both timers include transfers, framing, checksums and synchronization.
         static mica::cuda::Codec codec;
+        const auto preset=name=="gsc1"?mica::cuda::Preset::normal:mica::cuda::Preset::fast;
         start=steady_clock::now();
-        const auto packet=codec.encodeImage(src.pixels.data(),im.w,im.h,src.channels,0,name=="gsc1");
+        const auto packet=codec.encodeImage(src.pixels.data(),im.w,im.h,src.channels,0,preset);
         encoded=steady_clock::now();
         const auto restored=codec.decodeImage(packet.data,packet.size);
         decoded=steady_clock::now();

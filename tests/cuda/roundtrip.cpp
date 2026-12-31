@@ -1,4 +1,4 @@
-#include "../codec.hpp"
+#include "../../src/engine/gpu/cuda/formats/gsc1.hpp"
 #include "png_replay.hpp"
 #include <fcntl.h>
 #include <io.h>

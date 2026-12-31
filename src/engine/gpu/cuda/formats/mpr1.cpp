@@ -1,4 +1,4 @@
-#include "png_codec.hpp"
+#include "mpr1.hpp"
 #include <array>
 
 namespace mica::cuda::png {

@@ -1,33 +1,21 @@
 // GSA1: ordered independent device batches and a bounded UTF-8 file index.
 // File offsets are derived using 64-bit sums. No CPU content codec is used.
-#include "archive.hpp"
-#include "codec.hpp"
-#ifdef MICA_CUDA_PNG
-#include "archive_png.hpp"
-#endif
-#include "../engine/archive/container/archive_hash.hpp"
-#include "../engine/common/file_io.hpp"
-#include "../engine/archive/container/jobs.hpp"
-#include "../engine/archive/container/progress.hpp"
-#include <atomic>
+#include "gsa1.hpp"
+#include "gsc1.hpp"
+#include "gpb1.hpp"
+#include "../../../archive/container/archive_hash.hpp"
+#include "../../../common/file_io.hpp"
+#include "../../../archive/container/validation.hpp"
+#include "../runtime/batch_workers.hpp"
+#include "../../../archive/container/progress.hpp"
 #include <fstream>
 #include <future>
-#include <iostream>
 #include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
 
-// Reuse the SHPACK1 CLI's path, JSON and progress conventions.
-namespace shp {
-void checkPath(const std::string&);
-std::string quoted(const std::string&);
-std::string hex(const Hash&);
-unsigned number(const std::string&, unsigned);
-extern Progress progress;
-}
-
-namespace mica::cuda {
+namespace mica::cuda::gsa1 {
 namespace {
 namespace fs = std::filesystem;
 using std::string;
@@ -44,31 +32,6 @@ constexpr char magic[] = "GSA1\r\n\x1a\n", trailer[] = "GSAEND1\n";
 constexpr U footer = 8 + 32 + 8;
 static_assert(sizeof(magic) == 9 && sizeof(trailer) == 9);
 constexpr U ordinary = 0, pictures = 1;
-
-template<class Fn> void parallel(size_t count, unsigned jobs, Fn fn) {
-    if (count < 2 || jobs == 1) {
-        for (size_t i = 0; i < count; ++i) fn(i);
-        return;
-    }
-    std::atomic<size_t> next{0};
-    std::atomic<bool> stopped{false};
-    auto work = [&] {
-        try {
-            while (!stopped) {
-                const size_t i = next++;
-                if (i >= count) break;
-                fn(i);
-            }
-        } catch (...) { stopped = true; throw; }
-    };
-    // Future destruction joins outstanding reads/writes before their buffers
-    // and the exclusive stage can be released, also on the first failure.
-    vector<std::future<void>> others;
-    for (size_t i = 1; i < std::min<size_t>(jobs, count); ++i)
-        others.push_back(std::async(std::launch::async, work));
-    work();
-    for (auto& f : others) f.get();
-}
 
 void put(Bytes& b, U value) {
     for (int j = 0; j < 4; ++j) b.push_back(Byte(value >> (8 * j)));
@@ -264,7 +227,6 @@ string lowerAscii(string v) {
     return v;
 }
 
-#ifdef MICA_CUDA_PNG
 // An IHDR is only an admission estimate. The PNG codec must check the
 // complete stream and its own decoded-row limits before using the recipe.
 U rowBudget(const Entry& e) {
@@ -287,7 +249,6 @@ U rowBudget(const Entry& e) {
     const Wide bytes = ((Wide(w) * channels * bits + 7) / 8 + 1) * height;
     return bytes <= maxRows ? U(bytes) : 0;
 }
-#endif
 
 // Only new archives use these working-set limits. Older archives retain the
 // full wire limits. Reserve room for the PNG block index, token decisions,
@@ -343,7 +304,6 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
             }
         }
     }
-#ifdef MICA_CUDA_PNG
     parallel(c.entries.size(), jobs, [&](size_t i) {
         auto& e = c.entries[i];
         const U rows = e.size <= limits.bytes ? rowBudget(e) : 0;
@@ -351,10 +311,6 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
         e.pngRows = rows <= limits.rows ? rows : 0;
         if (fast && PngBatches::preferBytes(e.size, rows)) e.pngRows = 0;
     });
-#else
-    (void)jobs;
-    (void)fast;
-#endif
     std::sort(c.entries.begin(), c.entries.end(), [](const Entry& a, const Entry& b) {
         if (a.directory != b.directory) return a.directory;
         if (bool(a.pngRows) != bool(b.pngRows)) return !a.pngRows;
@@ -414,9 +370,7 @@ struct Input {
 };
 
 void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool fast) {
-#ifdef MICA_CUDA_PNG
     PngBatches png(codec, fast);
-#endif
     vector<std::unique_ptr<Input>> inputs(c.entries.size());
     auto read = [&](Piece p, Byte* dst) {
         auto& entry = c.entries[p.id];
@@ -452,7 +406,6 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
         Ready packet;
         packet.parts = c.pieces(b);
         const auto& parts = packet.parts;
-#ifdef MICA_CUDA_PNG
         if (b.kind == pictures) {
             packet.images.resize(parts.size());
             parallel(parts.size(), workers, [&](size_t i) {
@@ -460,7 +413,6 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
                 read(parts[i], packet.images[i].data());
             });
         } else
-#endif
         {
             packet.raw.resize(b.raw);
             parallel(parts.size(), workers, [&](size_t i) {
@@ -483,18 +435,14 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
             pending = std::async(std::launch::async, prepare, index + 1, jobs - 1 - unsigned(overlap));
         auto& b = c.batches[index];
         auto& raw = packet.raw;
-#ifdef MICA_CUDA_PNG
         if (b.kind == pictures && !png.encode(packet.images, encoded)) {
             b.kind = ordinary;
             raw.reserve(b.raw);
             for (const auto& image : packet.images) append(raw, image);
         }
-#endif
         if (b.kind == ordinary) {
             check(raw.size() == b.raw, "Incorrect GSA1 batch size");
-#ifdef MICA_CUDA_PNG
             png.makeRoom(4ull * b.raw + (2u << 20));
-#endif
             encoded = codec.encodeBytes(raw.data(), raw.size());
         }
         b.stored = U(encoded.size());
@@ -562,8 +510,7 @@ struct Archive : Catalog {
         parse(index, start);
     }
 
-    void list(bool json, bool tsv) {
-#ifdef MICA_CUDA_PNG
+    void readPngDirectory() {
         // The PNG batch starts with a compact directory. Inspect it without
         // decoding pixels to distinguish originals from GSC1 raster records.
         for (const Batch& b : batches) if (b.kind == pictures) {
@@ -580,43 +527,10 @@ struct Archive : Catalog {
                 e.stored = (lengths[i] ? lengths[i] : expected[i]) + 4 + (i ? 0 : 8);
             }
         }
-#endif
-        auto& out = std::cout;
-        if (tsv) out << original << '\t' << packed << '\t' << entries.size() << '\n';
-        if (json) out << "{\"version\":1,\"format\":\"GSA1\",\"original\":" << original
-                      << ",\"packed\":" << packed << ",\"blocks\":" << batches.size()
-                      << ",\"storedAccounting\":\"proportional\",\"entries\":[";
-        for (size_t i = 0; i < entries.size(); ++i) {
-            const auto& e = entries[i];
-            const char* kind = e.directory ? "dir" : e.originalPng ? "store" :
-                               e.png ? "GSC1-PNG" : "GSC1";
-            const char* codec = e.directory || e.originalPng ? "" : kind;
-            if (tsv) {
-                out << e.size << '\t' << e.stored << '\t' << kind << '\t' << codec
-                    << "\t0\t0\t0\t" << e.name << '\n';
-            } else if (json) {
-                if (i) out << ',';
-                out << "{\"id\":" << i << ",\"path\":" << shp::quoted(e.name)
-                    << ",\"size\":" << e.size << ",\"stored\":" << e.stored
-                    << ",\"kind\":\"" << kind << "\",\"width\":0,\"height\":0,\"mode\":"
-                    << e.mode << ",\"sha256\":\"" << shp::hex(e.hash)
-                    << "\",\"depth\":0,\"parents\":[],\"layers\":[]";
-                if (*codec) out << ",\"codec\":\"" << codec << '"';
-                out << '}';
-            } else {
-                out << '#' << i << "  " << kind << "  " << e.size << " → " << e.stored
-                    << "  " << e.name << '\n';
-            }
-        }
-        if (json) out << "]}\n";
-        else if (!tsv) out << "GSA1 · " << entries.size() << " 项 · " << original
-                           << " → " << packed << " B\n";
     }
 
     void restore(Codec& codec, const fs::path& destination, string selection, unsigned jobs, bool pipeline = true) {
-#ifdef MICA_CUDA_PNG
         PngBatches png(codec);
-#endif
         const bool verify = destination.empty();
         if (!selection.empty()) {
             std::replace(selection.begin(), selection.end(), '\\', '/');
@@ -721,20 +635,14 @@ struct Archive : Catalog {
             if (b.kind == ordinary) {
                 const auto frame = Frame::read(data.data(), data.size());
                 check(frame.mode == Frame::bytes && frame.size == b.raw, "Unexpected GSA1 inner frame");
-#ifdef MICA_CUDA_PNG
                 png.makeRoom(2ull * b.raw + (2u << 20));
-#endif
                 raw = codec.decode(data.data(), data.size());
                 check(raw.size() == b.raw, "GSA1 decoded length mismatch");
             } else {
-#ifdef MICA_CUDA_PNG
                 vector<U> sizes;
                 for (const auto& p : ranges) sizes.push_back(p.size);
                 images = png.decode(data, sizes);
                 check(images.size() == ranges.size(), "GSA1 PNG count mismatch");
-#else
-                throw Error("GSA1 archive requires the CUDA PNG codec");
-#endif
             }
             if (overlap) {
                 if (finished.valid()) finished.get();
@@ -754,12 +662,22 @@ struct Archive : Catalog {
     }
 };
 
-void reportBuffers(const Codec& codec) {
-    const auto& ctx = codec.context();
-    std::cout << " · CUDA 缓冲峰值 " << ctx.peak << " / " << ctx.limit << " B\n";
+} // namespace
+
+Summary visit(const fs::path& path, const std::function<void(const Summary&)>& begin,
+              const std::function<void(size_t,const Member&)>& entry) {
+    Archive a(path);
+    a.readPngDirectory();
+    Summary info{a.entries.size(), a.batches.size(), a.original, a.packed};
+    begin(info);
+    for (size_t i=0;i<a.entries.size();++i) {
+        const auto& e = a.entries[i];
+        entry(i, {e.name, e.hash, e.size, e.stored, e.mode, e.directory, e.png, e.originalPng});
+    }
+    return info;
 }
 
-void pack(const fs::path& output, const vector<string>& sources, unsigned jobs, bool fast) {
+Summary pack(const fs::path& output, const vector<string>& sources, unsigned jobs, bool fast) {
     progress.phase(0, "扫描目录");
     Codec codec;
     Catalog c;
@@ -787,61 +705,17 @@ void pack(const fs::path& output, const vector<string>& sources, unsigned jobs, 
     stage.commit(path);
     progress.interval(0, 100);
     progress.phase(100, "打包并校验完成");
-    std::cout << "GSA1 · " << c.entries.size() << " 项 · " << c.batches.size()
-              << " 个 CUDA 批次 · " << saved.original << " → " << saved.packed << " B";
-    reportBuffers(codec);
+    return {c.entries.size(), c.batches.size(), saved.original, saved.packed,
+            codec.context().peak, codec.context().limit};
 }
-} // namespace
 
-int archiveMain(const vector<string>& args) {
-    try {
-        check(args.size() >= 3, "Expected a GSA1 command and filename");
-        const string& op = args[1];
-        if (op == "info" || op == "list") {
-            const bool tsv = op == "list" && args.size() == 4 && args[2] == "--tsv";
-            check(args.size() == 3 || tsv, "Expected one GSA1 file");
-            Archive(fs::u8path(args.back())).list(op == "info", tsv);
-            return 0;
-        }
-        const bool writing = op == "pack", verify = op == "verify";
-        check(writing || verify || op == "unpack", "Unsupported GSA1 operation");
-        size_t i = 2;
-        unsigned jobs = shjobs::automatic();
-        bool cuda = false, fast = false;
-        while (i < args.size() && args[i].rfind("--", 0) == 0) {
-            const auto& flag = args[i++];
-            if (flag == "--") break;
-            if (flag == "--progress") progress.enable();
-            else if (flag == "--cuda") cuda = true;
-            else if (flag == "--fast") {
-                check(writing && !fast, "Use --fast once with pack --cuda");
-                fast = true;
-            } else if (flag == "--jobs" && i < args.size()) jobs = shp::number(args[i++], shjobs::limit);
-            else throw Error("Unknown or incomplete GSA1 option: " + flag);
-        }
-        const size_t count = args.size() - i;
-        if (writing) {
-            check(cuda && count >= 2, "Expected pack --cuda [--fast] OUT PATH...");
-            const auto start = args.begin() + vector<string>::difference_type(i + 1);
-            pack(fs::u8path(args[i]), vector<string>(start, args.end()), jobs, fast);
-            return 0;
-        }
-        check(verify ? count == 1 : (count == 2 || count == 3), "Invalid GSA1 arguments");
-        if (!verify) check(!args[i + 1].empty() && (count == 2 || !args[i + 2].empty()),
-                           "Empty GSA1 destination or selector");
-        progress.phase(0, "读取归档目录");
-        Archive archive(fs::u8path(args[i]));
-        Codec codec;
-        archive.restore(codec, verify ? fs::path{} : fs::u8path(args[i + 1]),
-                        count == 3 ? args[i + 2] : "", jobs);
-        progress.phase(100, verify ? "校验通过" : "解压完成");
-        std::cout << (verify ? "GSA1 · 全部内容校验通过" : "GSA1 · 解压并校验通过");
-        reportBuffers(codec);
-        return 0;
-    } catch (const std::exception& e) {
-        progress.finishLine();
-        std::cerr << "Mica Archive · " << e.what() << '\n';
-        return 1;
-    }
+Summary restore(const fs::path& path, const fs::path& destination, const string& selection, unsigned jobs) {
+    progress.phase(0, "读取归档目录");
+    Archive archive(path);
+    Codec codec;
+    archive.restore(codec, destination, selection, jobs);
+    progress.phase(100, destination.empty() ? "校验通过" : "解压完成");
+    return {archive.entries.size(), archive.batches.size(), archive.original, archive.packed,
+            codec.context().peak, codec.context().limit};
 }
-} // namespace mica::cuda
+} // namespace mica::cuda::gsa1

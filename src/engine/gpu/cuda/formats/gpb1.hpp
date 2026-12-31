@@ -1,6 +1,6 @@
 #pragma once
-#include "codec.hpp"
-#include "png_codec.hpp"
+#include "gsc1.hpp"
+#include "mpr1.hpp"
 
 namespace mica::cuda {
 // GPB1 groups whole original files. A zero directory word denotes the original

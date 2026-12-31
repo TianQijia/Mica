@@ -1,5 +1,5 @@
 #pragma once
-#include "driver.hpp"
+#include "../runtime/driver.hpp"
 
 namespace mica::cuda::png {
 // GSC1 exports a single IDAT containing zlib stored blocks. Validate the

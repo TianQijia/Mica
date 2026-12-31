@@ -1,8 +1,8 @@
 #pragma once
 // Direct tests intentionally bypass archive cost selection. Even an IDAT
 // whose recipe costs more than the source must round-trip here.
-#include "../png_codec.hpp"
-#include "../png_file.hpp"
+#include "../../src/engine/gpu/cuda/formats/mpr1.hpp"
+#include "../../src/engine/gpu/cuda/formats/png.hpp"
 #include <zlib.h>
 #include <cstdlib>
 

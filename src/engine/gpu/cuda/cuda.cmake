@@ -4,8 +4,18 @@ endif()
 
 set(gsc "${CMAKE_CURRENT_LIST_DIR}")
 set(gsc_out "${CMAKE_BINARY_DIR}/cuda")
-set(gsc_sources frame.cu image.cu palette.cu pal_ans.cu predict.cu state_flush.cuh fit.cu model_pack.cu lz.cu entropy.cu
-    png.cu scan.cu filter.cu png_predict.cu png_recipe.cu png_replay.cu picture.cu)
+set(gsc_cli "${CMAKE_SOURCE_DIR}/src/frontends/cli")
+set(gsc_tests "${CMAKE_SOURCE_DIR}/tests/cuda")
+# NVRTC compiles one translation unit. Order the supporting kernels ahead
+# of their consumers. Header names are virtual includes, unique per module.
+set(gsc_sources
+    runtime/frame_layout.cuh runtime/frame_scan_crc.cu
+    image/tile_transform.cu image/palette_index.cu image/palette_rans.cu
+    image/wavefront_rans.cu image/state_flush.cuh image/predictor_fit.cu
+    image/probability_tables.cu
+    entropy/lz_delta.cu entropy/byte_rans.cu
+    png/inflate.cu png/block_scan.cu png/row_filters.cu
+    png/match_predictor.cu png/recipe_encode.cu png/recipe_decode.cu png/pixel_io.cu)
 list(TRANSFORM gsc_sources PREPEND "${gsc}/")
 set(compiler "${CMAKE_SOURCE_DIR}/scripts/cuda-kernels.py")
 set(MICA_CUDA_ARCHS "75;80;86;89;90;100;120" CACHE STRING "Native GPU architectures for the NVIDIA CLI")
@@ -28,8 +38,8 @@ file(MAKE_DIRECTORY "${gsc_out}")
 file(GENERATE OUTPUT "${gsc_out}/kernels.rc" CONTENT "${resources}")
 set_source_files_properties("${gsc_out}/kernels.rc" PROPERTIES OBJECT_DEPENDS "${modules}")
 add_library(mica_cuda_resources OBJECT "${gsc_out}/kernels.rc")
-add_library(mica_cuda STATIC "${gsc}/codec.cpp" "${gsc}/png_codec.cpp"
-    "${gsc}/picture.cpp" "${gsc}/png_file.cpp")
+add_library(mica_cuda STATIC
+    "${gsc}/formats/gsc1.cpp" "${gsc}/formats/png.cpp" "${gsc}/formats/mpr1.cpp")
 target_compile_definitions(mica_cuda PUBLIC MICA_CUDA)
 target_link_libraries(mica_cuda PRIVATE mica_codecs)
 function(mica_cuda_cli target)
@@ -38,14 +48,15 @@ function(mica_cuda_cli target)
 endfunction()
 mica_cuda_cli(shc)
 mica_cuda_cli(shpack)
-target_sources(shc PRIVATE "${gsc}/cli.cpp")
-target_sources(shpack PRIVATE "${gsc}/cli.cpp" "${gsc}/archive.cpp" "${gsc}/archive_png.cpp")
-target_compile_definitions(shpack PRIVATE MICA_CUDA_PNG)
+target_sources(shc PRIVATE "${gsc_cli}/cuda_commands.cpp")
+target_sources(shpack PRIVATE
+    "${gsc_cli}/cuda_commands.cpp" "${gsc_cli}/cuda_archive_commands.cpp"
+    "${gsc}/formats/gsa1.cpp" "${gsc}/formats/gpb1.cpp")
 if(TARGET mica-bench)
     mica_cuda_cli(mica-bench)
 endif()
 if(BUILD_TESTING)
-    add_executable(test_cuda "${gsc}/tests/roundtrip.cpp")
+    add_executable(test_cuda "${gsc_tests}/roundtrip.cpp")
     mica_cuda_cli(test_cuda)
     target_link_libraries(test_cuda PRIVATE mica_zlib)
     add_test(NAME cuda_native COMMAND "$<TARGET_FILE:test_cuda>")
@@ -55,18 +66,18 @@ if(BUILD_TESTING)
         "MICA_GPU=nvidia;MICA_CUDA_MEMORY_MIB=256" TIMEOUT 120)
     set_tests_properties(cuda_native PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
     add_test(NAME cuda_reference COMMAND "${Python3_EXECUTABLE}" -B -X utf8
-             "${gsc}/tests/reference.py" "$<TARGET_FILE:test_cuda>")
+             "${gsc_tests}/reference.py" "$<TARGET_FILE:test_cuda>")
     set_tests_properties(cuda_reference PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
     add_test(NAME cuda_png COMMAND "${Python3_EXECUTABLE}" -B -X utf8
-             "${gsc}/tests/png_roundtrip.py" "$<TARGET_FILE:test_cuda>")
+             "${gsc_tests}/png_roundtrip.py" "$<TARGET_FILE:test_cuda>")
     add_test(NAME cuda_archive COMMAND "${Python3_EXECUTABLE}" -B -X utf8
-             "${gsc}/tests/test_archive.py" "$<TARGET_FILE:shpack>")
+             "${gsc_tests}/test_archive.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_archive_png COMMAND "${Python3_EXECUTABLE}" -B -X utf8
-             "${gsc}/tests/test_archive_png.py" "$<TARGET_FILE:shpack>")
+             "${gsc_tests}/test_archive_png.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_archive_fast COMMAND "${Python3_EXECUTABLE}" -B -X utf8
-             "${gsc}/tests/test_archive_fast.py" "$<TARGET_FILE:shpack>")
+             "${gsc_tests}/test_archive_fast.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_image_reference COMMAND "${Python3_EXECUTABLE}" -B -X utf8
-             "${gsc}/tests/image_reference.py" "$<TARGET_FILE:shc>")
+             "${gsc_tests}/image_reference.py" "$<TARGET_FILE:shc>")
     set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_archive_fast cuda_image_reference
         PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
 endif()

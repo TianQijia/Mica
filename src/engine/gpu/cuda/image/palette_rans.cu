@@ -7,7 +7,7 @@ namespace gsc_pal_ans {
 using B = unsigned char;
 using U = unsigned;
 using Wide = unsigned long long;
-constexpr U mask = 0xffffffffu, side = 512, rows = 32;
+constexpr U mask = 0xffffffffu, side = gsc_layout::fitWidth, rows = gsc_layout::rows;
 constexpr U pitch = side * rows + 4, precision = 12, scale = 1u << precision;
 constexpr U low = 1u << 15, bins = 256, contexts = 8;
 constexpr U model = bins, reciprocal = model + bins * contexts;

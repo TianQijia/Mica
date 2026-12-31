@@ -1,11 +1,11 @@
-// Per-image GSC1 mode 5. Compiled after predict.cu in the same NVRTC unit.
+// Per-image GSC1 mode 5. Compiled after wavefront_rans.cu in the same NVRTC unit.
 namespace gsc_fit {
 using namespace gsc_pred;
 using gsc_pred::all;
 // Quantized predictors. The fit is image-local. Decoding uses signed integer
-// dot products only, so the emitted stream does not depend on a GPU's
-// floating-point behavior. All operands are causal with respect to x+2y.
-constexpr U taps=12, groups=32, axes=3;
+// dot products only, so reconstruction is independent of the decoding
+// GPU's floating-point behavior. All operands are causal with respect to x+2y.
+constexpr U taps=gsc_layout::taps, groups=gsc_layout::groups, axes=gsc_layout::channels;
 constexpr U coeffs=taps*groups*axes;
 
 struct Features {
@@ -298,7 +298,7 @@ extern "C" __global__ void gsc_fit_histogram(U width,U W,U Ht,U channels,const S
         U field=((k<2?a.low:a.high)>>((k&1)*16))&65535;
         U energy=(field&511)+4*(channel(el,k)+channel(et,k))+2*(channel(ed,k)+channel(er,k));
         U bucket=min(9u,31u-__clz(energy+1));
-        U ctx=bucket+10*(field>>12)+(k?90:0);
+        U ctx=bucket+10*(field>>12)+(k?chromaOffset:0);
         U z=(a.codes>>(8*k))&(!k?511:255);
         if (!k && literal) z&=255;
         U tok=k?token(z):greenToken(z);

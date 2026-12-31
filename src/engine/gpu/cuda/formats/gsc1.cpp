@@ -1,21 +1,21 @@
-#include "codec.hpp"
-#include "../engine/common/image_limits.hpp"
+#include "gsc1.hpp"
+#include "../../../common/image_limits.hpp"
 
 namespace mica::cuda {
 namespace {
-constexpr U page = 16384;
+constexpr U page = gsc_layout::chunkBytes;
 constexpr U pitch = page + 4;
-constexpr U contexts = 250, tokens = 18;
+constexpr U contexts = gsc_layout::models, tokens = gsc_layout::alphabet;
 constexpr U modelSize = contexts * tokens * sizeof(uint16_t);
-constexpr U coefficientSize = 3 * 32 * 12 * sizeof(int16_t);
-constexpr U predWidth(U mode) { return mode == Frame::predictive ? 128u : 512u; }
-constexpr U predPitch(U mode) { return predWidth(mode) * 32 * 4 + 4; }
+constexpr U coefficientSize = gsc_layout::coefficientBytes;
+constexpr U predWidth(U mode) { return mode == Frame::predictive ? gsc_layout::medWidth : gsc_layout::fitWidth; }
+constexpr U predPitch(U mode) { return predWidth(mode) * gsc_layout::rows * 4 + 4; }
 constexpr U maxBytes = 64u << 20;
 constexpr U maxFrame = 512u << 20;
 constexpr U groups(U n, U width = page) { return n / width + (n % width != 0); }
 U tiles(U w, U h) { return groups(w, 64) * groups(h, 64); }
 U regions(U w, U h, U mode) {
-    return groups(w, predWidth(mode)) * groups(h, 32);
+    return groups(w, predWidth(mode)) * groups(h, gsc_layout::rows);
 }
 U palGrid(U count) { return std::min(groups(count, 256), 256u); }
 void validateImage(U w, U h, U c, U stride, size_t source) {
@@ -69,7 +69,7 @@ Frame Frame::read(const Byte* data, size_t length) {
     return f;
 }
 
-Codec::Codec(bool fitImages) : fitting(fitImages) {
+Codec::Codec() {
     cuda.open();
     cuda.run("gsc_crc_table", 4, 256, crcTable.reserve(32 * 1024 * sizeof(U)));
     status.reserve(8);
@@ -131,13 +131,13 @@ View HostBuffer::read(Device src, size_t n, Device flag, U* result) {
     return {pageable.data(),n};
 }
 
-View Codec::encodeImage(const Byte* data, U w, U h, U c, U stride, bool fitImage) {
+View Codec::encodeImage(const Byte* data, U w, U h, U c, U stride, Preset preset) {
     if (!stride) stride = w * c;
     validateImage(w, h, c, stride, 0);
     U n = stride * h;
     check(data != nullptr, "Missing GSC1 raster");
     cuda.upload(raw.reserve(n), data, n);
-    return encode(n, w, h, c, stride, fitImage);
+    return encode(n, w, h, c, stride, preset);
 }
 
 Bytes Codec::encodeBytes(const Byte* data, size_t n) {
@@ -152,7 +152,7 @@ Bytes Codec::encodeRaster(Device input, U w, U h, U c) {
     if (c>=3) validateImage(w,h,c,w*c,0);
     else check(n<=maxBytes, "Packed PNG exceeds byte frame limit");
     cuda.copy(raw.reserve(n),input,n);
-    return (c>=3 ? encode(n,w,h,c,w*c,false,true) : encode(n,0,0,0,0)).copy();
+    return (c>=3 ? encode(n,w,h,c,w*c,Preset::fast,true) : encode(n,0,0,0,0)).copy();
 }
 
 void Codec::decodeRaster(const Byte* stream, size_t length, Device dest, U w, U h, U c) {
@@ -169,7 +169,8 @@ void Codec::fit(Device src, U w, U h, U c, Device coeff, Device records, Device 
     const U pixels = w * h;
     const U step = std::max(17u, groups(pixels, 32768) | 1u);
     const U count = groups(pixels, step);
-    constexpr U sets = 3 * 32, terms = 90;
+    constexpr U sets = gsc_layout::channels * gsc_layout::groups;
+    constexpr U terms = gsc_layout::taps * (gsc_layout::taps + 3) / 2;
     constexpr U matrixBytes = sets * terms * 8;
     auto sums = stats.reserve(matrixBytes + 4 * sets + 4 * 1024);
     auto counters = sums + matrixBytes;
@@ -189,7 +190,7 @@ void Codec::fit(Device src, U w, U h, U c, Device coeff, Device records, Device 
     cuda.run("gsc_fit_histogram", groups(pixels, 256), 256, predWidth(Frame::regression), w, h, c, samples, records, hist);
 }
 
-View Codec::encode(U n, U w, U h, U c, U stride, bool fitImage, bool archive) {
+View Codec::encode(U n, U w, U h, U c, U stride, Preset preset, bool archive) {
     U aux = 0, mode = Frame::bytes, symbols = n;
     auto src = raw.data();
     if (w && stride == w * c) {
@@ -223,7 +224,7 @@ View Codec::encode(U n, U w, U h, U c, U stride, bool fitImage, bool archive) {
         Wide(regions(w, h, Frame::predictive)) * predPitch(Frame::predictive) <= cuda.limit / 3) {
         // On larger rasters the fitted model pays for its setup even in
         // the fast preset. Archive batches use the compact work area.
-        const U threshold = fitImage && fitting ? 16384u : (1u << 20);
+        const U threshold = preset == Preset::normal ? 16384u : (1u << 20);
         bool train = !archive && w >= 32 && h >= 16 && w * h >= threshold &&
                      Wide(w) * h * 40 <= cuda.limit &&
                      Wide(regions(w,h,Frame::regression))*predPitch(Frame::regression) <= cuda.limit/3;

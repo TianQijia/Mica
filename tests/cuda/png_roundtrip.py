@@ -12,7 +12,7 @@ from zlib import Z_SYNC_FLUSH, compressobj, crc32
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from benchmark_qoi import select
 

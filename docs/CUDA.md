@@ -51,10 +51,10 @@ $env:MICA_GPU = "nvidia"
 $env:MICA_BENCH = "$bin\mica-bench.exe"
 $env:SHC_CLI = "$bin\shc.exe"
 $env:SHPACK_CLI = "$bin\shpack.exe"
-python -B src/cuda/tests/reference.py "$bin\test_cuda.exe"
-python -B src/cuda/tests/test_archive.py "$bin\shpack.exe" --large
-python -B src/cuda/tests/test_archive_png.py "$bin\shpack.exe" --large
-python -B src/cuda/tests/png_roundtrip.py "$bin\test_cuda.exe" --all
+python -B tests/cuda/reference.py "$bin\test_cuda.exe"
+python -B tests/cuda/test_archive.py "$bin\shpack.exe" --large
+python -B tests/cuda/test_archive_png.py "$bin\shpack.exe" --large
+python -B tests/cuda/png_roundtrip.py "$bin\test_cuda.exe" --all
 python -B scripts/benchmark-images.py --all --modes speed fusion turbo gsc1 --json images.json --csv trials.csv
 python -B scripts/benchmark-archive.py --all --jobs 5 --modes fast balanced cuda --json archive.json
 python -B scripts/benchmark_qoi.py --per-group 1 --modes speed gsc1 --csv cold-start.csv
@@ -64,6 +64,6 @@ QOI 官方数据包的路径、输入筛选与校验方式见[基准方法](BENC
 
 ## 实现与参考
 
-[编译与入口](../src/cuda/cuda.cmake) · [帧格式](../src/cuda/codec.hpp) · [通用熵核](../src/cuda/entropy.cu) · [预测器](../src/cuda/predict.cu) · [归档](../src/cuda/archive.cpp)
+[编译与入口](../src/engine/gpu/cuda/cuda.cmake) · [帧格式](../src/engine/gpu/cuda/formats/gsc1.hpp) · [通用熵核](../src/engine/gpu/cuda/entropy/byte_rans.cu) · [预测器](../src/engine/gpu/cuda/image/wavefront_rans.cu) · [归档](../src/engine/gpu/cuda/formats/gsa1.cpp)
 
 独立编写并由 OpenAI Codex 辅助实现。研究参考 [DietGPU](https://github.com/facebookresearch/dietgpu) 的 warp 交错熵编码、[TurboWave](https://github.com/shrekoverflow/turbowave) 的图块方案、[LOCO-I](https://www.sfu.ca/~jiel/courses/861/ref/LOCOI.pdf) 的边缘预测、[Gompresso](https://arxiv.org/abs/1606.00519) 的依赖处理、[GDeflate](https://github.com/microsoft/DirectStorage/tree/main/GDeflate) 的分流思路和 [preflate-rs](https://github.com/microsoft/preflate-rs) 的原始压缩器决策修正思路。PNG 读写以 [W3C PNG](https://www.w3.org/TR/png-3/)、[RFC 1950](https://www.rfc-editor.org/rfc/rfc1950) 和 [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951) 为准。
