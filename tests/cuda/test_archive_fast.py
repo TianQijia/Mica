@@ -63,7 +63,7 @@ def exercise(root, reader):
         (src / f"tiny-{n}.png").write_bytes(png(6))
     (src / "stored.png").write_bytes(png(0))
     expected = files(src)
-    assert (PACK+" [--fast]").encode() in run("--help")
+    assert (PACK+" [--fast|--cpu-jpeg]").encode() in run("--help")
     packets = []
     for jobs in (1, 2, 3, 5, 8):
         archive = root / f"new-{jobs}.gsa"
