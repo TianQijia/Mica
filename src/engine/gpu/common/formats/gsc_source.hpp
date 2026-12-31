@@ -15,6 +15,7 @@ class Session {
 public:
     explicit Session(Codec& device,bool quick=false);
     ~Session();
+    void release();
     std::vector<Bytes> encode(const std::vector<Bytes>& input);
     std::vector<Bytes> decode(const std::vector<Bytes>& streams);
 };

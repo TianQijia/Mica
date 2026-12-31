@@ -27,7 +27,7 @@ GTX 1650 属于这一代支持目标。开发机实测 RTX 5060。固件版本�
 
 **显式选择 `--pixels`** 时，旧单图像素模式保留直通 RGB/RGBA，包括完全透明处的颜色。支持静态 PNG，含 Adam7 和低位深索引或灰度图。16 位图和动画不受支持。输入和重建 PNG 分别限 512 MiB。新 PNG 使用 GPU 自适应行滤波和主机 zlib 快速压缩，兼容的元数据按原始块保存（含 EXIF、ICC、文本/XMP、色彩和 DPI 等）；文件体积、压缩方式和散列值仍会变化。不支持无损转换的附加块会报错，请用 GSA 保存原件。详见 [GSC PNG 元数据](GSC1-METADATA.md)。
 
-默认单图 GSC 通过 GPU PNG 原件重建复用 GSA1 配方，逐字节还原原 PNG（含压缩信息、调色板、元数据和 SHA-256）。不适合配方的图像按原件字节保存。详见 [SRC1 源文件契约](GSC1-SOURCE.md)。
+默认单图 GSC 通过 GPU PNG 原件重建复用 GSA1 配方，逐字节还原原 PNG（含压缩信息、调色板、元数据和 SHA-256）。不适合配方的图像按原件字节保存；原件校验不等于源 PNG 像素一定可解码（可用 `--pixels` 严格验证）。详见 [SRC1 源文件契约](GSC1-SOURCE.md)。
 
 ~~~powershell
 .\shc.exe pack gsc1 .\input.png .\photo.gsc

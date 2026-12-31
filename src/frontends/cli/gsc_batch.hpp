@@ -66,6 +66,16 @@ std::vector<Item> plan(const fs::path& root, Validate validate, OutputExtension 
     return items;
 }
 
+// Retain the original PNG-only planner for callers explicitly testing the
+// legacy batch naming contract.
+template<class Validate>
+std::vector<Item> plan(const fs::path& root,bool packing,Validate validate){
+    return plan(root,validate,[&](const fs::directory_entry& entry)->std::string{
+        const auto ext=fold(entry.path().extension().u8string());
+        return ext==(packing?".png":".gsc")?(packing?".gsc":".png"):"";
+    });
+}
+
 // At most one prefetched input and one pending output; oversized buffers
 // are processed synchronously instead of multiplying peak host memory.
 inline constexpr uintmax_t overlapBytes = 64u << 20;

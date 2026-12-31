@@ -35,8 +35,13 @@ length, SHA-256 and IHDR information must match before publication. The original
 compression decisions, palette, filter bytes, IDAT chunk boundaries and
 metadata are restored without recompressing decoded pixels. Unsupported GPB1
 replay layouts (e.g. Adam7) are stored as source bytes or ordinary exact GPU
-byte frames, not converted to an approximate PNG. The original supported PNG
-input validation/limits still apply.
+byte frames, not converted to an approximate PNG. Source mode validates PNG container structure, chunk CRCs, supported IHDR
+geometry and the original SHA-256. A structurally valid PNG containing
+invalid compressed pixel data may be retained byte-for-byte by the exact
+raw/byte fallback, like GSA; that integrity check is not a claim that the
+source is renderable. Use `--pixels` to demand actual GPU pixel decoding and
+strict pixel validation. The supported color types, depth and size limits
+remain unchanged.
 
 ## Device batching
 

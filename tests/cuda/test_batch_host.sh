@@ -11,5 +11,5 @@ flags=(-std=c++17 -O2 -pthread -Wall -Wextra -Werror)
 if [[ "$(uname -s)" == Linux ]]; then
     "$cxx" "${flags[@]}" -DMICA_METAL -I. -include tests/cuda/host/linux_file_io.hpp \
         src/frontends/cli/gsc_commands.cpp tests/cuda/host/mock_batch_cli.cpp -o "$work/mock-shc"
-    python3 -B tests/cuda/test_batch_cli.py "$work/mock-shc"
+    MICA_MOCK_BUDGET_RETRY=1 python3 -B tests/cuda/test_batch_cli.py "$work/mock-shc"
 fi
