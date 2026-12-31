@@ -10,6 +10,7 @@ Bytes tryJpegRecipe(const Bytes& input);
 Bytes restoreJpegRecipe(const Bytes& stream,U original,const std::array<Byte,32>& digest);
 inline const char* sourceExtension(const Header& h){
     if(h.sourceMarker==imageMarker)return image_source::extension(h.format);
+    if(h.sourceMarker==tiffMarker)return ".tiff";
     return h.sourceMarker==bmpMarker?".bmp":".png";
 }
 inline const char* methodName(const Header& h){
@@ -19,6 +20,7 @@ inline const char* methodName(const Header& h){
         case bytes:return "GSC1-bytes-GPU";
         case bmpRaster:return "BMP1-GPU";
         case jpegCpu:return "JER1-CPU";
+        case tiffRaster:return "TIF1-GPU";
         default:return "unknown";
     }
 }
