@@ -3,6 +3,8 @@
 #include <chrono>
 #include <cstddef>
 #include <deque>
+#include <cstdlib>
+#include <iostream>
 #include <future>
 #include <optional>
 #include <stdexcept>
@@ -16,6 +18,13 @@ namespace mica::gsc::mixed {
 struct Stats {
     size_t peakBytes=0,peakItems=0,peakCpu=0,cpuTasks=0,gpuTasks=0,gpuWhileCpu=0,waits=0;
 };
+inline void report(const char* label,const Stats& s){
+    if(const auto flag=std::getenv("MICA_MIXED_STATS");flag&&*flag=='1')
+        std::cerr<<"MICA_MIXED_STATS "<<label<<" cpu="<<s.cpuTasks<<" gpu="<<s.gpuTasks
+                 <<" gpu_while_cpu_pending="<<s.gpuWhileCpu<<" peak_cpu="<<s.peakCpu
+                 <<" peak_reserved_bytes="<<s.peakBytes<<" peak_items="<<s.peakItems
+                 <<" waits="<<s.waits<<'\n';
+}
 inline size_t budget(size_t hostBudget){
     return std::max(size_t(1),std::min(size_t(256u<<20),hostBudget/4));
 }

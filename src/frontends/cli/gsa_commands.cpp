@@ -67,7 +67,7 @@ int archiveMain(const vector<string>& args) {
         check(writing || verify || op == "unpack", "Unsupported GSA1 operation");
         size_t i = 2;
         unsigned jobs = shjobs::automatic();
-        bool requested = false, fast = false;
+        bool requested = false, fast = false,cpuJpeg=false;
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
@@ -79,14 +79,16 @@ int archiveMain(const vector<string>& args) {
             else if (flag == "--fast") {
                 check(writing && !fast, "Use --fast once when packing GSA1");
                 fast = true;
+            } else if(flag=="--cpu-jpeg"){
+                check(writing&&!cpuJpeg,"Use --cpu-jpeg once when packing GSA1");cpuJpeg=true;
             } else if (flag == "--jobs" && i < args.size()) jobs = shp::number(args[i++], shjobs::limit);
             else throw Error("Unknown or incomplete GSA1 option: " + flag);
         }
         const size_t count = args.size() - i;
         if (writing) {
-            check(requested && count >= 2, "Expected GSA1 pack [--fast] OUT PATH...");
+            check(requested && count >= 2 && !(fast&&cpuJpeg), "Expected GSA1 pack [--fast|--cpu-jpeg] OUT PATH...");
             const auto start = args.begin() + vector<string>::difference_type(i + 1);
-            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast);
+            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast,cpuJpeg);
             std::cout << "GSA1 · " << info.entries << " 项 · " << info.blocks
                       << " 个 " << backend << " 批次 · " << info.original << " → " << info.packed << " B";
             reportBuffers(info);

@@ -15,6 +15,8 @@
 #endif
 #include "../../../archive/container/validation.hpp"
 #include "../runtime/batch_workers.hpp"
+#include "../runtime/mixed_ordered.hpp"
+#include "../../../common/image_limits.hpp"
 #include "../../../archive/container/progress.hpp"
 #include <fstream>
 #include <future>
@@ -293,7 +295,7 @@ struct BatchLimits {
     }
 };
 
-void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits limits, bool fast) {
+void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits limits, bool fast,bool cpuJpeg) {
     struct Node { fs::path path; string name; };
     vector<Node> pending;
     for (const auto& arg : sources) {
@@ -344,7 +346,7 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
         const bool fitsBmp=e.size<=limits.bytes||(e.size>maxBatch&&e.size<=limits.bmpBytes);
         const U bmpRows=fitsBmp?bmpBudget(e):0;
         e.bmp=bmpRows!=0;
-        e.jpeg=!fast&&e.size<=limits.bytes&&jpegCandidate(e);
+        e.jpeg=cpuJpeg&&!fast&&e.size<=limits.bytes&&jpegCandidate(e);
     });
     std::sort(c.entries.begin(), c.entries.end(), [](const Entry& a, const Entry& b) {
         if (a.directory != b.directory) return a.directory;
@@ -353,6 +355,33 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
         if (bool(a.pngRows) != bool(b.pngRows)) return !a.pngRows;
         return a.name < b.name;
     });
+    // Ordinary files retain the same shared batches. Interleave independent
+    // CPU JPEGs between natural GPU image batches instead of clustering all
+    // CPU work at one end of the archive. Paths and wire layout are derived
+    // from the resulting order, so the reader needs no new format.
+    if(std::any_of(c.entries.begin(),c.entries.end(),[](const Entry& e){return e.jpeg;})&&
+       std::any_of(c.entries.begin(),c.entries.end(),[](const Entry& e){return e.pngRows||e.bmp;})){
+        vector<Entry> regular,images,jpegs;
+        for(auto& e:c.entries){
+            if(e.jpeg)jpegs.push_back(std::move(e));
+            else if(e.bmp||e.pngRows)images.push_back(std::move(e));
+            else regular.push_back(std::move(e));
+        }
+        size_t cpu=0,gpu=0;
+        while(cpu<jpegs.size()||gpu<images.size()){
+            if(cpu<jpegs.size())regular.push_back(std::move(jpegs[cpu++]));
+            if(gpu==images.size())continue;
+            if(images[gpu].bmp){regular.push_back(std::move(images[gpu++]));continue;}
+            U rows=0,bytes=0,count=0;
+            while(gpu<images.size()&&!images[gpu].bmp&&count<maxPng&&
+                  images[gpu].pngRows<=limits.rows-rows&&images[gpu].size<=limits.bytes-bytes){
+                rows+=images[gpu].pngRows;bytes+=U(images[gpu].size);++count;
+                regular.push_back(std::move(images[gpu++]));
+            }
+            check(count!=0,"Invalid mixed GSA1 PNG admission");
+        }
+        c.entries=std::move(regular);
+    }
     c.layout();
     U pngCount = 0, pngRows = 0;
     Wide cursor = 0;
@@ -461,27 +490,10 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
         }
         return packet;
     };
-    // At most one additional batch may be read and hashed while the current
-    // one is on the GPU. A split file is always read in order by one owner.
-    std::future<Ready> pending;
-    // Keep at most one write in flight. Its owner computes the batch
-    // digest and writes sequentially while the next batch uses the GPU.
-    const bool overlap = PngBatches::pipeline(fast) && jobs >= 3 && c.batches.size() > 1;
-    std::future<Bytes> finished;
-    Bytes encoded;
-    for (size_t index = 0; index < c.batches.size(); ++index) {
-        auto& b = c.batches[index];
-        const bool large=b.raw>maxBatch;
-        if(large){if(finished.valid())(void)finished.get();Bytes{}.swap(encoded);}
-        auto packet = pending.valid() ? pending.get() : prepare(index, jobs);
-        if (!large&&jobs > 1 && index + 1 < c.batches.size()&&c.batches[index+1].raw<=maxBatch)
-            pending = std::async(std::launch::async, prepare, index + 1, jobs - 1 - unsigned(overlap));
-        auto& raw = packet.raw;
-        if(b.kind==jpegRecipe){
-            check(packet.parts.size()==1&&raw.size()==b.raw,"Incorrect GSA1 JPEG input");
-            encoded=source::tryJpegRecipe(raw);
-            if(encoded.empty())b.kind=ordinary;
-        }
+    auto encodeDevice=[&](size_t index,Ready& packet,Bytes& encoded){
+        auto& b=c.batches[index];
+        auto& raw=packet.raw;
+        check(b.kind!=jpegRecipe,"CPU JPEG dispatched on GPU owner");
         if(b.kind==bitmap){
             check(packet.parts.size()==1&&raw.size()==b.raw,"Incorrect GSA1 BMP input");
             encoded=source::tryBmpRecipe(codec,png,raw,fast);
@@ -500,6 +512,64 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
             png.makeRoom(4ull * b.raw + (2u << 20));
             encoded = codec.encodeBytes(raw.data(), raw.size());
         }
+    };
+    auto mark=[&](const Batch& b,const Ready& packet){
+        for(const auto& p:packet.parts){
+            const auto& e=c.entries[p.id];
+            progress.step(p.id,e.name,b.kind==jpegRecipe?"CPU JPEG 编码":"GPU 编码",
+                          double(p.offset+p.size)/double(e.size));
+        }
+    };
+    const bool mixedCpu=std::any_of(c.batches.begin(),c.batches.end(),[](const Batch& b){return b.kind==jpegRecipe;});
+    if(mixedCpu){
+        struct Encoded {Ready packet;Bytes bytes;bool fallback=false;};
+        const size_t cap=mixed::budget(shlimit::budgetBytes());
+        auto charge=[&](size_t index){
+            const auto raw=c.batches[index].raw;
+            const size_t weight=4ull*raw+(1u<<20);
+            return raw>maxBatch?std::max(weight,cap+1):weight;
+        };
+        auto cpu=[&](size_t index){
+            Encoded result{prepare(index,1),{},false};
+            const auto& b=c.batches[index];
+            check(result.packet.parts.size()==1&&result.packet.raw.size()==b.raw,"Incorrect GSA1 JPEG input");
+            result.bytes=source::tryJpegRecipe(result.packet.raw);
+            result.fallback=result.bytes.empty();
+            if(!result.fallback)Bytes{}.swap(result.packet.raw);
+            return result;
+        };
+        auto gpu=[&](size_t index,std::optional<Encoded> prior){
+            Encoded result=prior?std::move(*prior):Encoded{prepare(index,1),{},false};
+            if(result.fallback){c.batches[index].kind=ordinary;result.fallback=false;}
+            encodeDevice(index,result.packet,result.bytes);
+            Bytes{}.swap(result.packet.raw);vector<Bytes>{}.swap(result.packet.images);
+            return result;
+        };
+        auto write=[&](size_t index,Encoded result){
+            auto& b=c.batches[index];b.stored=U(result.bytes.size());b.hash=shp::sha(result.bytes);
+            output.write(result.bytes);mark(b,result.packet);
+        };
+        const auto stats=mixed::run(c.batches.size(),jobs,cap,
+            [&](size_t index){return c.batches[index].kind==jpegRecipe;},charge,cpu,gpu,
+            [](const Encoded& r){return r.fallback;},write);
+        mixed::report("gsa-pack",stats);
+    }else{
+    // At most one additional batch may be read and hashed while the current
+    // one is on the GPU. A split file is always read in order by one owner.
+    std::future<Ready> pending;
+    // Keep at most one write in flight. Its owner computes the batch
+    // digest and writes sequentially while the next batch uses the GPU.
+    const bool overlap = PngBatches::pipeline(fast) && jobs >= 3 && c.batches.size() > 1;
+    std::future<Bytes> finished;
+    Bytes encoded;
+    for (size_t index = 0; index < c.batches.size(); ++index) {
+        auto& b = c.batches[index];
+        const bool large=b.raw>maxBatch;
+        if(large){if(finished.valid())(void)finished.get();Bytes{}.swap(encoded);}
+        auto packet = pending.valid() ? pending.get() : prepare(index, jobs);
+        if (!large&&jobs > 1 && index + 1 < c.batches.size()&&c.batches[index+1].raw<=maxBatch)
+            pending = std::async(std::launch::async, prepare, index + 1, jobs - 1 - unsigned(overlap));
+        encodeDevice(index,packet,encoded);
         b.stored = U(encoded.size());
         if (overlap&&!large) {
             Bytes reusable;
@@ -515,12 +585,10 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool 
             output.write(encoded);
             if(large)Bytes{}.swap(encoded);
         }
-        for (const auto& p : packet.parts) {
-            const auto& e = c.entries[p.id];
-            progress.step(p.id, e.name, b.kind==jpegRecipe?"CPU JPEG 编码":"GPU 编码", double(p.offset + p.size) / double(e.size));
-        }
+        mark(b,packet);
     }
     if (finished.valid()) (void)finished.get();
+    }
     const auto index = c.serialize();
     Bytes footerData;
     put64(footerData, index.size());
@@ -702,32 +770,17 @@ struct Archive : Catalog {
                     write(p, images.empty() ? raw.data() + p.pos : images[i].data());
             });
         };
-        std::future<Ready> pending;
-        std::future<void> finished;
-        for (size_t next = 0; next < batches.size();) {
-            if(batches[next].raw>maxBatch&&finished.valid())finished.get();
-            auto packet = pending.valid() ? pending.get() : load(next);
-            if (packet.index == batches.size()) break;
-            next = packet.index + 1;
-            const auto& b = batches[packet.index];
+        auto decodeDevice=[&](const Ready& packet,Bytes& raw,vector<Bytes>& images){
+            const auto& b=batches[packet.index];
+            const auto& data=packet.data;const auto& ranges=packet.ranges;
             const bool large=b.raw>maxBatch;
-            if (!large&&!selectionLarge&&jobs > 1 && next < batches.size()&&batches[next].raw<=maxBatch)
-                pending = std::async(std::launch::async, load, next);
-            const auto workers = jobs - unsigned(pending.valid());
-            const auto& ranges = packet.ranges;
-            const auto& data = packet.data;
-            Bytes raw;
-            vector<Bytes> images;
+            check(b.kind!=jpegRecipe,"CPU JPEG dispatched on GPU owner");
             if (b.kind == ordinary) {
                 const auto frame = Frame::read(data.data(), data.size());
                 check(frame.mode == Frame::bytes && frame.size == b.raw, "Unexpected GSA1 inner frame");
                 png.makeRoom(2ull * b.raw + (2u << 20));
                 raw = codec.decode(data.data(), data.size());
                 check(raw.size() == b.raw, "GSA1 decoded length mismatch");
-            } else if(b.kind==jpegRecipe){
-                check(ranges.size()==1,"Invalid GSA1 JPEG batch count");
-                raw=source::restoreJpegRecipe(data,b.raw,entries[ranges.front().id].hash);
-                check(raw.size()==b.raw,"Invalid GSA1 JPEG original length");
             } else if(b.kind==bitmap){
                 check(ranges.size()==1,"Invalid GSA1 BMP batch count");
                 const auto h=source::Header::read(data.data(),data.size(),data.size());
@@ -742,6 +795,66 @@ struct Archive : Catalog {
                 images = png.decode(data, sizes);
                 check(images.size() == ranges.size(), "GSA1 PNG count mismatch");
             }
+        };
+        vector<size_t> work;
+        bool mixedCpu=false;
+        for(size_t i=0;i<batches.size();++i)if(batches[i].kind==jpegRecipe){
+            const auto ranges=pieces(batches[i]);
+            if(std::any_of(ranges.begin(),ranges.end(),[&](Piece p){return selected(entries[p.id]);})){
+                mixedCpu=true;break;
+            }
+        }
+        if(mixedCpu){
+            for(size_t i=0;i<batches.size();++i){
+                const auto ranges=pieces(batches[i]);
+                if(std::any_of(ranges.begin(),ranges.end(),[&](Piece p){return selected(entries[p.id]);}))work.push_back(i);
+            }
+            std::mutex inputMutex;
+            auto read=[&](size_t i){
+                const auto index=work[i];const auto& b=batches[index];
+                auto ranges=pieces(b);Bytes data;
+                {std::lock_guard<std::mutex> lock(inputMutex);data=readAt(file,b.wire,b.stored);}
+                check(shp::sha(data)==b.hash,"GSA1 batch checksum mismatch");
+                return Ready{index,std::move(ranges),std::move(data)};
+            };
+            struct Decoded{vector<Piece> ranges;Bytes raw;vector<Bytes> images;};
+            auto cpu=[&](size_t i){
+                auto packet=read(i);const auto& b=batches[packet.index];
+                check(packet.ranges.size()==1,"Invalid GSA1 JPEG batch count");
+                auto raw=source::restoreJpegRecipe(packet.data,b.raw,entries[packet.ranges.front().id].hash);
+                check(raw.size()==b.raw,"Invalid GSA1 JPEG original length");
+                return Decoded{std::move(packet.ranges),std::move(raw),{}};
+            };
+            auto gpu=[&](size_t i,std::optional<Decoded>){
+                auto packet=read(i);Bytes raw;vector<Bytes> images;
+                decodeDevice(packet,raw,images);
+                return Decoded{std::move(packet.ranges),std::move(raw),std::move(images)};
+            };
+            const size_t cap=mixed::budget(shlimit::budgetBytes());
+            const auto stats=mixed::run(work.size(),jobs,cap,
+                [&](size_t i){return batches[work[i]].kind==jpegRecipe;},
+                [&](size_t i){
+                    const auto& b=batches[work[i]];
+                    const size_t weight=3ull*b.raw+b.stored+(1u<<20);
+                    return b.raw>maxBatch?std::max(weight,cap+1):weight;
+                },cpu,gpu,[](const Decoded&){return false;},
+                [&](size_t,Decoded result){save(std::move(result.ranges),std::move(result.raw),std::move(result.images),1);});
+            mixed::report(verify?"gsa-verify":"gsa-unpack",stats);
+        }else{
+        std::future<Ready> pending;
+        std::future<void> finished;
+        for (size_t next = 0; next < batches.size();) {
+            if(batches[next].raw>maxBatch&&finished.valid())finished.get();
+            auto packet = pending.valid() ? pending.get() : load(next);
+            if (packet.index == batches.size()) break;
+            next = packet.index + 1;
+            const auto& b = batches[packet.index];
+            const bool large=b.raw>maxBatch;
+            if (!large&&!selectionLarge&&jobs > 1 && next < batches.size()&&batches[next].raw<=maxBatch)
+                pending = std::async(std::launch::async, load, next);
+            const auto workers = jobs - unsigned(pending.valid());
+            Bytes raw;vector<Bytes> images;
+            decodeDevice(packet,raw,images);
             if (overlap&&!large) {
                 if (finished.valid()) finished.get();
                 finished = std::async(std::launch::async, save, std::move(packet.ranges),
@@ -749,6 +862,7 @@ struct Archive : Catalog {
             } else save(std::move(packet.ranges), std::move(raw), std::move(images), workers);
         }
         if (finished.valid()) finished.get();
+        }
         for (const auto& file : sinks) check(!file, "Truncated GSA1 member");
         progress.phase(99, verify ? "完成校验" : "保存文件");
         if (stage) {
@@ -775,17 +889,17 @@ Summary visit(const fs::path& path, const std::function<void(const Summary&)>& b
     return info;
 }
 
-Summary pack(const fs::path& output, const vector<string>& sources, unsigned jobs, bool fast) {
+Summary pack(const fs::path& output, const vector<string>& sources, unsigned jobs, bool fast,bool cpuJpeg) {
     progress.phase(0, "扫描目录");
     Codec codec;
     Catalog c;
-    scan(c, sources, jobs, BatchLimits(codec.context().limit), fast);
+    scan(c, sources, jobs, BatchLimits(codec.context().limit), fast,cpuJpeg);
     Stage stage(output);
     auto path = stage.dir / "bundle";
     Output file(path, 0644);
     progress.interval(0, 65);
     beginProgress(c);
-    progress.phase(1, "批量编码 (GPU / CPU JPEG)");
+    progress.phase(1, cpuJpeg?"混合编码 (GPU / CPU JPEG)":"GPU 批量编码");
     writeArchive(c, codec, file, jobs, fast);
     progress.interval(65, 99);
     progress.phase(0, "复核归档");

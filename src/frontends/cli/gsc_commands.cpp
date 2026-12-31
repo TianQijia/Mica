@@ -267,8 +267,8 @@ std::optional<int> route(const std::vector<std::string>& args) {
         std::cout << "Apple silicon · Metal · 试验版\n";
 #endif
 #ifdef MICA_ARCHIVE
-        std::cout << "  shpack pack " << packFlag << " [--fast] [--jobs N] [--progress] OUT.gsa PATH...\n"
-                     "  --fast 减少低收益图片试压，可能稍大，仍逐文件校验。\n"
+        std::cout << "  shpack pack " << packFlag << " [--fast|--cpu-jpeg] [--jobs N] [--progress] OUT.gsa PATH...\n"
+                     "  --fast 减少低收益图片试压，可能稍大，仍逐文件校验。--cpu-jpeg 可选 CPU 深度 JPEG 压缩。\n"
                      "  shpack list|info|verify IN.gsa\n"
                      "  shpack unpack IN.gsa NEWDIR [条目]\n"
                      "  GSA1 按字节还原文件。旧 SHPACK1 命令不变。\n\n";

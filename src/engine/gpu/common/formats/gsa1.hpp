@@ -25,7 +25,7 @@ Summary visit(const std::filesystem::path& path,
               const std::function<void(const Summary&)>& begin,
               const std::function<void(std::size_t,const Member&)>& entry);
 Summary pack(const std::filesystem::path& output,
-             const std::vector<std::string>& sources, unsigned jobs, bool fast);
+             const std::vector<std::string>& sources, unsigned jobs, bool fast,bool cpuJpeg=false);
 // An empty destination verifies without creating files.
 Summary restore(const std::filesystem::path& path, const std::filesystem::path& destination,
                 const std::string& selection, unsigned jobs);
