@@ -195,6 +195,29 @@ def parallel_independent(root):
     assert not rejected.exists() and not list(root.glob(".shpack.*"))
 
 
+
+def fixed_lane_parallel(root):
+    # PYF1's fixed eight lanes are not a configurable codec thread budget.
+    # Exercise them on multiple independent files, including CPU-only hosts.
+    src = root / "fixed-lane-source"
+    src.mkdir()
+    for i in range(3):
+        w, h = 65+i*4, 49+i*3
+        image = Image.new("RGB", (w, h))
+        image.putdata([((x+i*4)%256, (y+i*13)%256, (x+y+i*7)%256)
+                       for y in range(h) for x in range(w)])
+        image.save(src / f"{i}.bmp")
+    archive = root / "fixed-lanes.shpack"
+    call(PACK, "pack", "--cpu", "--force-shc", "--independent", "--codec", "fastcpu",
+         "--jobs", "1", archive, src)
+    assert all(row["kind"]=="SHC-PYF1" for row in entries(archive))
+    for jobs in (1, 4, 8):
+        out = root / f"fixed-lanes-{jobs}"
+        call(PACK, "verify", "--jobs", str(jobs), archive, meter=True)
+        call(PACK, "unpack", "--jobs", str(jobs), archive, out, meter=True)
+        assert digest(out)==digest(src)
+
+
 def legacy_alias(root):
     # A valid old writer stored two independent copies before aliasing the
     # second. Rewriting that target as another alias would break the index.
@@ -225,6 +248,6 @@ def legacy_alias(root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="mica-archive-") as tmp:
-        for test in (directories, composites, dependency_budget, maximum, parallel_independent, legacy_alias):
+        for test in (directories, composites, dependency_budget, maximum, parallel_independent, fixed_lane_parallel, legacy_alias):
             test(Path(tmp))
             print("PASS", test.__name__)

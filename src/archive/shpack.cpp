@@ -121,10 +121,14 @@ public:
     }
 };
 // File-level workers should not each create eight additional codec threads.
-// The codec formats choose their bands independently of the worker count.
+// For the neural codecs this parameter is part of the fixed lane contract,
+// not a flexible thread budget: PYF1 requires eight, PYM1/CXM require one.
 thread_local unsigned codecThreadCap=8;
 unsigned perFileThreads(){return std::clamp(std::thread::hardware_concurrency()/jobs,1u,8u);}
-int codecWorkers(int mode){return std::min(int(codecThreadCap),shpixel::workers(mode));}
+int codecWorkers(int mode){
+    const int workers=shpixel::workers(mode);
+    return shpixel::neural(mode)?workers:std::min(int(codecThreadCap),workers);
+}
 unsigned number(const string& arg,unsigned limit){
     unsigned v=0;
     const char* end=arg.data()+arg.size();
