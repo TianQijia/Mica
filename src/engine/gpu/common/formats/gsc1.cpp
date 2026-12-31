@@ -77,6 +77,8 @@ Frame Frame::readImageFile(const Byte* data, size_t length, size_t* rasterLength
     const Wide body=sizeof(Frame)+Wide(header.aux)+4*(Wide(header.blocks)+1)+header.payload+4;
     check(body<=length,"Invalid GSC1 image frame length");
     auto f=Frame::read(data,size_t(body));
+    if(body!=length && f.mode!=Frame::bytes)
+        validateImage(f.width,f.height,f.channels,f.stride,length);
     const auto m=pngmeta::read(data,length,size_t(body),f.channels);
     if(rasterLength) *rasterLength=size_t(body);
     if(metadata) *metadata=m;
