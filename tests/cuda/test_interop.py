@@ -1,5 +1,6 @@
 """Run synthetic GSC1/GSA1 interchange checks and optionally read the two hardware ZIPs."""
 import argparse
+from base64 import b64decode
 from hashlib import sha256
 import json
 import os
@@ -70,15 +71,40 @@ def metadata_chunks(data):
     return result
 
 
+# A synthetic LCMS-created sRGB ICC profile with a fixed creation date.
+# Already zlib-compressed for iCCP; no Pillow or ICC decoder dependency.
+ICC_ZLIB = b64decode(
+    "eJx1kb1Lw1AUxU9bpaKVDjqIOGSo4tCCKIij1qFLkVIrWHVJXpNGSNLwkiDFVXBxKDiILn4N/ge6Cq4KgqAIIs6Ofi1S4n1NoUXa+3i5P07uudzcAOGswUynZx4wLZfnM2lptbgmRd8RotMImTn2Qi6XRdf4eQxqH1KiV/e6jjFQUh0GhPqIZ5nNXWKaBtkt1xa8RzzMdLlEfEKc5DQg8a3QlYDfBJcD/hLMC/lFICx6SuU2VtqY6dwkniROmIbHmvOIL4mp1soy5VG6Y3CQRwZpSFDgYRMGXKQoW7Szzr6phm8JFfIwetqogpOjDJ28SVI96qpS1khX6Rioir3/36ejzUwH3WNpoPfV9z/Hgeg+UK/5/u+p79fPgMgLcG21/BXa09w36bWWljgG4jvA5U1LUw6Aq11g5NmWudyQInTDmgZ8XACDRWDoHuhfD3bVfI/zJ6CwTb/oDjg8AiaoPr7xBz4rZ7A="
+)
+
+
+def exif():
+    # TIFF IFD0 orientation=6 plus a complete latitude/longitude GPS IFD,
+    # with deliberately synthetic (not personal) coordinates.
+    def ascii_entry(tag, val):
+        return pack("<HHI4s", tag, 2, 2, val + b"\0\0\0")
+
+    return (pack("<2sHIH", b"II", 42, 8, 2)
+            + pack("<HHI4s", 0x112, 3, 1, pack("<H", 6) + b"\0\0")
+            + pack("<HHIII", 0x8825, 4, 1, 38, 0)
+            + pack("<H", 4)
+            + ascii_entry(1, b"N") + pack("<HHII", 2, 5, 3, 92)
+            + ascii_entry(3, b"E") + pack("<HHIII", 4, 5, 3, 116, 0)
+            + pack("<12I", 22, 1, 0, 1, 0, 1, 114, 1, 0, 1, 0, 1))
+
+
 def with_metadata(image):
     raw = original_png(image)
-    before = (png_chunk(b"gAMA", pack(">I", 45455))
-              + png_chunk(b"sRGB", b"\0")
+    color = (png_chunk(b"iCCP", b"Mica Synthetic sRGB\0\0" + ICC_ZLIB) if image[2] == 4
+             else png_chunk(b"gAMA", pack(">I", 45455)) + png_chunk(b"sRGB", b"\0"))
+    before = (color
               + png_chunk(b"pHYs", pack(">IIB", 2835, 2835, 1))
-              + png_chunk(b"eXIf", b"II*\0\x08\0\0\0\0\0\0\0\0\0")
+              + png_chunk(b"eXIf", exif())
               + png_chunk(b"iTXt", b"XML:com.adobe.xmp\0\0\0\0\0<x/>")
               + png_chunk(b"vpAg", bytes(range(19))))
-    after = png_chunk(b"tEXt", b"Comment\0Retained after IDAT")
+    after = (png_chunk(b"tEXt", b"Comment\0Retained after IDAT")
+             + png_chunk(b"zTXt", b"Remark\0\0" + compress(b"compressed annotation"))
+             + png_chunk(b"tIME", pack(">H5B", 2026, 1, 1, 12, 3, 4)))
     return raw[:33] + before + raw[33:-12] + after + raw[-12:]
 
 
