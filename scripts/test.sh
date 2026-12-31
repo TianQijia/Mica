@@ -22,8 +22,6 @@ work=$(mktemp -d -t mica-tests)
 trap 'rm -r "$work"' EXIT
 clang++ -std=c++17 -O3 -ffp-contract=off -Wall -Wextra -Werror \
     tests/gpu/test_mgd.cpp src/decoder/libshc.a -lz -Wl,-dead_strip -o "$work/test_mgd"
-clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_png_metadata.cpp -o "$work/gsc_png_metadata"
-"$work/gsc_png_metadata"
 "$work/test_mgd"
 clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_png_metadata.cpp -o "$work/gsc_png_metadata"
 "$work/gsc_png_metadata"
