@@ -31,6 +31,8 @@ clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_source_layout.cpp -o 
 "$work/gsc_source_layout"
 clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_bmp_layout.cpp -o "$work/gsc_bmp_layout"
 "$work/gsc_bmp_layout"
+clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_tiff_layout.cpp -o "$work/gsc_tiff_layout"
+python3 -B tests/cuda/test_tiff_native.py --host-parser "$work/gsc_tiff_layout"
 HOME="$work" ./scripts/install-cli.sh --bin-dir "$work/cli" >/dev/null
 [[ -x "$work/cli/shc" && -x "$work/cli/shpack" ]]
 HOME="$work" ./scripts/install-cli.sh --apps-dir "$PWD/build/macos/studio" --bin-dir "$work/studio" >/dev/null
