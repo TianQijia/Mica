@@ -39,6 +39,7 @@ Bytes member(const Byte* p,U n) {
 
 Session::Session(Codec& frames,bool quick):codec(frames),fast(quick),batches(new PngBatches(frames,quick)){}
 Session::~Session()=default;
+void Session::release(){batches->makeRoom(codec.context().limit);}
 
 vector<Bytes> Session::encode(const vector<Bytes>& input) {
     check(!input.empty()&&input.size()<=512,"Invalid GSC source batch count");

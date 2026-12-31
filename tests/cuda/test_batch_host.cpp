@@ -38,6 +38,29 @@ int main(int argc, char** argv) {
     b::run(items, read, convert, write);
     assert(writes == 2);
 
+    // Legacy frames have an unbounded expansion relative to their packed
+    // size. A conservative oversize budget prevents adjacent prefetch and
+    // drains the previous writer before beginning the legacy conversion.
+    std::vector<b::Item> mixed{items[0],items[1],items[0]};
+    mixed[0].relative="before";mixed[1].relative="legacy";mixed[2].relative="after";
+    mixed[1].solitary=true;mixed[1].budget=33;
+    const auto groups=b::groups(mixed,32,96);
+    assert(groups.size()==3&&groups[1].bytes==33&&groups[1].end-groups[1].begin==1);
+    std::atomic<bool> previousWritten{false},legacyConverted{false};
+    b::runGrouped(mixed,32,96,[&](const b::Item& item){
+        if(item.relative=="after")assert(legacyConverted);
+        return read(item);
+    },[&](b::Group group,std::vector<Bytes>& data){
+        if(mixed[group.begin].relative=="legacy"){
+            assert(previousWritten);
+            legacyConverted=true;
+        }
+        return data;
+    },[&](const b::Item& item,const Bytes&){
+        if(item.relative=="before")previousWritten=true;
+    });
+    assert(legacyConverted);
+
     // Both asynchronous failure paths propagate before publication.
     auto throws = [](auto action) {
         try { action(); } catch (const std::runtime_error&) { return true; }

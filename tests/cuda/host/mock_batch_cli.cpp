@@ -6,6 +6,7 @@
 #include "src/engine/gpu/common/formats/gsc_source.hpp"
 #include "src/engine/gpu/common/formats/gpb1.hpp"
 #include <iostream>
+#include <cstdlib>
 namespace mica::gsc {
 struct Context::Impl {};
 Context::Context() { limit = 1u << 30; }
@@ -24,17 +25,26 @@ Frame Frame::readImageFile(const Byte* p,size_t n,size_t* rasterLength,pngmeta::
     return Frame::read(p,n);
 }
 Bytes Codec::encodePng(const Bytes& in, Preset) {
+    static bool first=true;
+    if(first&&std::getenv("MICA_MOCK_BUDGET_RETRY")){
+        first=false;throw BudgetError("Mock cached scratch limit");
+    }
     check(in.size() >= 8 && std::memcmp(in.data(), "\211PNG\r\n\032\n", 8) == 0,
         "Mock: invalid PNG");
     Bytes out; out.reserve(4+in.size()); for (auto b : {'G','S','C','1'}) out.push_back(b);
     out.insert(out.end(), in.begin(), in.end()); return out;
 }
 Bytes Codec::decodePng(const Bytes& stream) {
+    static bool first=true;
+    if(first&&std::getenv("MICA_MOCK_BUDGET_RETRY")){
+        first=false;throw BudgetError("Mock cached scratch limit");
+    }
     Frame::read(stream.data(), stream.size()); return Bytes(stream.begin()+4,stream.end());
 }
 namespace source {
-Session::Session(Codec& frames,bool quick):codec(frames),fast(quick){}
+Session::Session(Codec& frames,bool quick):codec(frames),fast(quick){(void)codec;(void)fast;}
 Session::~Session()=default;
+void Session::release(){}
 static std::array<Byte,32> mockDigest(const Bytes& data){
     std::array<Byte,32> digest{};size_t i=0;
     for(auto b:data){digest[i%32]=Byte(digest[i%32]*31u+b);++i;}

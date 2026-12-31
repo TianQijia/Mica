@@ -66,6 +66,23 @@ void describe(const Frame& f, size_t size) {
     std::cout << "GSC1 · " << backend << " · " << f.width << " × " << f.height <<
         (f.channels == 4 ? " RGBA8" : " RGB8") << " · " << size << " B · 校验通过\n";
 }
+// Retry only an allocation-budget failure. Old scratch from a previous
+// image may make a smaller legacy frame fail on an otherwise capable GPU.
+template<class Release,class Convert>
+Bytes retryPixels(Codec& codec,Release release,Convert convert) {
+    Bytes result;
+    try {result=convert();}
+    catch(const BudgetError&) {release();result=convert();}
+    const auto& ctx=codec.context();
+    if(ctx.limit&&ctx.allocated>ctx.limit-ctx.limit/4)release();
+    return result;
+}
+void releasePixelScratch(Codec& codec) {
+#ifdef MICA_METAL
+    codec.device().discard();
+#endif
+    codec.releaseScratch();
+}
 // Stage the entire output tree on the destination volume. Neither a
 // failed image nor a competing writer may publish a partial batch.
 int batchMain(const std::string& input, const std::string& output, bool packing, bool fast, bool pixelsOnly=false) {
@@ -90,7 +107,9 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
     };
     if(packing&&pixelsOnly){
         batch::run(items,load,[&](const batch::Item&,Bytes& data){
-            return codec.encodePng(data,fast?Preset::fast:Preset::normal);
+            return retryPixels(codec,[&]{releasePixelScratch(codec);},[&]{
+                return codec.encodePng(data,fast?Preset::fast:Preset::normal);
+            });
         },save);
     } else {
         source::Session original(codec,fast);
@@ -102,7 +121,11 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             if(source::exact(head,n)){
                 const auto h=source::Header::read(head,n,item.size);
                 item.budget=std::max(item.size,uintmax_t(h.original));item.rows=h.rows;
-            } else item.solitary=true; // pre-SRC1 raster frames may expand far beyond input bytes
+            } else {
+                // Packed raster size does not bound restored PNG memory.
+                // Drain previous writes and do not prefetch the next group.
+                item.solitary=true;item.budget=source::maxBatch+1;
+            }
         }
         batch::runGrouped(items,source::maxBatch,source::maxRows,load,
             [&](batch::Group g,std::vector<Bytes>& data){
@@ -110,7 +133,11 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
                     if(packing)return original.encode(data);
                     if(source::exact(data.front().data(),data.front().size()))return original.decode(data);
                     check(data.size()==1,"Invalid legacy GSC batch");
-                    std::vector<Bytes> legacy;legacy.push_back(codec.decodePng(data.front()));return legacy;
+                    std::vector<Bytes> legacy;
+                    legacy.push_back(retryPixels(codec,[&]{original.release();},[&]{
+                        return codec.decodePng(data.front());
+                    }));
+                    return legacy;
                 } catch(const std::exception& e) {
                     throw Error(items[g.begin].source.u8string()+": "+e.what());
                 }

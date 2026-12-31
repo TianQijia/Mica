@@ -2,10 +2,11 @@
 import argparse
 from hashlib import sha256
 from pathlib import Path
-from struct import unpack_from
+from struct import pack, unpack_from
 import tempfile
 
 from test_interop import PRESETS, original_png, raster, run, with_metadata
+from image_reference import png_chunk
 
 
 def check(cli, work):
@@ -39,6 +40,23 @@ def check(cli, work):
             run(cli, "unpack", broken, invalid, reject=True)
             assert not invalid.exists()
     assert 1 in methods, f"No actual PNG replay was exercised: {methods}"
+    # Source mode is byte-exact archival, not a claim an already-damaged
+    # original renders. A PNG with valid chunk CRCs but invalid DEFLATE data
+    # must survive the raw fallback; pixel mode must reject it.
+    damaged = (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR",pack(">II5B",16,16,8,2,0,0,0))
+               + png_chunk(b"IDAT",b"\x78\x01\xff\xff\xff\xff\0\0") + png_chunk(b"IEND",b""))
+    src = work / "damaged-original.png"
+    src.write_bytes(damaged)
+    frame = work / "damaged-original.gsc"
+    restored = work / "damaged-restored.png"
+    run(cli,"pack","gsc1","--fast",src,frame)
+    assert unpack_from("<I",frame.read_bytes(),8)[0] == 0
+    run(cli,"verify",frame)
+    run(cli,"unpack",frame,restored)
+    assert restored.read_bytes() == damaged
+    pixels = work / "damaged-pixels.gsc"
+    run(cli,"pack","gsc1","--pixels",src,pixels,reject=True)
+    assert not pixels.exists()
     print("GSC source originals: both presets, SHA-256 exact, actual GPB1 replay, corruption rejected")
 
 
