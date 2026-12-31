@@ -1,6 +1,7 @@
 // Mica Archive — GUI reads archive metadata and writes files only through bundled shpack.
 #import <Cocoa/Cocoa.h>
 #include <cstdio>
+#include "jobs.hpp"
 #include "../image_limits.hpp"
 #include "../image/native/score_menu.hpp"
 #include <unistd.h>
@@ -214,7 +215,7 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
 @interface PackOptions : NSView
 @property(nonatomic,strong) NSPopUpButton *menuButton, *codecButton;
 @property(nonatomic,strong) NSTextField *codecTitle, *scoreHeader, *scoreLegendLabel, *modeHint;
-@property(nonatomic,strong) NSButton *gpu, *gpuBlocks;
+@property(nonatomic,strong) NSButton *gpu, *gpuBlocks, *independent;
 @property(nonatomic,strong) NSTextField *gpuHint, *skipCodec;
 @property(nonatomic,strong) NSTextField *formats, *notice, *original, *scope;
 @property(nonatomic,strong) NSTextField *budget, *budgetTitle, *unit, *limit;
@@ -276,7 +277,11 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     _budget.accessibilityLabel = @"额外试压总时长（秒）";
     [self addSubview:_budget];
     _unit = label(self,@"秒（1–86400）",font(12),0x415958);
-    _unit.frame = NSMakeRect(192,132,264,21);
+    _unit.frame = NSMakeRect(192,132,120,21);
+    _independent = [NSButton checkboxWithTitle:@"独立 CPU 打包" target:self action:@selector(changed:)];
+    _independent.frame = NSMakeRect(314,130,145,25);
+    _independent.toolTip = @"不使用跨图引用，允许独立处理图片。";
+    [self addSubview:_independent];
     _limit = label(self,@"",font(12),0x526d68);
     _limit.frame = NSMakeRect(8,106,456,21);
     _gpu = [NSButton checkboxWithTitle:@"允许使用 Metal（GPU）" target:self action:@selector(changed:)];
@@ -301,11 +306,18 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     BOOL fast = mode==Fast;
     NSString *compatibility = fast ? (_optimizing ? @"优化可能保留新版编码。" : @"从原件快速打包可供旧版读取。") : CodecVersion;
     _original.stringValue = [@"保留原文件名，逐字节还原内容。" stringByAppendingString:compatibility];
+    _independent.hidden = _optimizing || mode!=Smart;
+    if (_independent.hidden) _independent.state=NSControlStateValueOff;
+    if (sender==_independent && _independent.state==NSControlStateValueOn) {
+        _gpu.state=NSControlStateValueOff;
+        sender=_gpu;
+    }
     const auto& selected=shmode::get(int(_codecButton.selectedTag));
     if (!fast && selected.gpu() && _gpu.state!=NSControlStateValueOn) {
         if(sender==_gpu)[_codecButton selectItemWithTag:selected.cpuAlternative()];
         else _gpu.state=NSControlStateValueOn;
     }
+    if (_gpu.state==NSControlStateValueOn) _independent.state=NSControlStateValueOff;
     const auto& choice=shmode::get(int(_codecButton.selectedTag));
     _scoreHeader.hidden=_scoreLegendLabel.hidden=fast;
     _modeHint.stringValue = fast ? @"只压缩文件数据块" :
@@ -367,6 +379,8 @@ static NSString *const InvalidBudget = @"额外试压时间须为 1 至 86400 �
     const BOOL blocks = !_gpuBlocks.hidden && _gpuBlocks.enabled && _gpuBlocks.state==NSControlStateValueOn;
     if (blocks) [args addObject:@"--gpu-zstd"];
     else if (mode==Fast || _gpu.state!=NSControlStateValueOn) [args addObject:@"--cpu"];
+    if (!_optimizing && mode==Smart && _independent.state==NSControlStateValueOn)
+        [args addObject:@"--independent"];
     if (mode==Maximum) [args addObjectsFromArray:@[@"--max",@"--budget",@(_budget.integerValue).stringValue]];
     if (mode==Fast) [args addObject:@"--fast"];
     else if (_codecButton.indexOfSelectedItem>0)
@@ -581,14 +595,22 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     NSDictionary *_info, *_index;
     NSArray<NSDictionary *> *_rows;
     BOOL _busy;
+    NSInteger _jobCount;
 #ifdef SHPACK_UI_TEST
     NSString *_failure;
     BOOL _captureLive, _capturedLive;
 #endif
 }
+- (BOOL)canStart;
 @end
 
 @implementation ArchiveUI
+- (void)chooseJobs:(NSMenuItem *)item {
+    if (!self.canStart) return;
+    _jobCount = item.tag;
+    for (NSMenuItem *option in item.menu.itemArray)
+        option.state = option==item ? NSControlStateValueOn : NSControlStateValueOff;
+}
 - (void)menu {
     NSMenu *main = [NSMenu new];
     NSMenu *app = [NSMenu new];
@@ -615,6 +637,15 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
     [edit addItemWithTitle:@"粘贴" action:@selector(paste:) keyEquivalent:@"v"];
     [edit addItemWithTitle:@"全选" action:@selector(selectAll:) keyEquivalent:@"a"];
     [edit addItemWithTitle:@"搜索归档" action:@selector(find:) keyEquivalent:@"f"].target = self;
+    NSMenu *jobsMenu = [[NSMenu alloc] initWithTitle:@"并发任务"];
+    [main addItemWithTitle:@"并发任务" action:NULL keyEquivalent:@""].submenu = jobsMenu;
+    for (NSInteger n=0; n<=NSInteger(shjobs::limit); ++n) {
+        NSString *title = n ? @(n).stringValue : [NSString stringWithFormat:@"自动 (%u)",shjobs::automatic()];
+        NSMenuItem *option = [jobsMenu addItemWithTitle:title action:@selector(chooseJobs:) keyEquivalent:@""];
+        option.tag=n;
+        option.target=self;
+        option.state = n==_jobCount ? NSControlStateValueOn : NSControlStateValueOff;
+    }
     NSMenu *help = [[NSMenu alloc] initWithTitle:@"帮助"];
     [main addItemWithTitle:@"帮助" action:NULL keyEquivalent:@""].submenu = help;
     [help addItemWithTitle:@"包内格式说明…" action:@selector(codecHelp:) keyEquivalent:@""].target=self;
@@ -801,6 +832,7 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
 }
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     if (!self.canStart) return NO;
+    if (item.action==@selector(chooseJobs:)) return YES;
     if (item.action==@selector(imageLimitHelp:) || item.action==@selector(codecHelp:)) return YES;
     if (item.action==@selector(create:) || item.action==@selector(open:)) return YES;
     return _archive && (item.action!=@selector(extract:) || self.selected);
@@ -1062,6 +1094,12 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
 - (void)run:(NSArray<NSString *> *)args title:(NSString *)title inspect:(NSURL *)newFile
      result:(NSURL *)result success:(NSString *)success {
     if (_busy) return;
+    if (args.count) {
+        NSMutableArray *command = [args mutableCopy];
+        [command insertObject:@"--jobs" atIndex:1];
+        [command insertObject:@(_jobCount ? _jobCount : NSInteger(shjobs::automatic())).stringValue atIndex:2];
+        args = command;
+    }
     _busy = YES;
     _result = nil;
     _summary.stringValue = @""; _summary.toolTip = nil;
@@ -1289,6 +1327,12 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
         puts("OK  inspected matching entry in the supplied archive");
         return 0;
     }
+    NSMenu *parallel = [NSApp.mainMenu itemWithTitle:@"并发任务"].submenu;
+    CHECK_OK(parallel.numberOfItems==NSInteger(shjobs::limit)+1 && !_jobCount);
+    NSMenuItem *two = [parallel itemWithTag:2];
+    CHECK_OK(two && two.action==@selector(chooseJobs:) && [self validateMenuItem:two]);
+    [self chooseJobs:two];
+    CHECK_OK(_jobCount==2 && two.state==NSControlStateValueOn);
     [self snapshot:@"empty.png"];
     for (NSString *kind in @[@"SHC-JPG1",@"SHC-IMG1",@"SHC-RGBA",@"SHC-FUS1",@"SHC-MGD1",@"SHC-SPD1",@"SHC-VIV1"])
         CHECK_OK([method(kind) isEqual:kind]);
@@ -1317,6 +1361,7 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
             for (NSView *v in p.subviews) if ([v isKindOfClass:NSTextField.class])
                 CHECK_OK(v.intrinsicContentSize.width <= v.frame.size.width);
             CHECK_OK(p.codecButton.enabled==(mode!=Fast));
+            CHECK_OK(p.independent.hidden==(p.optimizing || mode!=Smart));
             if(mode==Smart) {
                 for(auto id:shmode::balanced) {
                     CHECK_OK([p.formats.stringValue containsString:[@(shmode::get(id).brief) componentsSeparatedByString:@" "].firstObject]==(metal||!shmode::get(id).gpu()));
@@ -1527,6 +1572,11 @@ static constexpr CGFloat top = 78, infoH = 86, side = 270, foot = 65, toolsH = 5
             [options changed:nil];
             options.gpu.state = metal && i<ModeCount ? NSControlStateValueOn : NSControlStateValueOff;
             options.budget.stringValue = @"1";
+            if (i==ModeCount+Smart) {
+                options.independent.state=NSControlStateValueOn;
+                [options changed:options.independent];
+                CHECK_OK([options.flags containsObject:@"--cpu"] && [options.flags containsObject:@"--independent"]);
+            }
             [self pack:@[text,file] output:out options:options];
             CHECK_OK(_busy && !_bar.hidden && _meterTimer);
             CHECK_OK(self.wait && _rows.count==2 && [fm fileExistsAtPath:out.path]);

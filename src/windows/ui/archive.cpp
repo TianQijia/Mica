@@ -1,11 +1,12 @@
 #include "ui.hpp"
+#include "../../archive/jobs.hpp"
 #include <charconv>
 #include <set>
 
 namespace mica {
 namespace {
 enum {Open=201,Files,Folders,Method,Budget,Codec,Device,GpuZstd,Search,Selection,Clear,
-      Entries,Verify,Optimize,Save};
+      Entries,Verify,Optimize,Save,Jobs,Independent};
 constexpr COMDLG_FILTERSPEC packs{L"Mica 归档",L"*.shpack"},allFiles{L"所有文件",L"*.*"};
 
 struct Row {
@@ -93,7 +94,15 @@ struct PathLess {
 
 class Archive final:public Window {
     HWND openBtn,filesBtn,foldersBtn,method,budget,gpuZstd,search,selectionBtn,
-         clear,list,verify,optimize,saveBtn;
+         clear,list,verify,optimize,saveBtn,jobsBox,independent;
+    Text jobCount()const {
+        const int n=selection(jobsBox);
+        return std::to_wstring(n>0?unsigned(n):shjobs::automatic());
+    }
+    bool canSplit()const{return !loaded()&&selection(method)==Smart;}
+    bool splitCPU()const{
+        return canSplit()&&SendMessageW(independent,BM_GETCHECK,0,0)==BST_CHECKED;
+    }
     Contents contents;
     std::vector<size_t> visible;
     bool loaded()const{return contents.loaded();}
@@ -111,6 +120,7 @@ class Archive final:public Window {
         return selection(codec)==0?L"计算设备":L"辅助设备";
     }
     const wchar_t* deviceHint()const {
+        if(splitCPU())return L"独立 CPU 打包，不使用跨图引用。";
         if(fast())return gpuBlocks()?L"GPU 仅试压普通数据块。":L"快速模式按普通文件存储。";
         if(device()==L"cpu")return L"当前所有操作使用 CPU。";
         if(selectedMode().trained())return L"GPU 逐图训练，CPU 编码和解码。";
@@ -146,7 +156,12 @@ class Archive final:public Window {
         SendMessageW(budget,EM_SETLIMITTEXT,5,0);
         deviceCombo(Device);
         scoreMenu(Codec);
-        gpuZstd=control(L"BUTTON",L"用 GPU 试压 Zstandard 数据块",GpuZstd,BS_AUTOCHECKBOX);
+        jobsBox=combo(Jobs);
+        add(jobsBox,L"并发 自动");
+        for(unsigned n=1;n<=shjobs::limit;++n)add(jobsBox,(L"并发 "+std::to_wstring(n)).c_str());
+        select(jobsBox,0);
+        independent=control(L"BUTTON",L"独立 CPU",Independent,BS_AUTOCHECKBOX);
+        gpuZstd=control(L"BUTTON",L"GPU 试压 Zstd",GpuZstd,BS_AUTOCHECKBOX);
         verify=button(Verify,L"校验归档");
         optimize=button(Optimize,L"优化另存…");
         saveBtn=button(Save,L"保存归档…",true);
@@ -159,27 +174,29 @@ class Archive final:public Window {
         place(foldersBtn,width-272,row,120,36);
         place(filesBtn,width-388,row,106,36);
         const int x=split+pad;
+        place(jobsBox,x+field-105,compact()?deviceTop()+30:top+204,105,300);
+        place(independent,x+field-102,top+(compact()?9:44),102,24);
         if(compact()){
-            place(method,x+70,top+8,maximum()?95:field-70,200);
+            place(method,x+70,top+8,maximum()?95:canSplit()?field-176:field-70,200);
             place(budget,x+174,top+8,64,27);
             // Leave the score headings visible when the list scrolls down.
             // Even the minimum 320 DIP window must fit the verify buttons.
             place(codec,x,top+57,field,290);
             place(devices,x+70,deviceTop(),field-70,200);
-            place(gpuZstd,x,deviceTop()+30,field,24);
-            place(verify,x,bottom-79,132,30);
-            place(optimize,x+142,bottom-79,132,30);
+            place(gpuZstd,x,deviceTop()+30,field-110,24);
+            place(verify,x,bottom-74,132,26);
+            place(optimize,x+142,bottom-74,132,26);
             place(saveBtn,x,bottom-43,field,34);
             place(search,14,top+60,split-(loaded()?131:219),28);
             place(selectionBtn,split-(loaded()?109:197),top+59,95,30);
             place(clear,split-95,top+59,81,30);
             place(list,0,top+98,split,bodyHeight()-98);
         }else{
-            place(method,x,top+43,maximum()?126:field,240);
+            place(method,x,top+43,maximum()?126:canSplit()?field-110:field,240);
             place(budget,x+144,top+43,70,27);
             place(codec,x,top+105,field,270);
             place(devices,x,deviceTop(),field,230);
-            place(gpuZstd,x,top+205,field,26);
+            place(gpuZstd,x,top+205,field-110,26);
             place(verify,x,bottom-105,126,34);
             place(optimize,x+136,bottom-105,126,34);
             place(saveBtn,x,bottom-62,field,42);
@@ -194,6 +211,7 @@ class Archive final:public Window {
         ListView_SetColumnWidth(list,2,px(size));
         ListView_SetColumnWidth(list,3,px(size));
         SendMessageW(method,CB_SETDROPPEDWIDTH,px(field),0);
+        SendMessageW(jobsBox,CB_SETDROPPEDWIDTH,px(128),0);
     }
     void update()override {
         for(auto item:{openBtn,filesBtn,foldersBtn,method,budget,verify,optimize,clear,search,list})enable(item,!busy());
@@ -203,6 +221,9 @@ class Archive final:public Window {
         show(verify,loaded());show(optimize,loaded());
         // Keep the user's normal choices, but never display an inactive GPU
         // or pixel codec as part of a fast pack.
+        show(independent,canSplit());
+        enable(independent,!busy()&&canSplit());
+        enable(jobsBox,!busy());
         show(codec,!fast());
         show(devices,!fastCpu());
         enable(devices,!busy()&&hasGpu()&&!fastCpu());
@@ -351,7 +372,8 @@ class Archive final:public Window {
         const Path source=loaded()?contents.archive:Path(contents.rows.front().path);
         const Text base=loaded()?source.stem().native()+L"-优化":contents.rows.size()>1?
             L"新建归档":source.filename().native();
-        Args args{loaded()?L"optimize":L"pack"};
+        Args args{loaded()?L"optimize":L"pack",L"--jobs",jobCount()};
+        if(splitCPU())args.push_back(L"--independent");
         if(maximum()){
             auto seconds=value(budget);
             unsigned parsed=0;
@@ -368,7 +390,7 @@ class Archive final:public Window {
         }
         if(fast())args.push_back(L"--fast");
         else if(selectedMode().id!=shmode::Auto)args.insert(args.end(),{L"--codec",wide(selectedMode().command)});
-        const Text engine=fastCpu()?L"cpu":device();
+        const Text engine=(fastCpu()||splitCPU())?L"cpu":device();
         if(engine==L"cpu")args.push_back(L"--cpu");
         else if(gpuBlocks())args.push_back(L"--gpu-zstd");
         Path dest=save(hwnd,loaded()?L"优化并另存归档":L"保存新归档",packs,L"shpack",
@@ -381,8 +403,8 @@ class Archive final:public Window {
     }
     void verifyAll() {
         if(!loaded())return;
-        start(L"正在校验归档…",[this,src=contents.archive.native()]{
-            auto summary=command(L"shpack.exe",{L"verify",src},L"cpu");
+        start(L"正在校验归档…",[this,src=contents.archive.native(),count=jobCount()]{
+            auto summary=command(L"shpack.exe",{L"verify",L"--jobs",count,src},L"cpu");
             return [this,summary]{report(L"全部文件校验通过。",summary);};
         });
     }
@@ -393,7 +415,7 @@ class Archive final:public Window {
         auto parent=pick(hwnd,L"选择解压位置，将在此处新建子文件夹",allFiles,false,true);
         if(parent.empty())return;
         Path dest=destination(parent.front(),contents.archive);
-        Args args{L"unpack",contents.archive.native(),dest.native()};
+        Args args{L"unpack",L"--jobs",jobCount(),contents.archive.native(),dest.native()};
         if(one)args.push_back(contents.rows[visible.at(item)].path);
         start(L"正在解压并校验…",[this,args,dest]{
             auto summary=command(L"shpack.exe",args,L"cpu");
@@ -413,6 +435,14 @@ class Archive final:public Window {
             PostMessageW(codec,CB_SETTOPINDEX,0,0);
             return;
         }
+        if(id==Independent&&event==BN_CLICKED){
+            if(splitCPU()){
+                select(devices,int(SendMessageW(devices,CB_GETCOUNT,0,0))-1);
+                if(selectedMode().gpu())useCpuAlternative();
+                SendMessageW(gpuZstd,BM_SETCHECK,BST_UNCHECKED,0);
+            }
+            refresh();return;
+        }
         if(((id==Method||id==Device||id==Codec)&&event==CBN_SELCHANGE)||
            (id==GpuZstd&&event==BN_CLICKED)){
             if(id==GpuZstd&&gpuBlocks()&&device()==L"cpu")select(devices,0);
@@ -420,6 +450,8 @@ class Archive final:public Window {
                 if(id==Codec)select(devices,0);
                 else useCpuAlternative();
             }
+            if(id==Method||device()!=L"cpu")
+                SendMessageW(independent,BM_SETCHECK,BST_UNCHECKED,0);
             if(device()==L"cpu")SendMessageW(gpuZstd,BM_SETCHECK,BST_UNCHECKED,0);
             layout();refresh();return;
         }

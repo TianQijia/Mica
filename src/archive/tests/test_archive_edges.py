@@ -78,6 +78,30 @@ def composites(root):
         assert digest(root / (flag+"-all")) == digest(src)
 
 
+def cross_second_pass(root):
+    # Distinct but related lossless canvases are encoded independently first.
+    # Cross-picture references, if profitable, are added to a separate output.
+    src = root / "cross-pass"
+    src.mkdir()
+    rng = random.Random(812)
+    a = Image.frombytes("RGB", (192, 192), rng.randbytes(192*192*3))
+    b = Image.frombytes("RGB", (192, 192), rng.randbytes(192*192*3))
+    panel = Image.new("RGB", (384, 192))
+    panel.paste(a, (0,0)); panel.paste(b, (192,0))
+    for name, image in (("a",a),("b",b),("panel",panel)):
+        image.save(src / (name+".bmp"))
+    first = root / "cross-first.shpack"
+    final = root / "cross-final.shpack"
+    call(PACK, "pack", "--cpu", "--independent", "--force-shc", "--codec", "speed", first, src)
+    before = first.read_bytes()
+    assert not any(row["parents"] for row in entries(first))
+    call(PACK, "optimize", "--cross-image", "--cpu", "--jobs", "4", first, final)
+    assert first.read_bytes()==before and final.stat().st_size<first.stat().st_size
+    assert any(row["parents"] for row in entries(final))
+    out = root / "cross-restored"
+    call(PACK, "unpack", "--jobs", "4", final, out)
+    assert digest(out)==digest(src)
+
 def dependency_budget(root):
     # Each BMP reserves just over 137.5 MiB. Its decoded RGB parent takes
     # another 0.75 MiB. Both images fit separately under either budget.
@@ -140,6 +164,176 @@ def maximum(root):
             assert (root / name / bmp.name).read_bytes() == bmp.read_bytes()
 
 
+
+def queue_pressure(root):
+    # Four 1600² 24-bit BMPs exceed the queue estimate together.
+    # An oversize item must still advance alone. Mix directories and plain
+    # entries into the scan so look-ahead and commit use the same credits.
+    src = root / "pressure"
+    src.mkdir()
+    for i, side in enumerate((1600, 1600, 1600, 1600, 3200, 256)):
+        Image.new("RGB", (side, side), (i*17, 50, 31)).save(src / f"{i}.bmp")
+    (src / "3a.txt").write_bytes(b"plain")
+    (src / "5a").mkdir()
+    (src / "5a" / "alias.bmp").write_bytes((src / "0.bmp").read_bytes())
+    archive = root / "pressure.shpack"
+    for invalid in ("0", "9"):
+        call(PACK, "pack", "--jobs", invalid, archive, src, success=False)
+        assert not archive.exists()
+    call(PACK, "pack", "--cpu", "--codec", "speed", "--jobs", "8", archive, src, meter=True)
+    call(PACK, "verify", "--jobs", "2", archive)
+    out = root / "pressure-out"
+    call(PACK, "unpack", "--jobs", "4", archive, out)
+    assert digest(out) == digest(src)
+
+
+def parallel_independent(root):
+    # Exercise real per-file coding workers, plain blocks and aliases in
+    # one archive. A corrupt final block must not publish a partial tree.
+    src = root / "parallel-source"
+    src.mkdir()
+    (src / "nested").mkdir()
+    for i in range(12):
+        w, h = 192+i*13, 144+i*7
+        buf = bytes((x*3+y*5+i*17+c*11)&255
+                    for y in range(h) for x in range(w) for c in range(3))
+        Image.frombytes("RGB", (w, h), buf).save(src / "nested" / f"{i:02d}.bmp")
+    for i in range(4):
+        Image.new("RGBA", (191+i, 151+i), (i+1, 23, 45, 0)).save(src / f"alpha-{i}.png")
+    Image.frombytes("RGB", (192, 160), random.Random(13).randbytes(192*160*3)).save(
+        src / "ordinary.jpg", quality=82, subsampling=0)
+    (src / "copy-image.bmp").write_bytes((src / "nested" / "00.bmp").read_bytes())
+    data = random.Random(33).randbytes(2*1024*1024+37)
+    (src / "data.bin").write_bytes(data)
+    (src / "copy.bin").write_bytes(data)
+    (src / "empty.txt").touch()
+    ref = digest(src)
+    archives = []
+    for jobs in (1, 4):
+        archive = root / f"parallel-{jobs}.shpack"
+        archives.append(archive)
+        call(PACK, "pack", "--cpu", "--force-shc", "--independent", "--codec", "speed",
+             "--jobs", str(jobs), archive, src, meter=True)
+        rows = entries(archive)
+        assert sum(r["kind"]=="SHC-SPD1" for r in rows)>=12, rows
+        assert any(r["kind"]=="alias" for r in rows), rows
+        for read_jobs in (1, 4):
+            out = root / f"parallel-{jobs}-{read_jobs}"
+            call(PACK, "verify", "--jobs", str(read_jobs), archive, meter=True)
+            call(PACK, "unpack", "--jobs", str(read_jobs), archive, out, meter=True)
+            assert digest(out)==ref
+    assert [r["kind"] for r in entries(archives[0])]==[r["kind"] for r in entries(archives[1])]
+    # Non-forced mode compares SHC against the original's Zstd plan.
+    # Moving that plan to reader workers must not change a single byte.
+    normal = []
+    for jobs in (1, 4):
+        archive = root / f"parallel-normal-{jobs}.shpack"
+        call(PACK, "pack", "--cpu", "--independent", "--codec", "speed",
+             "--jobs", str(jobs), archive, src, meter=True)
+        call(PACK, "verify", "--jobs", str(jobs), archive)
+        out = root / f"parallel-normal-{jobs}"
+        call(PACK, "unpack", "--jobs", str(jobs), archive, out)
+        assert digest(out)==ref
+        normal.append(archive.read_bytes())
+    assert normal[0]==normal[1]
+    auto = root / "parallel-balanced.shpack"
+    call(PACK, "pack", "--cpu", "--independent", "--jobs", "4", auto, src)
+    out = root / "parallel-balanced"
+    call(PACK, "unpack", "--jobs", "4", auto, out)
+    assert digest(out)==ref
+    with patch.dict(os.environ, SHC_MEMORY_BUDGET_MIB="150"):
+        call(PACK, "verify", "--jobs", "8", archives[1], meter=True)
+        out = root / "parallel-low-memory"
+        call(PACK, "unpack", "--jobs", "8", archives[1], out, meter=True)
+        assert digest(out)==ref
+    out = root / "parallel-selected"
+    call(PACK, "unpack", "--jobs", "4", archives[1], out, "nested/03.bmp")
+    assert digest(out)=={"nested/03.bmp":ref["nested/03.bmp"]}
+    broken = root / "parallel-broken.shpack"
+    raw = bytearray(archives[1].read_bytes())
+    index_size, = struct.unpack_from("<Q", raw, len(raw)-56)
+    raw[len(raw)-56-index_size-1] ^= 1
+    broken.write_bytes(raw)
+    call(PACK, "verify", "--jobs", "4", broken, success=False, meter=True)
+    rejected = root / "parallel-rejected"
+    call(PACK, "unpack", "--jobs", "4", broken, rejected, success=False, meter=True)
+    assert not rejected.exists() and not list(root.glob(".shpack.*"))
+
+
+
+def parallel_plain_blocks(root):
+    # A single multi-block file must use separate Zstd workers while
+    # preserving deduplication within/among files and the last short block.
+    src = root / "block-source"
+    src.mkdir()
+    rng = random.Random(9001)
+    pieces = [rng.randbytes(64*1024)*32 for _ in range(3)]
+    data = (pieces[0]+pieces[1]+pieces[0]+pieces[2])*4+b"tail"
+    (src / "a.bin").write_bytes(data)
+    (src / "b.bin").write_bytes(pieces[1]+pieces[2]+pieces[2]+b"other")
+    (src / "c.bin").write_bytes(data)
+    ref = digest(src)
+    archives = []
+    for jobs in (1, 4, 8):
+        archive = root / f"block-{jobs}.shpack"
+        call(PACK, "pack", "--cpu", "--jobs", str(jobs), archive, src, meter=True)
+        call(PACK, "verify", "--jobs", str(jobs), archive)
+        out = root / f"block-{jobs}"
+        call(PACK, "unpack", "--jobs", str(jobs), archive, out)
+        assert digest(out)==ref
+        archives.append(archive.read_bytes())
+    assert archives[0]==archives[1]==archives[2]
+    # Low budget chooses the serial route without changing the archive.
+    with patch.dict(os.environ, SHC_MEMORY_BUDGET_MIB="40"):
+        archive = root / "block-low-budget.shpack"
+        call(PACK, "pack", "--cpu", "--jobs", "8", archive, src)
+        assert archive.read_bytes()==archives[0]
+
+def parallel_extended(root):
+    # Palette PNG has no short RGB container recipe, so force-shc uses
+    # IMG1 including transparency and the original-byte repair stream.
+    src = root / "extended-source"
+    src.mkdir()
+    for i in range(4):
+        image=Image.new("P",(65+i,49+i))
+        image.putpalette([c for j in range(256) for c in (j,(j*3)%256,(j*5)%256)])
+        image.putdata([(x+2*y+i)%16 for y in range(image.height) for x in range(image.width)])
+        image.save(src / f"{i}.png", transparency=0)
+    archives=[]
+    for jobs in (1,4):
+        archive=root / f"extended-{jobs}.shpack"
+        call(PACK,"pack","--cpu","--force-shc","--independent","--codec","speed",
+             "--jobs",str(jobs),archive,src)
+        assert all(row["kind"]=="SHC-IMG1" for row in entries(archive)), entries(archive)
+        out=root / f"extended-{jobs}"
+        call(PACK,"verify","--jobs","4",archive)
+        call(PACK,"unpack","--jobs","4",archive,out)
+        assert digest(out)==digest(src)
+        archives.append(archive.read_bytes())
+    assert archives[0]==archives[1]
+
+def fixed_lane_parallel(root):
+    # PYF1's fixed eight lanes are not a configurable codec thread budget.
+    # Exercise them on multiple independent files, including CPU-only hosts.
+    src = root / "fixed-lane-source"
+    src.mkdir()
+    for i in range(3):
+        w, h = 65+i*4, 49+i*3
+        image = Image.new("RGB", (w, h))
+        image.putdata([((x+i*4)%256, (y+i*13)%256, (x+y+i*7)%256)
+                       for y in range(h) for x in range(w)])
+        image.save(src / f"{i}.bmp")
+    archive = root / "fixed-lanes.shpack"
+    call(PACK, "pack", "--cpu", "--force-shc", "--independent", "--codec", "fastcpu",
+         "--jobs", "1", archive, src)
+    assert all(row["kind"]=="SHC-PYF1" for row in entries(archive))
+    for jobs in (1, 4, 8):
+        out = root / f"fixed-lanes-{jobs}"
+        call(PACK, "verify", "--jobs", str(jobs), archive, meter=True)
+        call(PACK, "unpack", "--jobs", str(jobs), archive, out, meter=True)
+        assert digest(out)==digest(src)
+
+
 def legacy_alias(root):
     # A valid old writer stored two independent copies before aliasing the
     # second. Rewriting that target as another alias would break the index.
@@ -170,6 +364,6 @@ def legacy_alias(root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="mica-archive-") as tmp:
-        for test in (directories, composites, dependency_budget, maximum, legacy_alias):
+        for test in (directories, composites, cross_second_pass, dependency_budget, maximum, queue_pressure, parallel_independent, parallel_plain_blocks, parallel_extended, fixed_lane_parallel, legacy_alias):
             test(Path(tmp))
             print("PASS", test.__name__)

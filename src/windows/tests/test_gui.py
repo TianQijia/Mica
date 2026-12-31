@@ -373,11 +373,16 @@ def archive_test(exe, folder, rows):
             ui.click(215)
             assert not packed.exists() and ui.ready(4001), bad_budget
         ui.choose(204, 1)
+        assert ui.ready(216) and message(ui.item(216), 0x146) == 9
+        ui.choose(216, 2)
+        assert ui.ready(217)
+        message(ui.item(217), 0xF5)
+        assert message(ui.item(217), 0xF0) and "CPU" in text(ui.item(207))
         ui.dialog(215)
         ui.until(lambda: ui.ready(213) and packed.exists(), "archive creation")
         ui.choose(204, 2)
-        ui.resize([201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 212, 213, 214, 215],
-                  combos=(204, 206, 207))
+        ui.resize([201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 212, 213, 214, 215, 216],
+                  combos=(204, 206, 207, 216))
         ui.choose(204, 1)
         ui.click(213)
         ui.until(lambda: ui.ready(4001) and ui.ready(213), "archive verification")

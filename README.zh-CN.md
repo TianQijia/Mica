@@ -65,6 +65,8 @@ TUR1、SPD1、双路选优、JPEG XL 和 WebP 都由 CPU 编码。MGD1、VIV1 �
 
 后两档可用 `--codec` 手选编码。Archive 会比较计入还原数据后的代价，仍可能选择普通文件存储。
 
+**归档并发**　在 macOS 的“并发任务”菜单或 Windows 的“并发”下拉框中选择自动或 1–8。自动取逻辑处理器数的一半，向下取整，最少 1、最多 6。与命令行 `--jobs N` 一样，这项设置限制打包、优化、校验和解压时的并发任务数。编码器还可能使用内部线程。智能均衡默认保留跨图搜索。勾选“独立 CPU”后使用 CPU 并关闭跨图引用。固定 SPD1 可运行 `shpack pack --cpu --jobs 5 --independent --codec speed out.shpack folder`。Studio 和 `shc` 仍按单张图片处理。
+
 **版本兼容**　新版能打开旧文件。TUR1、QCH1 等新增归档码流需要 Archive 1.6，即使它们封装在 IMG1 内。含 JXL1 或 WBP1 码流的单图需要 Studio 1.5 或解码库 1.3，含这些码流的归档需要 Archive 1.4。给旧版用户分享单图时可以用 `shc pack fusion`。要转给旧版 Archive，请先解出原件，再用 `shpack pack --fast` 重新打包。优化已有归档可能保留新版码流。
 
 ## macOS 命令行安装

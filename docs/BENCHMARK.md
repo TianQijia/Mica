@@ -194,7 +194,7 @@ This is a suggested manual protocol for performance claims. [The test suite](../
 2. **Hold out test data.** Group duplicates, resizes, crops, panels and composites with their source before splitting training, tuning and final test data. Freeze settings before scoring. Include per-image fitting and dictionary building in encode time, all required side data in output size and any shared model or decoder size in a separate column.
 3. **Compare equivalent outputs.** For SHC and lossless PNG, WebP or JPEG XL, start from the same decoded pixels, use matching alpha handling and verify every channel. For SHPACK, ZIP or 7z use the same included file tree and report any differences in metadata preservation. Keep image and archive results separate.
 4. **Fix conditions.** Record both commits, tool versions, compiler flags, OS, chip, RAM, storage, power mode, memory budget, cache state and exact commands. Use the same machine and output volume. Alternate baseline and candidate order, include one untimed warm-up each, then at least five measured runs with fresh destinations. Report the median and range. Measure cold starts separately.
-5. **Control acceleration.** Compare `shpack pack --cpu --jobs 1` and `--gpu --jobs 1` with other flags fixed, then vary job count. `--jobs` controls parallel image tasks. Each task can use additional threads. Log actual GPU training and delta counts where available. Measure optional `--gpu-zstd` separately on builds that support it. For Studio, `turbo` versus `metalfit` changes the codec too. Attribute that result to the whole mode.
+5. **Control acceleration.** Compare `shpack pack --cpu --jobs 1` and `--gpu --jobs 1` with other flags fixed, then vary job count. `--jobs` controls concurrent archive tasks. Independent file workers cap adjustable internal codec threads; fixed-lane neural streams and ordered dependency work retain their original worker counts. Log actual GPU training and delta counts where available. Measure optional `--gpu-zstd` separately on builds that support it. For Studio, `turbo` versus `metalfit` changes the codec too. Attribute that result to the whole mode.
 
 ### Measure and verify
 
@@ -213,12 +213,12 @@ This is a suggested manual protocol for performance claims. [The test suite](../
 2. **隔离测试数据** — 将原图与重复图、缩放版、裁剪版、分图、合成图分为同一组，再按组划分训练集、调参集和最终测试集。评分前固定参数。逐图训练与建字典时间计入编码，解码所需的附加数据计入产物大小，共用模型或解码器大小另列。
 3. **统一还原目标** — SHC 与无损 PNG、WebP、JPEG XL 比较时从相同像素出发，统一透明度处理，检查全部通道。SHPACK 与 ZIP、7z 比较时使用完全相同的归档目录树，并注明元数据保留差异。单图与归档分表报告。
 4. **固定环境** — 记录两个提交、工具版本、编译参数、系统、芯片、内存、存储、电源模式、内存预算、缓存状态和完整命令。在同一机器和输出卷交替运行基线与候选版本。各预热一次后，至少各测五次，每次使用全新输出路径。报告中位数与范围，冷启动单列。
-5. **控制加速变量** — 固定其他参数，先比较 `shpack pack --cpu --jobs 1` 与 `--gpu --jobs 1`，再改变并行数。`--jobs` 控制图片任务数，内部线程另计。尽量记录实际发生的 GPU 训练与跨图差值计算次数。支持 `--gpu-zstd` 的构建另测该选项。Studio 的 `turbo` 与 `metalfit` 同时改变了编码算法，只能比较整个模式的效果。
+5. **控制加速变量** — 固定其他参数，先比较 `shpack pack --cpu --jobs 1` 与 `--gpu --jobs 1`，再改变并行数。`--jobs` 控制并发归档任务数。独立文件任务限制可调内部编解码线程数，固定路数的神经网络码流和有序依赖任务仍采用原线程数。尽量记录实际发生的 GPU 训练与跨图差值计算次数。支持 `--gpu-zstd` 的构建另测该选项。Studio 的 `turbo` 与 `metalfit` 同时改变了编码算法，只能比较整个模式的效果。
 
 ### 测量与校验
 
 - **体积** — 用 `I` 表示纳入统计的源文件总字节数，`O` 表示输出文件总字节数。两者均为正时，压缩倍率为 `I / O`，节省百分比为 `100 × (1 − O / I)`。若基线产物为 `B` 字节，相对基线缩小的百分比为 `100 × (1 − O / B)`。先求和再相除。裸像素字节数与磁盘分配量另列。SHPACK 按含索引和包尾的完整文件长度统计，条目 `stored` 只解释数据块大小。
-- **时间与内存** — 分别测量 CLI 编码和解码的端到端耗时，包含启动、读写、内置校验和适用时的 PNG 导出。独立复核放在计时之外。分阶段报告实际耗时和常驻内存峰值（RSS）。macOS 的 `/usr/bin/time -l` 按字节报告最大 RSS。GPU 内存与内核时间另行采样，避免重复累加统一内存。`--max --budget 60` 只限制额外试压，已开始的单次试压可能超时完成。
+- **时间与内存** — 分别测量 CLI 编码和解码的端到端耗时，包含启动、读写、内置校验和适用时的 PNG 导出。独立复核放在计时之外。分阶段报告实际耗时和常驻内存峰值（RSS）。macOS 的 `/usr/bin/time -l` 按字节报告最大 RSS。记录进程及线程累计用户态、内核态 CPU 时间，以 (user + sys) / wall 估算实际平均使用的逻辑 CPU 核数，同时报告 `--jobs 1/2/4/8` 扩展曲线；线程数量本身不能证明多核并行。GPU 内存与内核时间另行采样，避免重复累加统一内存。`--max --budget 60` 只限制额外试压，已开始的单次试压可能超时完成。
 - **完整性** — 每个产物都要执行 `verify` 并完整还原。参照 [test_parity.py](../src/archive/tests/test_parity.py)，以共用解码器输出为准，核对 SHC 尺寸及所有非预乘 RGBA 字节，包括全透明处的 RGB。SHPACK 核对路径增减、空目录、权限、长度及 SHA-256。仅新建归档时排除 Finder 的 `.DS_Store` 文件。优化旧包需保留完整清单，确认输出不大于输入。
 - **判断结果** — 列明失败和回退到普通存储的数量。还原失败的结果不参与排名。在相同样本和约束下，如果一项方案的体积、编码时间和解码时间均不差于另一项，且至少一项更好，则前者占优。并列报告帕累托前沿上的方案。差距接近测量波动时追加复测。
 
