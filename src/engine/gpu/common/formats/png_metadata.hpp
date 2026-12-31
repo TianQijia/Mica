@@ -1,6 +1,7 @@
 #pragma once
 #include "../runtime/types.hpp"
 #include <array>
+#include <initializer_list>
 #include <string_view>
 
 // The optional, host-side GSM1 suffix never enters a GPU kernel or GSA1.
@@ -69,7 +70,8 @@ struct ChunkState {
         const bool before=color || oneOf(key,{"PLTE","bKGD","hIST","eXIf","pHYs","sPLT","sTER"});
         check(!(post&&before) && !(palette&&color), "Invalid PNG metadata chunk order");
         if (key=="PLTE") {
-            check(!palette && n && n<=768 && n%3==0, "Invalid suggested PNG palette");
+            check(!palette && !(seen&((1u<<9)|(1u<<10))) && n && n<=768 && n%3==0,
+                  "Invalid suggested PNG palette order or length");
             palette=true; colors=unsigned(n/3);
         } else {
             check((type[0]&32) && !oneOf(key,{"acTL","fcTL","fdAT","tRNS"}), "Invalid GSC PNG metadata type");
