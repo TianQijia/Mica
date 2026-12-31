@@ -51,8 +51,9 @@ inline size_t chunkSize(const Byte* p, size_t remain) {
 struct ChunkState {
     bool palette=false;
     unsigned colors=0;
-    unsigned seen=0;
+    unsigned seen=0,count=0;
     void accept(const Byte* p, size_t bytes, bool post, unsigned channels) {
+        check(count++ < (1u<<20),"Too many PNG metadata chunks");
         auto type=p+4;
         std::string_view key(reinterpret_cast<const char*>(type),4);
         auto n=bytes-12;
