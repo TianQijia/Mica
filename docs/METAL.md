@@ -31,7 +31,7 @@ build/bin/shpack unpack originals.gsa selected subfolder/photo.png
 ## 执行分工
 
 - [公共前端](../src/frontends/cli/gsc_commands.cpp)识别命令和签名，旧 SHC、SRA1、SHPACK1 仍交给各自的原读写路径。GSC1、GSA1、GPB1、MPR1 与 PNG 的布局、界限检查和调度在 [gpu/common/formats](../src/engine/gpu/common/formats/)。
-- 两种后端共享[预测特征](../src/engine/gpu/common/image/prediction.cuh)、[调色板](../src/engine/gpu/common/image/palette.cuh)、[字节编码规则](../src/engine/gpu/common/entropy/bytes.cuh)、[匹配预测](../src/engine/gpu/common/png/forecast.cuh)及[配方记录和回放](../src/engine/gpu/common/png/recipe.cuh)。解码使用帧内的量化系数和整数运算。
+- 两种后端共享[波前遍历和概率归一化](../src/engine/gpu/common/image/wavefront.cuh)、[预测残差 rANS](../src/engine/gpu/common/entropy/predictive_rans.cuh)、[预测特征](../src/engine/gpu/common/image/prediction.cuh)、[调色板](../src/engine/gpu/common/image/palette.cuh)、[字节编码规则](../src/engine/gpu/common/entropy/bytes.cuh)、[匹配预测](../src/engine/gpu/common/png/forecast.cuh)及[配方记录和回放](../src/engine/gpu/common/png/recipe.cuh)。解码使用帧内的量化系数和整数运算。
 - [Metal 驱动](../src/engine/gpu/metal/runtime/driver.mm)在本机编译程序内嵌的 MSL，使用统一内存和 32 路 SIMD 组。对适用的图像，GPU 先判断颜色数，再通过间接调度选择索引或预测编码。归档的 PNG 像素可直接交给帧编解码器。内存视图只在命令完成后交给调用方。
 - GPU 执行变换、拟合、熵编码与解码、GSC1 双 CRC、PNG 过滤与逆过滤、DEFLATE 处理、Adler 校验和 PNG 原件组装。主机处理 I/O、路径、目录、容器边界、调度及独立的归档 SHA-256。打包完成后重新打开归档逐项校验。归档可直接保留低收益的原件。GPU 失败会中止内容操作。
 
@@ -53,6 +53,8 @@ make test-metal
 
 ## 复测
 
+[Apple M4 全量报告](../benchmark/2026-12-31-macos-m4-metal/README.zh-CN.md) · [RTX 5060 原始报告](../benchmark/2026-12-31-windows-x64-cuda/) · [双端对照 CSV](../benchmark/2026-12-31-macos-m4-metal/comparison.csv)
+
 请为每次运行选择新的输出文件。四档轮换时，每张先预热一次，再各测三次，取每张图各方向的中位数，再对所有图片等权平均。单进程从内存像素开始，包含提交、主机与设备之间的数据交接、帧校验和同步。逐次启动计入进程初始化及 PNG 读写。原件归档计入文件 I/O、目录、哈希与打包后复验。完整归档另做独立的文件清单比对。
 
 ```sh
@@ -68,6 +70,8 @@ MICA_GPU=metal python3 -B scripts/benchmark-archive.py --all --jobs 5 \
 ```
 
 ## English
+
+[Apple M4 results](../benchmark/2026-12-31-macos-m4-metal/) · [Paired Metal and CUDA data](../benchmark/2026-12-31-macos-m4-metal/comparison.csv)
 
 Build the standalone macOS 26+ CLI with `make build` on Apple silicon. Run `make test-metal` for native round trips, independent reference checks and interchange tests. The extended run also checks the full local QOI corpus, large files and constrained device memory.
 
