@@ -360,4 +360,3 @@ if __name__=="__main__":
             check_one(args.shc.resolve(),root/"native",native_fixtures(),True)
             check_one(args.shc.resolve(),root/"fallback",fallback_fixtures(),False)
             mixed(args.shc.resolve(),args.shpack.resolve(),root)
-
