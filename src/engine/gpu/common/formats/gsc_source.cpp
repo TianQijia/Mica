@@ -122,6 +122,12 @@ Bytes restoreBmpSource(Codec& codec,PngBatches& scratch,const Bytes& stream,U or
 Session::Session(Codec& frames,bool quick):codec(frames),fast(quick),batches(new PngBatches(frames,quick)){}
 Session::~Session()=default;
 void Session::release(){batches->makeRoom(codec.context().limit);}
+Bytes Session::encodeTiff(const Bytes& input,const TiffPrepared& prepared){
+    return tryTiffRaster(codec,*batches,input,prepared,fast);
+}
+Bytes Session::decodeTiff(const Bytes& stream,const TiffReplay& plan){
+    return restoreTiffRecipe(codec,*batches,stream,plan);
+}
 
 vector<Bytes> Session::encode(const vector<Bytes>& input) {
     check(!input.empty()&&input.size()<=512,"Invalid GSC source batch count");
