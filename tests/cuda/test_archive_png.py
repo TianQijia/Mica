@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import random
 from struct import pack, pack_into, unpack_from
 import subprocess
 import tempfile
@@ -320,6 +321,37 @@ def bmps(folder):
     print("GSA1 BMP recipes: specialized both presets, exact SHA-256, ordinary fallback and corruption rejected")
 
 
+def large_bmps(folder):
+    src=folder/"large-bmp"
+    src.mkdir()
+    # The first source is bigger than the ordinary archive block cap;
+    # the second has deliberately incompressible samples and padding.
+    good=make_bmp(3073,3800,24)
+    bad=bytearray(make_bmp(3073,-3000,32))
+    assert len(good)>32<<20 and len(bad)>32<<20
+    offset=unpack_from("<I",bad,10)[0]
+    raster=unpack_from("<I",bad,34)[0]
+    bad[offset:offset+raster]=random.Random(20270101).randbytes(raster)
+    (src/"large-recipe.bmp").write_bytes(good)
+    (src/"large-random.bmp").write_bytes(bad)
+    (src/"ordinary.txt").write_bytes(b"ordinary")
+    package=folder/"large-bmp.gsa"
+    run("pack",PACK,"--jobs","3",package,src)
+    rows={e["path"]:e for e in json.loads(run("info",package))["entries"]}
+    assert rows["large-recipe.bmp"]["kind"]=="GSC1-BMP",rows["large-recipe.bmp"]
+    assert rows["large-random.bmp"]["kind"]=="store-BMP",rows["large-random.bmp"]
+    assert rows["large-random.bmp"]["stored"]==len(bad)+68
+    run("verify",package)
+    dest=folder/"large-bmp-out"
+    run("unpack",package,dest)
+    for name in rows:
+        assert (dest/name).read_bytes()==(src/name).read_bytes()
+    selected=folder/"large-bmp-selected"
+    run("unpack",package,selected,"large-random.bmp")
+    assert (selected/"large-random.bmp").read_bytes()==bad
+    print("GSA1 large BMP: whole-file recipe and stored fallback above 32MiB, exact restoration")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("shpack", type=Path)
@@ -333,5 +365,6 @@ if __name__ == "__main__":
         mixed(root)
         bmps(root)
         if args.large:
+            large_bmps(root)
             limits(root)
             memory(root)

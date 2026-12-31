@@ -46,7 +46,7 @@ All integers are unsigned and little-endian. Fields are packed without padding. 
 
 Directory entries have kind 0, zero size and 32 zero digest bytes. File entries have kind 1. An empty file uses the SHA-256 of the empty string. Parents precede children. Names use forward slashes, are relative and have no empty, dot or parent component. Absolute paths, unsupported Windows components and duplicate names are rejected. Limits are 4,095 UTF-8 bytes per path, 255 bytes per component, 250,000 entries and a 96 MiB index.
 
-Batch offsets in the archive and file offsets in the logical concatenation of originals are derived by independent 64-bit prefix sums. The physical payload must cover exactly the region between the signature and index. The sum of all original batch lengths must equal the sum of file sizes. Each batch covers at most 32 MiB of original bytes. Kind 0 contains a GSC1 byte frame and may span arbitrary file boundaries. Kind 1 contains a GPB1 batch of complete files. Kind 2 contains exactly one whole-file BMP1 recipe, described below. Older GSA1 readers reject the new batch kind; readers supporting kind 2 continue to read kind 0 and 1. Ordinary batches have no per-member compressed boundary, so their reported per-file stored sizes are proportional shares. The packed total includes the archive index and trailer.
+Batch offsets in the archive and file offsets in the logical concatenation of originals are derived by independent 64-bit prefix sums. The physical payload must cover exactly the region between the signature and index. The sum of all original batch lengths must equal the sum of file sizes. Ordinary and PNG batches cover at most 32 MiB of original bytes; independent BMP1 batches cover at most 96 MiB. Kind 0 contains a GSC1 byte frame and may span arbitrary file boundaries. Kind 1 contains a GPB1 batch of complete files. Kind 2 contains exactly one whole-file BMP1 recipe, described below. Older GSA1 readers reject the new batch kind; readers supporting kind 2 continue to read kind 0 and 1. Ordinary batches have no per-member compressed boundary, so their reported per-file stored sizes are proportional shares. The packed total includes the archive index and trailer.
 
 ## GPB1 · exact PNG reconstruction
 
@@ -64,16 +64,21 @@ A transformed record, including its four-byte descriptor, must be strictly small
 
 ## BMP1 · exact BMP reconstruction
 
-Kind 2 stores a complete [GSC1BMP1 method-3 source record](GSC1-SOURCE.md#bmp1-exact-original-bmp-experimental)
+Kind 2 stores a complete [GSC1BMP1 source record](GSC1-SOURCE.md#bmp1-exact-original-bmp-experimental)
 as its payload. The standalone and archive formats therefore share the same
 native GPU image frame and source reconstruction, including reserved file/DIB
 fields, orientation, BGR/BGRX bytes, nonzero row alignment, the gap before the
 raster and trailing bytes. The original BMP length and SHA-256 in the nested
 header must match the archive member index; the archived batch SHA-256 and
 restored original SHA-256 are both checked. A single whole BMP can form one
-kind-2 batch within the existing 32 MiB original-byte limit and current device
-budget. Unsupported BMPs, large sources and unprofitable recipes use ordinary
-kind-0 byte frames; in listing, these are labelled GSC1 rather than GSC1-BMP.
+kind-2 batch up to 96 MiB (writer admission also bounded by the device budget).
+The normal method-3 record must save space. For over-32-MiB candidates that
+fail the trial or run out of device allocation budget, method 0 stores the
+exact original in the same BMP1 envelope and is reported as store-BMP, not
+GSC1-BMP. This avoids writing an oversized ordinary kind-0 frame. Large
+packets disable host read/write overlap at their boundaries. Unsupported
+BMPs, sources above the BMP admission limit, and small unprofitable recipes
+use ordinary kind-0 byte frames and are labelled GSC1.
 Specialized selection requires the full BMP1 payload to be smaller than the
 original; it does not trial against a second ordinary encoding. Each selected
 recipe is an independent whole-file batch, so the batch count can increase

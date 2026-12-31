@@ -102,11 +102,20 @@ Bytes tryBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& input,bool fast
     catch(const Error&){return {};}
     return encodeBmp(codec,scratch,input,describe(input),b,fast);
 }
-Bytes restoreBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
+Bytes storeBmpSource(const Bytes& input){
+    auto h=describe(input);
+    check(h.sourceMarker==bmpMarker,"BMP input changed during packing");
+    h.method=raw;h.payload=h.original;return h.write(input);
+}
+Bytes restoreBmpSource(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
                        const std::array<Byte,32>& digest){
     const auto h=Header::read(stream.data(),stream.size(),stream.size());
-    check(h.sourceMarker==bmpMarker&&h.method==bmpRaster&&h.original==original&&h.digest==digest,
+    check(h.sourceMarker==bmpMarker&&h.original==original&&h.digest==digest,
           "Invalid GSA1 BMP source header");
+    if(h.method==raw){
+        Bytes result(stream.begin()+headerBytes,stream.end());validate(h,result);return result;
+    }
+    check(h.method==bmpRaster&&stream.size()<original,"Invalid GSA1 BMP recipe");
     return decodeBmp(codec,scratch,stream.data()+headerBytes,h);
 }
 

@@ -26,9 +26,9 @@ void list(const fs::path& path, bool json, bool tsv) {
                       << ",\"storedAccounting\":\"proportional\",\"entries\":[";
     };
     auto entry=[&](size_t i,const gsa1::Member& e) {
-        const char* kind = e.directory ? "dir" : e.originalPng ? "store" :
+        const char* kind = e.directory ? "dir" : e.originalPng ? "store" : e.originalBmp ? "store-BMP" :
                            e.bmp ? "GSC1-BMP" : e.png ? "GSC1-PNG" : "GSC1";
-        const char* codec = e.directory || e.originalPng ? "" : kind;
+        const char* codec = e.directory || e.originalPng || e.originalBmp ? "" : kind;
         if (tsv) {
             out << e.size << '\t' << e.stored << '\t' << kind << '\t' << codec
                 << "\t0\t0\t0\t" << e.name << '\n';

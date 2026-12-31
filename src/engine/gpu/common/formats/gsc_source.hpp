@@ -10,7 +10,8 @@ namespace source {
 // and unprofitable/device-budget-limited trials return an empty packet;
 // failed GPU integrity checks still abort the writer.
 Bytes tryBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& input,bool fast);
-Bytes restoreBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
+Bytes storeBmpSource(const Bytes& input);
+Bytes restoreBmpSource(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
                        const std::array<Byte,32>& digest);
 
 // One session per CLI batch; GPU recipe construction and replay are the same
