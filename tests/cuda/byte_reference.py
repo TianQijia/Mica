@@ -1,6 +1,6 @@
 """Independent GSC1 byte-frame reference for conformance tests only.
 
-This module has no CUDA dependencies. It deliberately uses integer division,
+This module has no GPU dependencies. It deliberately uses integer division,
 serial symbol order and byte slices instead of the GPU's warp operations.
 """
 import argparse
@@ -470,13 +470,13 @@ def query(process, op, data):
     process.stdin.flush()
     header = process.stdout.read(8)
     if len(header) != 8:
-        raise RuntimeError("test_cuda stopped before a complete response")
+        raise RuntimeError("worker stopped before a complete response")
     rc, size = unpack_from("<II", header)
     if (rc and size) or size > 5 << 20:
-        raise RuntimeError("invalid test_cuda response")
+        raise RuntimeError("invalid worker response")
     reply = process.stdout.read(size)
     if len(reply) != size:
-        raise RuntimeError("truncated test_cuda response")
+        raise RuntimeError("truncated worker response")
     return None if rc else reply
 
 
@@ -497,10 +497,10 @@ def run(process, rounds):
             counts[payload[p]] += 1
         expected = wrap(raw, payload, table)
         frame = query(process, 1, raw) if process else expected
-        checked_match(frame, expected, "CUDA to reference frame", i)
+        checked_match(frame, expected, "GPU to reference frame", i)
         checked_match(unwrap(frame), raw, "reference decode", i)
         if process:
-            checked_match(query(process, 2, expected), raw, "reference to CUDA", i)
+            checked_match(query(process, 2, expected), raw, "reference to GPU", i)
         total += len(raw)
         digest.update(pack("<I", len(frame)) + frame)
     if not all(counts):
@@ -509,7 +509,7 @@ def run(process, rounds):
         wire = wrap(raw, payload, [0, len(payload)])
         checked_match(unwrap(wire), raw, "manual reference vector", j)
         if process:
-            checked_match(query(process, 2, wire), raw, "manual CUDA vector", j)
+            checked_match(query(process, 2, wire), raw, "manual GPU vector", j)
     for k, frame in enumerate(malformed(), 1):
         try:
             unwrap(frame)
@@ -518,28 +518,28 @@ def run(process, rounds):
         else:
             raise AssertionError(f"reference accepted malformed frame {k}")
         if process and query(process, 2, frame) is not None:
-            raise AssertionError(f"CUDA accepted malformed frame {k}")
-    print("CUDA + reference" if process else "reference only", i, "round trips,", total, "bytes,",
+            raise AssertionError(f"GPU accepted malformed frame {k}")
+    print("GPU + reference" if process else "reference only", i, "round trips,", total, "bytes,",
           j, "wire vectors,", k, "malformed frames rejected, blocks by mode", counts)
     print("SHA-256 of length-prefixed frames", digest.hexdigest())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("test_cuda", nargs="?", help="test_cuda executable built with the --vectors pipe")
+    parser.add_argument("worker", nargs="?", help="native test executable with the --vectors pipe")
     parser.add_argument("--rounds", type=int, default=32)
     args = parser.parse_args()
-    if not args.test_cuda:
+    if not args.worker:
         run(None, args.rounds)
         return
-    with subprocess.Popen([args.test_cuda, "--vectors"], stdin=subprocess.PIPE,
+    with subprocess.Popen([args.worker, "--vectors"], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as process:
         try:
             run(process, args.rounds)
         finally:
             process.stdin.close()
         if process.wait(timeout=30):
-            raise RuntimeError("test_cuda did not close the vector pipe normally")
+            raise RuntimeError("worker did not close the vector pipe normally")
 
 
 if __name__ == "__main__":

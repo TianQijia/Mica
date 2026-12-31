@@ -2,7 +2,7 @@
 #include "../../cli/commands.hpp"
 #include "../../../engine/gpu/d3d11/gpu_windows.hpp"
 #ifdef MICA_CUDA
-#include "../../cli/cuda_commands.hpp"
+#include "../../cli/gsc_commands.hpp"
 #endif
 #include <windows.h>
 #include <atomic>
@@ -54,7 +54,7 @@ int wmain(int argc,wchar_t** argv) {
         utf8.reserve(argc);
         for(int i=0;i<argc;++i)utf8.push_back(std::filesystem::path(argv[i]).u8string());
 #ifdef MICA_CUDA
-        if(auto result=mica::cuda::route(utf8))return *result;
+        if(auto result=mica::gsc::route(utf8))return *result;
 #endif
 #ifdef MICA_ARCHIVE
         std::vector<char*> args;

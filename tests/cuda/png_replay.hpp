@@ -1,12 +1,12 @@
 #pragma once
 // Direct tests intentionally bypass archive cost selection. Even an IDAT
 // whose recipe costs more than the source must round-trip here.
-#include "../../src/engine/gpu/cuda/formats/mpr1.hpp"
-#include "../../src/engine/gpu/cuda/formats/png.hpp"
+#include "../../src/engine/gpu/common/formats/mpr1.hpp"
+#include "../../src/engine/gpu/common/formats/png.hpp"
 #include <zlib.h>
 #include <cstdlib>
 
-namespace mica::cuda::png::test {
+namespace mica::gsc::png::test {
 inline Bytes compressRows(Bytes& rows, int level, int strategy, int flush) {
     z_stream s{};
     check(deflateInit2(&s, level, Z_DEFLATED, 15, 8, strategy) == Z_OK, "zlib test setup");
@@ -29,7 +29,7 @@ inline void exportBounds() {
     constexpr U limit = 512u << 20;
     for (auto layout : {exportLayout(6421, 27867, 3), exportLayout(14265, 9408, 4)})
         check(layout.blocks == 8192 && layout.bytes == limit - 1 && layout.compressed == layout.bytes - 57,
-              "Incorrect CUDA PNG export size near 512 MiB");
+              "Incorrect GPU PNG export size near 512 MiB");
     for (U c : {3u, 4u}) {
         bool refused = false;
         try {
@@ -38,7 +38,7 @@ inline void exportBounds() {
         } catch (const Error& e) {
             refused = std::strstr(e.what(), "512 MiB") != nullptr;
         }
-        check(refused, "CUDA PNG export would exceed the limit by one byte");
+        check(refused, "GPU PNG export would exceed the limit by one byte");
     }
 }
 
@@ -63,13 +63,13 @@ inline void checkpoints(Context& ctx) {
     ctx.upload(source.reserve(data.size()), data.data(), data.size());
     Codec png(ctx);
     auto read = png.decodePixels(source.data(), U(data.size()), jobs);
-    for (auto& slice : read) check(!slice.status, "CUDA PNG checkpoint did not resume");
+    for (auto& slice : read) check(!slice.status, "GPU PNG checkpoint did not resume");
     Bytes pixels(expected.size());
     ctx.download(pixels.data(), png.pixels(), pixels.size());
-    check(pixels == expected, "CUDA PNG checkpoint changed scanlines");
+    check(pixels == expected, "GPU PNG checkpoint changed scanlines");
     auto records = png.encode(source.data(), U(data.size()), jobs);
     check(records[0].status && !records[0].recipeBytes && records[1].status && !records[1].recipeBytes &&
-          !records[2].status && records[2].recipeBytes, "CUDA PNG replay index did not isolate large streams");
+          !records[2].status && records[2].recipeBytes, "GPU PNG replay index did not isolate large streams");
 }
 
 inline void windowed(Context& ctx) {
@@ -105,7 +105,7 @@ inline void windowed(Context& ctx) {
     ctx.download(result.data(), decoder.idat(), result.size());
     check(!status[0] && result == z, "Windowed PNG replay changed the IDAT stream");
     decoder.release();
-    check(ctx.allocated == before, "CUDA PNG replay retained device memory after release");
+    check(ctx.allocated == before, "GPU PNG replay retained device memory after release");
 }
 
 inline void replay(Context& ctx) {
@@ -156,7 +156,7 @@ inline void replay(Context& ctx) {
     auto initial = png.prepare(source.data(), bytes, images);
     Bytes canvas(pixels);
     ctx.download(canvas.data(), png.pixels(), pixels);
-    check(canvas == expected, "Wrong CUDA PNG scanline samples");
+    check(canvas == expected, "Wrong GPU PNG scanline samples");
     std::vector<U> keep(images.size(), 1);
     for (size_t i = 2; i < keep.size(); i += 5) keep[i] = 0;
     auto records = png.finish(source.data(), bytes, images, keep);
@@ -165,12 +165,12 @@ inline void replay(Context& ctx) {
     std::vector<Image> entries;
     for (size_t i = 0; i < images.size(); ++i) {
         auto& r = records[i];
-        check(!initial[i].status && initial[i].pixelOffset == r.pixelOffset, "Bad CUDA PNG preparation");
+        check(!initial[i].status && initial[i].pixelOffset == r.pixelOffset, "Bad GPU PNG preparation");
         if (!keep[i]) {
             check(r.status && !r.recipeBytes, "Unrequested PNG recipe");
             continue;
         }
-        check(!r.status && r.recipeBytes && r.recipeOffset == length, "Missing CUDA PNG recipe");
+        check(!r.status && r.recipeBytes && r.recipeOffset == length, "Missing GPU PNG recipe");
         entries.push_back(images[i]);
         selected.push_back(r);
         length += r.recipeBytes;
@@ -183,7 +183,7 @@ inline void replay(Context& ctx) {
     for (size_t i = 0; i < entries.size(); ++i) {
         const auto& j = entries[i];
         check(!status[i] && !std::memcmp(restored.data() + j.offset, idat.data() + j.offset, j.bytes),
-              "CUDA PNG changed original DEFLATE bytes");
+              "GPU PNG changed original DEFLATE bytes");
     }
     // Reject malformed headers, checksums, filters and directory fields.
     // One failed recipe must not taint the rest of its device batch.
@@ -194,7 +194,7 @@ inline void replay(Context& ctx) {
         ctx.upload(png.recipes() + offset, &bad, 1);
         auto fail = decode();
         check(fail.front() && std::none_of(fail.begin() + 1, fail.end(), [](U e) { return e; }),
-              "Incorrect CUDA PNG recipe error isolation");
+              "Incorrect GPU PNG recipe error isolation");
         ctx.upload(png.recipes() + offset, &value, 1);
     }
     const auto lastFilter = png.recipes() + selected.back().recipeOffset + 32 + entries.back().height - 1;

@@ -13,8 +13,8 @@
 #include <chrono>
 #include <cstdio>
 #include "standards.hpp"
-#ifdef MICA_CUDA
-#include "../../src/engine/gpu/cuda/formats/gsc1.hpp"
+#if defined(MICA_CUDA) || defined(MICA_METAL)
+#include "../../src/engine/gpu/common/formats/gsc1.hpp"
 #endif
 #include <array>
 #include <iostream>
@@ -83,18 +83,18 @@ void measure(const Raster& src,const std::string& name,int round){
     Tick start,encoded,decoded;
     uint64_t squaredError=0;
     std::string route=name;
-#ifdef MICA_CUDA
+#if defined(MICA_CUDA) || defined(MICA_METAL)
     if(name=="gsc1"||name=="gsc1-fast"){
         // Keep context initialization outside the same boundaries as prepare().
         // Both timers include transfers, framing, checksums and synchronization.
-        static mica::cuda::Codec codec;
-        const auto preset=name=="gsc1"?mica::cuda::Preset::normal:mica::cuda::Preset::fast;
+        static mica::gsc::Codec codec;
+        const auto preset=name=="gsc1"?mica::gsc::Preset::normal:mica::gsc::Preset::fast;
         start=steady_clock::now();
         const auto packet=codec.encodeImage(src.pixels.data(),im.w,im.h,src.channels,0,preset);
         encoded=steady_clock::now();
         const auto restored=codec.decodeImage(packet.data,packet.size);
         decoded=steady_clock::now();
-        auto f=mica::cuda::Frame::read(packet.data,packet.size);
+        auto f=mica::gsc::Frame::read(packet.data,packet.size);
         if(f.width!=unsigned(im.w)||f.height!=unsigned(im.h)||f.channels!=unsigned(src.channels)||
            f.stride!=f.width*f.channels || restored.size!=src.pixels.size() ||
            std::memcmp(restored.data,src.pixels.data(),restored.size))throw Error("GSC1 changed the raster");

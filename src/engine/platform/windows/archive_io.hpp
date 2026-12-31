@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include "../../common/windows_component.hpp"
 #include <bcrypt.h>
 #include <algorithm>
 #include <cstdint>
@@ -63,24 +64,6 @@ inline bool isBlockedReparse(const fs::path& path){
     CloseHandle(h);
     constexpr ULONG appExecLink=0x8000001Bu;
     return !ok || IsReparseTagNameSurrogate(info.ReparseTag) || info.ReparseTag==appExecLink;
-}
-
-// Reject device names even with extensions, spaces before the extension or
-// superscript digits. The caller must never silently rename an archive item.
-inline void checkComponent(const fs::path& part){
-    const auto& name=part.native();
-    if(name.empty()||name.back()==L'.'||name.back()==L' '||
-       name.find_first_of(L"<>:\"/\\|?*")!=std::wstring::npos||
-       std::any_of(name.begin(),name.end(),[](wchar_t c){return c<32;}))
-        throw Error("Windows 不支持此名称："+part.u8string());
-    auto stem=name.substr(0,name.find(L'.'));
-    while(!stem.empty()&&stem.back()==L' ')stem.pop_back();
-    for(auto& c:stem)if(c>=L'a'&&c<=L'z')c-=L'a'-L'A';
-    if(stem==L"CON"||stem==L"PRN"||stem==L"AUX"||stem==L"NUL"||
-       stem==L"CONIN$"||stem==L"CONOUT$"||
-       (stem.size()==4&&(stem.compare(0,3,L"COM")==0||stem.compare(0,3,L"LPT")==0)&&
-        std::wstring_view(L"0123456789¹²³").find(stem[3])!=std::wstring_view::npos))
-        throw Error("Windows 保留设备名："+part.u8string());
 }
 
 // Prefix only absolute, normalized paths. This also works when the machine

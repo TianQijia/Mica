@@ -6,6 +6,8 @@
 
 For the opt-in [Windows x64 NVIDIA CLI](CUDA.md), use `python -B scripts/build-windows.py --cuda --arch x64 --benchmark --test --package` on a supported device. 不带 `--cuda` 的构建继续生成标准版。预览版的独立安装包位于 `dist/cuda/`。
 
+The Apple silicon build includes the [Metal CLI preview](METAL.md#english). Run `make test-metal` on a Mac with a GPU. [Metal 单图和原件归档](METAL.md)随 macOS 命令行一起编译，`./scripts/macos/test-metal.sh --large` 还会验证全量 QOI 图片和大归档。
+
 ## macOS · English
 
 Mica 1.3.0 builds Studio 1.6, Archive 1.7 and the native SHC decoder 1.3. Use an Apple silicon Mac with macOS 26 or newer, the macOS 26 SDK, Apple Clang, the Apple command line tools and Homebrew. Packaging and test fixtures use Python 3.11+ and a recent Pillow with WebP, TIFF and animation support. Release binaries run without these development packages.
@@ -62,8 +64,8 @@ Mica 1.3.0 包含 Studio 1.6、Archive 1.7 和原生 SHC 解码库 1.3。开发�
 
 [Tests](../.github/workflows/test.yml) run on pushes and pull requests to `main`. The [shared build](../.github/workflows/build.yml) runs on a GitHub-hosted macOS 26 arm64 runner with Python 3.13 and Pillow 11.3.0. It logs the SDK and Homebrew versions, builds all desktop targets, runs `make test`, expands the ZIPs and PKG, checks the notices and validates SHA-256 sums. Homebrew versions can change between runs. Compare the toolchain logs when results differ.
 
-If Metal is unavailable, the GPU test checks that the CPU fallback leaves its inputs intact. A green check does not establish hardware performance. Use `make test-gui` and `make test-large` locally for GUI or memory changes. See [release procedure](RELEASING.md) and [benchmark protocol](BENCHMARK.md).
+If Metal is unavailable, the legacy GPU test checks that CPU fallback leaves its inputs intact. The separate GSC1 and GSA1 tests require a GPU. A green check does not establish hardware performance. Use `make test-gui` and `make test-large` locally for GUI or memory changes. See [release procedure](RELEASING.md) and [benchmark protocol](BENCHMARK.md).
 
 推送到 `main` 或向它提交 PR 都会触发[测试](../.github/workflows/test.yml)。[共用构建流程](../.github/workflows/build.yml)使用 GitHub 托管的 macOS 26 arm64 环境、Python 3.13 和 Pillow 11.3.0。流程记录 SDK 和 Homebrew 依赖版本，构建全部桌面目标，执行 `make test`，展开 ZIP 和 PKG，核对声明与 SHA-256。Homebrew 版本会变化，遇到差异时请对比工具链日志。
 
-没有 Metal 设备时，GPU 测试会验证回退路径保留输入。通过自动测试无法证明实际硬件的性能。改动界面或内存管理时，请在本机补充 `make test-gui` 或 `make test-large`。详见[发布流程](RELEASING.md)和[基准测试](BENCHMARK.md)。
+没有 Metal 设备时，旧格式 GPU 测试会验证回退路径保留输入。GSC1 和 GSA1 的独立测试需要真机 GPU。通过自动测试无法证明实际硬件的性能。改动界面或内存管理时，请在本机补充 `make test-gui` 或 `make test-large`。详见[发布流程](RELEASING.md)和[基准测试](BENCHMARK.md)。

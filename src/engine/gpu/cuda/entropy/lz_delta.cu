@@ -1,29 +1,8 @@
 // Optional whole-byte LZ pass. Include before byte_rans.cu. Input and output
 // remain on the device. The ordinary rANS slot wins all size ties.
 #define MICA_GSC_LZ 1
+#include "bytes.cuh"
 namespace gsc_lz {
-using Byte = unsigned char;
-using Word = unsigned int;
-constexpr Word full = 0xffffffffu, slice = gsc_layout::chunkBytes / 4, chunk = 4 * slice;
-constexpr Word threads = 128, stride = chunk + 4, bins = 2048;
-constexpr Word header = 9;
-
-__device__ __forceinline__ Word part(Word n, Word offset, Word cap) {
-    return n <= offset ? 0u : (n - offset < cap ? n - offset : cap);
-}
-__device__ __forceinline__ Word low(Word n) {
-    return n >= 32 ? full : (1u << n) - 1;
-}
-__device__ __forceinline__ Word read16(const Byte* p) {
-    return Word(p[0]) | (Word(p[1]) << 8);
-}
-__device__ __forceinline__ Word read32(const Byte* p) {
-    return read16(p) | (read16(p + 2) << 16);
-}
-__device__ __forceinline__ void put16(Byte* p, Word x) {
-    p[0] = Byte(x);
-    p[1] = Byte(x >> 8);
-}
 __device__ __forceinline__ void fail(Word* error) {
     if ((threadIdx.x & 31u) == 0) atomicOr(error, 1u);
 }
@@ -41,12 +20,6 @@ __device__ __forceinline__ Word matchLength(const Byte* src, Word n, Word pos,
     }
     return length;
 }
-
-struct Plan {
-    Word tokens, body, extra;
-    __device__ __forceinline__ Word flags() const { return (tokens + 31) / 32 * 4; }
-    __device__ __forceinline__ Word size() const { return 4 + flags() + body + extra; }
-};
 
 // Each stripe has a deterministic dictionary snapshot. Among lanes with the
 // same key hash, the nearest preceding lane is tried first. Only the last
@@ -114,34 +87,6 @@ __device__ __forceinline__ Word parse(const Byte* src, Word n, unsigned short* d
 // their width. Subtracting a fixed step also represents exact ramps cheaply.
 // Each 4 KiB slice has an independent first value, then groups of 32 residuals
 // are transposed into low-to-high bit planes using warp votes.
-using Wide = unsigned long long;
-struct Numeric {
-    Word width, bits, size;
-    Wide step;
-};
-__device__ __forceinline__ Wide getInt(const Byte* p, Word w) {
-    if (w == 1) return p[0];
-    if (w == 2) return read16(p);
-    Wide v = read32(p);
-    return w == 4 ? v : v | (Wide(read32(p + 4)) << 32);
-}
-__device__ __forceinline__ void putInt(Byte* p, Wide v, Word w) {
-    if (w == 1) { *p = Byte(v); return; }
-    put16(p, Word(v));
-    if (w > 2) put16(p + 2, Word(v >> 16));
-    if (w == 8) { put16(p + 4, Word(v >> 32)); put16(p + 6, Word(v >> 48)); }
-}
-__device__ __forceinline__ Wide zigzag(Wide d, Word w) {
-    const Wide mask = ~0ull >> (64 - w * 8);
-    const Wide sign = (d & mask) >> (w * 8 - 1);
-    return ((d << 1) ^ (0ull - sign)) & mask;
-}
-__device__ __forceinline__ Word numericHead(Word bytes, Word w) {
-    return 3 + w * (1 + (bytes / w + slice / w - 1) / (slice / w));
-}
-__device__ __forceinline__ Word numericSize(Word bytes, Word w, Word bits) {
-    return numericHead(bytes, w) + ((bytes / w + 31) / 32) * bits * 4 + bytes % w;
-}
 __device__ __forceinline__ Numeric measure(const Byte* src, Word bytes, Word w) {
     const Word count = bytes / w, lane = threadIdx.x & 31;
     const Numeric skip = {0, 0, bytes + 1, 0};

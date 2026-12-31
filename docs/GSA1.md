@@ -1,11 +1,11 @@
-# GSA1 · CUDA file archives
+# GSA1 · GPU file archives
 
 [中文](#中文) · [Architecture](ARCHITECTURE.md) · [Build](BUILD.md)
 
-GSA1 is the opt-in, byte-preserving archive format of the Windows x64 NVIDIA CLI. Existing SHPACK1 archives continue to use their original reader. Older releases cannot open GSA1. Use the ordinary pack command when exchanging files with older readers.
+The [Apple silicon Metal CLI](METAL.md#english) and [Windows x64 NVIDIA CLI](CUDA.md) read and write the same byte-preserving GSA1 archives. Use `--metal` on macOS and `--cuda` on Windows when packing. The reading commands are identical. Existing SHPACK1 archives continue to use their original reader. Older releases cannot open GSA1. Use the ordinary pack command when exchanging files with older readers.
 
 ```text
-shpack pack --cuda --jobs 5 --progress collection.gsa pictures
+shpack pack --metal --jobs 5 --progress collection.gsa pictures
 shpack pack --cuda --fast --jobs 5 quick.gsa pictures
 shpack info collection.gsa
 shpack list --tsv collection.gsa
@@ -16,13 +16,13 @@ shpack unpack collection.gsa selected subfolder/photo.png
 
 A single source directory contributes its contents. Multiple sources retain their own names. Packing skips `.DS_Store` files. Extraction preserves paths, empty directories, read-only attributes and complete file bytes, including nested archives. A selected member keeps its relative path. The destination must be new. The CLI stages writes on the target volume and publishes only after verification. It does not store timestamps, ACLs, alternate streams or extended attributes.
 
-`--cuda --fast` changes the selection of records at pack time. It avoids speculative pixel work on small or already compact streams and requires the measured gain to cover more of the replay cost. With at least three workers, one ordered write may overlap device work and a bounded read-ahead. Both modes reopen the saved archive and check every member. No layer reference or tile dictionary points to a different image. A selected file can still share a batch with other files.
+`--fast` changes the selection of records at pack time. It avoids speculative pixel work on small or already compact streams and requires the measured gain to cover more of the replay cost. With at least three workers, one ordered write may overlap device work and a bounded read-ahead. Metal uses fitted frames for selected dense images. The normal replay thresholds on Metal are 5% of raster bytes and 10% of IDAT bytes. Fast mode raises these to 8% and 16% for FLEVEL 3 streams. Both modes reopen the saved archive and check every member. No layer reference or tile dictionary points to a different image. A selected file can still share a batch with other files.
 
-The host handles files, paths, batch scheduling, metadata and independent SHA-256 checks. Device kernels compress and decompress byte frames. For eligible PNGs, device kernels also recover scanline bytes and record and replay the original DEFLATE decisions. The original file is stored when substitution cannot save space or a PNG feature is unsupported. A GPU failure aborts the operation. Listing reads metadata independently of CUDA.
+The host handles files, paths, batch scheduling, metadata and independent SHA-256 checks. Device kernels compress and decompress byte frames. For eligible PNGs, device kernels also recover scanline bytes and record and replay the original DEFLATE decisions. The original file is stored when substitution cannot save space or a PNG feature is unsupported. A GPU failure aborts the operation. Listing reads metadata independently of the GPU.
 
 ## Working with limited device memory
 
-The CLI budgets at most half of total GPU memory and three quarters of the free memory reported after CUDA initialization. Set `MICA_CUDA_MEMORY_MIB` to a positive integer to lower that limit for a process. The success line reports peak tracked device buffers and the effective limit in bytes. These counters exclude driver overhead, the CUDA context, host memory and unrelated processes.
+CUDA budgets at most half the total GPU memory and three quarters of the free memory after driver initialization. Metal uses half the smaller of physical memory and the device’s recommended working set. Set `MICA_CUDA_MEMORY_MIB` or `MICA_METAL_MEMORY_MIB` to a positive integer to lower that limit for one process. The success line reports peak tracked device buffers and the effective limit in bytes. These counters exclude driver overhead, device initialization, other host allocations and unrelated processes.
 
 | Effective budget | New ordinary batch | New PNG batch, filtered rows |
 |---:|---:|---:|
@@ -31,7 +31,7 @@ The CLI budgets at most half of total GPU memory and three quarters of the free 
 | 2,048 MiB | 32 MiB | 80 MiB |
 | 2,432 MiB or more | 32 MiB | 96 MiB |
 
-The writer may keep a larger image in ordinary CUDA byte frames. The reader still accepts the full on-disk limits. It can regroup complete PNG records into smaller GPU submissions and release raster scratch before replay. Each file retains its own SHA-256 check. If even a single record cannot fit, the operation reports an error and discards the temporary output. No CPU codec is substituted.
+The writer may keep a larger image in ordinary GSC1 byte frames. The reader still accepts the full on-disk limits. It can regroup complete PNG records into smaller GPU submissions and release raster scratch before replay. Each file retains its own SHA-256 check. If even a single record cannot fit, the operation reports an error and discards the temporary output. No CPU codec is substituted.
 
 ## GSA1 byte layout
 
@@ -64,12 +64,12 @@ A transformed record, including its four-byte descriptor, must be strictly small
 
 ## 中文
 
-GSA1 是 Windows x64 NVIDIA 命令行的可选逐字节归档格式。用 `shpack pack --cuda` 创建。读取命令按文件签名自动识别，旧 SHPACK1 继续沿用原有读写路径。旧版本无法读取 GSA1。单一目录收录目录内容，多来源保留各自名称。新建包跳过各级 `.DS_Store` 文件。解包保留原路径、空目录、只读属性和全部文件字节。按条目解包仍保留相对路径。输出位置必须尚不存在。
+GSA1 是 Metal 与 CUDA 互通的逐字节归档格式。在 Apple 芯片 Mac 上用 `shpack pack --metal` 创建，在 Windows x64 NVIDIA 设备上用 `shpack pack --cuda`。读取命令按文件签名自动识别，旧 SHPACK1 继续沿用原有读写路径。旧版本无法读取 GSA1。单一目录收录目录内容，多来源保留各自名称。新建包跳过各级 `.DS_Store` 文件。解包保留原路径、空目录、只读属性和全部文件字节。按条目解包仍保留相对路径。输出位置必须尚不存在。
 
-`--cuda --fast` 只改变打包时选择哪些记录。它减少低收益的 PNG 试压，要求节省量至少达到像素字节的 5% 和原 IDAT 字节的 10%。至少 3 个作业时，按序写出可与预读和 GPU 工作重叠。两档均重开归档逐文件复验，用同一阅读器解包。GSA1 不建立跨图层或图块字典依赖。提取单个文件仍可能需要读取共享批次。
+`--fast` 只改变打包时选择哪些记录。CUDA 快速档要求节省量至少达到像素字节的 5% 和原 IDAT 字节的 10%。Metal 会在部分较大的 PNG 上试用现有的拟合帧。通常也要求节省量达到像素字节的 5% 和 IDAT 的 10%。对于需要更长匹配搜索的 FLEVEL 3 输入，快速档将两个门槛提升到 8% 和 16%。至少 3 个作业时，按序写出可与预读和 GPU 工作重叠。两档均重开归档逐文件复验，用同一阅读器解包。GSA1 不建立跨图层或图块字典依赖。提取单个文件仍可能需要读取共享批次。
 
 每批最多 32 MiB 原始数据，普通文件可跨批，实际偏移按 64 位累加。主机读取文件、调度、维护索引和计算独立 SHA-256。设备负责 GSC1 压缩和解压。GPB1 图像批最多 512 张，重建候选的滤波行合计不超过 96 MiB。GPU 还原原始行和 DEFLATE 配方，保留低位深图像的填充位。壳数据保留原分块、长度、顺序、CRC 和元数据。仅在记录与整批严格缩小时才替换原件。无法适配的 PNG 可直接保留原文件。设备故障会使操作失败。
 
 `info` 和 `list` 可直接读索引。普通批的逐文件存储量为比例分摊，整档大小含索引和页尾。打包后重新打开暂存归档并逐文件校验，解压也仅在所选条目全部通过校验后才发布。校验用于发现数据损坏，无法证明发布者身份。
 
-显存预算取总显存的一半与 CUDA 初始化后空闲显存的四分之三中较小者。环境变量 `MICA_CUDA_MEMORY_MIB` 可用正整数进一步调低预算。命令完成时显示本次 CUDA 缓冲分配峰值与有效预算，单位为字节，不含驱动、上下文、主机内存或其他进程。新建归档按上表缩小批次，单张超限图片可分成多个普通 GPU 字节帧。读取大显存机器生成的包时，解码器仍接受完整格式上限，按整张图片分组提交并按需释放中间缓冲。若单项仍无法容纳，会明确报错并清理暂存输出，不自动切换到 CPU 编解码。
+CUDA 取总显存的一半与初始化后空闲显存的四分之三中较小者。Metal 取物理内存与设备建议工作集两者较小值的一半。环境变量 `MICA_CUDA_MEMORY_MIB` 或 `MICA_METAL_MEMORY_MIB` 可用正整数进一步调低预算。命令完成时显示本次设备缓冲分配峰值与有效预算，单位为字节，不含驱动、上下文、其他主机分配或其他进程。新建归档按上表缩小批次，单张超限图片可分成多个普通 GPU 字节帧。读取大显存机器生成的包时，解码器仍接受完整格式上限，按整张图片分组提交并按需释放中间缓冲。若单项仍无法容纳，会明确报错并清理暂存输出，不自动切换到 CPU 编解码。

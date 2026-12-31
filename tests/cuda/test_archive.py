@@ -1,4 +1,4 @@
-"""GSA1 integration tests for the Windows CUDA build, using only the standard library."""
+"""GSA1 integration tests for native GPU builds, using only the standard library."""
 import argparse
 from hashlib import sha256
 import json
@@ -12,15 +12,17 @@ import subprocess
 import tempfile
 from zlib import crc32
 
+from backend import BUDGET, DEVICE, METAL, PACK
+
 MAGIC = b"GSA1\r\n\x1a\n"
 TRAILER = b"GSAEND1\n"
 BATCH = 32 << 20
 
 
-def run(*args, ok=True, device="nvidia", budget=None):
+def run(*args, ok=True, device=DEVICE, budget=None):
     env = {**os.environ, "MICA_GPU": device, "SHPACK_PROGRESS": "1"}
     if budget is not None:
-        env["MICA_CUDA_MEMORY_MIB"] = str(budget)
+        env[BUDGET] = str(budget)
     cmd = [str(a).removeprefix("\\\\?\\") for a in args]
     p = subprocess.run([cli, *cmd], capture_output=True, env=env, timeout=240)
     assert p.returncode == (0 if ok else 1), (cmd, p.returncode, p.stderr.decode())
@@ -37,7 +39,7 @@ def run(*args, ok=True, device="nvidia", budget=None):
 
 
 def ordinary_batches(summary, total):
-    match = re.search(r"CUDA 缓冲峰值 (\d+) / (\d+) B", summary)
+    match = re.search(r"(?:CUDA|Metal) 缓冲峰值 (\d+) / (\d+) B", summary)
     assert match, summary
     peak, limit = map(int, match.groups())
     assert 0 < peak <= limit
@@ -66,7 +68,7 @@ def record(raw, wire, kind=0):
 
 def plain(data):
     # Noncanonical all-raw GSC1 bytes with correct checksums, independent of
-    # the CUDA encoder. Zero input makes a valid, sparse >4 GiB test possible.
+    # the GPU encoder. Zero input makes a valid, sparse >4 GiB test possible.
     chunks = [b"\0" + data[i:i + 16384] for i in range(0, len(data), 16384)]
     offsets = [0]
     for chunk in chunks:
@@ -89,7 +91,7 @@ def check_tree(root, files, directories):
 
 def roundtrip(root):
     src = root / "测试 🦊"
-    deep = src.joinpath(*(str(i) + "长" * 52 for i in range(6)))
+    deep = src.joinpath(*(str(i) + "长" * (43 if METAL else 52) for i in range(6)))
     deep.mkdir(parents=True)
     (src / "空目录").mkdir()
     (src / ".DS_Store").touch()
@@ -105,12 +107,12 @@ def roundtrip(root):
     note.chmod(stat.S_IREAD)
     folders = {p.relative_to(src).as_posix() for p in src.rglob("*") if p.is_dir()}
     archive, output = root / "归档.shpack", root / "还原"
-    summary = run("pack", "--cuda", "--jobs", "8", "--progress", archive, src)
+    summary = run("pack", PACK, "--jobs", "8", "--progress", archive, src)
     run("verify", "--jobs", "2", archive)
     # Exercise both directions between a default and a constrained device.
     run("verify", archive, budget=1024)
     compact = root / "compact.gsa"
-    limited = run("pack", "--cuda", compact, src, budget=1024)
+    limited = run("pack", PACK, compact, src, budget=1024)
     limited_info = json.loads(run("info", compact))
     assert limited_info["blocks"] == ordinary_batches(limited, limited_info["original"])
     assert limited_info["blocks"] >= 3
@@ -131,7 +133,7 @@ def roundtrip(root):
             assert info["sha256"] == sha256(files[info["path"]]).hexdigest()
     run("unpack", "--jobs", "8", archive, str(output) + "///")
     check_tree(output, files, folders)
-    assert (output / name).stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY
+    assert readonly(output / name)
     selected = root / "selected"
     run("unpack", archive, selected, str(Path(name)))
     check_tree(selected, {name: files[name]}, folders - {"空目录"})
@@ -140,14 +142,14 @@ def roundtrip(root):
     run("unpack", archive, root / "empty", "empty")
     check_tree(root / "empty", {"empty": b""}, {})
     second = root / "second.shpack"
-    run("pack", "--jobs", "1", "--cuda", second, src)
+    run("pack", "--jobs", "1", PACK, second, src)
     assert second.read_bytes() == original
-    run("pack", "--cuda", archive, src, ok=False)
+    run("pack", PACK, archive, src, ok=False)
     run("unpack", archive, output, ok=False)
     assert archive.read_bytes() == original
     run("unpack", archive, root / "bad", "missing", ok=False)
     for option in ("0", "9", "-1", "4x"):
-        run("pack", "--cuda", "--jobs", option, root / "bad", src, ok=False)
+        run("pack", PACK, "--jobs", option, root / "bad", src, ok=False)
     assert not (root / "bad").exists()
     index_size = unpack_from("<Q", original, len(original) - 48)[0]
     # A failed read-ahead task must discard a partially written large file.
@@ -166,19 +168,25 @@ def many_sources(root):
     (a / "inside").write_bytes(b"content")
     (b / "also").write_bytes(b"another")
     archive = root / "many.shpack"
-    run("pack", "--cuda", archive, a, b, root / "second.shpack")
+    run("pack", PACK, archive, a, b, root / "second.shpack")
     run("unpack", archive, root / "many", "first/")
     check_tree(root / "many", {"first/inside": b"content"}, {"first"})
     run("unpack", archive, root / "inner", "second.shpack")
     assert (root / "inner/second.shpack").read_bytes() == (root / "second.shpack").read_bytes()
     empty = root / "no-files"
     empty.mkdir()
-    run("pack", "--cuda", root / "empty.shpack", empty)
+    run("pack", PACK, root / "empty.shpack", empty)
     run("verify", root / "empty.shpack")
     run("unpack", root / "empty.shpack", root / "none")
     check_tree(root / "none", {}, {})
-    run("pack", "--cuda", root / "dups.shpack", a, a, ok=False)
+    run("pack", PACK, root / "dups.shpack", a, a, ok=False)
     assert not (root / "dups.shpack").exists()
+
+
+def readonly(path):
+    if METAL:
+        return not path.stat().st_mode & 0o222
+    return bool(path.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY)
 
 
 def publication(root):
@@ -188,12 +196,15 @@ def publication(root):
     folder = source / "read-only"
     folder.mkdir(parents=True)
     (folder / "note").write_bytes(b"staged bytes")
-    assert ctypes.windll.kernel32.SetFileAttributesW(str(folder), stat.FILE_ATTRIBUTE_READONLY)
+    if METAL:
+        folder.chmod(0o555)
+    else:
+        assert ctypes.windll.kernel32.SetFileAttributesW(str(folder), stat.FILE_ATTRIBUTE_READONLY)
     destination = root / "published"
     archive = root / "race.shpack"
     try:
-        procs = [subprocess.Popen([cli, "pack", "--cuda", archive, source],
-                                  env={**os.environ, "MICA_GPU": "nvidia"},
+        procs = [subprocess.Popen([cli, "pack", PACK, archive, source],
+                                  env={**os.environ, "MICA_GPU": DEVICE},
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(2)]
         for p in procs:
             p.communicate(timeout=60)
@@ -201,12 +212,12 @@ def publication(root):
         run("verify", archive, device="cpu", ok=False)
         run("unpack", archive, destination, "read-only/note")
         parent = destination / "read-only"
-        assert parent.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY
+        assert readonly(parent)
         assert (parent / "note").read_bytes() == b"staged bytes"
     finally:
         for p in (folder, destination / "read-only"):
             if p.exists():
-                p.chmod(stat.S_IWRITE)
+                p.chmod(0o755 if METAL else stat.S_IWRITE)
 
 
 def malformed(root):
@@ -220,6 +231,9 @@ def malformed(root):
               [entry("absent/child")], [entry("x", 1)], [entry("x", kind=2)],
               [entry("x", mode=0o1777)], [entry("x", sha=bytes(32))],
               [entry("d", kind=0)], [entry("d", sha=bytes(32), kind=0), entry("D/n")]]
+    if METAL:
+        # Distinct UTF-8 spellings can resolve to the same APFS location.
+        cases.append([entry("Café"), entry("CAFE\u0301")])
     for entries in cases:
         archive.write_bytes(MAGIC + index_tail([], entries))
         run("info", archive, ok=False)
@@ -243,14 +257,19 @@ def malformed(root):
 
 
 def high_offsets(root, verify):
-    import ctypes
-    import msvcrt
-    path = root / "sparse.shpack"
-    with path.open("wb") as f:
+    def sparse(f):
+        if METAL:
+            return True  # APFS creates holes on seek.
+        import ctypes
+        import msvcrt
         handle = ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno()))
         returned = ctypes.c_ulong()
-        if not ctypes.windll.kernel32.DeviceIoControl(
-                handle, 0x900C4, None, 0, None, 0, ctypes.byref(returned), None):
+        return ctypes.windll.kernel32.DeviceIoControl(
+            handle, 0x900C4, None, 0, None, 0, ctypes.byref(returned), None)
+
+    path = root / "sparse.shpack"
+    with path.open("wb") as f:
+        if not sparse(f):
             print("SKIP: volume does not support sparse files")
             return
         zeros = bytes(BATCH)
@@ -281,15 +300,13 @@ def high_offsets(root, verify):
         # The sparse data are filled with zeros except for three markers.
         source = root / "large.bin"
         with source.open("wb") as f:
-            handle = ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno()))
-            assert ctypes.windll.kernel32.DeviceIoControl(
-                handle, 0x900C4, None, 0, None, 0, ctypes.byref(returned), None)
+            assert sparse(f)
             for offset, text in ((BATCH - 2, b"cross batch"), ((1 << 32) - 1, b"cross 32"),
                                  ((1 << 32) + 379, b"end")):
                 f.seek(offset)
                 f.write(text)
         target = root / "large.gsa"
-        summary = run("pack", "--cuda", target, source)
+        summary = run("pack", PACK, target, source)
         metadata = json.loads(run("info", target))
         assert metadata["original"] == (1 << 32) + 382
         assert metadata["blocks"] == ordinary_batches(summary, metadata["original"])
@@ -313,7 +330,7 @@ if __name__ == "__main__":
     # routine then handles the deliberately long names on older Windows too.
     work = (args.work or Path(tempfile.gettempdir())).resolve()
     base = str(work)
-    if not base.startswith("\\\\?\\"):
+    if not METAL and not base.startswith("\\\\?\\"):
         base = "\\\\?\\UNC\\" + base[2:] if base.startswith("\\\\") else "\\\\?\\" + base
     with tempfile.TemporaryDirectory(prefix="gsa-", dir=base) as temp:
         folder = Path(temp)

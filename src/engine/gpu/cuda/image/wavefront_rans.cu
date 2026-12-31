@@ -2,11 +2,12 @@
 // rectangle. Left, up, upper-left and upper-right are all earlier diagonals.
 // The decoder obtains those samples from registers, never from another CTA.
 #include "frame_layout.cuh"
+#include "math.cuh"
+#include "prediction.cuh"
 namespace gsc_pred {
 using B = unsigned char;
 using Record = unsigned long long;
 using H = unsigned short;
-using U = unsigned;
 constexpr U all = 0xffffffffu;
 using gsc_layout::medWidth;
 using gsc_layout::fitWidth;
@@ -44,42 +45,6 @@ __device__ __forceinline__ void storePixel(B* p, U c, U v) {
     p[2] = B(v >> 16);
     if (c == 4) p[3] = B(v >> 24);
 }
-__device__ __forceinline__ U token(U symbol) {
-    U log = 31u - __clz(symbol | 8u);
-    return symbol < 8 ? symbol : 8 + 2 * (log - 3) + ((symbol >> (log - 1)) & 1);
-}
-__device__ __forceinline__ U suffix(U sym) { return sym < 8 ? 0 : (sym - 8) / 2 + 2; }
-__device__ __forceinline__ U minimum(U m,U t) {
-    // Green has a distinct alphabet, including seven suffix bits for
-    // token 16 and no suffix for the exact-prediction token 17.
-    if (m<gsc_layout::greenContexts) return t==14?2u:t==15?4u:t==16?8u:1u;
-    return t<16?(t<14?1u:2u):4u;
-}
-__device__ __forceinline__ int channel(U v, U k) { return int((v >> (8 * k)) & 255); }
-__device__ __forceinline__ int color(U v, U k) {
-    return channel(v, k) - (k == 1 || k == 2 ? int(v & 255) : 0);
-}
-__device__ __forceinline__ int clamp8(int n) { return max(0, min(255, n)); }
-__device__ __forceinline__ int median(int l, int t, int ul) {
-    return min(max(l,t), max(min(l,t), l+t-ul));
-}
-struct Prediction { int p; U context; bool reverse = false; };
-struct Neighbors {
-    U left, above, corner, right, west, north, el, et, ed, er;
-    __device__ __forceinline__ Prediction predict(U k, U pixel, U cross,
-                                                  const short* = nullptr, bool = false, int = 0) const {
-        int l = color(left, k), t = color(above, k), ul = color(corner, k);
-        int rough = abs(l-ul) + abs(t-ul) + abs(l-color(west,k)) + abs(t-color(north,k));
-        int base = median(l,t,ul);
-        bool chroma = k == 1 || k == 2;
-        int p = clamp8(base + (chroma ? int(pixel & 255) : 0));
-        U energy = rough + 4 * (channel(el,k)+channel(et,k)) + 2 * (channel(ed,k)+channel(er,k));
-        U level = min(9u, 31u - __clz(energy + 1));
-        U border = p == 0 || p == 255;
-        U bin = chroma ? (k == 1 ? 1 : 4) + (cross > 0) + (cross > 6) : (k == 3 ? 7 : 0);
-        return {p, level + 10 * (border + 2 * bin)};
-    }
-};
 struct History {
     U a=0,b=0,c=0,d=0;
     U ea=0,eb=0,ec=0;
@@ -95,45 +60,6 @@ struct History {
         ec=eb; eb=ea; ea=e;
     }
 };
-__device__ __forceinline__ U fold(int v,int p) {
-    int d = v-p, m = abs(d), edge = min(p,255-p);
-    return m > edge ? edge + m : 2*m - (d < 0);
-}
-__device__ __forceinline__ int unfold(U symbol,int p) {
-    int edge = min(p,255-p);
-    if (symbol > U(2 * edge)) return p < 128 ? int(symbol) : 255 - int(symbol);
-    return p + ((symbol & 1) ? -int((symbol + 1) / 2) : int(symbol / 2));
-}
-
-constexpr U skip=0xffffu;
-constexpr U copyFirst=256, exact=260;
-
-__device__ __forceinline__ U copyGroup(const Neighbors& n) {
-    // Repeated neighbors predict the direction of the next color copy.
-    const bool leftRun=n.left==n.west, upRun=n.above==n.right;
-    const bool leftCorner=n.left==n.corner, upCorner=n.above==n.corner;
-    if (n.left==n.above) return (leftCorner?0u:1u)+2u*upRun;
-    if (leftCorner) return 4u+upRun;
-    if (upCorner) return 6u+leftRun;
-    return upRun?9u:leftRun?10u:8u;
-}
-__device__ __forceinline__ U greenContext(const Neighbors& n,Prediction green) {
-    return copyGroup(n)*10+(green.context%10);
-}
-__device__ __forceinline__ U greenCode(const Neighbors& n,U pixel,U errors,U z) {
-    return pixel==n.left?256u:pixel==n.above?257u:pixel==n.corner?258u:
-           pixel==n.right?259u:!errors?exact:z;
-}
-__device__ __forceinline__ U greenToken(U code) {
-    if (code>=copyFirst) return code==exact?17u:code-copyFirst;
-    return code<8?4u+code:9u+(31u-__clz(code));
-}
-__device__ __forceinline__ U greenBits(U tok) {
-    return tok>=12 && tok<=16 ? tok-9 : 0;
-}
-__device__ __forceinline__ U reference(const Neighbors& n,U label) {
-    return label==0?n.left:label==1?n.above:label==2?n.corner:n.right;
-}
 __device__ __forceinline__ void count(U* hist,U context,U tok,bool live) {
     const U key=context*alphabet+tok;
     const U peers=__match_any_sync(all,live?key:all);
@@ -159,7 +85,7 @@ extern "C" __global__ void gsc_analyze(const B* src,U W,U Ht,U channels,Record* 
             const Prediction pr=nb.predict(k,pixel,cross);
             const int v=channel(pixel,k);
             const U z=fold(v,pr.p), mag=abs(v-pr.p);
-            const U context=k?pr.context+chromaOffset:greenContext(nb,pr);
+            const U context=k?pr.context+chromaOffset:greenContext(nb.base(),pr);
             labels|=context<<(8*k);
             deltas|=z<<(8*k);
             errors|=mag<<(8*k);
@@ -264,16 +190,19 @@ __device__ __forceinline__ U read16(const B* p) { return U(p[0]) | U(p[1])<<8; }
 __device__ __forceinline__ U read32(const B* p) { return read16(p) | read16(p+2)<<16; }
 __device__ __forceinline__ void put16(B* p,U x) { p[0]=B(x);p[1]=B(x>>8); }
 __device__ __forceinline__ void put32(B* p,U x) { put16(p,x);put16(p+2,x>>16); }
-__device__ __forceinline__ U rank(U votes) { return __popc(votes & ((1u<<threadIdx.x)-1)); }
+__device__ __forceinline__ U rank(U votes, U lane) { return __popc(votes & ((1u<<lane)-1)); }
 
+} // namespace gsc_pred
 #include "state_flush.cuh"
+
+namespace gsc_pred {
 __device__ __forceinline__ bool emit(B* out,U& available,U& state,bool need) {
     U mask=__ballot_sync(all,need);
     U bytes=__popc(mask)*2;
     if (bytes+flush::reserve>available) return false;
     available-=bytes;
     if (need) {
-        put16(out+available+rank(mask)*2,state);
+        put16(out+available+rank(mask,threadIdx.x)*2,state);
         state>>=16;
     }
     return true;
@@ -323,7 +252,7 @@ extern "C" __global__ void gsc_pred_encode(const B* src,U W,U Ht,U channels,
     flush::Encoder stateHeader(bytes);
     bool keep=bytes>flush::reserve;
     for (U t=tile.steps();t-- && keep;) {
-        stateHeader.enter(out,at,state,t,tile.w);
+        stateHeader.enter(out,at,state,t,tile.w,lane);
         const U first=tile.activeStart(t),end=tile.activeEnd(t);
         const bool live=lane>=first && lane<end;
         const U i=(tile.y+lane)*W+tile.x+t-2*lane;
@@ -401,7 +330,7 @@ __device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* 
         for (U k=0;k<4;++k) {
             if (k>=channels) break;
             const Prediction pr=nb.predict(k,pixel,cross,coeff,x&&lane,previous);
-            const U context=k?pr.context+chromaOffset:greenContext(nb,pr);
+            const U context=k?pr.context+chromaOffset:greenContext(nb.base(),pr);
             const bool active=live && literal;
             const U r=state&(scale-1);
             const U pdf=active?pick(local,context,r):(scale<<17);
@@ -412,13 +341,13 @@ __device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* 
             if (!k) {
                 copied=tok<4;
                 literal=tok>=4 && tok<17;
-                copy=reference(nb,tok);
+                copy=reference(nb.base(),tok);
                 z=bits?(1u<<bits)+tail:tok>=4?tok-4:0;
             } else {
                 z=tok<8?tok:((2u+(tok&1))<<bits)+tail;
             }
             state>>=bits;
-            if (!stateHeader.refill(in,size,at,state,active)) {fail(error);return;}
+            if (!stateHeader.refill(in,size,at,state,active,lane)) {fail(error);return;}
             const int sample=pr.reverse?255-unfold(z,255-pr.p):unfold(z,pr.p);
             const int v=copied?channel(copy,k):literal?sample:pr.p;
             previous=v-pr.p;
@@ -427,7 +356,7 @@ __device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* 
             errors|=mag<<(8*k);
             if (k<2) cross+=mag*(k+1);
         }
-        if (!stateHeader.leave(t,tile.w,at,state)) {fail(error);return;}
+        if (!stateHeader.leave(t,tile.w,at,state,lane)) {fail(error);return;}
         if (live) storePixel(dst+((tile.y+lane)*W+tile.x+x)*channels,channels,pixel);
         history.push(live?pixel:0,live?errors:0);
     }

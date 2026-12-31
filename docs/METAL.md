@@ -1,0 +1,74 @@
+# Mica · Apple silicon Metal CLI
+
+[English](#english) · [Windows CUDA](CUDA.md) · [构建](BUILD.md) · [GSA1](GSA1.md) · [MPR1](MPR1.md) · [互读样本](../tests/cuda/INTEROP.md)
+
+在 Apple 芯片 Mac 上从当前源码构建 `shc` 和 `shpack`。这是 CLI 预览功能，旧版稳定包、图形界面和 SHC 解码 SDK 仍沿用原有格式。
+
+## 选择保存内容
+
+单图用 `shc` 保存静态 PNG 的直通 RGB8 或 RGBA8，含 alpha 为零时的隐藏颜色。支持低位深灰度和索引、tRNS 及 Adam7。16 位或动画 PNG 会报错。输入和重建的 PNG 各限 512 MiB。导出的 PNG 使用未压缩的 DEFLATE 块，尺寸、像素和通道保持一致，元数据与 PNG 压缩方式会变化。
+
+```sh
+build/bin/shc pack gsc1 input.png image.gsc
+build/bin/shc pack gsc1 --fast input.png quick.gsc
+build/bin/shc verify image.gsc
+build/bin/shc unpack image.gsc restored.png
+```
+
+要保留 PNG 本身或归档目录，用 `shpack`。单一目录收录其内容，保留相对路径、空目录、只读属性和文件字节。跳过 `.DS_Store`，不保存时间戳、ACL 和扩展属性。会拒绝 Windows 保留名、路径冲突以及当前卷上会重名的条目。输出文件和解包目录必须尚不存在。
+
+```sh
+build/bin/shpack pack --metal --jobs 5 originals.gsa pictures
+build/bin/shpack pack --metal --fast --jobs 5 quick.gsa pictures
+build/bin/shpack info originals.gsa
+build/bin/shpack verify originals.gsa
+build/bin/shpack unpack originals.gsa restored
+build/bin/shpack unpack originals.gsa selected subfolder/photo.png
+```
+
+两个平台均按帧头识别默认和快速档。Windows x64 的 NVIDIA 预览版创建归档时用 `--cuda`，单图命令及两种格式的读取命令相同。解包无需指定写入设备或档位。两端可选择不同的图内拟合系数、原件存储方式和批次，互读以还原内容为准。
+
+## 执行分工
+
+- [公共前端](../src/frontends/cli/gsc_commands.cpp)识别命令和签名，旧 SHC、SRA1、SHPACK1 仍交给各自的原读写路径。GSC1、GSA1、GPB1、MPR1 与 PNG 的布局、界限检查和调度在 [gpu/common/formats](../src/engine/gpu/common/formats/)。
+- 两种后端共享[预测特征](../src/engine/gpu/common/image/prediction.cuh)、[调色板](../src/engine/gpu/common/image/palette.cuh)、[字节编码规则](../src/engine/gpu/common/entropy/bytes.cuh)、[匹配预测](../src/engine/gpu/common/png/forecast.cuh)及[配方记录和回放](../src/engine/gpu/common/png/recipe.cuh)。解码使用帧内的量化系数和整数运算。
+- [Metal 驱动](../src/engine/gpu/metal/runtime/driver.mm)在本机编译程序内嵌的 MSL，使用统一内存和 32 路 SIMD 组。对适用的图像，GPU 先判断颜色数，再通过间接调度选择索引或预测编码。归档的 PNG 像素可直接交给帧编解码器。内存视图只在命令完成后交给调用方。
+- GPU 执行变换、拟合、熵编码与解码、GSC1 双 CRC、PNG 过滤与逆过滤、DEFLATE 处理、Adler 校验和 PNG 原件组装。主机处理 I/O、路径、目录、容器边界、调度及独立的归档 SHA-256。打包完成后重新打开归档逐项校验。归档可直接保留低收益的原件。GPU 失败会中止内容操作。
+
+运行要求是 macOS 26+、Apple 芯片和支持二级参数缓冲的 Metal 设备。可将 `MICA_GPU` 留空，或设为 `auto`、`metal`。设为 `cpu` 会拒绝 GSC1 和 GSA1 内容编解码。归档目录的 `info` 和 `list` 可在没有 GPU 时使用。
+
+设备缓冲预算取物理内存和 Metal 建议工作集两者较小值的一半。用进程环境变量 `MICA_METAL_MEMORY_MIB` 指定正整数可进一步调低。大包可在读取时按整张图片拆批，并按需使用有界的匹配窗口。若单项仍无法容纳，操作失败并清理暂存输出。CLI 的缓冲峰值只统计该设备上下文持有的工作缓冲，进程 RSS 另计。
+
+## 构建与测试
+
+按[构建指南](BUILD.md)准备依赖。在仓库根目录运行以下命令。完整测试使用现有的 `build/benchmarks/qoi_benchmark_suite.tar`，还会验证超过 4 GiB 的逻辑文件和跨内存预算的 PNG 重建。
+
+```sh
+make build
+make test-metal
+./scripts/macos/test-metal.sh --large
+```
+
+[双向互读测试](../tests/cuda/test_interop.py)默认生成合成用例，附加[两个真机 ZIP](../tests/cuda/INTEROP.md) 可直接验证 Apple M4 与 RTX 5060 交换的 10 个图像帧和两个归档。另有独立的 Python 参考实现，能在测试中检查字节帧及预测图像的还原结果。
+
+## 复测
+
+请为每次运行选择新的输出文件。四档轮换时，每张先预热一次，再各测三次，取每张图各方向的中位数，再对所有图片等权平均。单进程从内存像素开始，包含提交、主机与设备之间的数据交接、帧校验和同步。逐次启动计入进程初始化及 PNG 读写。原件归档计入文件 I/O、目录、哈希与打包后复验。完整归档另做独立的文件清单比对。
+
+```sh
+make benchmark-tools
+MICA_GPU=metal python3 -B scripts/benchmark-images.py --all --warmup --runs 3 \
+  --modes speed turbo gsc1 gsc1-fast --csv images.csv --json images.json
+MICA_GPU=metal python3 -B scripts/benchmark_qoi.py --per-group 1 \
+  --modes speed gsc1 gsc1-fast --csv startup.csv
+MICA_GPU=cpu python3 -B scripts/benchmark-archive.py --all --cpu --jobs 5 \
+  --modes fast balanced --runs 1 --json cpu.json
+MICA_GPU=metal python3 -B scripts/benchmark-archive.py --all --jobs 5 \
+  --modes metal metal-fast --runs 3 --json gpu.json
+```
+
+## English
+
+Build the standalone macOS 26+ CLI with `make build` on Apple silicon. Run `make test-metal` for native round trips, independent reference checks and interchange tests. The extended run also checks the full local QOI corpus, large files and constrained device memory.
+
+Use `shc pack gsc1 [--fast] INPUT.png OUT.gsc` for straight RGB or RGBA samples, including hidden colours at alpha zero. Use `shpack pack --metal [--fast] OUT.gsa PATH...` for byte-exact originals with relative paths. The [Windows NVIDIA CLI](CUDA-CLI.md#english) uses `--cuda` when creating archives. Each platform can verify and unpack either writer's files with the same commands. The GPU performs the content coding, frame checksums and PNG replay. The host checks independent SHA-256 digests for archives. A device failure aborts the operation. Existing SHC and SHPACK1 files keep their original readers.

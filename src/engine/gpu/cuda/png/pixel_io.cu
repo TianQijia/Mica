@@ -2,8 +2,8 @@
 // checks container structure. CUDA validates CRCs and prepares samples.
 namespace gsc_png {
 using namespace gsc_frame;
-struct Chunk { U offset, size, idat; };
-struct Pass { U base, width, height, x, y, dx, dy; };
+using mica_png::Chunk;
+using mica_png::Pass;
 __device__ __forceinline__ void big(B* p, U v) {
     p[0]=B(v>>24); p[1]=B(v>>16); p[2]=B(v>>8); p[3]=B(v);
 }
@@ -105,4 +105,13 @@ extern "C" __global__ void gsc_compare(const B* a,const B* b,U n,U* error) {
     for (U i=blockIdx.x*blockDim.x+threadIdx.x;i<n;i+=gridDim.x*blockDim.x)
         if (a[i]!=b[i]) {atomicOr(error,64u);return;}
 }
+}
+
+// GPB1 supplies bounded, disjoint ranges of the shell or replayed stream.
+extern "C" __global__ void gsc_png_assemble(const unsigned char* shell, const unsigned char* idat,
+                                              const mica_png::Span* spans, unsigned char* dst) {
+    const auto span = spans[blockIdx.x];
+    const auto* src = (span.idat ? idat : shell) + span.source;
+    for (unsigned i = threadIdx.x; i < span.bytes; i += blockDim.x)
+        dst[span.destination + i] = src[i];
 }

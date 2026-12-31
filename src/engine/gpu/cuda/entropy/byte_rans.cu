@@ -1,40 +1,6 @@
 // GSC byte entropy stage. Compiled as a single CUDA C++17 translation unit.
 // Each 128-thread CTA owns one 16 KiB block. No CUDA SDK headers are needed.
 namespace gsc_ans {
-using Byte = unsigned char;
-using Word = unsigned int;
-constexpr Word threads = 128;
-constexpr Word slice = gsc_layout::chunkBytes / 4;
-constexpr Word chunk = 4 * slice;
-constexpr Word stride = chunk + 4;
-constexpr Word full = 0xffffffffu;
-constexpr Word bits = 11;
-constexpr Word scale = 1u << bits;
-constexpr Word lower = 1u << 15;
-constexpr Word stateBytes = 32 * 4;
-constexpr Word fixedBytes = 1 + 4 * 2 + 32;
-
-__device__ __forceinline__ Word countBlocks(Word n) {
-    return n / chunk + Word(n % chunk != 0);
-}
-__device__ __forceinline__ Word part(Word n, Word offset, Word cap) {
-    return n <= offset ? 0u : (n - offset < cap ? n - offset : cap);
-}
-// Compacted payloads have byte alignment, including all slice starts.
-__device__ __forceinline__ Word read16(const Byte* p) {
-    return Word(p[0]) | (Word(p[1]) << 8);
-}
-__device__ __forceinline__ Word read32(const Byte* p) {
-    return read16(p) | (read16(p + 2) << 16);
-}
-__device__ __forceinline__ void put16(Byte* p, Word x) {
-    p[0] = Byte(x);
-    p[1] = Byte(x >> 8);
-}
-__device__ __forceinline__ void put32(Byte* p, Word x) {
-    put16(p, x);
-    put16(p + 2, x >> 16);
-}
 __device__ __forceinline__ Word rank(Word mask, Word lane) {
     return __popc(mask & ((1u << lane) - 1));
 }
@@ -69,12 +35,6 @@ __device__ __forceinline__ Word scan(Word x, Word y, Word* sums,
     return total;
 }
 
-__device__ __forceinline__ Word weight(Word c, Word floorCount) {
-    return (Word(c != 0) << 16) | (c > floorCount ? c - floorCount : 0u);
-}
-__device__ __forceinline__ Word cumulative(Word prefix, Word total) {
-    return (prefix >> 16) + ((prefix & 65535) * (scale - (total >> 16))) / (total & 65535);
-}
 __device__ __forceinline__ void makeSymbol(Word s, Word prefix, Word value, Word total,
                                           Word* model, Word* inverse) {
     const Word begin = cumulative(prefix, total);

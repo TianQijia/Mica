@@ -2,7 +2,7 @@
 
 [Run index · 历次实测](../benchmark/) · [Build · 构建](BUILD.md) · [Architecture · 架构](ARCHITECTURE.md) · [中文](#中文)
 
-The [Windows x64 NVIDIA preview](CUDA.md#复测) uses a local CUDA worker. Its single-image table includes host/device transfers and synchronization. The separate archive and per-process measurements also include process startup and file I/O. 新版 NVIDIA CLI 需要在有实机的 Windows 环境中复测，单图内存计时、完整归档和逐次冷启动分别报告。GitHub 托管构建仅检查 CUDA 编译与解压后的程序包。
+Run the [Metal](METAL.md#复测) or [CUDA](CUDA.md#复测) preview on a local GPU. Single-image timings include host/device transfers and synchronization. Archive and per-process measurements include startup and file I/O. 两端使用同一套 QOI 筛选和校验，单图内存计时、完整归档和逐次冷启动分别报告。GitHub 托管构建的 CUDA 检查仅覆盖编译与解压后的程序包。
 
 ## Run on GitHub · 在 GitHub 上运行
 

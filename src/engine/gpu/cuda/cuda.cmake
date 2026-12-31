@@ -9,11 +9,14 @@ set(gsc_tests "${CMAKE_SOURCE_DIR}/tests/cuda")
 # NVRTC compiles one translation unit. Order the supporting kernels ahead
 # of their consumers. Header names are virtual includes, unique per module.
 set(gsc_sources
-    runtime/frame_layout.cuh runtime/frame_scan_crc.cu
+    ../common/runtime/frame_layout.cuh ../common/runtime/math.cuh
+    ../common/image/prediction.cuh ../common/image/palette.cuh
+    ../common/entropy/bytes.cuh runtime/frame_scan_crc.cu
     image/tile_transform.cu image/palette_index.cu image/palette_rans.cu
-    image/wavefront_rans.cu image/state_flush.cuh image/predictor_fit.cu
+    image/wavefront_rans.cu ../common/entropy/state_flush.cuh image/predictor_fit.cu
     image/probability_tables.cu
     entropy/lz_delta.cu entropy/byte_rans.cu
+    ../common/runtime/png_layout.cuh ../common/png/forecast.cuh ../common/png/recipe.cuh
     png/inflate.cu png/block_scan.cu png/row_filters.cu
     png/match_predictor.cu png/recipe_encode.cu png/recipe_decode.cu png/pixel_io.cu)
 list(TRANSFORM gsc_sources PREPEND "${gsc}/")
@@ -39,7 +42,7 @@ file(GENERATE OUTPUT "${gsc_out}/kernels.rc" CONTENT "${resources}")
 set_source_files_properties("${gsc_out}/kernels.rc" PROPERTIES OBJECT_DEPENDS "${modules}")
 add_library(mica_cuda_resources OBJECT "${gsc_out}/kernels.rc")
 add_library(mica_cuda STATIC
-    "${gsc}/formats/gsc1.cpp" "${gsc}/formats/png.cpp" "${gsc}/formats/mpr1.cpp")
+    "${gsc}/../common/formats/gsc1.cpp" "${gsc}/../common/formats/png.cpp" "${gsc}/../common/formats/mpr1.cpp")
 target_compile_definitions(mica_cuda PUBLIC MICA_CUDA)
 target_link_libraries(mica_cuda PRIVATE mica_codecs)
 function(mica_cuda_cli target)
@@ -48,10 +51,10 @@ function(mica_cuda_cli target)
 endfunction()
 mica_cuda_cli(shc)
 mica_cuda_cli(shpack)
-target_sources(shc PRIVATE "${gsc_cli}/cuda_commands.cpp")
+target_sources(shc PRIVATE "${gsc_cli}/gsc_commands.cpp")
 target_sources(shpack PRIVATE
-    "${gsc_cli}/cuda_commands.cpp" "${gsc_cli}/cuda_archive_commands.cpp"
-    "${gsc}/formats/gsa1.cpp" "${gsc}/formats/gpb1.cpp")
+    "${gsc_cli}/gsc_commands.cpp" "${gsc_cli}/gsa_commands.cpp"
+    "${gsc}/../common/formats/gsa1.cpp" "${gsc}/../common/formats/gpb1.cpp")
 if(TARGET mica-bench)
     mica_cuda_cli(mica-bench)
 endif()
@@ -78,6 +81,8 @@ if(BUILD_TESTING)
              "${gsc_tests}/test_archive_fast.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_image_reference COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc_tests}/image_reference.py" "$<TARGET_FILE:shc>")
-    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_archive_fast cuda_image_reference
+    add_test(NAME cuda_interop COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+             "${gsc_tests}/test_interop.py" "$<TARGET_FILE:shc>" "$<TARGET_FILE:shpack>")
+    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_archive_fast cuda_image_reference cuda_interop
         PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
 endif()

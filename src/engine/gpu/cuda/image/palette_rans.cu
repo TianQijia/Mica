@@ -3,63 +3,13 @@
 // pal_map. The palette and the 4-byte model per color are stored in frame aux.
 // All device pointers except index and payload point to aligned u32 buffers.
 // The lookup buffer needs 40 KiB: 8*4096 bytes and 8*256 model words.
+#include "math.cuh"
+#include "palette.cuh"
 namespace gsc_pal_ans {
-using B = unsigned char;
-using U = unsigned;
-using Wide = unsigned long long;
-constexpr U mask = 0xffffffffu, side = gsc_layout::fitWidth, rows = gsc_layout::rows;
-constexpr U pitch = side * rows + 4, precision = 12, scale = 1u << precision;
-constexpr U low = 1u << 15, bins = 256, contexts = 8;
-constexpr U model = bins, reciprocal = model + bins * contexts;
-constexpr U absent = 0xffffffffu;
-
-__device__ __forceinline__ U groups(U n, U k) { return (n + k - 1) / k; }
-__device__ __forceinline__ bool valid(U w, U h, U k) {
-    return w && w <= 32768 && h && h <= 32768 && w * h <= (1u << 28) && k && k <= 256;
-}
+constexpr U reciprocal = model + bins * contexts;
 __device__ __forceinline__ void fail(U* error) {
     if (!threadIdx.x) atomicOr(error, 4u);
 }
-__device__ __forceinline__ U read16(const B* p) { return U(p[0]) | (U(p[1]) << 8); }
-__device__ __forceinline__ U read32(const B* p) { return read16(p) | (read16(p+2) << 16); }
-__device__ __forceinline__ void put16(B* p, U v) { p[0] = B(v); p[1] = B(v >> 8); }
-__device__ __forceinline__ void put32(B* p, U v) { put16(p,v); put16(p+2,v >> 16); }
-
-struct Region {
-    U x, y, w, h;
-    __device__ Region(U width, U height) {
-        const U nx = groups(width, side);
-        x = blockIdx.x % nx * side;
-        y = blockIdx.x / nx * rows;
-        w = min(width - x, side);
-        h = min(height - y, rows);
-    }
-};
-__device__ __forceinline__ U above(U l, U u, U ul) {
-    const U d = U(abs(int(l) - int(ul)) + abs(int(u) - int(ul)));
-    return min(7u, U(31 - __clz(d + 1)));
-}
-__device__ __forceinline__ U predict(U l, U u, U ul) {
-    return U(max(int(min(l,u)), min(int(max(l,u)), int(l+u) - int(ul))));
-}
-// Rank the two-sided interval around prediction first, then the single
-// remaining side. This is a permutation of [0,k) for every prediction.
-__device__ __forceinline__ U residual(U index, U p, U k) {
-    const U m = min(p, k-1-p), d = U(abs(int(index)-int(p)));
-    return d > m ? d+m : 2*d-U(index<p);
-}
-__device__ __forceinline__ U restore(U code, U p, U k) {
-    const U m = min(p, k-1-p);
-    if (code > 2*m) return p == m ? code : k-1-code;
-    return (code & 1) ? p - ((code+1) >> 1) : p + (code >> 1);
-}
-__device__ __forceinline__ U symbol(const B* q, U x, U y, U stride, U k) {
-    const U l = x ? q[-1] : 0;
-    const U u = y ? q[-int(stride)] : 0;
-    const U ul = x && y ? q[-1-int(stride)] : 0;
-    return above(l,u,ul) * bins + residual(q[0], predict(l,u,ul), k);
-}
-
 // Each block builds one model. Shared scratch is reused between reductions.
 __device__ __forceinline__ U maximum(U x, U* shared) {
     const U t = threadIdx.x;
@@ -92,19 +42,6 @@ __device__ __forceinline__ U scan(U value, U* shared, U& before) {
     __syncthreads();
     return total;
 }
-__device__ __forceinline__ U quantize(U maximum, U n) {
-    if (!n) return 0;
-    const U ratio=(maximum+n/2)/n;
-    U e=31-__clz(ratio);
-    if (e<14 && (ratio<<6) > (90u<<e)) ++e;
-    return 15u-min(e,14u);
-}
-__device__ __forceinline__ U cumulative(U prefix, U total) {
-    // Top 9 bits count the present symbols; 23 bits suffice for up to
-    // 256 * 16384 weight. The multiply requires 64 bits before division.
-    return (prefix >> 23) + U(Wide(prefix & 0x7fffffu)*(scale-(total >> 23))/(total & 0x7fffffu));
-}
-
 template<bool encode>
 __device__ __forceinline__ void makeTable(U* work, const U* weights, U k, U* lookup, U* error) {
     const U t=threadIdx.x, c=blockIdx.x;
@@ -215,7 +152,7 @@ extern "C" __global__ void pal_ans_encode(const unsigned char* index, unsigned w
     const U lane=threadIdx.x;
     if (blockDim.x!=256 || !valid(width,height,k) ||
         blockIdx.x>=groups(width,side)*groups(height,rows)) return;
-    const Region t(width,height);
+    const Region t(blockIdx.x,width,height);
     const U n=t.w*t.h;
     const B* input=index+t.y*width+t.x;
     B* out=slots+Wide(blockIdx.x)*pitch;
@@ -290,7 +227,7 @@ extern "C" __global__ void pal_ans_decode(const unsigned char* payload, unsigned
     if (!valid(width,height,k) || blockDim.x!=256) { fail(error); return; }
     const U blocks=groups(width,side)*groups(height,rows);
     if (blockIdx.x>=blocks) return;
-    const Region t(width,height);
+    const Region t(blockIdx.x,width,height);
     const U n=t.w*t.h, lane=threadIdx.x;
     const U begin=offsets[blockIdx.x], end=offsets[blockIdx.x+1];
     if (begin>=end || end>length || end-begin<2 || end-begin>n+1 ||
