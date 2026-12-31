@@ -29,7 +29,10 @@ __device__ void encoding(Tree<root,n>& t){
     }
     __syncwarp();
 }
-__device__ U corrections(const Byte* src,U size,const Byte* raw,U rawBytes,Block rec,U* overrides,U& count){
+// A finalized token uses bits 0..24 and 31. In a windowed decode, mark a
+// correction in the same word so even a replacement literal is countable.
+constexpr U corrected=1u<<30;
+__device__ U corrections(const Byte* src,U size,const Byte* raw,U rawBytes,Block rec,U* overrides,U marker,U& count){
     // Parse variable-length correction records speculatively at every byte
     // boundary. No speculative lane may fetch a history byte or write output.
     U at=0,p=rec.source,lane=threadIdx.x;
@@ -73,7 +76,7 @@ __device__ U corrections(const Byte* src,U size,const Byte* raw,U rawBytes,Block
             token=((n-2)<<16)|dist|(exact==258?0x80000000u:0);
         }
         if(__any_sync(all,bad))return malformed;
-        if(selected)overrides[where]=token;
+        if(selected)overrides[where]=token|marker;
         p+=total;
         at=from(cursor,31-__clz(mask));
         count+=__popc(mask);
@@ -125,7 +128,8 @@ __device__ U replay(Tables& t,const Byte* payload,U bytes,Block rec,Job j,Foreca
     if(kind==3||!t.prepare(s,kind,offset)||offset!=headBits)return malformed;
     encoding(t.lit);encoding(t.dist);
     U edits=0;
-    if(corrections(payload+headBytes,bytes-headBytes,raw,j.size,rec,overrides,edits))return malformed;
+    if(corrections(payload+headBytes,bytes-headBytes,raw,j.size,rec,overrides,pred?0:corrected,edits))
+        return malformed;
     U bit=rec.body,pos=rec.source,used=0;
     while(pos<rec.limit){
         // Each lane proposes a token at one possible start. Keep only the
@@ -133,9 +137,15 @@ __device__ U replay(Tables& t,const Byte* payload,U bytes,Block rec,Job j,Foreca
         U p=pos+lane,token=0;
         bool edited=false;
         if(p<rec.limit&&model.kind){
-            U actual=edits?overrides[p]:all;
-            edited=actual!=all;
-            token=edited?actual:forecast(pred,p,j.size,model.lazy);
+            if(pred){
+                U actual=edits?overrides[p]:all;
+                edited=actual!=all;
+                token=edited?actual:forecast(pred,p,j.size,model.lazy);
+            }else{
+                U actual=overrides[p];
+                edited=(actual&corrected)!=0;
+                token=actual&~corrected;
+            }
         }
         U len=token?((token>>16)&32767)+2:1;
         U selected=all;
@@ -225,8 +235,18 @@ extern "C" __global__ void mica_png_open(const unsigned char* recipes,const mica
     }
     __syncthreads();
     if(status[id].code)return;
-    for(U y=threadIdx.x;y<p.height;y+=blockDim.x)
-        filters[p.filters+y]=recipes[slice.recipeOffset+prefixBytes+y];
+    // Check once per row. A failed item must not enter the filter kernel
+    // or ask the predictor to inspect partially initialized scanlines.
+    bool invalid=false;
+    for(U y=threadIdx.x;y<p.height;y+=blockDim.x){
+        Byte f=recipes[slice.recipeOffset+prefixBytes+y];
+        invalid|=f>4;
+        filters[p.filters+y]=f;
+    }
+    if(__syncthreads_or(invalid)&&!threadIdx.x){
+        models[id]={};
+        status[id].code=pngFilter;
+    }
 }
 extern "C" __global__ void mica_png_replay(const unsigned char* recipes,const mica_png::Slice* slices,
         const mica_png::Job* jobs,const mica_png::Forecast* models,const mica_png::Block* blocks,
@@ -244,7 +264,7 @@ extern "C" __global__ void mica_png_replay(const unsigned char* recipes,const mi
     for(U k=blockIdx.x%128;k<n;k+=128){
         U at=offsets[j.index+k],end=k+1<n?offsets[j.index+k+1]:slice.recipeBytes;
         U result=replay(t,start+at,end-at,blocks[j.index+k],j,models[id],window,
-                        raw+j.output,predicted+j.output,overrides+j.output,stream);
+                        raw+j.output,predicted?predicted+j.output:nullptr,overrides+j.output,stream);
         if(result){
             if(!lane)atomicCAS(&status[id].code,0u,result);
             return;

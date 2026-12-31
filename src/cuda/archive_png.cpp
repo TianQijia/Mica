@@ -25,7 +25,7 @@ struct Member {
     png::Image image;
     vector<png::Chunk> chunks;
     const Byte* frame = nullptr;
-    U frameSize = 0;
+    U frameSize = 0, recipeBytes = 0;
     U pixels() const { return image.width * image.height * image.channels; }
     explicit Member(size_t i) : slot(i) {}
     bool parse(const Bytes& file, U offset) {
@@ -56,7 +56,7 @@ struct Member {
     }
     void restore(const Byte* idat, Bytes& file) const {
         for (const auto& chunk : chunks) if (chunk.idat != UINT32_MAX)
-            std::memcpy(file.data() + chunk.offset + 4, idat + image.offset + chunk.idat, chunk.size);
+            std::memcpy(file.data() + chunk.offset + 4, idat + chunk.idat, chunk.size);
     }
 };
 
@@ -107,7 +107,30 @@ vector<U> pngBatchLengths(const Byte* header, size_t available, size_t stored,
     return lengths;
 }
 
+void PngBatches::release() {
+    pngCodec.release();
+    payload.reset();
+    canvas.reset();
+    codec.releaseScratch();
+}
+
+void PngBatches::makeRoom(size_t required) {
+    if (required > ctx.limit - ctx.allocated) release();
+}
+
 bool PngBatches::encode(const vector<Bytes>& inputs, Bytes& encoded) {
+    // Old buffers may have been sized for a very different image. Retry
+    // from a clean slate only for our allocation limit. A failed CUDA call
+    // must still abort the operation. The last resort is ordinary GPU bytes.
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        try { return tryEncode(inputs, encoded); }
+        catch (const BudgetError&) { release(); }
+    }
+    encoded.clear();
+    return false;
+}
+
+bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
     encoded.clear();
     check(!inputs.empty() && inputs.size() <= maxFiles, "Invalid PNG batch count");
     vector<Member> members;
@@ -161,6 +184,7 @@ bool PngBatches::encode(const vector<Bytes>& inputs, Bytes& encoded) {
         keep[i] = 1;
     }
     if (estimate >= original) return false;
+    if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();
     const auto slices = pngCodec.finish(source, U(idat.size()), jobs, keep);
     check(slices.size() == jobs.size(), "Invalid PNG recipe count");
     U span = 0;
@@ -224,10 +248,7 @@ vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expected
     size_t pos = directory(expectedSizes.size());
     vector<Bytes> result(lengths.size());
     vector<Member> members;
-    vector<png::Image> jobs;
-    vector<png::Slice> slices;
-    recipes.clear();
-    U pixelBytes = 0, idatBytes = 0, rows = 0;
+    U rows = 0;
     for (size_t i = 0; i < lengths.size(); ++i) {
         const auto* src = encoded.data() + pos;
         const U n = lengths[i];
@@ -241,38 +262,91 @@ vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expected
               n - 8 - shell - recipe >= 52, "Invalid GPB1 recipe layout");
         result[i] = expand(src + 8, shell, expectedSizes[i]);
         Member m(i);
-        check(m.parse(result[i], idatBytes) && m.image.bytes == expectedSizes[i] - shell,
+        check(m.parse(result[i], 0) && m.image.bytes == expectedSizes[i] - shell,
               "Invalid GPB1 image geometry");
         const U cost = m.pixels() + m.image.height;
         check(cost <= maxRows - rows, "GPB1 exceeds the decoded-row budget");
         rows += cost;
         m.frame = src + 8 + shell + recipe;
         m.frameSize = n - 8 - shell - recipe;
+        m.recipeBytes = recipe;
         check(little(m.frame + 8) == m.pixels(), "GPB1 pixel length mismatch");
-        slices.push_back({0, pixelBytes, U(recipes.size()), recipe});
-        jobs.push_back(m.image);
-        pixelBytes += m.pixels();
-        idatBytes += m.image.bytes;
-        recipes.insert(recipes.end(), src + 8 + shell, m.frame);
         members.push_back(std::move(m));
         pos += n;
     }
     check(pos == encoded.size() && !members.empty(), "Invalid GPB1 member count");
-    canvas.reserve(pixelBytes);
-    ctx.upload(payload.reserve(recipes.size()), recipes.data(), recipes.size());
-    for (size_t i = 0; i < members.size(); ++i) {
-        const auto& m = members[i];
-        const auto& j = jobs[i];
-        codec.decodeRaster(m.frame, m.frameSize, canvas.data() + slices[i].pixelOffset,
-                           j.width, j.height, j.channels);
+
+    // A wire batch can come from a larger GPU. Every retained PNG is
+    // independently replayable, so give each working set its own compact
+    // pixel, recipe and IDAT offsets without changing any frame on disk.
+    auto replay = [&](size_t first, size_t last, bool compact) {
+        if (compact) release();
+        vector<png::Image> jobs;
+        vector<png::Slice> slices;
+        jobs.reserve(last - first);
+        slices.reserve(last - first);
+        recipes.clear();
+        U pixels = 0, compressed = 0;
+        for (size_t i = first; i < last; ++i) {
+            const auto& m = members[i];
+            auto image = m.image;
+            image.offset = compressed;
+            jobs.push_back(image);
+            slices.push_back({0, pixels, U(recipes.size()), m.recipeBytes});
+            recipes.insert(recipes.end(), m.frame - m.recipeBytes, m.frame);
+            pixels += m.pixels();
+            compressed += image.bytes;
+        }
+        canvas.reserve(pixels);
+        for (size_t i = 0; i < jobs.size(); ++i) {
+            const auto& m = members[first + i];
+            const auto& j = jobs[i];
+            codec.decodeRaster(m.frame, m.frameSize, canvas.data() + slices[i].pixelOffset,
+                               j.width, j.height, j.channels);
+        }
+        if (compact) codec.releaseScratch();
+        ctx.upload(payload.reserve(recipes.size()), recipes.data(), recipes.size());
+        const auto status = pngCodec.decode(canvas.data(), pixels, payload.data(), U(recipes.size()),
+                                            jobs, slices);
+        check(status.size() == jobs.size() && std::all_of(status.begin(), status.end(),
+              [](U code) { return code == 0; }), "GPB1 IDAT replay failed");
+        idat.resize(compressed);
+        ctx.download(idat.data(), pngCodec.idat(), compressed);
+        for (size_t i = 0; i < jobs.size(); ++i) {
+            const auto& m = members[first + i];
+            m.restore(idat.data() + jobs[i].offset, result[m.slot]);
+        }
+    };
+    auto bounded = [&](auto&& self, size_t first, size_t last, bool compact) -> void {
+        try { replay(first, last, compact); }
+        catch (const BudgetError&) {
+            release();
+            if (last - first == 1) {
+                if (compact) throw BudgetError("Insufficient CUDA memory to replay one GPB1 image");
+                self(self, first, last, true);
+            } else {
+                const size_t mid = first + (last - first) / 2;
+                self(self, first, mid, true);
+                self(self, mid, last, true);
+            }
+        }
+    };
+    for (size_t first = 0; first < members.size();) {
+        // Estimate predictor and row scratch, two compressed streams and
+        // per-image tables. A single large image may use the smaller replay
+        // workspace in the PNG codec. The actual allocation limit is final.
+        size_t end = first;
+        Wide working = 8u << 20;
+        for (; end < members.size(); ++end) {
+            const auto& m = members[end];
+            const Wide cost = 12ull * (m.pixels() + m.image.height) +
+                              2ull * m.image.bytes + (40u << 10);
+            if (end > first && working + cost > ctx.limit) break;
+            working += cost;
+        }
+        bounded(bounded, first, end, working > ctx.limit / 2);
+        first = end;
     }
-    const auto status = pngCodec.decode(canvas.data(), pixelBytes, payload.data(), U(recipes.size()),
-                                        jobs, slices);
-    check(status.size() == jobs.size() && std::all_of(status.begin(), status.end(),
-          [](U code) { return code == 0; }), "GPB1 IDAT replay failed");
-    idat.resize(idatBytes);
-    ctx.download(idat.data(), pngCodec.idat(), idat.size());
-    for (auto& m : members) m.restore(idat.data(), result[m.slot]);
     return result;
 }
 } // namespace mica::cuda

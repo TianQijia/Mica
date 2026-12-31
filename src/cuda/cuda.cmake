@@ -4,18 +4,29 @@ endif()
 
 set(gsc "${CMAKE_CURRENT_LIST_DIR}")
 set(gsc_out "${CMAKE_BINARY_DIR}/cuda")
-set(gsc_sources frame.cu image.cu palette.cu pal_ans.cu predict.cu model_pack.cu lz.cu entropy.cu
+set(gsc_sources frame.cu image.cu palette.cu pal_ans.cu predict.cu state_flush.cuh fit.cu model_pack.cu lz.cu entropy.cu
     png.cu scan.cu filter.cu png_predict.cu png_recipe.cu png_replay.cu picture.cu)
 list(TRANSFORM gsc_sources PREPEND "${gsc}/")
 set(compiler "${CMAKE_SOURCE_DIR}/scripts/cuda-kernels.py")
-add_custom_command(OUTPUT "${gsc_out}/mica.ptx" "${gsc_out}/mica.cubin"
-    COMMAND "${Python3_EXECUTABLE}" -B "${compiler}" --out "${gsc_out}" ${gsc_sources}
+set(MICA_CUDA_ARCHS "75;80;86;89;90;100;120" CACHE STRING "Native GPU architectures for the NVIDIA CLI")
+set(modules "${gsc_out}/mica.ptx")
+set(resources "301 RCDATA \"${gsc_out}/mica.ptx\"\n")
+set(options)
+foreach(sm IN LISTS MICA_CUDA_ARCHS)
+    if(NOT sm MATCHES "^(75|80|86|89|90|100|120)$")
+        message(FATAL_ERROR "Unsupported CUDA target: ${sm}")
+    endif()
+    list(APPEND options --arch "${sm}")
+    list(APPEND modules "${gsc_out}/sm_${sm}.cubin")
+    math(EXPR rid "400 + ${sm}")
+    string(APPEND resources "${rid} RCDATA \"${gsc_out}/sm_${sm}.cubin\"\n")
+endforeach()
+add_custom_command(OUTPUT ${modules}
+    COMMAND "${Python3_EXECUTABLE}" -B "${compiler}" --out "${gsc_out}" ${options} ${gsc_sources}
     DEPENDS "${compiler}" ${gsc_sources} VERBATIM)
 file(MAKE_DIRECTORY "${gsc_out}")
-file(WRITE "${gsc_out}/kernels.rc"
-    "301 RCDATA \"${gsc_out}/mica.ptx\"\n302 RCDATA \"${gsc_out}/mica.cubin\"\n")
-set_source_files_properties("${gsc_out}/kernels.rc" PROPERTIES OBJECT_DEPENDS
-    "${gsc_out}/mica.ptx;${gsc_out}/mica.cubin")
+file(GENERATE OUTPUT "${gsc_out}/kernels.rc" CONTENT "${resources}")
+set_source_files_properties("${gsc_out}/kernels.rc" PROPERTIES OBJECT_DEPENDS "${modules}")
 add_library(mica_cuda_resources OBJECT "${gsc_out}/kernels.rc")
 add_library(mica_cuda STATIC "${gsc}/codec.cpp" "${gsc}/png_codec.cpp"
     "${gsc}/picture.cpp" "${gsc}/png_file.cpp")
@@ -38,6 +49,10 @@ if(BUILD_TESTING)
     mica_cuda_cli(test_cuda)
     target_link_libraries(test_cuda PRIVATE mica_zlib)
     add_test(NAME cuda_native COMMAND "$<TARGET_FILE:test_cuda>")
+    add_test(NAME cuda_device_check COMMAND "$<TARGET_FILE:shc>" --cuda-check)
+    add_test(NAME cuda_archive_check COMMAND "$<TARGET_FILE:shpack>" --cuda-check)
+    set_tests_properties(cuda_device_check cuda_archive_check PROPERTIES ENVIRONMENT
+        "MICA_GPU=nvidia;MICA_CUDA_MEMORY_MIB=256" TIMEOUT 120)
     set_tests_properties(cuda_native PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
     add_test(NAME cuda_reference COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc}/tests/reference.py" "$<TARGET_FILE:test_cuda>")

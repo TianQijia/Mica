@@ -1,8 +1,8 @@
 """Compile the opt-in Windows CUDA CLI kernels at build time.
 
-NVRTC is only a compiler here. Embed PTX for forward compatibility and a native
-sm_120 module for the development/test card. Neither the compiler nor its
-builtins are loaded by the end-user binaries.
+NVRTC is only a compiler here. Embed native modules for common generations
+and PTX for forward compatibility. Neither NVRTC nor its builtins are
+loaded by the end-user binaries.
 """
 import argparse
 import ctypes as ct
@@ -48,7 +48,7 @@ def compiler(root):
     return folder
 
 
-def compile_module(nvrtc, source, arch):
+def compile_module(nvrtc, source, arch, headers):
     program = ct.c_void_p()
 
     def call(name, *args):
@@ -56,7 +56,10 @@ def compile_module(nvrtc, source, arch):
         if rc:
             raise RuntimeError(f"nvrtc{name} failed with status {rc}")
 
-    call("CreateProgram", ct.byref(program), source, b"mica_cuda.cu", 0, None, None)
+    array = ct.c_char_p * len(headers)
+    names = array(*(f.name.encode("ascii") for f in headers))
+    contents = array(*(f.read_bytes() for f in headers))
+    call("CreateProgram", ct.byref(program), source, b"mica_cuda.cu", len(headers), contents, names)
     try:
         args = [b"--std=c++17", b"--gpu-architecture=" + arch.encode("ascii"), b"--fmad=false"]
         status = nvrtc.nvrtcCompileProgram(program, len(args), (ct.c_char_p * len(args))(*args))
@@ -80,6 +83,7 @@ def compile_module(nvrtc, source, arch):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--arch", type=int, action="append", choices=(75, 80, 86, 89, 90, 100, 120))
     parser.add_argument("sources", nargs="+", type=Path)
     args = parser.parse_args()
     if os.name != "nt" or ct.sizeof(ct.c_void_p) != 8:
@@ -89,11 +93,14 @@ def main():
     with os.add_dll_directory(str(folder)):
         builtins = ct.WinDLL(str(folder / BUILTINS))
         nvrtc = ct.WinDLL(str(folder / DLL))
+        headers = [f for f in args.sources if f.suffix == ".cuh"]
         code = b"\n".join(b'#line 1 "' + f.name.encode("ascii") + b'"\n' + f.read_bytes()
-                           for f in args.sources)
+                           for f in args.sources if f.suffix == ".cu")
         args.out.mkdir(parents=True, exist_ok=True)
-        for target, filename in (("compute_75", "mica.ptx"), ("sm_120", "mica.cubin")):
-            blob = compile_module(nvrtc, code, target)
+        targets = [("compute_75", "mica.ptx")]
+        targets.extend((f"sm_{sm}", f"sm_{sm}.cubin") for sm in args.arch or [120])
+        for target, filename in targets:
+            blob = compile_module(nvrtc, code, target, headers)
             print(target, len(blob), "B")
             (args.out / filename).write_bytes(blob)
         del nvrtc, builtins

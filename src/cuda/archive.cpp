@@ -289,7 +289,20 @@ U rowBudget(const Entry& e) {
 }
 #endif
 
-void scan(Catalog& c, const vector<string>& sources, unsigned jobs) {
+// Only new archives use these working-set limits. Older archives retain the
+// full wire limits. Reserve room for the PNG block index, token decisions,
+// predictor workspace and raster frame processing alongside the upload.
+struct BatchLimits {
+    U bytes, rows;
+    explicit BatchLimits(size_t budget) {
+        constexpr size_t mib = 1u << 20;
+        const size_t units = budget / mib;
+        bytes = U(std::min<size_t>(maxBatch, std::max<size_t>(1, units / 64) * mib));
+        rows = U(std::min<size_t>(maxRows, (units > 128 ? (units - 128) / 24 : 0) * mib));
+    }
+};
+
+void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits limits) {
     struct Node { fs::path path; string name; };
     vector<Node> pending;
     for (const auto& arg : sources) {
@@ -331,7 +344,12 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs) {
         }
     }
 #ifdef MICA_CUDA_PNG
-    parallel(c.entries.size(), jobs, [&](size_t i) { c.entries[i].pngRows = rowBudget(c.entries[i]); });
+    parallel(c.entries.size(), jobs, [&](size_t i) {
+        auto& e = c.entries[i];
+        const U rows = e.size <= limits.bytes ? rowBudget(e) : 0;
+        // Larger individual images may span ordinary GPU byte frames.
+        e.pngRows = rows <= limits.rows ? rows : 0;
+    });
 #else
     (void)jobs;
 #endif
@@ -354,7 +372,7 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs) {
         if (!e.size) continue;
         if (e.pngRows) {
             if (c.batches.empty() || c.batches.back().kind != pictures || pngCount == maxPng ||
-                e.pngRows > maxRows - pngRows || e.size > maxBatch - c.batches.back().raw)
+                e.pngRows > limits.rows - pngRows || e.size > limits.bytes - c.batches.back().raw)
                 newBatch(pictures);
             ++pngCount;
             pngRows += e.pngRows;
@@ -363,10 +381,10 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs) {
             continue;
         }
         for (Wide left = e.size; left;) {
-            if (c.batches.empty() || c.batches.back().raw == maxBatch ||
+            if (c.batches.empty() || c.batches.back().raw == limits.bytes ||
                 c.batches.back().kind != ordinary) newBatch(ordinary);
             Batch& b = c.batches.back();
-            const U take = U(std::min<Wide>(maxBatch - b.raw, left));
+            const U take = U(std::min<Wide>(limits.bytes - b.raw, left));
             b.raw += take;
             cursor += take;
             left -= take;
@@ -468,6 +486,9 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs) {
 #endif
         if (b.kind == ordinary) {
             check(raw.size() == b.raw, "Incorrect GSA1 batch size");
+#ifdef MICA_CUDA_PNG
+            png.makeRoom(4ull * b.raw + (2u << 20));
+#endif
             encoded = codec.encodeBytes(raw.data(), raw.size());
         }
         b.stored = U(encoded.size());
@@ -667,6 +688,9 @@ struct Archive : Catalog {
             if (b.kind == ordinary) {
                 const auto frame = Frame::read(data.data(), data.size());
                 check(frame.mode == Frame::bytes && frame.size == b.raw, "Unexpected GSA1 inner frame");
+#ifdef MICA_CUDA_PNG
+                png.makeRoom(2ull * b.raw + (2u << 20));
+#endif
                 auto raw = codec.decode(data.data(), data.size());
                 check(raw.size() == b.raw, "GSA1 decoded length mismatch");
                 parallel(ranges.size(), workers, [&](size_t i) {
@@ -700,12 +724,17 @@ struct Archive : Catalog {
     }
 };
 
+void reportBuffers(const Codec& codec) {
+    const auto& ctx = codec.context();
+    std::cout << " · CUDA 缓冲峰值 " << ctx.peak << " / " << ctx.limit << " B\n";
+}
+
 void pack(const fs::path& output, const vector<string>& sources, unsigned jobs) {
     progress.phase(0, "扫描目录");
-    Catalog c;
-    scan(c, sources, jobs);
-    Stage stage(output);
     Codec codec;
+    Catalog c;
+    scan(c, sources, jobs, BatchLimits(codec.context().limit));
+    Stage stage(output);
     auto path = stage.dir / "bundle";
     Output file(path, 0644);
     progress.interval(0, 65);
@@ -729,7 +758,8 @@ void pack(const fs::path& output, const vector<string>& sources, unsigned jobs) 
     progress.interval(0, 100);
     progress.phase(100, "打包并校验完成");
     std::cout << "GSA1 · " << c.entries.size() << " 项 · " << c.batches.size()
-              << " 个 CUDA 批次 · " << saved.original << " → " << saved.packed << " B\n";
+              << " 个 CUDA 批次 · " << saved.original << " → " << saved.packed << " B";
+    reportBuffers(codec);
 }
 } // namespace
 
@@ -772,7 +802,8 @@ int archiveMain(const vector<string>& args) {
         archive.restore(codec, verify ? fs::path{} : fs::u8path(args[i + 1]),
                         count == 3 ? args[i + 2] : "", jobs);
         progress.phase(100, verify ? "校验通过" : "解压完成");
-        std::cout << (verify ? "GSA1 · 全部内容校验通过\n" : "GSA1 · 解压并校验通过\n");
+        std::cout << (verify ? "GSA1 · 全部内容校验通过" : "GSA1 · 解压并校验通过");
+        reportBuffers(codec);
         return 0;
     } catch (const std::exception& e) {
         progress.finishLine();

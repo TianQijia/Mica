@@ -5,6 +5,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import re
 from struct import pack, pack_into, unpack_from
 import subprocess
 import tempfile
@@ -14,11 +15,19 @@ import zlib
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def run(*args, ok=True):
+def run(*args, ok=True, budget=None):
     command = [exe, *args]
-    result = subprocess.run(command, env={**os.environ, "MICA_GPU": "nvidia"},
+    env = {**os.environ, "MICA_GPU": "nvidia"}
+    if budget is not None:
+        env["MICA_CUDA_MEMORY_MIB"] = str(budget)
+    result = subprocess.run(command, env=env,
                             capture_output=True, timeout=240)
     assert result.returncode == (0 if ok else 1), (args, result.returncode, result.stderr.decode())
+    if ok and args[0] in {"pack", "unpack", "verify"}:
+        match = re.search(rb"(\d+) / (\d+) B", result.stdout)
+        assert match, result.stdout
+        peak, limit = map(int, match.groups())
+        assert 0 < peak <= limit and (budget is None or limit <= budget << 20)
     return result.stdout
 
 
@@ -150,20 +159,94 @@ def limits(folder):
     packed = folder / "many.gsa"
     run("pack", "--cuda", packed, path)
     assert json.loads(run("info", packed))["blocks"] == 2
-    w, h = 8192, 2048
-    # Both streams together occupy only a few hundred KiB on disk, but their
-    # filter + row data exceed the 96 MiB admission threshold.
+    w, h = 5461, 1600
+    # Four streams of 25 MiB of filtered rows must split even on a large GPU.
     compressor = zlib.compressobj(1)
     stream = b"".join(compressor.compress(bytes(w * 3 + 1)) for _ in range(h)) + compressor.flush()
     image = (SIGNATURE + chunk(b"IHDR", pack(">2I5B", w, h, 8, 2, 0, 0, 0))
              + chunk(b"IDAT", stream) + chunk(b"IEND", b""))
-    for name in ("a.png", "b.png"):
-        (folder / name).write_bytes(image)
+    images = [folder / f"{i}.png" for i in range(4)]
+    for path in images:
+        path.write_bytes(image)
     packed = folder / "rows.gsa"
-    run("pack", "--cuda", packed, folder / "a.png", folder / "b.png")
-    assert json.loads(run("info", packed))["blocks"] == 2
+    run("pack", "--cuda", packed, *images)
+    assert 2 <= json.loads(run("info", packed))["blocks"] <= 4
     run("verify", packed)
     print("PNG batch limits passed")
+
+
+def huffman_image(width, height, channels, value):
+    # One-bit symbols in a DEFLATE literal stream give genuine raster records
+    # without having to keep 96 MiB of raw scanlines in the Python test.
+    color = {1: 0, 2: 4, 3: 2, 4: 6}[channels]
+    compressor = zlib.compressobj(1, strategy=zlib.Z_HUFFMAN_ONLY)
+    row = b"\0" + bytes([value]) * (width * channels)
+    stream = b"".join(compressor.compress(row) for _ in range(height)) + compressor.flush()
+    return (SIGNATURE + chunk(b"IHDR", pack(">2I5B", width, height, 8, color, 0, 0, 0))
+            + chunk(b"IDAT", stream[:5]) + chunk(b"IDAT", stream[5:]) + chunk(b"IEND", b""))
+
+
+def merge_batches(data):
+    # Even a small card can exercise a larger writer's layout. A GPB1 batch
+    # has no dependencies between images, so existing records can be regrouped
+    # without altering the pixel frames, recipes or file hashes.
+    size = unpack_from("<Q", data, len(data) - 48)[0]
+    index = data[-48 - size:-48]
+    count = unpack_from("<I", index)[0]
+    lengths, records = [], []
+    offset, total = 8, 0
+    for i in range(count):
+        mode, raw, stored = unpack_from("<III", index, 4 + i * 44)
+        assert mode == 1 and data[offset:offset + 4] == b"GPB1"
+        n = unpack_from("<I", data, offset + 4)[0]
+        lengths.extend(unpack_from(f"<{n}I", data, offset + 8))
+        records.append(data[offset + 8 + n * 4:offset + stored])
+        offset += stored
+        total += raw
+    payload = (b"GPB1" + pack("<I", len(lengths)) + pack(f"<{len(lengths)}I", *lengths)
+               + b"".join(records))
+    index = (pack("<IIII", 1, 1, total, len(payload)) + sha256(payload).digest()
+             + index[4 + count * 44:])
+    return data[:8] + payload + index + pack("<Q", len(index)) + sha256(index).digest() + data[-8:]
+
+
+def memory(folder):
+    for label, dimensions in (("single", [(5461, 6144, 3)]),
+                              ("group", [(5461, 1536, 3), (16383, 1536, 1),
+                                         (8191, 1536, 2), (4095, 1536, 4)])):
+        src = folder / ("memory-" + label)
+        src.mkdir()
+        for i, shape in enumerate(dimensions):
+            (src / f"{i}.png").write_bytes(huffman_image(*shape, i * 4))
+        package = folder / (label + ".gsa")
+        summary = run("pack", "--cuda", package, src)
+        limit = int(re.search(rb"/ (\d+) B", summary)[1])
+        info = json.loads(run("info", package))
+        if label == "single" and limit < 2432 << 20:
+            # The compact writer may intentionally use a byte frame here.
+            run("verify", package)
+            continue
+        assert all(e["kind"] == "GSC1-PNG" for e in info["entries"])
+        if info["blocks"] > 1:
+            merged = folder / "regrouped.gsa"
+            merged.write_bytes(merge_batches(package.read_bytes()))
+            package = merged
+        assert json.loads(run("info", package))["blocks"] == 1
+        for budget in (1536, 1024):
+            out = folder / f"{label}-{budget}"
+            run("unpack", package, out, budget=budget)
+            for p in src.iterdir():
+                assert p.read_bytes() == (out / p.name).read_bytes()
+            compact = folder / f"{label}-{budget}.gsa"
+            run("pack", "--cuda", compact, src, budget=budget)
+            run("verify", compact)
+            info = json.loads(run("info", compact))
+            if label == "group":
+                assert info["blocks"] >= (4 if budget == 1024 else 2)
+        failed = folder / (label + "-failed")
+        run("unpack", package, failed, ok=False, budget=32)
+        assert not failed.exists() and not list(folder.glob(".shpack.*"))
+        print("Cross-budget PNG replay passed:", label)
 
 
 if __name__ == "__main__":
@@ -179,3 +262,4 @@ if __name__ == "__main__":
         mixed(root)
         if args.large:
             limits(root)
+            memory(root)

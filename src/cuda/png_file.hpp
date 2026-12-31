@@ -2,6 +2,11 @@
 #include "driver.hpp"
 
 namespace mica::cuda::png {
+// GSC1 exports a single IDAT containing zlib stored blocks. Validate the
+// same bound in both directions before allocating an image on the device.
+struct ExportLayout { U blocks, compressed, bytes; };
+ExportLayout exportLayout(U width, U height, U channels);
+
 // Offsets address chunk type bytes. IDAT data is concatenated without
 // changing its order, even when a chunk boundary cuts through a code.
 struct Chunk { U offset, size, idat; };

@@ -21,6 +21,7 @@ using Wide = uint64_t;
 using Device = uint64_t;
 using Handle = void*;
 using Error = std::runtime_error;
+struct BudgetError : Error { using Error::Error; };
 
 inline void check(bool ok, const char* message) {
     if (!ok) throw Error(message);
@@ -90,7 +91,14 @@ public:
 struct Card {
     int ordinal, device, major, minor;
     std::string name;
-    bool supported() const { return major * 10 + minor >= 75; }
+    int sm() const { return major * 10 + minor; }
+    bool supported() const { return sm() >= 75; }
+    int binary() const {
+        // Generic CUBINs can run on later minor versions in the same family.
+        for (int target = sm(); target >= major * 10; --target)
+            if (FindResourceW(nullptr, MAKEINTRESOURCEW(400 + target), RT_RCDATA)) return target;
+        return 0;
+    }
 };
 
 class Context {
@@ -113,7 +121,8 @@ public:
     std::vector<Card> cards;
     int version = 0;
     int selected = -1;
-    bool native = false;
+    int native = 0, ptx = 0;
+    size_t totalBytes = 0;
     size_t allocated = 0;
     size_t peak = 0;
     size_t limit = 0;
@@ -157,11 +166,31 @@ public:
         check(selected >= 0, "No matching NVIDIA CUDA device with compute capability 7.5 or later");
         const auto& card = cards[selected];
         call(api.create(&context, 0, card.device), "context creation");
-        native = card.major == 12 && card.minor == 0;
-        call(api.module(&module, resource(native ? 302 : 301)), "kernel module load (check NVIDIA driver version)");
-        size_t free = 0, total = 0;
-        call(api.memory(&free, &total), "memory information");
-        limit = std::min(free * 3 / 4, total / 2);
+        const char* request = std::getenv("MICA_CUDA_CODE");
+        const std::string code = request && *request ? request : "auto";
+        check(code=="auto" || code=="ptx", "MICA_CUDA_CODE accepts auto or ptx");
+        native = code == "auto" ? card.binary() : 0;
+        if (native) {
+            auto rc = api.module(&module, resource(400 + native));
+            if (rc == 200 || rc == 209) native = 0; // Invalid image or no compatible binary.
+            else call(rc, "native kernel load (check NVIDIA driver version)");
+        }
+        if (!native) {
+            ptx = 75;
+            call(api.module(&module, resource(301)),
+                 "PTX 8.8 load (check NVIDIA driver version)");
+        }
+        size_t free = 0;
+        call(api.memory(&free, &totalBytes), "memory information");
+        limit = std::min(free * 3 / 4, totalBytes / 2);
+        if (const char* s = std::getenv("MICA_CUDA_MEMORY_MIB"); s && *s) {
+            U mib = 0;
+            const auto* end = s + std::strlen(s);
+            const auto parsed = std::from_chars(s, end, mib);
+            check(parsed.ec == std::errc{} && parsed.ptr == end && mib,
+                  "MICA_CUDA_MEMORY_MIB requires a positive integer");
+            limit = std::min(limit, size_t(mib) << 20);
+        }
     }
     template<typename... Args> void run(const char* name, U grid, U threads, Args... args) {
         if (!grid) return;
@@ -204,7 +233,7 @@ public:
     Device reserve(size_t bytes) {
         if (capacity >= bytes) return ptr;
         reset();
-        check(bytes <= ctx.limit - ctx.allocated, "CUDA memory budget exceeded");
+        if (bytes > ctx.limit - ctx.allocated) throw BudgetError("CUDA memory budget exceeded");
         // Round to pages for reuse across successively larger images.
         const size_t rounded = (bytes + 65535) & ~size_t(65535);
         size_t size = std::min(rounded, ctx.limit - ctx.allocated);

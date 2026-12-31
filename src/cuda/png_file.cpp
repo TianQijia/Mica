@@ -3,10 +3,22 @@
 
 namespace mica::cuda::png {
 namespace {
+constexpr U maxFile = 512u << 20;
 U big(const Byte* p) { return U(p[0]) << 24 | U(p[1]) << 16 | U(p[2]) << 8 | p[3]; }
 }
+ExportLayout exportLayout(U width, U height, U channels) {
+    check(shlimit::dimensions(width, height) && (channels == 3 || channels == 4),
+          "Invalid GSC1 PNG export dimensions");
+    const Wide rows = (Wide(width) * channels + 1) * height;
+    const Wide blocks = (rows + 65534) / 65535;
+    const Wide compressed = rows + 5 * blocks + 6;
+    const Wide bytes = 57 + compressed;
+    check(bytes <= maxFile, "GSC1 PNG export would exceed 512 MiB. Use a smaller image or archive the original PNG.");
+    return {U(blocks), U(compressed), U(bytes)};
+}
 File::File(const Bytes& input) {
-    check(input.size() >= 57 && input.size() <= (512u << 20) &&
+    check(input.size() <= maxFile, "PNG input exceeds 512 MiB");
+    check(input.size() >= 57 &&
           std::memcmp(input.data(), "\211PNG\r\n\032\n", 8) == 0, "Expected a static PNG file");
     U pos = 8;
     bool started = false, ended = false;

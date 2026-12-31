@@ -8,7 +8,7 @@ import struct
 import subprocess
 import sys
 import tarfile
-from zlib import crc32
+from zlib import Z_SYNC_FLUSH, compressobj, crc32
 
 from PIL import Image
 
@@ -32,6 +32,37 @@ def split_idat(data):
     return bytes(out)
 
 
+def flushed_image(w, h, adam, indexed=False):
+    """A valid streaming writer may flush every row, including Adam7 passes."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", crc32(kind + data))
+
+    passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+              (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)) if adam else ((0, 0, 1, 1),)
+    z = compressobj()
+    data = bytearray()
+    for x0, y0, dx, dy in passes:
+        if x0 >= w:
+            continue
+        for y in range(y0, h, dy):
+            row = bytearray([0])
+            for i, x in enumerate(range(x0, w, dx)):
+                if indexed:
+                    if i % 4 == 0:
+                        row.append(0)
+                    row[-1] |= ((x + 3 * y) & 3) << (6 - 2 * (i % 4))
+                else:
+                    row.extend((x & 255, y & 255, (x + y * 7) & 255))
+            data += z.compress(row) + z.flush(Z_SYNC_FLUSH)
+    data += z.flush()
+    depth, mode = (2, 3) if indexed else (8, 2)
+    header = struct.pack(">2I5B", w, h, depth, mode, 0, 0, adam)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+    if indexed:
+        png += chunk(b"PLTE", bytes(range(40, 52))) + chunk(b"tRNS", bytes((0, 123, 255, 63)))
+    return png + chunk(b"IDAT", data) + chunk(b"IEND", b"")
+
+
 def check_image(worker, data, name):
     worker.stdin.write(struct.pack("<II", 3, len(data)))
     worker.stdin.write(data)
@@ -48,6 +79,12 @@ def check_image(worker, data, name):
 
 
 def fixtures():
+    # Force a direct read with many more blocks than an MPR1 index can
+    # retain, then cross the WDDM checkpoint limit on a narrow image.
+    for w, h, adam in ((1, 128, False), (5, 129, True), (1, 32768, False), (1, 32768, True)):
+        yield split_idat(flushed_image(w, h, adam)), (w, h, "flush", adam)
+    for w in (1, 67):
+        yield split_idat(flushed_image(w, 131, True, indexed=True)), (w, "Adam7 indexed 2-bit with tRNS")
     rand = random.Random(311)
     for size in ((1, 1), (31, 9), (513, 127)):
         for mode in ("1", "L", "LA", "RGB", "RGBA", "P"):

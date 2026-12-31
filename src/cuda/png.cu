@@ -282,19 +282,24 @@ __device__ Status inflate(const Byte* input,Job job,Byte* filtered,U* tokens,Blo
     if(tokens)tokens+=job.output;
     if(index)index+=job.index;
     U pos=0,bit=0,blocks=0,count=0,budget=65536;
+    // MPR1 retains every original block. A pixel-only reader needs just
+    // one checkpoint, even for a stream flushed after every scanline.
+    const bool retain=tokens!=nullptr;
     bool resume=old.code==again;
     if(resume){
         U entries=old.count&0x7fffffffu;
-        if(!index||!entries||entries>job.capacity)return {restartRequired,0,0,0};
+        if(!index||!entries||!job.capacity||(retain&&entries>job.capacity))return {restartRequired,0,0,0};
         count=old.tokens;
         if(old.count&0x80000000u){
-            blocks=entries;pos=index[blocks-1].limit;bit=old.bits;resume=false;
+            blocks=entries;pos=index[retain?blocks-1:0].limit;bit=old.bits;resume=false;
         }else{
-            blocks=entries-1;bit=index[blocks].begin;
+            blocks=entries-1;bit=index[retain?blocks:0].begin;
         }
+        __syncwarp();
     }
     for(;;){
-        if(index&&blocks>=job.capacity)return {indexFull,blocks,count,bit};
+        U slot=retain?blocks:0;
+        if(index&&slot>=job.capacity)return {indexFull,blocks,count,bit};
         if(bit>s.limit()||s.limit()-bit<3)return {truncated,blocks,count,bit};
         U header=s.peek(bit),kind=low(header>>1,2);
         bool last=header&1;
@@ -320,7 +325,7 @@ __device__ Status inflate(const Byte* input,Job job,Byte* filtered,U* tokens,Blo
             if(!t.prepare(s,kind,bit))return {huffmanTree,blocks,count,bit};
             rec.body=bit;
             if(resume){
-                Block saved=index[blocks];
+                Block saved=index[slot];
                 if(saved.body!=bit||saved.end<bit||saved.end>s.limit()||
                    saved.limit>job.size||saved.source>saved.limit)return {restartRequired,blocks,count,bit};
                 rec.source=saved.source;pos=saved.limit;bit=saved.end;
@@ -332,13 +337,13 @@ __device__ Status inflate(const Byte* input,Job job,Byte* filtered,U* tokens,Blo
             if(error==again){
                 if(!index)return {restartRequired,blocks,count,bit};
                 rec.end=bit;rec.limit=pos;
-                if(!lane)index[blocks]=rec;
+                if(!lane)index[slot]=rec;
                 return {again,blocks+1,count,bit};
             }
             if(error!=ok)return {error,blocks,count,bit};
         }
         rec.end=bit;rec.limit=pos;
-        if(!lane&&index)index[blocks]=rec;
+        if(!lane&&index&&(retain||(!last&&budget<=1)))index[slot]=rec;
         ++blocks;
         if(last)break;
         if(budget<=1){

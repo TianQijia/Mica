@@ -75,12 +75,12 @@ void measure(const Raster& src,const std::string& name,int round){
     uint64_t squaredError=0;
     std::string route=name;
 #ifdef MICA_CUDA
-    if(name=="gsc1"){
+    if(name=="gsc1"||name=="gsc1-fast"){
         // Keep context initialization outside the same boundaries as prepare().
         // Both timers include transfers, framing, checksums and synchronization.
         static mica::cuda::Codec codec;
         start=steady_clock::now();
-        const auto packet=codec.encodeImage(src.pixels.data(),im.w,im.h,src.channels);
+        const auto packet=codec.encodeImage(src.pixels.data(),im.w,im.h,src.channels,0,name=="gsc1");
         encoded=steady_clock::now();
         const auto restored=codec.decodeImage(packet.data,packet.size);
         decoded=steady_clock::now();

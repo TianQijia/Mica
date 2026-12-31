@@ -34,7 +34,7 @@ void interlaced(Context& ctx, const png::File& f, Device input, Buffer& source,
         rows+=h;
     }
     Buffer job{ctx}, filtered{ctx}, blockTable{ctx}, state{ctx}, filters{ctx}, info{ctx};
-    Job j{0,f.compressed,0,bytes+rows,0,64+(bytes+rows)/256+f.compressed/256};
+    Job j{0,f.compressed,0,bytes+rows,0,1}; // one direct-inflate checkpoint, no replay index
     ctx.upload(job.reserve(sizeof(j)),&j,sizeof(j));
     ctx.zero(state.reserve(planes.size()*sizeof(Report)),planes.size()*sizeof(Report));
     filtered.reserve(j.size);
@@ -59,6 +59,7 @@ void interlaced(Context& ctx, const png::File& f, Device input, Buffer& source,
 Bytes Codec::encodePng(const Bytes& file) {
     png::File f(file);
     U w=f.width, h=f.height, c=f.output(), n=w*h*c;
+    png::exportLayout(w,h,c);
     Buffer source{cuda}, chunks{cuda}, idat{cuda}, color{cuda}, desc{cuda};
     auto input=source.reserve(file.size());
     cuda.upload(input,file.data(),file.size());
@@ -107,12 +108,8 @@ Bytes Codec::encodePng(const Bytes& file) {
 Bytes Codec::decodePng(const Bytes& stream) {
     auto f=Frame::read(stream.data(),stream.size());
     check(f.mode!=Frame::bytes,"Expected a GSC1 image");
+    const auto [blocks,zlen,length]=png::exportLayout(f.width,f.height,f.channels);
     auto pixels=restore(f,stream.data(),stream.size());
-    auto n=(f.width*f.channels+1)*f.height;
-    U blocks=(n+65534)/65535;
-    U zlen=n+5*blocks+6;
-    U length=57+zlen;
-    check(length<=(512u<<20),"PNG export exceeds 512 MiB");
     auto dst=packet.reserve(length);
     auto partial=sums.reserve(8*blocks);
     cuda.run("gsc_png_store",blocks,256,pixels,f.width,f.height,f.channels,f.stride,dst,partial);

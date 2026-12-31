@@ -15,8 +15,11 @@ class PngBatches {
     png::Codec pngCodec{ctx};
     Buffer payload{ctx}, canvas{ctx};
     Bytes idat, recipes;
+    void release();
+    bool tryEncode(const std::vector<Bytes>& inputs, Bytes& encoded);
 public:
     explicit PngBatches(Codec& frames) : codec(frames), ctx(frames.device()) {}
+    void makeRoom(size_t required);
     bool encode(const std::vector<Bytes>& inputs, Bytes& encoded);
     std::vector<Bytes> decode(const Bytes& encoded, const std::vector<U>& expectedSizes);
 };

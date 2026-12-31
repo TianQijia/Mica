@@ -167,6 +167,16 @@ __device__ __forceinline__ U forecast(const U* predicted,U p,U size,U lazy){
     return choose(predicted[p],p+1<size?predicted[p+1]:0,lazy);
 }
 }
+// Collapse a window to final decisions before recycling its dictionary.
+// The 258 bytes of lookahead belong to the next window, not this output.
+extern "C" __global__ void mica_png_resolve_tokens(const unsigned* predicted,
+        const mica_png::Forecast* model,unsigned start,unsigned count,unsigned size,unsigned* output){
+    using namespace mica_png;
+    if(!model->kind)return;
+    for(U i=blockIdx.x*blockDim.x+threadIdx.x;i<count;i+=gridDim.x*blockDim.x)
+        output[i]=forecast(predicted,start+i,size,model->lazy);
+}
+
 extern "C" __global__ void mica_png_stats(const mica_png::Job* jobs,const unsigned* tokens,
         const unsigned* predicted,unsigned* stats,unsigned count){
     using namespace mica_png;

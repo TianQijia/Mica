@@ -104,6 +104,8 @@ extern "C" __global__ void mica_png_filter(const unsigned char* pixels,const mic
         if(!threadIdx.x&&status)atomicCAS(&status[id].code,0u,U(bounds));
         return;
     }
+    // mica_png_open validates every row filter before publishing this job.
+    if(status&&status[id].code)return;
     U nc=j.channels,stride=j.width*nc;
     const Byte* src=pixels+j.pixels;
     Byte* dst=filtered+j.filtered;
@@ -111,10 +113,6 @@ extern "C" __global__ void mica_png_filter(const unsigned char* pixels,const mic
         U y=index/stride,x=index-y*stride;
         U f=filters[j.filters+y];
         if(!x)dst[index+y]=Byte(f);
-        if(f>4){
-            if(!x&&status)atomicCAS(&status[id].code,0u,U(pngFilter));
-            continue;
-        }
         U left=x>=nc?src[index-nc]:0,above=y?src[index-stride]:0;
         U corner=x>=nc&&y?src[index-stride-nc]:0;
         dst[index+y+1]=Byte(src[index]-predict(f,left,above,corner));

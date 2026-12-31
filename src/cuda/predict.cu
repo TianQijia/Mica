@@ -59,7 +59,8 @@ __device__ __forceinline__ int median(int l, int t, int ul) {
 struct Prediction { int p; U context; };
 struct Neighbors {
     U left, above, corner, right, west, north, el, et, ed, er;
-    __device__ __forceinline__ Prediction predict(U k, U pixel, U cross) const {
+    __device__ __forceinline__ Prediction predict(U k, U pixel, U cross,
+                                                  const short* = nullptr, bool = false) const {
         int l = color(left, k), t = color(above, k), ul = color(corner, k);
         int rough = abs(l-ul) + abs(t-ul) + abs(l-color(west,k)) + abs(t-color(north,k));
         int base = median(l,t,ul);
@@ -224,7 +225,10 @@ extern "C" __global__ void gsc_model(U* hist,H* model) {
 
 extern "C" __global__ void gsc_lookup(const H* model,U* lookup,U* error) {
     U m=blockIdx.x,k=threadIdx.x;
-    __shared__ U ends[alphabet];
+    __shared__ U ends[alphabet], invalid;
+    if (!k) invalid=atomicAdd(error,0u);
+    __syncthreads();
+    if (invalid) return;
     if (k<32) {
         U count=k<alphabet ? model[m*alphabet+k] : 0;
         if (count & (minimum(m,k)-1)) atomicOr(error,8u);
@@ -251,10 +255,11 @@ __device__ __forceinline__ void put16(B* p,U x) { p[0]=B(x);p[1]=B(x>>8); }
 __device__ __forceinline__ void put32(B* p,U x) { put16(p,x);put16(p+2,x>>16); }
 __device__ __forceinline__ U rank(U votes) { return __popc(votes & ((1u<<threadIdx.x)-1)); }
 
+#include "state_flush.cuh"
 __device__ __forceinline__ bool emit(B* out,U& available,U& state,bool need) {
     U mask=__ballot_sync(all,need);
     U bytes=__popc(mask)*2;
-    if (bytes+129>available) return false;
+    if (bytes+flush::reserve>available) return false;
     available-=bytes;
     if (need) {
         put16(out+available+rank(mask)*2,state);
@@ -262,14 +267,7 @@ __device__ __forceinline__ bool emit(B* out,U& available,U& state,bool need) {
     }
     return true;
 }
-__device__ __forceinline__ bool refill(const B* p,U len,U& at,U& state,bool live) {
-    U mask=__ballot_sync(all,live && state<lower);
-    U bytes=__popc(mask)*2;
-    if (bytes>len-at) return false;
-    if (mask&(1u<<threadIdx.x)) state=(state<<16)|read16(p+at+rank(mask)*2);
-    at+=bytes;
-    return true;
-}
+
 }
 
 namespace gsc_pred {
@@ -284,8 +282,10 @@ extern "C" __global__ void gsc_pred_encode(const B* src,U W,U Ht,U channels,
     U pos=(tile.start(W)+tile.w*tile.h)*channels;
     B* out=slots+(blockIdx.x+1)*pitch-bytes;
     U state=lower;
-    bool keep=bytes>129;
+    flush::Encoder stateHeader(bytes);
+    bool keep=bytes>flush::reserve;
     for (U t=tile.steps();t-- && keep;) {
+        stateHeader.enter(out,at,state,t,tile.w);
         const U first=tile.activeStart(t),end=tile.activeEnd(t);
         const bool live=lane>=first && lane<end;
         #pragma unroll
@@ -312,9 +312,8 @@ extern "C" __global__ void gsc_pred_encode(const B* src,U W,U Ht,U channels,
         }
     }
     if (keep) {
-        at-=129;
-        if (!lane) { out[at]=1; sizes[blockIdx.x]=bytes-at; }
-        put32(out+at+1+4*lane,state);
+        stateHeader.finish(out,at,state,tile.h);
+        if (!lane) sizes[blockIdx.x]=bytes-at;
     } else {
         if (!lane) { out[-1]=0; sizes[blockIdx.x]=bytes+1; }
         for (U i=lane;i<tile.w*tile.h;i+=32) {
@@ -335,11 +334,12 @@ extern "C" __global__ void gsc_pred_compact(const B* slots,U* frame) {
 __device__ __forceinline__ void fail(U* error) {
     if (!threadIdx.x) atomicOr(error,8u);
 }
-extern "C" __global__ void gsc_pred_decode(const B* payload,U length,const U* offsets,
-                                           U W,U Ht,U channels,const U* lookup,
-                                           B* dst,U* error) {
+template<class Trace>
+__device__ __forceinline__ void decodeRegion(const B* payload,U length,const U* offsets,
+                                             U W,U Ht,U channels,const U* lookup,
+                                             B* dst,U* error,const short* coeff) {
     const U lane=threadIdx.x;
-    if (__shfl_sync(all,*error,0)) return;
+    if (__shfl_sync(all,lane?0u:atomicAdd(error,0u),0)) return;
     const Tile tile(W,Ht);
     const U id=blockIdx.x,a=offsets[id],b=offsets[id+1];
     const U raw=tile.w*tile.h*channels;
@@ -354,20 +354,20 @@ extern "C" __global__ void gsc_pred_decode(const B* payload,U length,const U* of
         }
         return;
     }
-    if (in[0]!=1 || size<129 || size>raw) {fail(error);return;}
-    U state=read32(in+1+4*lane),at=129;
-    if (__any_sync(all,state<lower)) {fail(error);return;}
-    History history;
+    U state,at;
+    flush::Decoder stateHeader;
+    if (size>raw || !stateHeader.begin(in,size,tile.h,state,at)) {fail(error);return;}
+    Trace history;
     for (U t=0;t<tile.steps();++t) {
         const U x=t-2*lane;
         const bool live=x<tile.w && lane<tile.h;
-        const Neighbors nb=history.neighbors(x,lane,tile.w);
+        const auto nb=history.neighbors(x,lane,tile.w);
         U pixel=0,errors=0,cross=0,copy=0;
         bool literal=true,copied=false;
         #pragma unroll
         for (U k=0;k<4;++k) {
             if (k>=channels) break;
-            const Prediction pr=nb.predict(k,pixel,cross);
+            const Prediction pr=nb.predict(k,pixel,cross,coeff,x&&lane);
             const U context=k?pr.context+30:greenContext(nb,pr);
             const bool active=live && literal;
             const U r=state&(scale-1);
@@ -385,16 +385,23 @@ extern "C" __global__ void gsc_pred_decode(const B* payload,U length,const U* of
                 z=tok<8?tok:((2u+(tok&1))<<bits)+tail;
             }
             state>>=bits;
-            if (!refill(in,size,at,state,active)) {fail(error);return;}
+            if (!stateHeader.refill(in,size,at,state,active)) {fail(error);return;}
             const int v=copied?channel(copy,k):literal?unfold(z,pr.p):pr.p;
             const U mag=abs(v-pr.p);
             pixel|=U(v)<<(8*k);
             errors|=mag<<(8*k);
             if (k<2) cross+=mag*(k+1);
         }
+        if (!stateHeader.leave(t,tile.w,at,state)) {fail(error);return;}
         if (live) storePixel(dst+((tile.y+lane)*W+tile.x+x)*channels,channels,pixel);
         history.push(live?pixel:0,live?errors:0);
     }
-    if (__any_sync(all,state!=lower) || at!=size) fail(error);
+    if (__any_sync(all,state!=lower) || at!=size || stateHeader.pending) fail(error);
+}
+
+extern "C" __global__ void gsc_pred_decode(const B* payload,U length,const U* offsets,
+                                           U W,U Ht,U channels,const U* lookup,
+                                           B* dst,U* error) {
+    decodeRegion<History>(payload,length,offsets,W,Ht,channels,lookup,dst,error,nullptr);
 }
 } // namespace gsc_pred

@@ -2,6 +2,7 @@
 // Direct tests intentionally bypass archive cost selection. Even an IDAT
 // whose recipe costs more than the source must round-trip here.
 #include "../png_codec.hpp"
+#include "../png_file.hpp"
 #include <zlib.h>
 #include <cstdlib>
 
@@ -23,7 +24,94 @@ inline Bytes compressRows(Bytes& rows, int level, int strategy, int flush) {
     return bytes;
 }
 
+inline void exportBounds() {
+    // Exercise the two sides of the export limit without a 512 MiB allocation.
+    constexpr U limit = 512u << 20;
+    for (auto layout : {exportLayout(6421, 27867, 3), exportLayout(14265, 9408, 4)})
+        check(layout.blocks == 8192 && layout.bytes == limit - 1 && layout.compressed == layout.bytes - 57,
+              "Incorrect CUDA PNG export size near 512 MiB");
+    for (U c : {3u, 4u}) {
+        bool refused = false;
+        try {
+            if (c == 3) exportLayout(6363, 28121, c);
+            else exportLayout(7030, 19090, c);
+        } catch (const Error& e) {
+            refused = std::strstr(e.what(), "512 MiB") != nullptr;
+        }
+        check(refused, "CUDA PNG export would exceed the limit by one byte");
+    }
+}
+
+inline void checkpoints(Context& ctx) {
+    // Each empty stored block costs two units of the direct kernel's 65536
+    // budget. Resume one stream inside a fixed block and one at its start.
+    // A third, adjacent stream must still produce a normal archive recipe.
+    Bytes data, expected;
+    std::vector<Image> jobs;
+    for (U empty : {32767u, 32768u, 0u}) {
+        Bytes row(129);
+        for (U i = 1; i < row.size(); ++i) row[i] = Byte(empty + i % 32);
+        auto z = compressRows(row, 6, Z_FIXED, Z_NO_FLUSH);
+        check((z[2] & 6) == 2, "Expected a fixed DEFLATE block");
+        jobs.push_back({U(data.size()), U(z.size()) + 5 * empty, 128, 1, 1});
+        data.insert(data.end(), z.begin(), z.begin() + 2);
+        for (U i = 0; i < empty; ++i) data.insert(data.end(), {0, 0, 0, 255, 255});
+        data.insert(data.end(), z.begin() + 2, z.end());
+        expected.insert(expected.end(), row.begin() + 1, row.end());
+    }
+    Buffer source(ctx);
+    ctx.upload(source.reserve(data.size()), data.data(), data.size());
+    Codec png(ctx);
+    auto read = png.decodePixels(source.data(), U(data.size()), jobs);
+    for (auto& slice : read) check(!slice.status, "CUDA PNG checkpoint did not resume");
+    Bytes pixels(expected.size());
+    ctx.download(pixels.data(), png.pixels(), pixels.size());
+    check(pixels == expected, "CUDA PNG checkpoint changed scanlines");
+    auto records = png.encode(source.data(), U(data.size()), jobs);
+    check(records[0].status && !records[0].recipeBytes && records[1].status && !records[1].recipeBytes &&
+          !records[2].status && records[2].recipeBytes, "CUDA PNG replay index did not isolate large streams");
+}
+
+inline void windowed(Context& ctx) {
+    // 512 KiB filtered, with matches both within and across 32 KiB stripes.
+    // Four extra MiB fit only the windowed predictor, even on larger cards.
+    Bytes rows(32 * 16384);
+    U seed = 81231;
+    for (U i = 0; i < rows.size(); ++i) {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        U x = i % 16384;
+        if (x) rows[i] = x <= 4096 ? Byte(seed) : rows[i - 4096];
+        if (i >= 16384 && x < 300) rows[i] = rows[i - 16384];
+    }
+    auto z = compressRows(rows, 9, Z_DEFAULT_STRATEGY, Z_SYNC_FLUSH);
+    const std::vector<Image> jobs{{0, U(z.size()), 5461, 32, 3}};
+    Buffer src(ctx);
+    ctx.upload(src.reserve(z.size()), z.data(), z.size());
+    Codec encoder(ctx), decoder(ctx);
+    auto slices = encoder.encode(src.data(), U(z.size()), jobs);
+    check(!slices[0].status, "Missing windowed replay fixture");
+    const auto before = ctx.allocated;
+    struct Reset {
+        Context& ctx;
+        size_t limit;
+        ~Reset() { ctx.limit = limit; }
+    } restore{ctx, ctx.limit};
+    ctx.limit = std::min(ctx.limit, before + (4u << 20));
+    auto status = decoder.decode(encoder.pixels(), U(rows.size()) - 32, encoder.recipes(),
+                                 slices[0].recipeBytes, jobs, slices);
+    Bytes result(z.size());
+    ctx.download(result.data(), decoder.idat(), result.size());
+    check(!status[0] && result == z, "Windowed PNG replay changed the IDAT stream");
+    decoder.release();
+    check(ctx.allocated == before, "CUDA PNG replay retained device memory after release");
+}
+
 inline void replay(Context& ctx) {
+    exportBounds();
+    checkpoints(ctx);
+    windowed(ctx);
     std::vector<Image> images;
     Bytes idat, expected;
     auto add = [&](const Bytes& data, U w, U h, U channels) {
@@ -109,6 +197,15 @@ inline void replay(Context& ctx) {
               "Incorrect CUDA PNG recipe error isolation");
         ctx.upload(png.recipes() + offset, &value, 1);
     }
+    const auto lastFilter = png.recipes() + selected.back().recipeOffset + 32 + entries.back().height - 1;
+    Byte saved = 0, invalid = 5;
+    ctx.download(&saved, lastFilter, 1);
+    ctx.upload(lastFilter, &invalid, 1);
+    auto failed = decode();
+    check(failed.back() && std::none_of(failed.begin(), failed.end() - 1, [](U e) { return e; }),
+          "Invalid PNG filter affected another image");
+    ctx.upload(lastFilter, &saved, 1);
+    check(decode() == status, "PNG replay did not recover after a filter error");
     idat[images.front().bytes - 1] ^= 1;
     ctx.upload(source.data(), idat.data(), images.front().bytes);
     auto bad = png.decodePixels(source.data(), images.front().bytes, {images.front()});

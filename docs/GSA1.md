@@ -17,6 +17,19 @@ A single source directory contributes its contents. Multiple sources retain thei
 
 The host handles files, paths, batch scheduling, metadata and independent SHA-256 checks. Device kernels compress and decompress byte frames. For eligible PNGs, device kernels also recover scanline bytes and record and replay the original DEFLATE decisions. The original file is stored when substitution cannot save space or a PNG feature is unsupported. A GPU failure aborts the operation. Listing reads metadata independently of CUDA.
 
+## Working with limited device memory
+
+The CLI budgets at most half of total GPU memory and three quarters of the free memory reported after CUDA initialization. Set `MICA_CUDA_MEMORY_MIB` to a positive integer to lower that limit for a process. The success line reports peak tracked device buffers and the effective limit in bytes. These counters exclude driver overhead, the CUDA context, host memory and unrelated processes.
+
+| Effective budget | New ordinary batch | New PNG batch, filtered rows |
+|---:|---:|---:|
+| 1,024 MiB | 16 MiB | 37 MiB |
+| 1,536 MiB | 24 MiB | 58 MiB |
+| 2,048 MiB | 32 MiB | 80 MiB |
+| 2,432 MiB or more | 32 MiB | 96 MiB |
+
+The writer may keep a larger image in ordinary CUDA byte frames. The reader still accepts the full on-disk limits. It can regroup complete PNG records into smaller GPU submissions and release raster scratch before replay. Each file retains its own SHA-256 check. If even a single record cannot fit, the operation reports an error and discards the temporary output. No CPU codec is substituted.
+
 ## GSA1 byte layout
 
 All integers are unsigned and little-endian. Fields are packed without padding. The archive starts with eight bytes `47 53 41 31 0D 0A 1A 0A`. Consecutive batch payloads follow, then an uncompressed index and a 48-byte trailer. The trailer holds the index length as a 64-bit integer, the 32 raw bytes of its SHA-256 digest and eight bytes `47 53 41 45 4E 44 31 0A`.
@@ -53,3 +66,5 @@ GSA1 是 Windows x64 NVIDIA 命令行的可选逐字节归档格式。用 `shpac
 每批最多 32 MiB 原始数据，普通文件可跨批，实际偏移按 64 位累加。主机读取文件、调度、维护索引和计算独立 SHA-256。设备负责 GSC1 压缩和解压。GPB1 图像批最多 512 张，重建候选的滤波行合计不超过 96 MiB。GPU 还原原始行和 DEFLATE 配方，保留低位深图像的填充位。壳数据保留原分块、长度、顺序、CRC 和元数据。仅在记录与整批严格缩小时才替换原件。无法适配的 PNG 可直接保留原文件。设备故障会使操作失败。
 
 `info` 和 `list` 可直接读索引。普通批的逐文件存储量为比例分摊，整档大小含索引和页尾。打包后重新打开暂存归档并逐文件校验，解压也仅在所选条目全部通过校验后才发布。校验用于发现数据损坏，无法证明发布者身份。
+
+显存预算取总显存的一半与 CUDA 初始化后空闲显存的四分之三中较小者。环境变量 `MICA_CUDA_MEMORY_MIB` 可用正整数进一步调低预算。命令完成时显示本次 CUDA 缓冲分配峰值与有效预算，单位为字节，不含驱动、上下文、主机内存或其他进程。新建归档按上表缩小批次，单张超限图片可分成多个普通 GPU 字节帧。读取大显存机器生成的包时，解码器仍接受完整格式上限，按整张图片分组提交并按需释放中间缓冲。若单项仍无法容纳，会明确报错并清理暂存输出，不自动切换到 CPU 编解码。

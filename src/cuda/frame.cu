@@ -111,7 +111,7 @@ extern "C" __global__ void gsc_scan(U* frame, const U* sizes, U blocks, U raw,
                                     U mode, U width, U height, U stride, U channels,
                                     U aux, U* total) {
     U t = threadIdx.x;
-    if (mode == 3) aux = total[1];
+    if (mode == 3 || mode == 5) aux = total[1] + (mode == 5 ? 2304 : 0);
     U* offsets = frame + head / 4 + aux / 4;
     __shared__ U sums[8];
     U carry = 0;

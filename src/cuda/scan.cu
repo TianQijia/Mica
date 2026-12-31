@@ -168,7 +168,7 @@ extern "C" __global__ void mica_png_chain(const unsigned char* idat,const mica_p
     }
     Stream s{z+2,j.bytes-6};
     U at=0,pos=0,k=0,total=0;
-    while(at<s.limit()&&k<j.capacity){
+    while(at<s.limit()&&(!blocks||k<j.capacity)){
         U ref=buckets[(j.input+(at>>3))>>8];
         while(ref!=mica_png::all&&(nodes[ref].job!=id||nodes[ref].begin!=at))ref=nodes[ref].chain;
         if(ref==mica_png::all)break;

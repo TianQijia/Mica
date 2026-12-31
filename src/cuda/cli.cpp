@@ -17,6 +17,34 @@ bool signature(const std::string& path, const char* magic) {
     return input.read(tag, 4) && std::memcmp(tag, magic, 4) == 0;
 }
 
+int selfTest() {
+    // Exercise the loaded binary in memory, including alpha and PNG
+    // readback. No files or external codecs are required.
+    Codec codec;
+    const auto& ctx = codec.context();
+    const auto& card = ctx.cards.at(ctx.selected);
+    std::cout << card.ordinal << "  " << card.name << "  sm_" << card.sm()
+              << "  CUDA " << ctx.version / 1000 << '.' << (ctx.version % 1000) / 10 << "  "
+              << (ctx.native ? "cubin sm_" : "PTX compute_") << (ctx.native ? ctx.native : ctx.ptx)
+              << "\n显存 " << (ctx.totalBytes >> 20) << " MiB · 设备缓冲预算 " << (ctx.limit >> 20) << " MiB\n";
+    constexpr U w=257, h=129;
+    Bytes samples(w*h*4);
+    for (U i=0;i<w*h;++i) {
+        samples[i*4]=Byte(i);
+        samples[i*4+1]=Byte(i/w);
+        samples[i*4+2]=Byte((i%w)*7+i/w);
+        samples[i*4+3]=Byte(i%19 ? 255 : 0);
+    }
+    auto bytes = codec.encodeBytes(samples.data(), samples.size());
+    check(codec.decode(bytes.data(), bytes.size()) == samples, "CUDA byte round trip failed");
+    auto image = codec.encodeImage(samples.data(), w, h, 4).copy();
+    auto png = codec.decodePng(image);
+    auto roundtrip = codec.encodePng(png);
+    check(codec.decode(roundtrip.data(), roundtrip.size()) == samples, "CUDA PNG round trip failed");
+    std::cout << "PASS · GSC1 / RGBA / PNG · 设备缓冲峰值 " << ctx.peak << " B\n";
+    return 0;
+}
+
 #ifndef MICA_ARCHIVE
 Bytes read(const std::string& path) {
     std::ifstream input(shfile::inputPath(fs::u8path(path)), std::ios::binary | std::ios::ate);
@@ -39,28 +67,33 @@ void describe(const Frame& f, size_t size) {
 std::optional<int> route(const std::vector<std::string>& args) {
     if (args.size() < 2) return {};
     const auto& op = args[1];
+    if (args.size() == 2 && op == "--cuda-check") return selfTest();
     if (args.size() == 2 && op == "--cuda-devices") {
         Context ctx;
         std::cout << "CUDA driver " << ctx.version << '\n';
-        for (auto& d : ctx.cards)
-            std::cout << d.ordinal << "  " << d.name << "  sm_" << d.major << d.minor
-                      << (d.supported() ? "" : " (unsupported)") << '\n';
+        for (auto& d : ctx.cards) {
+            std::cout << d.ordinal << "  " << d.name << "  sm_" << d.sm();
+            if (!d.supported()) std::cout << " (unsupported)";
+            else if (int target = d.binary()) std::cout << " (cubin sm_" << target << ')';
+            else std::cout << " (PTX compute_75)";
+            std::cout << '\n';
+        }
         return 0;
     }
     if (args.size() == 2 && (op == "--help" || op == "-h")) {
         std::cout << "NVIDIA CUDA · 试验版 · 需计算能力 7.5+，MICA_CUDA_DEVICE 指定设备序号\n"
 #ifdef MICA_ARCHIVE
-                     "  shpack --cuda-devices\n"
+                     "  shpack --cuda-devices | --cuda-check\n"
                      "  shpack pack --cuda [--jobs N] [--progress] OUT.gsa PATH...\n"
                      "  shpack list|info|verify IN.gsa\n"
                      "  shpack unpack IN.gsa NEWDIR [条目]\n"
                      "  GSA1 按字节还原文件，仅 CUDA 版 CLI 支持。旧 SHPACK1 命令不变。\n\n";
 #else
-                     "  shc --cuda-devices\n"
-                     "  shc pack gsc1 INPUT.png OUT.gsc\n"
+                     "  shc --cuda-devices | --cuda-check\n"
+                     "  shc pack gsc1|gsc1-fast INPUT.png OUT.gsc\n"
                      "  shc info|verify IN.gsc\n"
                      "  shc unpack IN.gsc OUT.png\n"
-                     "  GSC1 保留 PNG 像素，仅 CUDA 版 CLI 支持。保留原始文件请用 shpack pack --cuda。\n\n";
+                     "  GSC1 保留 PNG 像素，PNG 输入与输出各限 512 MiB。保留原始文件请用 shpack pack --cuda。\n\n";
 #endif
         return {};
     }
@@ -79,10 +112,10 @@ std::optional<int> route(const std::vector<std::string>& args) {
         if (op != "pack" && i < args.size() && signature(args[i], "GSA1")) return archiveMain(args);
     }
 #else
-    if (op == "pack" && args.size() >= 3 && args[2] == "gsc1") {
+    if (op == "pack" && args.size() >= 3 && (args[2] == "gsc1" || args[2] == "gsc1-fast")) {
         check(args.size() == 5, "Usage: shc pack gsc1 INPUT.png OUTPUT.gsc");
         auto file = read(args[3]);
-        Codec codec;
+        Codec codec(args[2] == "gsc1");
         auto stream = codec.encodePng(file);
         shfile::writeNew(fs::u8path(args[4]), stream);
         describe(Frame::read(stream.data(), stream.size()), stream.size());

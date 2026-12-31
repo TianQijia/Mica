@@ -25,13 +25,14 @@ void disjoint(std::vector<std::pair<U, U>>& ranges) {
         check(ranges[i - 1].second <= ranges[i].first, "Overlapping CUDA PNG ranges");
 }
 struct Layout {
+    enum Mode { capture, reuse, pixelsOnly };
     U count = 0, total = 0, raw = 0, pixels = 0, rows = 0, blocks = 0;
     std::vector<Job> work;
     std::vector<Plane> planes;
     std::vector<Slice> slices;
     std::vector<Status> report;
     Device jobs, formats, status, index, counters, filters, sums;
-    Layout(Context& ctx, Buffer& descriptors, const std::vector<Image>& requested, U span, bool reuse = false) {
+    Layout(Context& ctx, Buffer& descriptors, const std::vector<Image>& requested, U span, Mode mode = capture) {
         check(!requested.empty() && requested.size() <= 65536 && span <= maxInput,
               "Invalid CUDA PNG batch");
         count = U(requested.size());
@@ -39,6 +40,7 @@ struct Layout {
         planes.reserve(count);
         report.resize(count);
         std::vector<std::pair<U, U>> ranges;
+        const bool pixelRead = mode == pixelsOnly;
         for (auto& j : requested) {
             check(j.width && j.height && j.width <= 32768 && j.height <= 32768 &&
                   j.width * j.height <= (1u << 28) && j.channels >= 1 && j.channels <= 4 &&
@@ -50,7 +52,8 @@ struct Layout {
             U size = j.width * j.height * j.channels;
             check(Wide(raw) + size + j.height <= 0x40008000u, "CUDA PNG batch is too large");
             const U cap = 64 + j.bytes / 512 + (size + j.height) / 512;
-            work.push_back({j.offset, j.bytes, raw, size + j.height, blocks, cap});
+            work.push_back({j.offset, j.bytes, raw, size + j.height,
+                            pixelRead ? U(work.size()) : blocks, pixelRead ? 1u : cap});
             planes.push_back({raw, pixels, rows, j.width, j.height, j.channels});
             slices.push_back({0, pixels, 0, 0});
             pixels += size;
@@ -65,7 +68,7 @@ struct Layout {
         status = p.add(16ull * count);
         sums = p.add(16ull * count);
         counters = p.add(32);
-        index = p.add(20ull * blocks);
+        index = p.add(20ull * (pixelRead ? count : blocks));
         filters = p.add(rows);
         auto base = descriptors.reserve(p.bytes);
         jobs += base;
@@ -75,7 +78,7 @@ struct Layout {
         counters += base;
         index += base;
         filters += base;
-        if (reuse) return;
+        if (mode == reuse) return;
         ctx.upload(jobs, work.data(), sizeof(Job) * count);
         ctx.upload(formats, planes.data(), sizeof(Plane) * count);
         ctx.zero(status, 32ull * count);
@@ -110,7 +113,8 @@ void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
         ctx.download(counts.data() + 1, b.counters + 4, 4);
         ctx.run("mica_png_parse", std::min(counts[1], b.blocks), 32,
                 input, b.jobs, accepted, nodes, pages, buckets, b.counters, b.blocks, maxPages);
-        ctx.run("mica_png_chain", b.count, 32, input, b.jobs, nodes, buckets, b.counters, b.index, b.status, b.count);
+        ctx.run("mica_png_chain", b.count, 32, input, b.jobs, nodes, buckets, b.counters,
+                tokens ? b.index : Device(0), b.status, b.count);
         ctx.download(counts.data() + 2, b.counters + 8, 12);
         ctx.run("mica_png_expand", std::min(counts[2], maxPages), 32,
                 input, b.jobs, nodes, pages, links, tokens, b.status, b.counters, maxPages);
@@ -140,23 +144,47 @@ void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
 }
 
 struct Predictor {
+    static constexpr U stripe = 32768;
     Device decisions, models, stats, offsets, slices, prior, tails, ranks, prefix, portions;
-    Predictor(Layout& b, Buffer& scratch, size_t& available) {
+    Device window = 0, resolved = 0;
+    U step = 0;
+    size_t plan(const Layout& b, bool decode) {
         Pool p;
-        auto tailSize = 2ull * 8192 * (b.count + (b.raw >> 15) + 1);
-        decisions = p.add(4ull * b.raw);
+        const U span = step ? step + stripe + 258 : b.raw;
+        auto tailSize = 2ull * 8192 * ((step ? 1 : b.count) + (span >> 15) + 1);
+        if (step) {
+            window = p.add(sizeof(Job));
+            resolved = p.add(4ull * b.raw);
+        }
+        decisions = p.add(4ull * span);
         models = p.add(16ull * b.count);
         stats = p.add(16ull * b.count);
         slices = p.add(16ull * b.count);
         offsets = p.add(4ull * b.blocks);
-        prior = p.add(2ull * b.raw);
+        prior = p.add(2ull * span);
         tails = p.add(tailSize);
-        ranks = p.add(2ull * b.raw);
+        ranks = p.add(2ull * span);
         prefix = p.add(tailSize);
-        portions = prior; // reuses predictor storage after the match pass
-        p.bytes = std::max(p.bytes, size_t(portions + 8ull * 16 * b.blocks));
-        auto base = scratch.reserve(p.bytes);
-        available = std::max(available, p.bytes);
+        // The dictionary is dead after matching. The encoder uses it for
+        // block summaries. A full-size decoder uses it for 4-byte edits.
+        portions = prior;
+        if (!decode) p.bytes = std::max(p.bytes, size_t(portions + 8ull * 16 * b.blocks));
+        return p.bytes;
+    }
+    Predictor(Layout& b, Buffer& scratch, size_t& available, size_t budget = SIZE_MAX) {
+        size_t bytes = plan(b, budget != SIZE_MAX);
+        if (bytes > budget) {
+            for (step = 16u << 20; ; step >>= 1) {
+                bytes = plan(b, true);
+                if (bytes <= budget || step == stripe) break;
+            }
+        }
+        auto base = scratch.reserve(bytes);
+        available = std::max(available, bytes);
+        if (step) {
+            window += base;
+            resolved += base;
+        }
         decisions += base;
         models += base;
         stats += base;
@@ -169,9 +197,28 @@ struct Predictor {
         portions += base;
     }
     void run(Context& ctx, Layout& b, Device raw, Device truth = 0) const {
-        ctx.run("mica_png_links", b.count * 32, 32, raw, b.jobs, models, prior, tails, ranks, prefix, b.count);
-        ctx.run("mica_png_predict", b.count * 128, 128, raw, b.jobs, models,
-                prior, tails, ranks, prefix, decisions, truth, b.count);
+        auto predict = [&](U count, Device jobs, Device data, Device model) {
+            ctx.run("mica_png_links", count * 32, 32, data, jobs, model, prior, tails, ranks, prefix, count);
+            ctx.run("mica_png_predict", count * 128, 128, data, jobs, model,
+                    prior, tails, ranks, prefix, decisions, truth, count);
+        };
+        if (!step) return predict(b.count, b.jobs, raw, models);
+        // A complete preceding stripe preserves the history and its ranks.
+        // The next lazy match may start one byte later and span 258 bytes.
+        for (U i = 0; i < b.count; ++i) {
+            auto j = b.work[i];
+            auto model = models + 16ull * i;
+            for (U start = 0; start < j.size; start += step) {
+                U n = std::min(step, j.size - start);
+                U left = start ? start - stripe : 0;
+                U end = std::min(j.size, start + n + 258);
+                Job part{0, 0, 0, end - left, 0, 0};
+                ctx.upload(window, &part, sizeof(part));
+                predict(1, window, raw + j.output + left, model);
+                ctx.run("mica_png_resolve_tokens", std::min(4096u, (n + 255) / 256), 256,
+                        decisions, model, start - left, n, part.size, resolved + 4ull * (j.output + start));
+            }
+        }
     }
 };
 }
@@ -201,7 +248,7 @@ std::vector<Slice> Codec::prepare(Device input, U total, const std::vector<Image
 std::vector<Slice> Codec::process(Device input, U total, const std::vector<Image>& jobs, bool replay) {
     prepared = 0;
     check(input != 0, "Missing CUDA PNG input");
-    Layout b(ctx, descriptors, jobs, total);
+    Layout b(ctx, descriptors, jobs, total, replay ? Layout::capture : Layout::pixelsOnly);
     auto filtered = scanlines.reserve(b.raw);
     auto image = canvas.reserve(b.pixels);
     Device tokens = replay ? decisions.reserve(4ull * b.raw) : 0;
@@ -225,7 +272,7 @@ std::vector<Slice> Codec::finish(Device input, U total, const std::vector<Image>
           !std::memcmp(jobs.data(), preparedJobs.data(), sizeof(Image) * jobs.size()),
           "CUDA PNG finish requires the original prepared batch");
     prepared = 0;
-    Layout b(ctx, descriptors, jobs, total, true);
+    Layout b(ctx, descriptors, jobs, total, Layout::reuse);
     Device filtered = scanlines.data(), tokens = decisions.data();
     {
         Predictor m(b, scratch, scratchBytes);
@@ -257,6 +304,7 @@ std::vector<U> Codec::decode(Device pixels, U pixelBytes, Device recipes, U reci
     prepared = 0;
     check(pixels && recipes && slices.size() == jobs.size() && recipeBytes <= maxInput,
           "Invalid CUDA PNG reconstruction inputs");
+    decisions.reset(); // an earlier encode's truth table is no longer needed
     Layout b(ctx, descriptors, jobs, maxInput);
     std::vector<std::pair<U, U>> pixelRanges, recipeRanges;
     for (U i = 0; i < b.count; ++i) {
@@ -274,17 +322,18 @@ std::vector<U> Codec::decode(Device pixels, U pixelBytes, Device recipes, U reci
     ctx.upload(b.formats, b.planes.data(), sizeof(Plane) * b.count);
     auto filtered = scanlines.reserve(b.raw);
     auto restored = stream.reserve(size_t(b.total) + 4);
-    auto overrides = decisions.reserve(4ull * b.raw);
     ctx.zero(restored, size_t(b.total) + 4);
-    ctx.call(ctx.api.memset(overrides, 255, 4ull * b.raw), "clear PNG correction map");
-    Predictor m(b, scratch, scratchBytes);
+    Predictor m(b, scratch, scratchBytes, ctx.limit - ctx.allocated + scratchBytes);
     ctx.upload(m.slices, slices.data(), 16ull * b.count);
     ctx.run("mica_png_open", b.count, 128, recipes, m.slices, b.jobs, b.formats,
             m.models, b.index, m.offsets, b.filters, restored, b.status, b.count);
     ctx.run("mica_png_filter", b.count * 128, 256, pixels, b.formats, b.filters, filtered, b.status, b.count);
     m.run(ctx, b, filtered);
+    Device predicted = m.step ? 0 : m.decisions;
+    Device overrides = m.step ? m.resolved : m.prior;
+    if (!m.step) ctx.call(ctx.api.memset(overrides, 255, 4ull * b.raw), "clear PNG correction map");
     ctx.run("mica_png_replay", b.count * 128, 32, recipes, m.slices, b.jobs, m.models, b.index,
-            m.offsets, filtered, m.decisions, overrides, restored, b.status, b.count);
+            m.offsets, filtered, predicted, overrides, restored, b.status, b.count);
     ctx.run("mica_png_sums", b.count * 64, 256, b.jobs, filtered, restored, b.status,
             U(0), b.sums, b.count);
     ctx.run("mica_png_verify", (b.count + 255) / 256, 256, recipes, m.slices, b.jobs,

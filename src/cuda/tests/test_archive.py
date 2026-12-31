@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import stat
 from struct import pack, unpack_from
 import subprocess
@@ -16,8 +17,10 @@ TRAILER = b"GSAEND1\n"
 BATCH = 32 << 20
 
 
-def run(*args, ok=True, device="nvidia"):
+def run(*args, ok=True, device="nvidia", budget=None):
     env = {**os.environ, "MICA_GPU": device, "SHPACK_PROGRESS": "1"}
+    if budget is not None:
+        env["MICA_CUDA_MEMORY_MIB"] = str(budget)
     cmd = [str(a).removeprefix("\\\\?\\") for a in args]
     p = subprocess.run([cli, *cmd], capture_output=True, env=env, timeout=240)
     assert p.returncode == (0 if ok else 1), (cmd, p.returncode, p.stderr.decode())
@@ -31,6 +34,15 @@ def run(*args, ok=True, device="nvidia"):
     elif ok and args[0] not in {"info", "list"}:
         raise AssertionError("missing progress")
     return p.stdout.decode()
+
+
+def ordinary_batches(summary, total):
+    match = re.search(r"CUDA 缓冲峰值 (\d+) / (\d+) B", summary)
+    assert match, summary
+    peak, limit = map(int, match.groups())
+    assert 0 < peak <= limit
+    chunk = min(BATCH, max(1, limit // (64 << 20)) << 20)
+    return (total + chunk - 1) // chunk
 
 
 def digest(data):
@@ -93,13 +105,22 @@ def roundtrip(root):
     note.chmod(stat.S_IREAD)
     folders = {p.relative_to(src).as_posix() for p in src.rglob("*") if p.is_dir()}
     archive, output = root / "归档.shpack", root / "还原"
-    run("pack", "--cuda", "--jobs", "8", "--progress", archive, src)
+    summary = run("pack", "--cuda", "--jobs", "8", "--progress", archive, src)
     run("verify", "--jobs", "2", archive)
+    # Exercise both directions between a default and a constrained device.
+    run("verify", archive, budget=1024)
+    compact = root / "compact.gsa"
+    limited = run("pack", "--cuda", compact, src, budget=1024)
+    limited_info = json.loads(run("info", compact))
+    assert limited_info["blocks"] == ordinary_batches(limited, limited_info["original"])
+    assert limited_info["blocks"] >= 3
+    run("verify", compact)
     original = archive.read_bytes()
     assert original.startswith(MAGIC)
     data = json.loads(run("info", archive, device="cpu"))
     assert data["format"] == "GSA1" and data["packed"] == len(original)
-    assert data["blocks"] == 2 and data["original"] == sum(map(len, files.values()))
+    assert data["original"] == sum(map(len, files.values()))
+    assert data["blocks"] == ordinary_batches(summary, data["original"])
     header, *rows = run("list", "--tsv", archive, device="cpu").splitlines()
     assert list(map(int, header.split("\t"))) == [data["original"], len(original), len(data["entries"])]
     assert len(rows) == len(data["entries"]) == len(folders) + len(files)
@@ -128,7 +149,10 @@ def roundtrip(root):
     for option in ("0", "9", "-1", "4x"):
         run("pack", "--cuda", "--jobs", option, root / "bad", src, ok=False)
     assert not (root / "bad").exists()
-    for offset in (8, len(original) - 1, len(original) - 17, len(original) - 49):
+    index_size = unpack_from("<Q", original, len(original) - 48)[0]
+    # A failed read-ahead task must discard a partially written large file.
+    for offset in (8, len(original) - index_size - 49, len(original) - 1,
+                   len(original) - 17, len(original) - 49):
         broken = root / "bad.shpack"
         broken.write_bytes(original[:offset] + bytes([original[offset] ^ 128]) + original[offset + 1:])
         run("unpack", broken, root / "bad", ok=False)
@@ -265,9 +289,10 @@ def high_offsets(root, verify):
                 f.seek(offset)
                 f.write(text)
         target = root / "large.gsa"
-        run("pack", "--cuda", target, source)
+        summary = run("pack", "--cuda", target, source)
         metadata = json.loads(run("info", target))
-        assert metadata["original"] == (1 << 32) + 382 and metadata["blocks"] == 129
+        assert metadata["original"] == (1 << 32) + 382
+        assert metadata["blocks"] == ordinary_batches(summary, metadata["original"])
         h = sha256()
         with source.open("rb") as f:
             while block := f.read(8 << 20):

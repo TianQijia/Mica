@@ -8,7 +8,7 @@ namespace mica::cuda {
 struct Frame {
     U magic, mode, size, width, height, stride, channels, blocks, aux, payload, checksum;
     static constexpr U signature = 0x31435347;
-    enum : U { bytes, tiled, palette, predictive, indexed };
+    enum : U { bytes, tiled, palette, predictive, indexed, regression };
     static Frame read(const Byte* data, size_t length);
     U bits() const;
     U symbols() const;
@@ -42,22 +42,26 @@ public:
 
 class Codec {
     Context cuda;
+    bool fitting;
     HostBuffer encodedHost{cuda}, decodedHost{cuda};
     Buffer crcTable{cuda}, sums{cuda}, status{cuda}, raw{cuda}, transformed{cuda};
     Buffer slots{cuda}, sizes{cuda}, packet{cuda}, palette{cuda}, indices{cuda};
     Buffer model{cuda}, lookup{cuda};
+    Buffer features{cuda}, stats{cuda};
     void crc(Device src, U n, Device length, Device dest, Device error = 0);
-    View encode(U size, U w, U h, U channels, U stride);
+    void fit(Device src, U w, U h, U channels, Device coeff, Device records, Device hist);
+    View encode(U size, U w, U h, U channels, U stride, bool image = true);
     Device restore(const Frame& frame, const Byte* data, size_t length);
 public:
-    Codec();
+    explicit Codec(bool fitImages = true);
     const Context& context() const { return cuda; }
     Context& device() { return cuda; }
+    void releaseScratch() noexcept;
     Bytes encodeRaster(Device input, U w, U h, U c);
     void decodeRaster(const Byte* stream, size_t length, Device dest, U w, U h, U c);
     Bytes encodePng(const Bytes& file);
     Bytes decodePng(const Bytes& stream);
-    View encodeImage(const Byte* data, U width, U height, U channels, U stride = 0);
+    View encodeImage(const Byte* data, U width, U height, U channels, U stride = 0, bool fitImage = true);
     View decodeImage(const Byte* data, size_t length);
     Bytes encodeBytes(const Byte* data, size_t size);
     Bytes decode(const Byte* data, size_t length);
