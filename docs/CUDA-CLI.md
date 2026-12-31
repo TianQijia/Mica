@@ -34,6 +34,14 @@ GTX 1650 属于这一代支持目标。开发机实测 RTX 5060。固件版本�
 .\shc.exe unpack .\photo.gsc .\restored.png
 ~~~
 
+批量单图转换使用一个 GPU 上下文并复用工作缓冲，每个输出仍是独立 GSC1 帧。递归处理 PNG 或 GSC，保留包含图片的相对目录，非目标扩展名不处理，输出的扩展名统一为小写。读取、GPU 处理和写入交叠；大缓冲同步处理。目标必须是尚不存在的目录，任何失败都不发布部分结果。
+
+~~~powershell
+.\shc.exe pack gsc1 --batch .\pictures .\frames
+.\shc.exe pack gsc1 --fast --batch .\pictures .\quick-frames
+.\shc.exe unpack --batch .\frames .\restored
+~~~
+
 输出必须使用尚不存在的文件名或目录名。预览格式可能变化，旧版、GUI 和 SHC 解码 SDK 无法读取 GSC1 或 GSA1。请保留原件和本次程序。无需安装 CUDA Toolkit。其他旧命令继续使用原来的编解码路径。
 
 ## English
@@ -45,3 +53,7 @@ Extract the ZIP and open PowerShell in the directory containing both executables
 - Choose new, unused output paths. Keep your originals and this reader while the formats are experimental. The stable release, graphical apps and SHC decoder SDK cannot read these new formats.
 
 For CLI options use `--help`. The package includes the format notes, third-party notices and license.
+
+Batch CLI: `shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR` and `shc unpack --batch INPUTDIR NEWDIR`. Process supported extensions recursively, preserve the relative paths of images, reuse one GPU context, and keep each frame independently decodable. The target must not exist; failures do not publish a partial directory. Large host buffers run synchronously to limit overlap memory.
+
+For host-only batch regression tests without a GPU, run `bash tests/cuda/test_batch_host.sh`. On Linux it also builds the real routing code with a test-only fake codec to exercise publication and failure paths. It does not emulate GPU kernels or measure device performance.

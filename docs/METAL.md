@@ -15,6 +15,14 @@ build/bin/shc verify image.gsc
 build/bin/shc unpack image.gsc restored.png
 ```
 
+批量处理可复用一个 Metal 上下文和工作缓冲。它递归处理对应扩展名、保留包含图片的相对目录、生成独立帧，并以有界预取和异步写入交叠 CPU I/O；大缓冲同步处理。目标目录必须不存在，失败不发布部分结果。
+
+```sh
+build/bin/shc pack gsc1 --batch pictures frames
+build/bin/shc pack gsc1 --fast --batch pictures quick-frames
+build/bin/shc unpack --batch frames restored
+```
+
 要保留 PNG 本身或归档目录，用 `shpack`。单一目录收录其内容，保留相对路径、空目录、只读属性和文件字节。跳过 `.DS_Store`，不保存时间戳、ACL 和扩展属性。会拒绝 Windows 保留名、路径冲突以及当前卷上会重名的条目。输出文件和解包目录必须尚不存在。
 
 ```sh
@@ -76,3 +84,9 @@ MICA_GPU=metal python3 -B scripts/benchmark-archive.py --all --jobs 5 \
 Build the standalone macOS 26+ CLI with `make build` on Apple silicon. Run `make test-metal` for native round trips, independent reference checks and interchange tests. The extended run also checks the full local QOI corpus, large files and constrained device memory.
 
 Use `shc pack gsc1 [--fast] INPUT.png OUT.gsc` for straight RGB or RGBA samples, including hidden colours at alpha zero. Use `shpack pack --metal [--fast] OUT.gsa PATH...` for byte-exact originals with relative paths. The [Windows NVIDIA CLI](CUDA-CLI.md#english) uses `--cuda` when creating archives. Each platform can verify and unpack either writer's files with the same commands. The GPU performs content coding, frame checksums, PNG replay and standalone PNG adaptive row filtering; zlib compresses the standalone PNG output on the host. The host checks independent SHA-256 digests for archives. A device failure aborts the operation. Existing SHC and SHPACK1 files keep their original readers.
+
+
+Batch CLI: `shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR` and `shc unpack --batch INPUTDIR NEWDIR`. Process supported extensions recursively, preserve the relative paths of images, reuse one GPU context, and keep each frame independently decodable. The target must not exist; failures do not publish a partial directory. Large host buffers run synchronously to limit overlap memory.
+
+For host-only batch regression tests without a GPU, run `bash tests/cuda/test_batch_host.sh`. On Linux it also builds the real routing code with a test-only fake codec to exercise publication and failure paths. It does not emulate GPU kernels or measure device performance.
+
