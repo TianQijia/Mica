@@ -37,17 +37,17 @@ void discard(Codec& codec){
 
 std::optional<TiffPrepared> prepareTiff(const Bytes& input,const TiffDigest* digest){
     if(!tiff::signature(input.data(),input.size()))return {};
-    tiff::Plan plan;
-    try{plan=tiff::prepare(input);}
+    tiff::Layout layout;
+    try{layout=tiff::Layout::read(input.data(),input.size());}
     catch(const Error&){return {};}
-    const auto& l=plan.layout;
-    if(!shlimit::fits(l.width,l.height,input.size()))return {};
-    const Wide overhead=headerBytes+directoryBytes+stripBytes*l.strips.size();
-    if(overhead+52>=l.raster)return {};
+    if(!shlimit::fits(layout.width,layout.height,input.size()))return {};
+    const Wide overhead=headerBytes+directoryBytes+stripBytes*layout.strips.size();
+    if(overhead+52>=layout.raster)return {};
     Header h;h.sourceMarker=tiffMarker;h.method=tiffRaster;h.original=U(input.size());
-    h.width=l.width;h.height=l.height;h.format=l.channels|(l.bigEndian?256u:0u);h.rows=l.raster;
+    h.width=layout.width;h.height=layout.height;h.format=layout.channels|(layout.bigEndian?256u:0u);
+    h.rows=layout.raster;
     h.digest=digest?*digest:shp::sha(input.data(),input.size());
-    return TiffPrepared{h,std::move(plan)};
+    return TiffPrepared{h,tiff::prepare(input,std::move(layout))};
 }
 
 Bytes tryTiffRaster(Codec& codec,PngBatches& scratch,const Bytes& input,const TiffPrepared& prepared,bool fast) {
