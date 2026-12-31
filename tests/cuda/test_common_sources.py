@@ -8,11 +8,13 @@ import argparse
 from base64 import b64decode
 from hashlib import sha256
 import json
+import os
+import subprocess
 from pathlib import Path
 from struct import unpack_from
 import tempfile
 
-from backend import PACK
+from backend import PACK, DEVICE
 from test_interop import PRESETS, original_png, raster, run
 
 # Generated from solid-color synthetic Pillow images. JPEG retains APP1
@@ -61,10 +63,10 @@ def common_images(shc, work):
     src.mkdir()
     files={**FIXTURES,"same.png":original_png(raster(31,23,4),level=0)}
     for name,data in files.items():(src/name).write_bytes(data)
-    run(shc,"pack","gsc1","--batch",src,frames)
+    run(shc,"pack","gsc1","--batch","--jobs","4",src,frames)
     assert (frames/"same.JPEG.gsc").is_file() and (frames/"same.webp.gsc").is_file()
     assert (frames/"same.gsc").is_file()
-    run(shc,"unpack","--batch",frames,out)
+    run(shc,"unpack","--batch","--jobs","4",frames,out)
     assert {p.name for p in out.iterdir()}==set(files)
     for name,data in files.items():assert (out/name).read_bytes()==data
     print("GSC common sources: explicit CPU/stored methods, both presets, same-stem mixed batches, exact originals")
@@ -75,18 +77,18 @@ def archive_images(shpack,work):
     src.mkdir()
     files={**FIXTURES,"same.png":original_png(raster(31,23,4),level=0),"document.txt":b"mixed documents\n"*50}
     for name,data in files.items():(src/name).write_bytes(data)
-    for preset,flags in PRESETS:
+    for preset,flags in (*PRESETS,("cpu-jpeg",("--cpu-jpeg",))):
         out=work/f"mixed-{preset}.gsa"
         restored=work/f"mixed-{preset}-out"
-        run(shpack,"pack",PACK,*flags,out,src)
+        run(shpack,"pack",PACK,"--jobs","4",*flags,out,src)
         info=json.loads(run(shpack,"info",out))
         rows={row["path"]:row for row in info["entries"]}
-        assert rows["same.JPEG"]["kind"]==("JER1-CPU" if preset=="default" else "GSC1")
+        assert rows["same.JPEG"]["kind"]==("JER1-CPU" if preset=="cpu-jpeg" else "GSC1")
         for name,data in files.items():assert rows[name]["sha256"]==sha256(data).hexdigest()
         run(shpack,"verify",out)
         run(shpack,"unpack",out,restored)
         for name,data in files.items():assert (restored/name).read_bytes()==data
-        if preset=="default":
+        if preset=="cpu-jpeg":
             original=out.read_bytes()
             index=len(original)-48-unpack_from("<Q",original,len(original)-48)[0]
             wire=8
@@ -103,8 +105,47 @@ def archive_images(shpack,work):
                     break
                 wire+=stored
             else:raise AssertionError("Missing dedicated CPU JPEG recipe")
-    print("GSA mixed originals: JPEG CPU recipe and fast ordinary fallback, SHA-256 exact")
+    print("GSA mixed originals: default/fast ordinary, opt-in JPEG CPU recipe, SHA-256 exact")
 
+
+def mixed_overlap(shpack,work):
+    # Several independent JPEGs and BMP GPU batches produce multiple
+    # opportunities for CPU/GPU overlap. Observe actual scheduler counters
+    # without assuming a timing threshold on a particular device.
+    from test_source_exact import make_bmp
+    src=work/"overlap-input";src.mkdir()
+    jpeg=FIXTURES["same.JPEG"]
+    bmp=make_bmp(513,129,24)
+    files={}
+    for i in range(8):
+        files[f"{i:02d}.jpg"]=jpeg
+        files[f"{i:02d}.bmp"]=bmp
+    for name,data in files.items():(src/name).write_bytes(data)
+    archive=work/"overlap.gsa"
+    env={**os.environ,"MICA_GPU":DEVICE,"MICA_MIXED_STATS":"1"}
+    def observed(*args,label):
+        result=subprocess.run([shpack,*args],env=env,capture_output=True,timeout=180)
+        assert result.returncode==0,(args,result.stderr.decode(errors="replace"))
+        lines=result.stderr.decode(errors="replace").splitlines()
+        found=[line for line in lines if line.startswith("MICA_MIXED_STATS "+label+" ")]
+        assert found,(label,lines)
+        metrics=dict(part.split("=") for part in found[0].split()[2:])
+        assert int(metrics["cpu"])==8 and int(metrics["gpu"])>=8,metrics
+        assert int(metrics["peak_cpu"])<=3 and int(metrics["peak_items"])<=5,metrics
+        print(found[0])
+    observed("pack",PACK,"--cpu-jpeg","--jobs","4",archive,src,label="gsa-pack")
+    observed("verify","--jobs","4",archive,label="gsa-verify")
+    dest=work/"overlap-restored"
+    observed("unpack","--jobs","4",archive,dest,label="gsa-unpack")
+    for name,data in files.items():assert (dest/name).read_bytes()==data
+    # The plain and fast writers must not enter the CPU JPEG scheduler.
+    for preset,flags in PRESETS:
+        path=work/f"overlap-{preset}.gsa"
+        result=subprocess.run([shpack,"pack",PACK,*flags,path,src],env=env,capture_output=True,timeout=180)
+        assert result.returncode==0,result.stderr
+        assert b"MICA_MIXED_STATS gsa-pack " not in result.stderr
+        info=json.loads(run(shpack,"info",path))
+        assert all(row["kind"]=="GSC1" for row in info["entries"] if row["path"].endswith(".jpg"))
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
@@ -113,4 +154,6 @@ if __name__=="__main__":
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="mica-common-sources-") as tmp:
         common_images(args.shc.resolve(),Path(tmp))
-        if args.archive:archive_images(args.archive.resolve(),Path(tmp))
+        if args.archive:
+            archive_images(args.archive.resolve(),Path(tmp))
+            mixed_overlap(args.archive.resolve(),Path(tmp))

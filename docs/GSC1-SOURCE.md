@@ -138,3 +138,34 @@ record type, otherwise uses the canonical type extension. PNG/BMP retain
 their historical naming; colliding output names are refused before writing.
 The old --pixels option remains PNG-only. For mixed arbitrary documents
 and images, use GSA1 rather than standalone GSC.
+
+### Mixed batch CPU scheduling
+
+GSC batch JPEG and other common-source CPU work uses a bounded worker queue
+with a single independent GPU owner for PNG/BMP. --jobs N (1–8) sets a
+worker budget; jobs=1 is serial. Ordered output and exact SHA validation
+are retained. Single-image JPEG JER1 remains CPU-only. See the GSA1
+scheduling discussion for MICA_MIXED_STATS and queue bounds. GSA default
+intentionally skips the CPU JPEG trial; its --cpu-jpeg opt-in is separate.
+
+### GPU JPEG research boundary (not implemented)
+
+Existing JER1 is a bit-exact CPU entropy transcode of supported baseline
+JPEGs. A genuine GPU path must recover quantized DCT coefficients and the
+original Huffman symbol choices, not decode pixels and re-encode a visually
+equivalent JPEG. Restart-marked baseline scans are the lowest-risk first
+prototype: restart segments are byte-aligned, reset the DC predictors,
+and provide independently decodable MCU ranges. Parallel entropy workers
+can reconstruct each segment and pack exact bits, including FF00 stuffing,
+padding and the original restart markers. Preserve all APP/COM tables,
+scan headers, EOI and any trailing original bytes, then compare SHA-256.
+
+Without restart markers the variable-length Huffman stream has no
+independent block offsets; DC predictors also depend on prior MCUs.
+A CPU preparse could collect offsets and predictor checkpoints, followed by
+GPU coefficient/token processing and prefix-scan DC recovery, but the
+serial preparse can erase the speed benefit. Another research direction is
+parallel segment boundary discovery with reversible bit-level checkpoints.
+Do not claim GPU acceleration until both the restart-segment prototype
+and end-to-end original-byte reconstruction are hardware-tested. Progressive
+and multi-scan JPEGs require additional independent reconstruction work.

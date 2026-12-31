@@ -1,4 +1,5 @@
 #pragma once
+#include "../../engine/gpu/common/runtime/mixed_ordered.hpp"
 // Host-only batch orchestration shared by CUDA and Metal. GPU work remains
 // on the invoking thread, so a single device context and its scratch buffers
 // can be reused without cross-thread driver calls.
@@ -19,7 +20,7 @@ struct Item {
     fs::path source, relative;
     uintmax_t size;
     uintmax_t budget=0, rows=0;
-    bool solitary=false;
+    bool solitary=false,cpuOnly=false;
 };
 
 inline std::string fold(std::string name) {
@@ -162,6 +163,36 @@ void runGrouped(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxR
         else emit(output);
     }
     if(previous.valid())previous.get();
+}
+
+// Use the ordered mixed engine only when a CPU-only common source occurs;
+// the existing pure GPU prefetch/write pipeline is unchanged.
+template<class Read,class CpuConvert,class DeviceConvert,class Write>
+mixed::Stats runGroupedMixed(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxRows,
+                             unsigned jobs,size_t cap,Read read,CpuConvert cpuConvert,
+                             DeviceConvert deviceConvert,Write write){
+    using Buffer=decltype(read(items.front()));
+    using Buffers=std::vector<Buffer>;
+    const auto batches=groups(items,maxBytes,maxRows);
+    auto readGroup=[&](size_t i){
+        const auto g=batches[i];Buffers data;data.reserve(g.end-g.begin);
+        for(size_t j=g.begin;j<g.end;++j)data.push_back(read(items[j]));
+        return data;
+    };
+    auto cpu=[&](size_t i){auto data=readGroup(i);return cpuConvert(batches[i],data);};
+    auto gpu=[&](size_t i,std::optional<Buffers>){auto data=readGroup(i);return deviceConvert(batches[i],data);};
+    return mixed::run(batches.size(),jobs,cap,
+        [&](size_t i){const auto g=batches[i];return g.end==g.begin+1&&items[g.begin].cpuOnly;},
+        [&](size_t i){
+            const auto g=batches[i];
+            const size_t weight=4ull*g.bytes+g.rows+(1u<<20);
+            return g.bytes>maxBytes||g.rows>maxRows?std::max(weight,cap+1):weight;
+        },cpu,gpu,[](const Buffers&){return false;},
+        [&](size_t i,Buffers data){
+            const auto g=batches[i];
+            if(data.size()!=g.end-g.begin)throw std::runtime_error("Invalid GSC batch result count");
+            for(size_t j=g.begin;j<g.end;++j)write(items[j],data[j-g.begin]);
+        });
 }
 
 }

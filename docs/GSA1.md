@@ -111,9 +111,11 @@ envelope overhead. A record covers one complete source within the ordinary
 32 MiB batch cap and current writer budget. Header, batch, and restored
 original checksums/digests are independently verified, including all
 original source bytes. Listed as JER1-CPU, this explicitly is not GPU
-image compression. The default writer tries this for recognizable JPEG
-candidates; unsupported or unprofitable JPEGs and the --fast preset use
-ordinary GSC1 byte frames. Other common images and arbitrary documents
+image compression. The default and --fast presets deliberately skip CPU JPEG replay trials
+and use ordinary GSC1 byte frames, prioritizing mixed GPU throughput.
+Use --cpu-jpeg for explicit CPU deep compression (cannot combine with
+--fast); unsupported or unprofitable JPEG trials still use ordinary byte
+frames. Older kind-3 archives remain readable without the opt-in flag. Other common images and arbitrary documents
 continue to use ordinary exact-byte GSA records unless an independent
 PNG/BMP GPU recipe is selected. File names and directory structure are
 preserved, even with duplicate stems and distinct extensions.
@@ -121,3 +123,30 @@ preserved, even with duplicate stems and distinct extensions.
 Earlier GSA readers reject the new kind 3; kind 0/1/2 records remain
 unchanged. CPU JER1 native GPU migration and specialized recipes for the
 remaining formats are separate future work. No GPU speedup is claimed.
+
+
+### Independent CPU/GPU scheduling
+
+In opt-in CPU JPEG archives and when unpacking/verifying existing kind-3
+records, JPEG source replay runs on bounded CPU workers, never the device
+owner thread. The ordered writer commits packets in index order, but the
+single GPU owner may submit later ready GPU batches while a CPU JPEG is
+pending. A failed JPEG trial returns ordinary bytes to the GPU owner;
+workers never call a GPU kernel. The queue reserves at most a quarter of
+the detected host budget (maximum 256 MiB) in estimated in-flight bytes,
+and at most jobs+1 packets. Individually oversized packets run alone.
+This is a host packet reservation, not a process RSS or GPU-memory
+measurement. Pure-GPU archives retain the prior bounded read-ahead/write
+pipeline. With --jobs 1 the mixed path has no concurrent CPU/GPU work.
+In opt-in mixed archives independent JPEG batches are interleaved with
+natural PNG/BMP groups rather than collecting CPU work at the end.
+
+Set MICA_MIXED_STATS=1 to report cpu/gpu task counts, gpu_while_cpu_pending
+(device submission started with an unresolved CPU future), peak reservations,
+and waits. This is a scheduling counter, not a measured kernel overlap or
+guaranteed speedup; all-JPEG workloads have no GPU image work to overlap.
+
+```
+shpack pack --cuda --cpu-jpeg --jobs 5 deep.gsa mixed
+shpack pack --metal --jobs 5 throughput.gsa mixed
+```

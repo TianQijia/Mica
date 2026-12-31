@@ -4,6 +4,8 @@
 #include "../../engine/gpu/common/formats/gsc_source.hpp"
 #include "../../engine/gpu/common/formats/gsc_common_source.hpp"
 #include "../../engine/gpu/common/formats/bmp_layout.hpp"
+#include "../../engine/common/image_limits.hpp"
+#include "../../engine/archive/container/jobs.hpp"
 #endif
 #include "../../engine/gpu/common/formats/gsc1.hpp"
 #include "../../engine/common/file_io.hpp"
@@ -85,9 +87,15 @@ void releasePixelScratch(Codec& codec) {
 #endif
     codec.releaseScratch();
 }
+unsigned batchJobs(const std::string& value){
+    check(!value.empty()&&value.size()<=2,"Invalid GSC batch jobs");
+    unsigned jobs=0;
+    for(char c:value){check(c>='0'&&c<='9',"Invalid GSC batch jobs");jobs=jobs*10+unsigned(c-'0');}
+    check(jobs&&jobs<=shjobs::limit,"GSC batch jobs must be 1 to 8");return jobs;
+}
 // Stage the entire output tree on the destination volume. Neither a
 // failed image nor a competing writer may publish a partial batch.
-int batchMain(const std::string& input, const std::string& output, bool packing, bool fast, bool pixelsOnly=false) {
+int batchMain(const std::string& input, const std::string& output, bool packing, bool fast, bool pixelsOnly=false,unsigned jobs=shjobs::automatic()) {
     const auto root = shfile::inputPath(fs::u8path(input));
     auto items = batch::plan(root, [](const fs::path& path) {
         (void)shfile::inputPath(path);
@@ -153,8 +161,9 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             Byte head[256]{};
             in.read(reinterpret_cast<char*>(head),sizeof(head));
             const size_t n=size_t(in.gcount());
-            if(bmp::signature(head,n)||image_source::detect(head,n)!=image_source::unknown||
-               image_source::supportedExtension(batch::fold(item.source.extension().u8string())))item.solitary=true;
+            item.cpuOnly=image_source::detect(head,n)!=image_source::unknown||
+                image_source::supportedExtension(batch::fold(item.source.extension().u8string()));
+            if(bmp::signature(head,n)||item.cpuOnly)item.solitary=true;
         }
         if(!packing)for(auto& item:items){
             std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
@@ -165,55 +174,65 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
                 const auto h=source::Header::read(head,n,item.size);
                 item.budget=std::max(item.size,uintmax_t(h.original));item.rows=h.rows;
                 if(h.sourceMarker!=source::marker)item.solitary=true;
+                item.cpuOnly=h.sourceMarker==source::imageMarker;
             } else {
                 // Packed raster size does not bound restored PNG memory.
                 // Drain previous writes and do not prefetch the next group.
                 item.solitary=true;item.budget=source::maxBatch+1;
             }
         }
-        batch::runGrouped(items,source::maxBatch,source::maxRows,load,
-            [&](batch::Group g,std::vector<Bytes>& data){
-                try {
-                    if(packing){
-                        if(data.size()==1){
-                            const auto kind=image_source::detect(data.front().data(),data.front().size());
-                            const auto ext=batch::fold(items[g.begin].source.extension().u8string());
-                            if(kind!=image_source::unknown||image_source::supportedExtension(ext)){
-                                check(image_source::matchesExtension(kind,ext),"Image source signature does not match extension");
-                                std::vector<Bytes> result;
-                                result.push_back(source::encodeCommonImage(data.front(),fast));return result;
-                            }
-                        }
-                        return original().encode(data);
-                    }
-                    if(source::exact(data.front().data(),data.front().size())){
-                        // Reject a source whose marker changed after output
-                        // extension planning, even when its length stayed the same.
-                        for(size_t j=0;j<data.size();++j){
-                            const auto h=source::Header::read(data[j].data(),data[j].size(),data[j].size());
-                            const auto ext=batch::fold(items[g.begin+j].relative.extension().u8string());
-                            const bool compatible=h.sourceMarker==source::imageMarker?
-                                image_source::matchesExtension(h.format,ext):ext==source::sourceExtension(h);
-                            check(compatible,"Batch GSC source type changed");
-                        }
-                        const auto h=source::Header::read(data.front().data(),data.front().size(),data.front().size());
-                        if(h.sourceMarker==source::imageMarker){
-                            check(data.size()==1,"Invalid common image source batch");
-                            std::vector<Bytes> result;result.push_back(source::decodeCommonImage(data.front()));return result;
-                        }
-                        return original().decode(data);
-                    }
-                    check(data.size()==1&&items[g.begin].relative.extension()==".png","Invalid legacy GSC batch");
-                    auto& codec=gpu();
-                    std::vector<Bytes> legacy;
-                    legacy.push_back(retryPixels(codec,[&]{if(session)session->release();else releasePixelScratch(codec);},[&]{
-                        return codec.decodePng(data.front());
-                    }));
-                    return legacy;
-                } catch(const std::exception& e) {
-                    throw Error(items[g.begin].source.u8string()+": "+e.what());
+        auto checkSourceType=[&](batch::Group g,const std::vector<Bytes>& data){
+            for(size_t j=0;j<data.size();++j){
+                const auto h=source::Header::read(data[j].data(),data[j].size(),data[j].size());
+                const auto ext=batch::fold(items[g.begin+j].relative.extension().u8string());
+                const bool compatible=h.sourceMarker==source::imageMarker?
+                    image_source::matchesExtension(h.format,ext):ext==source::sourceExtension(h);
+                check(compatible,"Batch GSC source type changed");
+            }
+        };
+        auto cpuConvert=[&](batch::Group g,std::vector<Bytes>& data){
+            try{
+                check(data.size()==1&&items[g.begin].cpuOnly,"Invalid CPU source group");
+                Bytes output;
+                if(packing){
+                    const auto kind=image_source::detect(data.front().data(),data.front().size());
+                    const auto ext=batch::fold(items[g.begin].source.extension().u8string());
+                    check(image_source::matchesExtension(kind,ext),"Image source signature does not match extension");
+                    output=source::encodeCommonImage(data.front(),fast);
+                    check(!output.empty(),"Image source type changed during encoding");
+                }else{
+                    checkSourceType(g,data);
+                    output=source::decodeCommonImage(data.front());
                 }
-            },save);
+                std::vector<Bytes> result;result.push_back(std::move(output));return result;
+            }catch(const std::exception& e){throw Error(items[g.begin].source.u8string()+": "+e.what());}
+        };
+        auto deviceConvert=[&](batch::Group g,std::vector<Bytes>& data){
+            try{
+                check(!items[g.begin].cpuOnly,"CPU image source dispatched on GPU owner");
+                if(packing)return original().encode(data);
+                if(source::exact(data.front().data(),data.front().size())){
+                    checkSourceType(g,data);
+                    for(const auto& f:data){
+                        const auto h=source::Header::read(f.data(),f.size(),f.size());
+                        check(h.sourceMarker!=source::imageMarker,"CPU image source changed after planning");
+                    }
+                    return original().decode(data);
+                }
+                check(data.size()==1&&items[g.begin].relative.extension()==".png","Invalid legacy GSC batch");
+                auto& codec=gpu();
+                std::vector<Bytes> legacy;
+                legacy.push_back(retryPixels(codec,[&]{if(session)session->release();else releasePixelScratch(codec);},[&]{
+                    return codec.decodePng(data.front());
+                }));
+                return legacy;
+            }catch(const std::exception& e){throw Error(items[g.begin].source.u8string()+": "+e.what());}
+        };
+        if(std::any_of(items.begin(),items.end(),[](const batch::Item& item){return item.cpuOnly;})){
+            const auto stats=batch::runGroupedMixed(items,source::maxBatch,source::maxRows,jobs,
+                mixed::budget(shlimit::budgetBytes()),load,cpuConvert,deviceConvert,save);
+            mixed::report(packing?"gsc-pack":"gsc-unpack",stats);
+        }else batch::runGrouped(items,source::maxBatch,source::maxRows,load,deviceConvert,save);
     }
     stage.commit(stage.dir);
     std::cout << "GSC1 · " << items.size()
@@ -274,10 +293,10 @@ std::optional<int> route(const std::vector<std::string>& args) {
                      "  GSA1 按字节还原文件。旧 SHPACK1 命令不变。\n\n";
 #else
         std::cout << "  shc pack gsc1 [--fast] [--pixels] INPUT_IMAGE OUT.gsc\n"
-                     "  shc pack gsc1 [--fast] [--pixels] --batch INPUTDIR NEWDIR\n"
+                     "  shc pack gsc1 [--fast] [--pixels] --batch [--jobs N] INPUTDIR NEWDIR\n"
                      "  shc info|verify IN.gsc\n"
                      "  shc unpack IN.gsc OUT_IMAGE\n"
-                     "  shc unpack --batch INPUTDIR NEWDIR\n"
+                     "  shc unpack --batch [--jobs N] INPUTDIR NEWDIR\n"
                      "  GSC1 默认逐字节恢复原件：PNG/BMP GPU，JPEG JER1-CPU 或 store-original；其他常见图片 store-original。--pixels 仅 PNG。多文件归档请用 shpack pack "
                   << packFlag << "。\n\n";
 #endif
@@ -300,17 +319,20 @@ std::optional<int> route(const std::vector<std::string>& args) {
 #else
     if (op == "pack" && args.size() >= 3 && args[2] == "gsc1") {
         size_t i = 3;
-        bool fast = false, many = false, pixelsOnly = false;
+        bool fast = false, many = false, pixelsOnly = false,explicitJobs=false;
+        unsigned jobs=shjobs::automatic();
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
             if (flag == "--fast" && !fast) fast = true;
             else if (flag == "--batch" && !many) many = true;
             else if (flag == "--pixels" && !pixelsOnly) pixelsOnly = true;
+            else if(flag=="--jobs"&&!explicitJobs&&i<args.size()){jobs=batchJobs(args[i++]);explicitJobs=true;}
             else throw Error("Unknown or repeated GSC1 option: " + flag);
         }
         check(args.size() == i + 2, "Usage: shc pack gsc1 [--fast] [--pixels] [--batch] INPUT OUTPUT");
-        if (many) return batchMain(args[i], args[i+1], true, fast,pixelsOnly);
+        if (many) return batchMain(args[i], args[i+1], true, fast,pixelsOnly,jobs);
+        check(!explicitJobs,"--jobs applies to batch mode only");
         auto file = read(args[i]);
         Bytes stream;
         if(pixelsOnly){
@@ -338,8 +360,12 @@ std::optional<int> route(const std::vector<std::string>& args) {
     if (unpack) {
         const size_t i = args.size() > 2 && args[2] == "gsc1" ? 3 : 2;
         if (i < args.size() && args[i] == "--batch") {
-            check(args.size() == i + 3, "Usage: shc unpack --batch INPUTDIR NEWDIR");
-            return batchMain(args[i+1], args[i+2], false, false);
+            size_t pos=i+1;unsigned jobs=shjobs::automatic();
+            if(pos<args.size()&&args[pos]=="--jobs"){
+                check(pos+1<args.size(),"Missing batch jobs");jobs=batchJobs(args[pos+1]);pos+=2;
+            }
+            check(args.size()==pos+2,"Usage: shc unpack --batch [--jobs N] INPUTDIR NEWDIR");
+            return batchMain(args[pos],args[pos+1],false,false,false,jobs);
         }
     }
     if (unpack || op == "info" || op == "verify") {
