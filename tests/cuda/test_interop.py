@@ -55,6 +55,33 @@ def original_png(image, level=6):
             + b"".join(png_chunk(b"IDAT", x) for x in parts) + png_chunk(b"IEND", b""))
 
 
+def metadata_chunks(data):
+    result = [[], []]
+    pos, post = 8, False
+    while pos < len(data):
+        n, kind = unpack_from(">I4s", data, pos)
+        end = pos + 12 + n
+        assert end <= len(data)
+        if kind == b"IDAT":
+            post = True
+        elif kind not in (b"IHDR", b"IEND"):
+            result[int(post)].append(data[pos:end])
+        pos = end
+    return result
+
+
+def with_metadata(image):
+    raw = original_png(image)
+    before = (png_chunk(b"gAMA", pack(">I", 45455))
+              + png_chunk(b"sRGB", b"\0")
+              + png_chunk(b"pHYs", pack(">IIB", 2835, 2835, 1))
+              + png_chunk(b"eXIf", b"II*\0\x08\0\0\0\0\0\0\0\0\0")
+              + png_chunk(b"iTXt", b"XML:com.adobe.xmp\0\0\0\0\0<x/>")
+              + png_chunk(b"vpAg", bytes(range(19))))
+    after = png_chunk(b"tEXt", b"Comment\0Retained after IDAT")
+    return raw[:33] + before + raw[33:-12] + after + raw[-12:]
+
+
 def digest(data):
     return sha256(data).hexdigest() if data is not None else None
 
@@ -76,7 +103,7 @@ def check(shc, shpack, work, bundle=None):
     modes = set()
     for name, image in images.items():
         src = work / (name + ".png")
-        src.write_bytes(original_png(image))
+        src.write_bytes(original_png(image) if bundle else with_metadata(image))
         for preset, flags in PRESETS:
             frame = work / f"{name}-{preset}.gsc"
             if bundle:
@@ -92,6 +119,15 @@ def check(shc, shpack, work, bundle=None):
             out = frame.with_suffix(".png")
             run(shc, "unpack", frame, out)
             assert read_png(out.read_bytes(), *image[:3]) == image[3]
+            # The old pinned hardware exchange predates GSM1. New files must
+            # contain exactly the source metadata, including order and CRC.
+            if not bundle:
+                assert metadata_chunks(out.read_bytes()) == metadata_chunks(src.read_bytes())
+                bad = work / "bad-metadata.gsc"
+                bad.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+                run(shc, "verify", bad, reject=True)
+                run(shc, "unpack", bad, work / "bad-output.png", reject=True)
+                assert not (work / "bad-output.png").exists()
     assert modes == {1, 2, 3, 4, 5}
     blocked = work / "blocked.gsc"
     run(shc, "pack", "gsc1", work / "adaptive.png", blocked, device="cpu", reject=True)
