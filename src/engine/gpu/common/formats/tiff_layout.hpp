@@ -10,7 +10,7 @@ namespace mica::gsc::tiff {
 // coder's size. File structure outside the strip bytes stays opaque.
 constexpr size_t maxSource=96u<<20, maxRaster=64u<<20;
 constexpr U maxStrips=32768, maxTags=4096;
-constexpr U copyBytes=64u<<10;
+constexpr U copyBytes=16u<<10;
 struct Strip { U offset,bytes; };
 struct Range { U offset,bytes; };
 struct Layout {
@@ -263,3 +263,4 @@ inline bool same(const Layout& a,const Layout& b) {
     return true;
 }
 }
+
