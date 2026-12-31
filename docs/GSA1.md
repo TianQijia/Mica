@@ -20,6 +20,16 @@ A single source directory contributes its contents. Multiple sources retain thei
 
 The host handles files, paths, batch scheduling, metadata and independent SHA-256 checks. Device kernels compress and decompress byte frames. For eligible PNGs, device kernels also recover scanline bytes and record and replay the original DEFLATE decisions. The original file is stored when substitution cannot save space or a PNG feature is unsupported. A GPU failure aborts the operation. Listing reads metadata independently of the GPU.
 
+A GSA1 input may mix PNG/BMP recipes with other image formats (JPEG, WebP, GIF,
+TIFF, APNG, AVIF, SVG), ordinary documents (PDF, DOCX, XLSX, PPTX, CSV, TXT),
+previously compressed ZIP/GZIP files, nested GSA1 archives and other arbitrary
+binary files. Members without an applicable specialized recipe use the ordinary
+byte path, without interpreting or modifying document contents. File-internal
+metadata and even opaque or mislabelled members are restored byte for byte.
+This is mixed-format archival support, not a claim of specialized compression
+for every listed format. The reproducible native mixed-document regression is
+`python -B tests/cuda/test_mixed_documents.py PATH_TO_SHPACK`.
+
 ## Working with limited device memory
 
 CUDA budgets at most half the total GPU memory and three quarters of the free memory after driver initialization. Metal uses half the smaller of physical memory and the device’s recommended working set. Set `MICA_CUDA_MEMORY_MIB` or `MICA_METAL_MEMORY_MIB` to a positive integer to lower that limit for one process. The success line reports peak tracked device buffers and the effective limit in bytes. These counters exclude driver overhead, device initialization, other host allocations and unrelated processes.
