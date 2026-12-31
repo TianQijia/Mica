@@ -26,8 +26,8 @@ inline std::string fold(std::string name) {
     return name;
 }
 
-template<class Validate>
-std::vector<Item> plan(const fs::path& root, bool packing, Validate validate) {
+template<class Validate,class OutputExtension>
+std::vector<Item> plan(const fs::path& root, Validate validate, OutputExtension extension) {
     validate(root);
     if (!fs::is_directory(fs::symlink_status(root)))
         throw std::runtime_error("Batch input must be a real directory");
@@ -42,9 +42,10 @@ std::vector<Item> plan(const fs::path& root, bool packing, Validate validate) {
         if (fs::is_directory(type)) continue;
         if (!fs::is_regular_file(type))
             throw std::runtime_error("Batch input contains a non-regular file: " + entry.path().u8string());
-        if (fold(entry.path().extension().u8string()) != (packing ? ".png" : ".gsc")) continue;
+        const auto ext=extension(entry);
+        if(ext.empty())continue;
         auto relative = entry.path().lexically_relative(root);
-        relative.replace_extension(packing ? ".gsc" : ".png");
+        relative.replace_extension(ext);
         if (!names.insert(fold(relative.generic_u8string())).second)
             throw std::runtime_error("Batch output name collision: " + relative.u8string());
         for (auto parent = relative.parent_path(); !parent.empty(); parent = parent.parent_path()) {

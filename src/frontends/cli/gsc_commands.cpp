@@ -2,6 +2,7 @@
 #ifndef MICA_ARCHIVE
 #include "gsc_batch.hpp"
 #include "../../engine/gpu/common/formats/gsc_source.hpp"
+#include "../../engine/gpu/common/formats/bmp_layout.hpp"
 #endif
 #include "../../engine/gpu/common/formats/gsc1.hpp"
 #include "../../engine/common/file_io.hpp"
@@ -70,8 +71,21 @@ void describe(const Frame& f, size_t size) {
 // failed image nor a competing writer may publish a partial batch.
 int batchMain(const std::string& input, const std::string& output, bool packing, bool fast, bool pixelsOnly=false) {
     const auto root = shfile::inputPath(fs::u8path(input));
-    auto items = batch::plan(root, packing, [](const fs::path& path) {
+    auto items = batch::plan(root, [](const fs::path& path) {
         (void)shfile::inputPath(path);
+    },[&](const fs::directory_entry& entry)->std::string {
+        const auto ext=batch::fold(entry.path().extension().u8string());
+        if(packing)return ext==".png"||(!pixelsOnly&&ext==".bmp")?".gsc":"";
+        if(ext!=".gsc")return "";
+        std::ifstream in(shfile::inputPath(entry.path()),std::ios::binary);
+        Byte head[source::headerBytes]{};
+        in.read(reinterpret_cast<char*>(head),sizeof(head));
+        const size_t n=size_t(in.gcount());
+        if(source::exact(head,n)){
+            const auto h=source::Header::read(head,n,entry.file_size());
+            return h.sourceMarker==source::bmpMarker?".bmp":".png";
+        }
+        return ".png";
     });
     shfile::Stage stage(fs::u8path(output));
     Codec codec;
@@ -94,6 +108,12 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
         },save);
     } else {
         source::Session original(codec,fast);
+        if(packing)for(auto& item:items){
+            std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
+            Byte head[2]{};
+            in.read(reinterpret_cast<char*>(head),sizeof(head));
+            if(bmp::signature(head,size_t(in.gcount())))item.solitary=true;
+        }
         if(!packing)for(auto& item:items){
             std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
             Byte head[source::headerBytes]{};
@@ -102,14 +122,24 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             if(source::exact(head,n)){
                 const auto h=source::Header::read(head,n,item.size);
                 item.budget=std::max(item.size,uintmax_t(h.original));item.rows=h.rows;
+                if(h.sourceMarker==source::bmpMarker)item.solitary=true;
             } else item.solitary=true; // pre-SRC1 raster frames may expand far beyond input bytes
         }
         batch::runGrouped(items,source::maxBatch,source::maxRows,load,
             [&](batch::Group g,std::vector<Bytes>& data){
                 try {
                     if(packing)return original.encode(data);
-                    if(source::exact(data.front().data(),data.front().size()))return original.decode(data);
-                    check(data.size()==1,"Invalid legacy GSC batch");
+                    if(source::exact(data.front().data(),data.front().size())){
+                        // Reject a source whose marker changed after output
+                        // extension planning, even when its length stayed the same.
+                        for(size_t j=0;j<data.size();++j){
+                            const auto h=source::Header::read(data[j].data(),data[j].size(),data[j].size());
+                            const bool wantsBmp=items[g.begin+j].relative.extension()==".bmp";
+                            check(wantsBmp==(h.sourceMarker==source::bmpMarker),"Batch GSC source type changed");
+                        }
+                        return original.decode(data);
+                    }
+                    check(data.size()==1&&items[g.begin].relative.extension()==".png","Invalid legacy GSC batch");
                     std::vector<Bytes> legacy;legacy.push_back(codec.decodePng(data.front()));return legacy;
                 } catch(const std::exception& e) {
                     throw Error(items[g.begin].source.u8string()+": "+e.what());
@@ -171,12 +201,12 @@ std::optional<int> route(const std::vector<std::string>& args) {
                      "  shpack unpack IN.gsa NEWDIR [条目]\n"
                      "  GSA1 按字节还原文件。旧 SHPACK1 命令不变。\n\n";
 #else
-        std::cout << "  shc pack gsc1 [--fast] [--pixels] INPUT.png OUT.gsc\n"
+        std::cout << "  shc pack gsc1 [--fast] [--pixels] INPUT.png|INPUT.bmp OUT.gsc\n"
                      "  shc pack gsc1 [--fast] [--pixels] --batch INPUTDIR NEWDIR\n"
                      "  shc info|verify IN.gsc\n"
-                     "  shc unpack IN.gsc OUT.png\n"
+                     "  shc unpack IN.gsc OUT.png|OUT.bmp\n"
                      "  shc unpack --batch INPUTDIR NEWDIR\n"
-                     "  GSC1 默认逐字节恢复 PNG 原件；--pixels 选择旧式像素码流。多文件归档请用 shpack pack "
+                     "  GSC1 默认逐字节恢复 PNG / 24-32 bit BI_RGB BMP 原件；--pixels 选择旧式像素码流。多文件归档请用 shpack pack "
                   << packFlag << "。\n\n";
 #endif
         return {};
@@ -212,7 +242,10 @@ std::optional<int> route(const std::vector<std::string>& args) {
         auto file = read(args[i]);
         Codec codec;
         Bytes stream;
-        if(pixelsOnly)stream=codec.encodePng(file,fast?Preset::fast:Preset::normal);
+        if(pixelsOnly){
+            check(!bmp::signature(file.data(),file.size()),"--pixels applies to PNG only");
+            stream=codec.encodePng(file,fast?Preset::fast:Preset::normal);
+        }
         else {
             source::Session original(codec,fast);
             std::vector<Bytes> files;files.push_back(std::move(file));

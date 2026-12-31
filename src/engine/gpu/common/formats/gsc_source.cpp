@@ -1,6 +1,8 @@
 #include "gsc_source.hpp"
 #include "gpb1.hpp"
 #include "png.hpp"
+#include "bmp_layout.hpp"
+#include "../../../common/image_limits.hpp"
 #include "../../../archive/container/archive_hash.hpp"
 #include <zlib.h>
 
@@ -10,6 +12,12 @@ using std::vector;
 constexpr U gpb=0x31425047u;
 U big(const Byte* p){return U(p[0])<<24|U(p[1])<<16|U(p[2])<<8|p[3];}
 Header describe(const Bytes& input) {
+    if(bmp::signature(input.data(),input.size())){
+        const auto b=bmp::Layout::read(input.data(),input.size());
+        Header h;h.sourceMarker=bmpMarker;h.original=U(input.size());
+        h.width=b.width;h.height=b.height;h.format=b.channels|(b.topDown?256u:0u);h.rows=b.raster;
+        h.digest=shp::sha(input.data(),input.size());return h;
+    }
     const png::File f(input);
     const Wide rows=Wide(f.row(f.width)+1)*f.height;
     check(rows&&rows<=maxOriginal,"GSC PNG source raster exceeds 512 MiB");
@@ -26,10 +34,62 @@ Header describe(const Bytes& input) {
     return h;
 }
 void validate(const Header& expected,const Bytes& actual) {
-    check(actual.size()==expected.original,"GSC PNG original length mismatch");
+    check(actual.size()==expected.original,"GSC original length mismatch");
     const auto h=describe(actual);
-    check(h.digest==expected.digest&&h.width==expected.width&&h.height==expected.height&&
-          h.format==expected.format&&h.rows==expected.rows,"GSC PNG original SHA-256 or geometry mismatch");
+    check(h.sourceMarker==expected.sourceMarker&&h.digest==expected.digest&&h.width==expected.width&&h.height==expected.height&&
+          h.format==expected.format&&h.rows==expected.rows,"GSC original SHA-256 or geometry mismatch");
+}
+Bytes encodeBmp(Codec& codec,PngBatches& batches,const Bytes& input,Header h,bool fast) {
+    const auto b=bmp::Layout::read(input.data(),input.size());
+    // Existing tiled and other image modes are reversible over stored
+    // channels, including the row padding and fourth byte of BI_RGB.
+    if(shlimit::fits(b.width,b.height)){
+        try {
+            batches.makeRoom(b.raster);
+            const auto raster=codec.encodeImage(input.data()+b.offset,b.width,b.height,b.channels,b.stride,
+                fast?Preset::fast:Preset::normal).copy();
+            if(raster.size()+headerBytes+8<b.raster){
+                const auto restored=codec.decode(raster.data(),raster.size());
+                check(restored.size()==b.raster&&std::memcmp(restored.data(),input.data()+b.offset,b.raster)==0,
+                      "GSC BMP GPU raster readback changed source bytes");
+                Bytes payload(8);put(payload.data(),b.offset);put(payload.data()+4,U(raster.size()));
+                payload.insert(payload.end(),input.begin(),input.begin()+b.offset);
+                payload.insert(payload.end(),raster.begin(),raster.end());
+                payload.insert(payload.end(),input.begin()+b.offset+b.raster,input.end());
+                h.method=bmpRaster;h.payload=U(payload.size());return h.write(payload);
+            }
+        } catch(const BudgetError&) {
+#ifdef MICA_METAL
+            codec.device().discard();
+#endif
+            codec.releaseScratch();
+        }
+    }
+    h.method=raw;h.payload=h.original;return h.write(input);
+}
+Bytes decodeBmp(Codec& codec,PngBatches& batches,const Byte* p,const Header& h) {
+    check(h.payload>=8,"Invalid GSC BMP replay lengths");
+    const size_t prefix=word(p),frame=word(p+4);
+    check(prefix>=54&&prefix<=h.payload-8&&frame<=h.payload-8-prefix,
+          "Invalid GSC BMP replay bounds");
+    const size_t suffix=h.payload-8-prefix-frame;
+    check(prefix+h.rows+suffix==h.original,"Invalid GSC BMP original length");
+    const auto* raster=p+8+prefix;
+    const auto f=Frame::read(raster,frame);
+    const U channels=h.format&0xffu;
+    check(f.mode!=Frame::bytes&&f.width==h.width&&f.height==h.height&&f.channels==channels&&
+          f.stride==((h.width*channels+3)&~U(3))&&f.size==h.rows,"Invalid GSC BMP raster geometry");
+    batches.makeRoom(h.rows);
+    Bytes decoded;
+    try{decoded=codec.decode(raster,frame);}
+    catch(const BudgetError&){
+        batches.makeRoom(codec.context().limit);
+        decoded=codec.decode(raster,frame);
+    }
+    check(decoded.size()==h.rows,"Invalid GSC BMP decoded length");
+    Bytes out;out.reserve(h.original);out.insert(out.end(),p+8,p+8+prefix);
+    out.insert(out.end(),decoded.begin(),decoded.end());out.insert(out.end(),raster+frame,raster+frame+suffix);
+    validate(h,out);return out;
 }
 Bytes member(const Byte* p,U n) {
     Bytes out(12+size_t(n));put(out.data(),gpb);put(out.data()+4,1);put(out.data()+8,n);
@@ -53,6 +113,13 @@ vector<Bytes> Session::encode(const vector<Bytes>& input) {
     // Encode all eligible PNG originals together, then split the GPB1
     // directory into independent one-member packets. Verify the combined
     // reconstructed originals before publishing any of the records.
+    // Bitmap records are solitary in the CLI; retain the existing PNG batching path.
+    if(headers.front().sourceMarker==bmpMarker){
+        check(input.size()==1,"BMP source encoding requires a solitary group");
+        vector<Bytes> result;result.push_back(encodeBmp(codec,*batches,input.front(),headers.front(),fast));
+        return result;
+    }
+    for(const auto& h:headers)check(h.sourceMarker==marker,"Mixed BMP/PNG encode group");
     Bytes gpbPacket;
     vector<U> lengths(input.size(),0);
     bool replay=total<=maxBatch&&batches->encode(input,gpbPacket);
@@ -120,6 +187,8 @@ vector<Bytes> Session::decode(const vector<Bytes>& streams) {
                 result[i]=codec.decode(p,h.payload);
             }
             validate(h,result[i]);
+        }else if(h.method==bmpRaster){
+            result[i]=decodeBmp(codec,*batches,p,h);
         }else replayIndices.push_back(i);
     }
     size_t first=0;

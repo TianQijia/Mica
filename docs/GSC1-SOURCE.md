@@ -60,3 +60,31 @@ shc pack gsc1 --pixels input.png pixel-only.gsc
 The GSC original-mode benchmark must compare original file SHA-256 and
 end-to-end file I/O. Historical GSC pixel-only warm and cold measurements are
 not re-labelled as this source-exact mode.
+
+
+## BMP1 exact original BMP (experimental)
+
+The same .gsc extension and GSC1 signature also support 24/32-bit uncompressed
+BI_RGB Windows BMPs with a DIB header of size 40, 52, 56, 108 or 124 bytes.
+Compressed, indexed and BI_BITFIELDS BMPs are rejected by the standalone
+writer; GSA1 remains available for arbitrary file archiving.
+
+The BMP1 envelope reuses the 68-byte header above, with the following changes:
+the marker is ASCII BMP1; method 0 stores the original file and method 3
+contains a specialized raster; format holds channel count (3 or 4) in the low
+byte and a top-down flag in bit 8; rows holds the exact padded raster length.
+Method 3 contains two little-endian u32 lengths (original header/prefix, GSC1
+raster frame), the unchanged BMP prefix, one ordinary **image** GPU frame,
+and the unchanged trailing bytes. GPU compression operates over BGR/BGRX
+storage order without interpreting the fourth byte as alpha. Alignment bytes,
+header fields, orientation, masks/profile bytes outside the raster and trailing
+data must be restored exactly. SHA-256 and geometry are checked before output.
+Stored fallback applies if the full specialized record is not smaller or the
+device cannot accommodate it. This format does not add a new file extension.
+
+The standalone CLI accepts BMP by signature and supports mixed PNG/BMP
+directory batches; BMP records run individually through the reused GPU
+context. Batch unpack selects the extension from the source marker and rejects
+colliding output names. The old --pixels path remains PNG-only. The new BMP
+layout has host-side synthetic coverage; hardware throughput and CUDA/Metal
+cross-decode still require native validation.

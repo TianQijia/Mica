@@ -1,4 +1,5 @@
 #include "../../src/engine/gpu/common/formats/bmp_layout.hpp"
+#include "../../src/engine/gpu/common/formats/gsc_source_layout.hpp"
 #include <cassert>
 using namespace mica::gsc;
 static void set(Bytes& b,size_t at,U v) {
@@ -18,11 +19,21 @@ int main(){
         auto b=make(w,h,bpp);const auto saved=b;
         auto x=bmp::Layout::read(b.data(),b.size());
         assert(x.width==w&&x.height==3&&x.topDown==(h<0)&&x.channels==bpp/8);
-        assert(x.offset==61&&x.raster==x.stride*3&&x.stride==(w*x.channels+3u&~3u));
+        assert(x.offset==61&&x.raster==x.stride*3&&x.stride==((w*x.channels+3u)&~3u));
         Bytes r(b.begin(),b.begin()+x.offset);
         r.insert(r.end(),b.begin()+x.offset,b.begin()+x.offset+x.raster);
         r.insert(r.end(),b.begin()+x.offset+x.raster,b.end());
         assert(r==saved);
+        source::Header head;head.sourceMarker=source::bmpMarker;head.original=head.payload=U(b.size());
+        head.width=x.width;head.height=x.height;head.rows=x.raster;
+        head.format=x.channels|(x.topDown?256u:0u);
+        auto packet=head.write(b);
+        auto got=source::Header::read(packet.data(),source::headerBytes,packet.size());
+        assert(got.sourceMarker==source::bmpMarker&&got.rows==x.raster);
+        packet[32] ^= 1;
+        bool failed=false;
+        try{(void)source::Header::read(packet.data(),packet.size(),packet.size());}catch(const Error&){failed=true;}
+        assert(failed);
         auto bad=b;set(bad,10,53);assert(reject(bad));
         bad=b;set(bad,2,U(b.size()+1));assert(reject(bad));
         bad=b;set(bad,22,0x80000000u);assert(reject(bad));
