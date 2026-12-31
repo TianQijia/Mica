@@ -1,6 +1,7 @@
 #pragma once
 #include "gsc_source_layout.hpp"
 #include "gsc1.hpp"
+#include "gsc_tiff_source.hpp"
 #include <memory>
 
 namespace mica::gsc {
@@ -25,6 +26,8 @@ public:
     explicit Session(Codec& device,bool quick=false);
     ~Session();
     void release();
+    Bytes encodeTiff(const Bytes& input,const TiffPrepared& prepared);
+    Bytes decodeTiff(const Bytes& stream,const TiffReplay& plan);
     std::vector<Bytes> encode(const std::vector<Bytes>& input);
     std::vector<Bytes> decode(const std::vector<Bytes>& streams);
 };

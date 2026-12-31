@@ -27,7 +27,7 @@ void list(const fs::path& path, bool json, bool tsv) {
     };
     auto entry=[&](size_t i,const gsa1::Member& e) {
         const char* kind = e.directory ? "dir" : e.originalPng ? "store" : e.originalBmp ? "store-BMP" :
-                           e.jpeg ? "JER1-CPU" : e.bmp ? "GSC1-BMP" : e.png ? "GSC1-PNG" :
+                           e.jpeg ? "JER1-CPU" : e.tiff?"GSC1-TIFF":e.bmp ? "GSC1-BMP" : e.png ? "GSC1-PNG" :
                            e.legacyBytes&&(e.cpuCompressed||e.cpuStored)?"CPU/GPU-mixed":
                            e.cpuCompressed&&e.cpuStored?"CPU-ZSTD+STORE":
                            e.cpuCompressed?"CPU-ZSTD":e.cpuStored?"CPU-STORE":"GSC1";

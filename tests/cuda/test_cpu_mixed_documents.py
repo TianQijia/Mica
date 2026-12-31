@@ -422,7 +422,7 @@ def exercise(cli, root):
         for preset, flags in (("default", ()), ("fast", ("--fast",))):
             archive = root / f"{preset}.gsa"
             out = root / f"{preset}-out"
-            _, pack_peak, limit = run(cli, "pack", PACK, *flags, "--jobs", "5", "--progress", archive, src)
+            _, pack_peak, pack_limit = run(cli, "pack", PACK, *flags, "--jobs", "5", "--progress", archive, src)
             info = check_info(cli, archive, expected, dirs)
             assert info["blocks"] >= 4
             _, verify_peak, _ = run(cli, "verify", "--jobs", "2", archive)
@@ -439,8 +439,8 @@ def exercise(cli, root):
                 ("selected-empty-dir", "空目录", set(), {"空目录"}),
             ):
                 selected = root / f"{preset}-{label}"
-                _,peak,limit=run(cli, "unpack", archive, selected, selector)
-                assert peak==limit==0
+                _,peak,select_limit=run(cli, "unpack", archive, selected, selector)
+                assert peak==select_limit==0
                 assert tree(selected) == ({k: expected[k] for k in keys}, parents)
             missing = root / f"{preset}-missing"
             run(cli, "unpack", archive, missing, "does-not-exist", ok=False)
@@ -453,7 +453,7 @@ def exercise(cli, root):
             corruptions(cli, root, archive, preset)
             reports[preset] = {"files": len(expected), "directories": len(dirs), "blocks": info["blocks"],
                                "original": info["original"], "packed": info["packed"],
-                               "device_budget": limit, "pack_peak": pack_peak,
+                               "device_budget": pack_limit, "pack_peak": pack_peak,
                                "verify_peak": verify_peak, "unpack_peak": unpack_peak}
     finally:
         # Windows marks the extracted read-only file with a filesystem

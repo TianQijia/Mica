@@ -115,8 +115,7 @@ JPEG default may select method 4 (JER1-CPU): the existing CPU baseline JPEG
 entropy replay codec, which reconstructs exact original scan and header
 bytes, without IDCT or requantization. The writer requires strict savings
 after the entire envelope and verifies exact replay. Unsupported JPEG variants,
-unprofitable trials and --fast use method 0. WebP/TIFF/GIF/AVIF/HEIF/JXL
-currently use method 0 without wasteful generic GPU re-compression trials.
+unprofitable trials and --fast use method 0. WebP/GIF/AVIF/HEIF/JXL and TIFF without a profitable compatible TIF1 recipe use method 0 without wasteful generic GPU re-compression trials.
 No native GPU image codec gains are claimed for IMG1.
 
 For example:
@@ -131,7 +130,7 @@ shc unpack --batch records restored
 
 CLI pack/info/verify show JER1-CPU or store-original explicitly (and the
 batch pack reports method counts). These paths do not initialize a GPU for
-standalone common sources. PNG/BMP keep their preexisting GPU source paths.
+standalone opaque common sources. Native TIF1 can use the GPU; PNG/BMP keep their preexisting GPU source paths.
 Mixed batch names for the new formats retain the source extension before
 .gsc (e.g. photo.jpeg.gsc); unpack strips .gsc if the extension matches the
 record type, otherwise uses the canonical type extension. PNG/BMP retain
@@ -169,3 +168,64 @@ parallel segment boundary discovery with reversible bit-level checkpoints.
 Do not claim GPU acceleration until both the restart-segment prototype
 and end-to-end original-byte reconstruction are hardware-tested. Progressive
 and multi-scan JPEGs require additional independent reconstruction work.
+
+
+## TIF1 · exact classic TIFF GPU reconstruction
+
+An experimental native extension uses the unchanged GSC1 signature and
+`TIF1` marker (ASCII), method 5. The 68-byte source header reuses the BMP
+geometry fields: 1, 3 or 4 stored 8-bit channels in the low byte of format,
+bit 8 for original big-endian TIFF, and rows = width × height × channels
+(raw raster byte count). The SHA-256 covers every original file byte.
+
+The first stage supports classic TIFF (42), little- or big-endian, one main
+IFD, chunky uncompressed grayscale/RGB/RGBA, one or many strips, even
+non-monotonic physical strip order. The parser bounds IFDs, metadata values,
+nested EXIF/GPS/interop IFDs and thumbnail ranges; strips must be disjoint
+from each other and metadata. Every byte outside the strips is stored exactly
+in a shell, including IFDs, original offsets, ICC, EXIF, thumbnails,
+gaps/padding and suffix data. No source color conversion or orientation
+application occurs. Multi-page TIFF, LZW/Deflate/PackBits, tiled or planar
+TIFF, 16-bit samples, BigTIFF, unsupported or malformed layouts and
+unprofitable/budget-limited GSC trials use the explicitly opaque IMG1
+store-original path. They are not reported as native image compression.
+
+| Payload | Representation (all integers little-endian) |
+|---|---|
+| Strip count, shell length, raster frame length | 3 × u32 |
+| Strip directory, in logical scanline order | count × (u32 original file offset, u32 strip byte count) |
+| Original shell | exact bytes outside strip ranges, physical order |
+| GPU GSC1 frame | RGB(A) spatial raster or grayscale byte frame |
+
+All original offsets remain unchanged. A record is emitted only when the
+complete envelope is strictly smaller than the source. At most 96 MiB source
+and 64 MiB raw raster are admitted by the native standalone codec, with
+additional host/device budget checks. Native GSA1 records are bounded to the
+ordinary 32 MiB batch limit. The original output geometry and strip map must
+match the reconstructed TIFF IFD. Legacy readers reject TIF1.
+
+The bounded host producer validates TIFF and prepares the shell, strip
+descriptors and original digest. Both CUDA and Metal use the existing
+shared native `gsc_png_assemble` span-copy kernel to gather the stored
+raster, existing GPU frame coders to compress/decompress its exact bytes,
+and the same native GPU kernel to scatter shell plus raster into the complete
+original layout. The CPU ordered writer constructs the packet; on
+restoration it checks shape and original SHA-256. No CPU TIFF codec is used,
+and GSA passes its reader's already calculated digest instead of hashing the
+same source again. This separates TIFF preparation and verification from
+the device owner in mixed batches.
+
+```sh
+shc pack gsc1 photo.tiff photo.gsc
+shc info photo.gsc
+shc unpack photo.gsc restored.tiff
+shc pack gsc1 --batch images records
+shc unpack --batch records restored
+```
+
+Native `info` reports TIF1-GPU; opaque fallback reports store-original.
+Mixed batch naming retains .tif/.tiff, including its original case, before
+.gsc. Use `python -B tests/cuda/test_tiff_native.py SHC SHPACK` to check
+both presets, native source/archives, opaque fallback, mixed inputs, original
+SHA and malformed replay. No compression-rate or speed claim follows from
+these small synthetic fixtures.

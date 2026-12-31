@@ -178,7 +178,7 @@ to the batch raw size, and stored size strictly smaller. The reader verifies
 the exact frame boundary, original length, and bounded Zstd decode window.
 Kind 6 payload is exactly the original batch bytes; stored equals raw.
 Outer payload SHA and per-file original SHA remain mandatory. Older GSA
-readers reject kinds 5/6, while the new reader still accepts kinds 0–3.
+readers reject kinds 5/6, while the new reader still accepts kinds 0–4.
 Listing uses CPU-ZSTD, CPU-STORE or CPU-ZSTD+STORE for files spanning
 different CPU block choices.
 
@@ -188,3 +188,23 @@ The CPU worker queue, device owner and ordered writer use the same bounded
 mixed preparation architecture. CPU and GPU tasks are not charged twice;
 any in-flight output remains charged through publication. Failed GPU
 recipe trials return to CPU workers for fallback, not to the GPU owner.
+
+
+### Kind 4 · native TIFF GPU reconstruction
+
+Kind 4 contains one complete [GSC1TIF1 method-5 record](GSC1-SOURCE.md#tif1--exact-classic-tiff-gpu-reconstruction).
+The TIFF wire bound remains 32 MiB, but its independent image admission
+uses a conservative budget/12 device allowance instead of the ordinary
+legacy byte-frame budget/64. The original length/SHA-256 must agree with
+the archive index; the record must save bytes after the envelope. Listing
+reports GSC1-TIFF. TIFF CPU producer parses bounded IFDs, reuses original
+SHA from reading, and prepares the metadata shell; the native GPU owner
+gathers, encodes, decodes and scatters raw raster strips, and the ordered
+CPU sink assembles the frame or validates reconstructed TIFF structure/SHA.
+Compressed TIFFs identified by the bounded IFD hint are stored directly.
+Unsupported layouts otherwise use CPU STORE; an eligible uncompressed
+TIFF with no GPU gain or insufficient device allocation uses CPU Zstd /
+STORE fallback according to the ordinary savings policy. A rejected TIFF
+source layout does not trigger device initialization when no other
+native image needs it. This is not GPU processing of TIFF LZW/Deflate/
+PackBits, BigTIFF, tiled/planar/multi-page, or 16-bit images.

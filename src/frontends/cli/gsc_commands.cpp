@@ -114,9 +114,10 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
         const size_t n=size_t(in.gcount());
         if(source::exact(head,n)){
             const auto h=source::Header::read(head,n,entry.file_size());
-            if(h.sourceMarker==source::imageMarker){
+            if(h.sourceMarker==source::imageMarker||h.sourceMarker==source::tiffMarker){
                 const auto ext=batch::fold(entry.path().stem().extension().u8string());
-                if(image_source::matchesExtension(h.format,ext))return std::string{}; // remove .gsc
+                const U kind=h.sourceMarker==source::tiffMarker?U(image_source::tiff):h.format;
+                if(image_source::matchesExtension(kind,ext))return std::string{}; // remove .gsc
             }
             return source::sourceExtension(h);
         }
@@ -137,7 +138,7 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             throw Error(item.source.u8string()+": "+e.what());
         }
     };
-    std::array<size_t,5> methods{};
+    std::array<size_t,6> methods{};
     auto save = [&](const batch::Item& item,const Bytes& data) {
         if(packing&&source::exact(data.data(),data.size())){
             const auto h=source::Header::read(data.data(),data.size(),data.size());
@@ -156,16 +157,20 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
             });
         },save);
     } else {
-        if(packing)for(auto& item:items){
+        std::vector<bool> tiffItems(items.size(),false);
+        if(packing)for(size_t j=0;j<items.size();++j){
+            auto& item=items[j];
             std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
             Byte head[256]{};
             in.read(reinterpret_cast<char*>(head),sizeof(head));
             const size_t n=size_t(in.gcount());
             item.cpuOnly=image_source::detect(head,n)!=image_source::unknown||
                 image_source::supportedExtension(batch::fold(item.source.extension().u8string()));
+            tiffItems[j]=tiff::signature(head,n)&&item.size<=tiff::maxSource;
             if(bmp::signature(head,n)||item.cpuOnly)item.solitary=true;
         }
-        if(!packing)for(auto& item:items){
+        if(!packing)for(size_t j=0;j<items.size();++j){
+            auto& item=items[j];
             std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
             Byte head[source::headerBytes]{};
             in.read(reinterpret_cast<char*>(head),sizeof(head));
@@ -174,7 +179,8 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
                 const auto h=source::Header::read(head,n,item.size);
                 item.budget=std::max(item.size,uintmax_t(h.original));item.rows=h.rows;
                 if(h.sourceMarker!=source::marker)item.solitary=true;
-                item.cpuOnly=h.sourceMarker==source::imageMarker;
+                tiffItems[j]=h.sourceMarker==source::tiffMarker;
+                item.cpuOnly=h.sourceMarker==source::imageMarker||tiffItems[j];
             } else {
                 // Packed raster size does not bound restored PNG memory.
                 // Drain previous writes and do not prefetch the next group.
@@ -186,7 +192,8 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
                 const auto h=source::Header::read(data[j].data(),data[j].size(),data[j].size());
                 const auto ext=batch::fold(items[g.begin+j].relative.extension().u8string());
                 const bool compatible=h.sourceMarker==source::imageMarker?
-                    image_source::matchesExtension(h.format,ext):ext==source::sourceExtension(h);
+                    image_source::matchesExtension(h.format,ext):h.sourceMarker==source::tiffMarker?
+                    image_source::matchesExtension(image_source::tiff,ext):ext==source::sourceExtension(h);
                 check(compatible,"Batch GSC source type changed");
             }
         };
@@ -228,7 +235,70 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
                 return legacy;
             }catch(const std::exception& e){throw Error(items[g.begin].source.u8string()+": "+e.what());}
         };
-        if(std::any_of(items.begin(),items.end(),[](const batch::Item& item){return item.cpuOnly;})){
+        if(std::any_of(tiffItems.begin(),tiffItems.end(),[](bool b){return b;})){
+            // TIFF is CPU-prepared even when it then needs a GPU. Unsupported
+            // or malformed classic TIFF can be stored by the CPU lane without
+            // initializing a device. The writer verifies restored originals.
+            const auto groups=batch::groups(items,source::maxBatch,source::maxRows);
+            using Buffers=std::vector<Bytes>;
+            struct Packet{
+                Buffers data;
+                std::optional<source::TiffPrepared> tiff;
+                std::optional<source::TiffReplay> replay;
+                bool store=false;
+            };
+            auto readGroup=[&](size_t i){
+                const auto g=groups[i];Packet packet;
+                packet.data.reserve(g.end-g.begin);
+                for(size_t j=g.begin;j<g.end;++j)packet.data.push_back(load(items[j]));
+                return packet;
+            };
+            auto cpu=[&](size_t i){
+                auto packet=readGroup(i);const auto g=groups[i];
+                if(!tiffItems[g.begin]){
+                    packet.data=cpuConvert(g,packet.data);return packet;
+                }
+                check(packet.data.size()==1,"TIFF requires an independent source group");
+                if(packing){
+                    const auto kind=image_source::detect(packet.data.front().data(),packet.data.front().size());
+                    check(kind==image_source::tiff&&image_source::matchesExtension(kind,
+                          batch::fold(items[g.begin].source.extension().u8string())),"TIFF source type changed during encoding");
+                    packet.tiff=source::prepareTiff(packet.data.front());
+                    if(!packet.tiff)packet.data=cpuConvert(g,packet.data);
+                }else{
+                    checkSourceType(g,packet.data);
+                    packet.replay=source::inspectTiffRecipe(packet.data.front());
+                }
+                return packet;
+            };
+            auto device=[&](size_t i,std::optional<Packet> prior){
+                check(bool(prior),"GSC device packet was not prepared");
+                auto packet=std::move(*prior);
+                if(packet.tiff){
+                    auto encoded=original().encodeTiff(packet.data.front(),*packet.tiff);
+                    if(encoded.empty())packet.store=true;
+                    else packet.data.front()=std::move(encoded);
+                }else if(packet.replay){
+                    packet.data.front()=original().decodeTiff(packet.data.front(),*packet.replay);
+                }else packet.data=deviceConvert(groups[i],packet.data);
+                return packet;
+            };
+            const size_t cap=mixed::budget(shlimit::budgetBytes());
+            const auto stats=mixed::runPrepared(groups.size(),jobs,cap,
+                [&](size_t i){const auto g=groups[i];return g.end==g.begin+1&&items[g.begin].cpuOnly;},
+                [&](size_t i){const auto g=groups[i];const size_t bytes=4ull*g.bytes+g.rows+(1u<<20);
+                    return g.bytes>source::maxBatch||g.rows>source::maxRows?std::max(bytes,cap+1):bytes;},
+                cpu,readGroup,device,[](const Packet& p){return bool(p.tiff)||bool(p.replay);},
+                [&](size_t i,Packet packet){
+                    const auto g=groups[i];
+                    if(packet.tiff)packet.data.front()=packet.store?source::storeTiffFallback(packet.data.front(),*packet.tiff):
+                        source::finishTiffRecipe(*packet.tiff,packet.data.front());
+                    if(packet.replay)source::validateTiffOriginal(packet.data.front(),*packet.replay);
+                    check(packet.data.size()==g.end-g.begin,"Invalid GSC TIFF batch count");
+                    for(size_t j=g.begin;j<g.end;++j)save(items[j],packet.data[j-g.begin]);
+                });
+            mixed::report(packing?"gsc-pack":"gsc-unpack",stats);
+        }else if(std::any_of(items.begin(),items.end(),[](const batch::Item& item){return item.cpuOnly;})){
             const auto stats=batch::runGroupedMixed(items,source::maxBatch,source::maxRows,jobs,
                 mixed::budget(shlimit::budgetBytes()),load,cpuConvert,deviceConvert,save);
             mixed::report(packing?"gsc-pack":"gsc-unpack",stats);
@@ -237,7 +307,7 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
     stage.commit(stage.dir);
     std::cout << "GSC1 · " << items.size()
               << (packing ? " images packed" : " images unpacked");
-    if(packing&&!pixelsOnly)std::cout<<" · GPU recipes/bytes "<<(methods[source::recipe]+methods[source::bytes]+methods[source::bmpRaster])
+    if(packing&&!pixelsOnly)std::cout<<" · GPU recipes/bytes "<<(methods[source::recipe]+methods[source::bytes]+methods[source::bmpRaster]+methods[source::tiffRaster])
         <<" · JER1-CPU "<<methods[source::jpegCpu]<<" · store-original "<<methods[source::raw];
     std::cout<<'\n';
     return 0;
@@ -297,7 +367,7 @@ std::optional<int> route(const std::vector<std::string>& args) {
                      "  shc info|verify IN.gsc\n"
                      "  shc unpack IN.gsc OUT_IMAGE\n"
                      "  shc unpack --batch [--jobs N] INPUTDIR NEWDIR\n"
-                     "  GSC1 默认逐字节恢复原件：PNG/BMP GPU，JPEG JER1-CPU 或 store-original；其他常见图片 store-original。--pixels 仅 PNG。多文件归档请用 shpack pack "
+                     "  GSC1 默认逐字节恢复原件：PNG/BMP/TIFF GPU（支持的原件），JPEG JER1-CPU 或 store-original；其他常见图片 store-original。--pixels 仅 PNG。多文件归档请用 shpack pack "
                   << packFlag << "。\n\n";
 #endif
         return {};
@@ -341,7 +411,14 @@ std::optional<int> route(const std::vector<std::string>& args) {
             stream=codec.encodePng(file,fast?Preset::fast:Preset::normal);
         }
         else {
-            stream=source::encodeCommonImage(file,fast);
+            if(tiff::signature(file.data(),file.size())){
+                if(auto prepared=source::prepareTiff(file)){
+                    Codec codec;source::Session original(codec,fast);
+                    auto frame=original.encodeTiff(file,*prepared);
+                    stream=frame.empty()?source::storeTiffFallback(file,*prepared):source::finishTiffRecipe(*prepared,frame);
+                }
+            }
+            if(stream.empty())stream=source::encodeCommonImage(file,fast);
             if(stream.empty()){
             Codec codec;source::Session original(codec,fast);
             std::vector<Bytes> files;files.push_back(std::move(file));
@@ -377,7 +454,12 @@ std::optional<int> route(const std::vector<std::string>& args) {
             const auto h=source::Header::read(stream.data(),stream.size(),stream.size());
             Bytes data;
             if(h.sourceMarker==source::imageMarker)data=source::decodeCommonImage(stream);
-            else{
+            else if(h.sourceMarker==source::tiffMarker){
+                const auto plan=source::inspectTiffRecipe(stream);
+                Codec codec;source::Session original(codec);
+                data=original.decodeTiff(stream,plan);
+                source::validateTiffOriginal(data,plan);
+            }else{
                 Codec codec;source::Session original(codec);
                 std::vector<Bytes> frames;frames.push_back(std::move(stream));
                 auto decoded=original.decode(frames);data=std::move(decoded.front());

@@ -59,3 +59,6 @@ For CLI options use `--help`. The package includes the format notes, third-party
 Batch CLI: `shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR` and `shc unpack --batch INPUTDIR NEWDIR`. Process supported extensions recursively, preserve the relative paths of images, group original PNG members for GPU recipe processing, reuse one GPU context, and keep each frame independently decodable. The target must not exist; failures do not publish a partial directory. Large host buffers run synchronously to limit overlap memory.
 
 For host-only batch regression tests without a GPU, run `bash tests/cuda/test_batch_host.sh`. On Linux it also builds the real routing code with a test-only fake codec to exercise publication and failure paths. It does not emulate GPU kernels or measure device performance.
+
+
+Native TIFF support: [TIF1](GSC1-SOURCE.md#tif1--exact-classic-tiff-gpu-reconstruction) preserves compatible classic uncompressed 8-bit strip TIFF originals on the GPU. Unsupported or unprofitable GSC TIFF files use exact opaque storage. GSA1 uses kind 4 for profitable native recipes.

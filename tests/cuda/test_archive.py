@@ -208,7 +208,8 @@ def publication(root):
         for p in procs:
             p.communicate(timeout=60)
         assert sorted(p.returncode for p in procs) == [0, 1]
-        run("verify", archive, device="cpu", ok=False)
+        # This publication race archive contains only CPU ordinary data.
+        run("verify", archive, device="cpu")
         run("unpack", archive, destination, "read-only/note")
         parent = destination / "read-only"
         assert readonly(parent)
