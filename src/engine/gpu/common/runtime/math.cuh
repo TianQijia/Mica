@@ -42,7 +42,9 @@ GSC_FN unsigned trailingZeros(unsigned v) {
 #ifdef __METAL_VERSION__
 GSC_FN unsigned lane() { return laneId(); }
 GSC_FN unsigned broadcast(unsigned v, unsigned owner) { return metal::simd_shuffle(v, owner); }
-GSC_FN unsigned previous(unsigned v) { return metal::simd_shuffle_up(v, 1); }
+GSC_FN unsigned previous(unsigned v, unsigned d = 1) { return metal::simd_shuffle_up(v, d); }
+GSC_FN unsigned xorLane(unsigned v, unsigned d) { return metal::simd_shuffle_xor(v, d); }
+GSC_FN unsigned highProduct(unsigned a, unsigned b) { return unsigned((Wide(a) * b) >> 32); }
 GSC_FN unsigned funnel(unsigned lo, unsigned hi, unsigned n) { return ::funnel(lo, hi, n); }
 GSC_FN unsigned population(unsigned v) { return metal::popcount(v); }
 GSC_FN unsigned reverse(unsigned v) { return metal::reverse_bits(v); }
@@ -53,7 +55,9 @@ GSC_FN void setBits(device unsigned* p, unsigned v) { ::setBits(p, v); }
 #else
 GSC_FN unsigned lane() { return threadIdx.x & 31u; }
 GSC_FN unsigned broadcast(unsigned v, unsigned owner) { return __shfl_sync(0xffffffffu, v, owner); }
-GSC_FN unsigned previous(unsigned v) { return __shfl_up_sync(0xffffffffu, v, 1); }
+GSC_FN unsigned previous(unsigned v, unsigned d = 1) { return __shfl_up_sync(0xffffffffu, v, d); }
+GSC_FN unsigned xorLane(unsigned v, unsigned d) { return __shfl_xor_sync(0xffffffffu, v, d); }
+GSC_FN unsigned highProduct(unsigned a, unsigned b) { return __umulhi(a, b); }
 GSC_FN unsigned funnel(unsigned lo, unsigned hi, unsigned n) { return __funnelshift_r(lo, hi, n); }
 GSC_FN unsigned population(unsigned v) { return __popc(v); }
 GSC_FN unsigned reverse(unsigned v) { return __brev(v); }

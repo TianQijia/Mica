@@ -10,10 +10,11 @@ set(gsc_tests "${CMAKE_SOURCE_DIR}/tests/cuda")
 # of their consumers. Header names are virtual includes, unique per module.
 set(gsc_sources
     ../common/runtime/frame_layout.cuh ../common/runtime/math.cuh
-    ../common/image/prediction.cuh ../common/image/palette.cuh
+    ../common/image/prediction.cuh ../common/image/wavefront.cuh ../common/image/palette.cuh
     ../common/entropy/bytes.cuh runtime/frame_scan_crc.cu
     image/tile_transform.cu image/palette_index.cu image/palette_rans.cu
-    image/wavefront_rans.cu ../common/entropy/state_flush.cuh image/predictor_fit.cu
+    image/wavefront_rans.cu ../common/entropy/state_flush.cuh ../common/entropy/predictive_rans.cuh
+    image/predictor_fit.cu
     image/probability_tables.cu
     entropy/lz_delta.cu entropy/byte_rans.cu
     ../common/runtime/png_layout.cuh ../common/png/forecast.cuh ../common/png/recipe.cuh

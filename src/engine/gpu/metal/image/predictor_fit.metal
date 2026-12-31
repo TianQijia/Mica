@@ -1,25 +1,5 @@
 // Per-image GSC1 mode 5. Uses the shared causal features in prediction.cuh.
 namespace gsc_fit {
-struct FitHistory {
-    U a=0,b=0,c=0,d=0,e=0,f=0;
-    U ea=0,eb=0,ec=0;
-    inline Neighborhood neighbors(U x,U y,U w) const {
-        U t=simd_shuffle_up(b,1), ul=simd_shuffle_up(c,1);
-        U ur=simd_shuffle_up(a,1), tt=simd_shuffle_up(d,2);
-        U et=simd_shuffle_up(eb,1), ed=simd_shuffle_up(ec,1), er=simd_shuffle_up(ea,1);
-        U ttl=simd_shuffle_up(e,2), ttr=simd_shuffle_up(c,2), tll=simd_shuffle_up(d,1);
-        U ttt=simd_shuffle_up(f,3), ttll=simd_shuffle_up(f,2);
-        return {{x?a:0, y?t:0, x&&y?ul:0, y&&x+1<w?ur:0, x>1?b:0, y>1?tt:0,
-                x?ea:0, y?et:0, x&&y?ed:0, y&&x+1<w?er:0},
-                y>1&&x?ttl:0, y>1&&x+1<w?ttr:0, x>1&&y?tll:0,
-                x>2?c:0, y>2?ttt:0, x>1&&y>1?ttll:0};
-    }
-    inline void push(U v,U err) {
-        f=e;e=d;d=c;c=b;b=a;a=v;
-        ec=eb;eb=ea;ea=err;
-    }
-};
-
 using Acc = ulong;
 constant constexpr U terms=taps*(taps+3)/2;
 inline U term(U i,U j) {

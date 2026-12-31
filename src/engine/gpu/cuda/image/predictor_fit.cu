@@ -1,26 +1,6 @@
 // Per-image GSC1 mode 5. Compiled after wavefront_rans.cu in the same NVRTC unit.
 namespace gsc_fit {
 using gsc_pred::all;
-struct FitHistory {
-    U a=0,b=0,c=0,d=0,e=0,f=0;
-    U ea=0,eb=0,ec=0;
-    __device__ __forceinline__ Neighborhood neighbors(U x,U y,U w) const {
-        U t=__shfl_up_sync(all,b,1), ul=__shfl_up_sync(all,c,1);
-        U ur=__shfl_up_sync(all,a,1), tt=__shfl_up_sync(all,d,2);
-        U et=__shfl_up_sync(all,eb,1), ed=__shfl_up_sync(all,ec,1), er=__shfl_up_sync(all,ea,1);
-        U ttl=__shfl_up_sync(all,e,2), ttr=__shfl_up_sync(all,c,2), tll=__shfl_up_sync(all,d,1);
-        U ttt=__shfl_up_sync(all,f,3), ttll=__shfl_up_sync(all,f,2);
-        return {{x?a:0, y?t:0, x&&y?ul:0, y&&x+1<w?ur:0, x>1?b:0, y>1?tt:0,
-                x?ea:0, y?et:0, x&&y?ed:0, y&&x+1<w?er:0},
-                y>1&&x?ttl:0, y>1&&x+1<w?ttr:0, x>1&&y?tll:0,
-                x>2?c:0, y>2?ttt:0, x>1&&y>1?ttll:0};
-    }
-    __device__ __forceinline__ void push(U v,U err) {
-        f=e;e=d;d=c;c=b;b=a;a=v;
-        ec=eb;eb=ea;ea=err;
-    }
-};
-
 using Acc = unsigned long long;
 constexpr U terms=taps*(taps+3)/2;
 __device__ __forceinline__ U term(U i,U j) {
@@ -246,6 +226,7 @@ extern "C" __global__ void gsc_fit_decode(const B* payload,U length,const U* off
     }
     __syncwarp();
     if (__any_sync(all,bad)) {fail(error);return;}
-    decodeRegion<FitHistory>(payload,length,offsets,W,Ht,channels,lookup,dst,error,local);
+    if (channels==3) decodeRegion<FitHistory,3>(threadIdx.x,blockIdx.x,gridDim.x,payload,length,offsets,W,Ht,lookup,dst,error,local);
+    else decodeRegion<FitHistory,4>(threadIdx.x,blockIdx.x,gridDim.x,payload,length,offsets,W,Ht,lookup,dst,error,local);
 }
 }

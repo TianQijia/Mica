@@ -4,11 +4,11 @@
 gsc=src/engine/gpu/common/formats
 metal=src/engine/gpu/metal
 gsc_sources=("$metal"/runtime/{dispatch.metal,limits.hpp} src/engine/gpu/common/runtime/{frame_layout,math,png_layout}.cuh
-    src/engine/gpu/common/image/{prediction,palette}.cuh
+    src/engine/gpu/common/image/{prediction,wavefront,palette}.cuh
     src/engine/gpu/common/entropy/bytes.cuh
     "$metal"/runtime/frame_scan_crc.metal
     "$metal"/image/{tile_transform,palette_index,palette_rans,prediction_model}.metal
-    src/engine/gpu/common/entropy/state_flush.cuh
+    src/engine/gpu/common/entropy/{state_flush,predictive_rans}.cuh
     "$metal"/image/{wavefront_rans,predictor_fit,probability_tables}.metal
     "$metal"/entropy/{lz_delta,byte_rans}.metal
     "$metal"/png/{inflate,block_scan,row_filters}.metal

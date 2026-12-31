@@ -1,62 +1,5 @@
-// GSC1 predictive RGB(A). A SIMD group visits diagonals x + 2*y in an independent
-// rectangle. Left, up, upper-left and upper-right are all earlier diagonals.
-// The decoder obtains those samples from registers, never from another threadgroup.
+// Metal histogram shards and the two-level predictive decode table.
 namespace gsc_pred {
-using B = uchar;
-using Record = ulong;
-using H = ushort;
-constant constexpr U all = 0xffffffffu;
-using gsc_layout::medWidth;
-using gsc_layout::fitWidth;
-constant constexpr U height = gsc_layout::rows;
-constexpr U pitch(U width) { return width * height * 4 + 4; }
-using gsc_layout::models;
-using gsc_layout::alphabet;
-using gsc_layout::precision;
-constant constexpr U scale = 1 << precision;
-constant constexpr U chromaOffset = gsc_layout::greenContexts - 20;
-// The 16-bit renormalization word covers one entire token and its raw
-// suffix. Require enough frequency for rare tokens with >4 suffix bits.
-constant constexpr U lower = 1 << 16;
-
-struct Tile {
-    U x, y, w, h;
-    inline Tile(U gid,U W, U Ht, U width) {
-        U nx = (W + width - 1) / width;
-        x = (gid % nx) * width;
-        y = (gid / nx) * height;
-        w = min(width, W - x);
-        h = min(height, Ht - y);
-    }
-    inline U steps() const { return w + (h - 1) * 2; }
-    inline U activeStart(U t) const { return t < w ? 0 : (t - w + 2) / 2; }
-    inline U activeEnd(U t) const { return min(h, t / 2 + 1); }
-};
-
-inline U loadPixel(device const B* p, U c) {
-    return U(p[1]) | (U(p[0]) << 8) | (U(p[2]) << 16) | (c == 4 ? (U(p[3]) << 24) : 0);
-}
-inline void storePixel(device B* p, U c, U v) {
-    p[1] = B(v);
-    p[0] = B(v >> 8);
-    p[2] = B(v >> 16);
-    if (c == 4) p[3] = B(v >> 24);
-}
-struct History {
-    U a=0,b=0,c=0,d=0;
-    U ea=0,eb=0,ec=0;
-    inline Neighbors neighbors(U x,U y,U w) const {
-        U t=simd_shuffle_up(b,1),ul=simd_shuffle_up(c,1);
-        U ur=simd_shuffle_up(a,1),tt=simd_shuffle_up(d,2);
-        U et=simd_shuffle_up(eb,1),ed=simd_shuffle_up(ec,1),er=simd_shuffle_up(ea,1);
-        return {x?a:0, y?t:0, x&&y?ul:0, y&&x+1<w?ur:0, x>1?b:0, y>1?tt:0,
-                x?ea:0, y?et:0, x&&y?ed:0, y&&x+1<w?er:0};
-    }
-    inline void push(U v,U e) {
-        d=c; c=b; b=a; a=v;
-        ec=eb; eb=ea; ea=e;
-    }
-};
 inline void count(device U* hist,U context,U tok,bool live) {
     const U key=context*alphabet+tok;
     if (live) addWord(hist+key,1u);
@@ -114,17 +57,6 @@ GSC_KERNEL(gsc_analyze) {
     }
 }
 
-inline U scan(U v) {
-    for (U d=1;d<32;d*=2) {
-        U y=simd_shuffle_up(v,d);
-        if (laneId()>=d) v+=y;
-    }
-    return v;
-}
-inline U last(U x) { return simd_shuffle(x,31); }
-
-// Normalize each image-wide histogram. Occupied tokens get at least one
-// count. The rest are apportioned by cumulative mass with integer rounding.
 struct gsc_modelArgs {
     device U* hist;
     device H* model;
@@ -138,42 +70,13 @@ GSC_KERNEL(gsc_model) {
         for (U shard=0; shard<gsc_metal::histogramCopies; ++shard)
             count+=hist[shard*models*alphabet+id];
     }
-    U sum=scan(count), n=last(sum);
-    if (!n && !k) count=1;
-    U active=scan(count ? minimum(m,k) : 0), weight=count>n/scale ? count-n/scale : 0;
-    U cumulative=scan(weight), total=last(cumulative);
-    if (!total) {
-        cumulative=scan(count);
-        total=last(cumulative);
-    }
-    U top=active+U((static_cast<ulong>(cumulative)*(scale-last(active))+total/2)/total);
-    U lo=simd_shuffle_up(top,1);
-    if (!k) lo=0;
-    // The renormalization threshold must be a whole number of 16-bit
-    // units. Round rare-token ranges up to that quantum and debit the
-    // largest range. Its size is at least ceil(4096/18).
-    U quantum=minimum(m,k);
-    U f=(top-lo+quantum-1)&~(quantum-1);
-    U winner=(f<<5)|k;
-    for (U d=16;d;d/=2) winner=max(winner,simd_shuffle_xor(winner,d));
-    U excess=last(scan(f))-scale;
-    U from=(winner&31);
-    if (from>=14) {
-        // Debiting the large range in full quanta may require returning
-        // a few slots to the zero token.
-        U q=minimum(m,from);
-        U debit=(excess+q-1)&~(q-1);
-        if (!k) f+=debit-excess;
-        excess=debit;
-    }
-    if (k==from) f-=excess;
-    lo=scan(f)-f;
-    if (k<alphabet) {
-        model[id]=H(f);
-        hist[id]=(f<<16)|lo;
-        hist[id+models*alphabet]=f ? all/f : 0;
-    }
+    normalize(m,k,count,hist,model);
 }
+
+inline bool rejected(device U* error,U lane) {
+    return simd_shuffle(lane?0u:addWord(error,0u),0)!=0;
+}
+inline void fail(device U* error) { setBits(error,8u); }
 
 struct gsc_lookupArgs {
     device const H* model;
@@ -183,7 +86,7 @@ struct gsc_lookupArgs {
 GSC_KERNEL(gsc_lookup) {
     auto [model, lookup, error] = args;
     U m=gid,k=tid;
-    if (simd_shuffle(k?0u:addWord(error,0u),0)) return;
+    if (rejected(error,k)) return;
     U count=k<alphabet ? model[m*alphabet+k] : 0;
     U sum=scan(count);
     if (simd_any(count&(minimum(m,k)-1)) || last(sum)!=scale) {
@@ -217,6 +120,12 @@ inline U pick(device const U* lookup,U m,U r) {
     constexpr U width=gsc_metal::lookupWidth, coarse=scale/width;
     const U entry=lookup[m*coarse+r/width];
     return (entry>>31)?lookup[(entry&0x7fffffff)+(r&(width-1))]:entry;
+}
+
+// The two-level table is shared by all threadgroups.
+inline device const U* prepareLookup(device const U* lookup,U) { return lookup; }
+inline U distribution(device const U* lookup,U m,U r,bool active) {
+    return metal::select(scale<<17,pick(lookup,m,r),active);
 }
 
 inline U read16(device const B* p) { return as_type<ushort>(*reinterpret_cast<device const packed_uchar2*>(p)); }
