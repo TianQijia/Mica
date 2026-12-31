@@ -114,7 +114,7 @@ std::optional<int> route(const std::vector<std::string>& args) {
         std::cout << "  shc pack gsc1 [--fast] INPUT.png OUT.gsc\n"
                      "  shc info|verify IN.gsc\n"
                      "  shc unpack IN.gsc OUT.png\n"
-                     "  GSC1 保留 PNG 像素，PNG 输入与输出各限 512 MiB。保留原始文件请用 shpack pack "
+                     "  GSC1 保留 PNG 像素及兼容元数据，PNG 输入与输出各限 512 MiB。保留原始文件请用 shpack pack "
                   << packFlag << "。\n\n";
 #endif
         return {};
@@ -141,7 +141,7 @@ std::optional<int> route(const std::vector<std::string>& args) {
         Codec codec;
         auto stream = codec.encodePng(file,fast ? Preset::fast : Preset::normal);
         shfile::writeNew(fs::u8path(args.back()), stream);
-        describe(Frame::read(stream.data(), stream.size()), stream.size());
+        describe(Frame::readImageFile(stream.data(), stream.size()), stream.size());
         return 0;
     }
     const bool unpack = op == "unpack";
@@ -150,7 +150,7 @@ std::optional<int> route(const std::vector<std::string>& args) {
         if (args.size() != pos + (unpack ? 2 : 1)) return {};
         if (pos == 2 && !signature(args[2], "GSC1")) return {};
         auto stream = read(args[pos]);
-        auto f = Frame::read(stream.data(), stream.size());
+        auto f = Frame::readImageFile(stream.data(), stream.size());
         check(f.mode != Frame::bytes, "Expected a GSC1 pixel stream");
         Codec codec;
         if (unpack) {
