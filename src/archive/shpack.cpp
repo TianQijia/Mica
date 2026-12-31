@@ -4,6 +4,10 @@
 #include "../image/native/choice.hpp"
 #include "../image/native/pixel_codec.hpp"
 #include <mutex>
+#include <condition_variable>
+#include <atomic>
+#include <functional>
+#include <exception>
 #include <webp/decode.h>
 #include "layers.hpp"
 #include "tiles.hpp"
@@ -53,6 +57,74 @@ using u64=uint64_t;
 static_assert(sizeof(std::streamoff)>=8,"SHPACK requires 64-bit file offsets");
 using Clock=std::chrono::steady_clock;
 unsigned jobs=std::clamp(std::thread::hardware_concurrency()/2,1u,6u);
+// The main thread owns the index and cache; independent file workers use
+// only immutable entries, a separately synchronized archive reader and
+// their own codec scratch space. Reservations live until the output is
+// verified and written, not just until pixels have been decoded.
+class ParallelWork {
+    struct Job {u64 bytes;std::function<void()> fn;};
+    std::mutex gate;
+    std::condition_variable changed;
+    std::deque<Job> pending;
+    vector<std::thread> workers;
+    std::exception_ptr error;
+    u64 outstanding=0;
+    unsigned active=0;
+    bool stopping=false;
+    void run(){
+        for(;;){
+            Job job{};
+            {
+                std::unique_lock<std::mutex> lock(gate);
+                changed.wait(lock,[&]{return stopping||!pending.empty();});
+                if(pending.empty())return;
+                job=std::move(pending.front());pending.pop_front();
+            }
+            std::exception_ptr failure;
+            try{job.fn();}catch(...){failure=std::current_exception();}
+            // Release all captured buffers before waking the submitter.
+            job.fn=nullptr;
+            {
+                std::lock_guard<std::mutex> lock(gate);
+                if(failure&&!error)error=failure;
+                outstanding-=job.bytes;--active;
+            }
+            changed.notify_all();
+        }
+    }
+    void stop() noexcept {
+        {std::lock_guard<std::mutex> lock(gate);stopping=true;}
+        changed.notify_all();
+        for(auto& worker:workers)if(worker.joinable())worker.join();
+    }
+public:
+    explicit ParallelWork(unsigned count){
+        workers.reserve(count);
+        try{for(unsigned i=0;i<count;++i)workers.emplace_back([this]{run();});}
+        catch(...){stop();throw;}
+    }
+    ParallelWork(const ParallelWork&)=delete;
+    ParallelWork& operator=(const ParallelWork&)=delete;
+    ~ParallelWork(){stop();}
+    void submit(u64 bytes,u64 budget,unsigned limit,std::function<void()> fn){
+        if(bytes>budget)throw std::runtime_error("并行任务超出可用内存预算");
+        std::unique_lock<std::mutex> lock(gate);
+        changed.wait(lock,[&]{return error||(active<limit&&outstanding<=budget-bytes);});
+        if(error)std::rethrow_exception(error);
+        pending.push_back({bytes,std::move(fn)});outstanding+=bytes;++active;
+        lock.unlock();changed.notify_all();
+    }
+    void wait(){
+        std::unique_lock<std::mutex> lock(gate);
+        changed.wait(lock,[&]{return !active;});
+        if(error)std::rethrow_exception(error);
+    }
+};
+// File-level workers should not each create eight additional codec threads.
+// The codec formats choose their bands independently of the worker count.
+thread_local unsigned codecThreadCap=8;
+unsigned perFileThreads(){return std::clamp(std::thread::hardware_concurrency()/jobs,1u,8u);}
+int codecWorkers(int mode){return std::min(int(codecThreadCap),shpixel::workers(mode));}
 unsigned number(const string& arg,unsigned limit){
     unsigned v=0;
     const char* end=arg.data()+arg.size();
@@ -186,14 +258,14 @@ bool readImage(const Bytes& b,Picture& p,u32 expectedW=0,u32 expectedH=0){
     auto lock=prepareModel(mode);
     p={w,h,Bytes(size_t(3)*w*h)};
     const auto decode=shpixel::codecs[mode].decode;
-    return !decode(shpixel::workers(mode),b.data(),n-8,w,h,p.rgb.data())&&le(&b[n-8])==crc(p.rgb.data(),p.rgb.size());
+    return !decode(codecWorkers(mode),b.data(),n-8,w,h,p.rgb.data())&&le(&b[n-8])==crc(p.rgb.data(),p.rgb.size());
 }
 Bytes encode(const Picture& p,PixelMode mode=shmode::Fusion){
     require(mode!=shmode::Auto,"未指定图片编码");
     auto lock=prepareModel(mode);
     uint8_t* raw=nullptr;size_t n=0;
     const auto& codec=shpixel::codecs[mode];
-    int rc=codec.encode(shpixel::preset(mode),shpixel::workers(mode),p.w,p.h,p.rgb.data(),&raw,&n);
+    int rc=codec.encode(shpixel::preset(mode),codecWorkers(mode),p.w,p.h,p.rgb.data(),&raw,&n);
     std::unique_ptr<uint8_t,decltype(&fus_free)> guard(raw,codec.release);
     if(rc||!raw||!n||n>imageCap-8)return {};
     Bytes b;b.reserve(n+8);b.insert(b.end(),raw,raw+n);
@@ -477,10 +549,10 @@ Swatch sample(const RasterData& im,u32 cols,u32 index){
 }
 
 struct Loaded {
-    Bytes file,recipe,alpha,packedJpeg;
+    Bytes file,recipe,alpha,packedJpeg,preencoded;
     Swatch thumbnail{};vector<Swatch> panels;
     std::shared_ptr<Picture> p;
-    bool extended=false,retain=false,stream=false;
+    bool extended=false,retain=false,stream=false,encodingPrepared=false;
     u32 w=0,h=0;
     string reason;
 };
@@ -876,7 +948,7 @@ struct Writer:Index{
             e.type=Extended;
             auto data=shcFrame("IMG1",e.w,e.h,a.file);
             progress.step(rows.size(),e.name,"编码 SHC 像素",.68);
-            auto stream=chooseShc(p,e);
+            auto stream=a.encodingPrepared?std::move(a.preencoded):chooseShc(p,e);
             if(stream.empty()){
                 plainInstead(e,a.file,plan(a.file,true,true));
                 return;
@@ -965,7 +1037,7 @@ struct Writer:Index{
         const bool compact=best<2048&&best+e.recipe.size()+128<a.file.size()/4;
         progress.step(rows.size(),e.name,"编码 SHC",.72);
         if(!native&&!compact){
-            shc=chooseShc(p,e,e.recipe[0]);
+            shc=a.encodingPrepared?std::move(a.preencoded):chooseShc(p,e,e.recipe[0]);
             if(shc.empty()){
                 plainInstead(e,a.file,plan(a.file,true,true));
                 return;
@@ -1020,7 +1092,32 @@ struct Writer:Index{
                        (opt.forceShc&&tasks.size()>=3)))break;
                     if(tasks.empty()&&more.knownArea&&work<=budget)fitCaches(work,budget);
                     inflight+=work;
-                    tasks.emplace(j,std::async(std::launch::async,[&files,j,this]{return preparePicture(files[j],j,opt.forceShc);}));next++;
+                    tasks.emplace(j,std::async(std::launch::async,[&files,j,this]{
+                        auto a=preparePicture(files[j],j,opt.forceShc);
+                        // The explicit independent CPU mode requires no
+                        // prior-entry decision or shared GPU/trial state.
+                        // Do the complete encode and its exact pixel readback
+                        // here, but keep cost comparisons and commits ordered.
+                        auto mode=opt.codec;
+                        if(mode==shmode::Auto&&opt.forceShc&&!opt.gpu)mode=shmode::Fusion;
+                        if(jobs>1&&!opt.maximum&&!opt.layers&&!opt.dict&&a.p&&!files[j].native&&
+                           (a.extended||!a.recipe.empty())&&mode!=shmode::Auto&&
+                           !shmode::get(mode).gpu()&&!shmode::get(mode).trained()&&!shpixel::neural(mode)){
+                            codecThreadCap=perFileThreads();
+                            const auto& name=files[j].row.name;
+                            progress.step(j,name,"并行编码 SHC",.64);
+                            CodecProgress hook([&](const char* stage,double f){
+                                progress.step(j,name,stage,.64+.24*f);
+                            });
+                            a.preencoded=encode(*a.p,mode);
+                            if(!a.preencoded.empty()){
+                                Picture decoded;
+                                require(readImage(a.preencoded,decoded)&&decoded.rgb==a.p->rgb,"SHC 像素回读失败");
+                            }
+                            a.encodingPrepared=true;
+                        }
+                        return a;
+                    }));next++;
                 }
                 auto a=tasks.at(i).get();tasks.erase(i);
                 inflight-=f.reservation();
@@ -1051,6 +1148,7 @@ struct Writer:Index{
 
 struct Archive:Index{
     std::ifstream in;
+    std::mutex readGate;
     Cache cache;
     explicit Archive(const fs::path &p):in(shfile::inputPath(p),std::ios::binary|std::ios::ate){
         auto n=in.tellg();require(n>=std::streamoff(8+footer),"归档过短或无法读取");
@@ -1066,7 +1164,12 @@ struct Archive:Index{
     }
     Bytes block(u32 id){
         const Block& b=blocks.at(id);
-        in.seekg(b.offset);Bytes raw=readN(in,b.packed);require(sha(raw)==b.hash,"数据块校验失败");
+        Bytes raw;
+        {
+            std::lock_guard<std::mutex> lock(readGate);
+            in.seekg(b.offset);raw=readN(in,b.packed);
+        }
+        require(sha(raw)==b.hash,"数据块校验失败");
         if(b.packed==b.size)return raw;
         return inflateBlock(raw,b.size);
     }
@@ -1162,15 +1265,15 @@ struct Archive:Index{
         cache.keep(id,result);
         return result;
     }
-    void extract(u32 id,Output* output){
+    void extract(u32 id,Output* output,bool independent=false){
         const Entry& e=rows[id];
-        if(e.type==Alias){extract(e.link,output);return;}
+        if(e.type==Alias){extract(e.link,output,independent);return;}
         if(e.type==Dir)return;
         if(e.type==Extended)checkMemory(e.w,e.h,e.size);
         SHA sum;u64 len=0;
         auto emit=[&](const Bytes& b){sum.add(b);len+=b.size();if(output)output->write(b);};
         if(e.image()){
-            auto p=pixels(id);
+            auto p=independent?reconstruct(e,Plan{}):pixels(id);
             if(e.recipe.empty())emit(!e.composite()?payload(e):encode(*p));
             else if(e.recipe[0]=='B')emit(bmpRestore(*p,e.recipe));
             else emit(restore(*p,e.recipe));
@@ -1224,13 +1327,22 @@ struct Archive:Index{
         std::unique_ptr<Stage> staging;
         if(!verify)staging=std::make_unique<Stage>(destination);
         bool found=false;
-        // Recover PNG and WebP in parallel. Keep the index, cache and file
-        // handles on this thread. Only immutable pixels go to the encoders.
-        struct Job{u32 id;std::future<Bytes> output;};
-        std::deque<Job> tasks;u64 outstanding=0;
-        auto write=[&](const Entry &e,const Bytes *ready,u32 id){
+        // A leaf image has no future pixel consumer, so reconstruct it
+        // without touching the shared FIFO. Alias targets and layer parents
+        // retain the original dependency/cache path on the main thread.
+        vector<bool> referenced(rows.size());
+        for(const auto& e:rows){
+            if(e.type==Alias)referenced[e.link]=true;
+            for(const auto& layer:e.layers)referenced[layer.parent]=true;
+        }
+        std::mutex finishGate; // Stage's Windows read-only file list is mutable.
+        auto write=[&](u32 id,bool independent,const Bytes* ready=nullptr){
+            const auto& e=rows[id];
+            CodecProgress hook([&](const char* stage,double f){
+                progress.step(id,e.name,stage,.02+.9*f);
+            });
             auto finish=[&](Output* fd){
-                if(!ready){extract(id,fd);return;}
+                if(!ready){extract(id,fd,independent);return;}
                 require(ready->size()==e.size&&sha(*ready)==e.hash,"重建文件校验失败："+e.name);
                 if(fd)fd->write(*ready);
             };
@@ -1239,18 +1351,14 @@ struct Archive:Index{
                 const auto path=staging->child(e.name);
                 Output out(path);
                 finish(&out);
+                std::lock_guard<std::mutex> lock(finishGate);
                 staging->finishFile(out,path,e.mode);
             }
             progress.step(id,e.name,verify?"校验通过":"文件已还原",1);
         };
-        auto drain=[&]{
-            auto id=tasks.front().id;
-            auto result=tasks.front().output.get();
-            tasks.pop_front();
-            const auto& r=rows[id];
-            outstanding-=shlimit::estimate(u64(r.w)*r.h,r.size);
-            write(r,&result,id);
-        };
+        // Declared after staging and the callback: destruction joins every
+        // worker before either can disappear, including on corrupt archives.
+        ParallelWork work(jobs>1?jobs:0);
         // Every child follows its directory. For a partial extraction build
         // only its directory ancestors, never output image dependencies.
         std::set<string> made;
@@ -1275,39 +1383,48 @@ struct Archive:Index{
             ++count;
             progress.step(i,e.name,verify?"校验文件":e.composite()?"重建图层":"还原文件",.02);
             const auto& target=e.type==Alias?rows[e.link]:e;
-            if(target.image()||target.type==Extended){
-                // A cache miss can require decoding ancestors much larger
-                // than the selected canvas. Finish pending restores first.
-                const bool rebuild=target.composite()&&std::any_of(target.layers.begin(),target.layers.end(),
-                    [&](const Tile& l){return !cache.images.count(l.parent);});
-                const u64 reserve=shlimit::estimate(u64(target.w)*target.h,target.size)+
-                    (target.composite()?cache.used:0);
-                while(!tasks.empty()&&(rebuild||outstanding+reserve>shlimit::budgetBytes()))drain();
-                checkMemory(target.w,target.h,target.size);
-            }
-            const bool parallelRestore=e.image()&&!e.recipe.empty()&&e.recipe[0]!='B';
-            const double decoded=parallelRestore&&e.type==QuickImage?.58:parallelRestore?.07:.92;
-            CodecProgress reading([&](const char* stage,double f){
-                const auto detail=string(stage)+" · "+std::to_string(int(f*100))+"%";
-                progress.step(i,e.name,detail.c_str(),.02+(decoded-.02)*f);
-            });
-            if(parallelRestore){
-                u64 work=shlimit::estimate(u64(e.w)*e.h,e.size);
-                const bool webp=e.recipe[0]=='W';
-                const unsigned parallel=webp?std::min(jobs,3u):jobs;
-                while(tasks.size()>=parallel)drain();
-                auto image=pixels(i);
-                progress.step(i,e.name,webp?"还原 WebP":"并行还原 PNG",decoded);
-                tasks.push_back({i,std::async(std::launch::async,[this,i,image,decoded]{
-                    CodecProgress hook([&](const char* stage,double fraction){
-                        progress.step(i,rows[i].name,stage,decoded+(.95-decoded)*fraction);
+            const bool leaf=e.image()&&!e.composite()&&!referenced[i];
+            const bool plain=target.type==Plain;
+            // Exact JPEG/IMG1 records restore locally without a pixel-cache
+            // dependency. JPEG grids keep their original dependent path.
+            const bool independentRecord=leaf||e.type==Jpeg||e.type==Extended;
+            const u64 budget=shlimit::budgetBytes();
+            u64 reserve=plain?4*blockCap:shlimit::estimate(u64(target.w)*target.h,target.size);
+            // Index validation bounds payloads, but a hostile stream can be
+            // much larger than its declared output. Include actual block
+            // lengths in independent reservations as well as the canvas.
+            if(independentRecord)for(u32 k:e.ids)reserve+=blocks[k].size;
+            if(target.image()||target.type==Extended)checkMemory(target.w,target.h,target.size);
+            if(jobs>1&&(plain||independentRecord)&&reserve<=budget){
+                // No worker touches cache. Dropping unneeded cached frames
+                // on the owner thread leaves room for actual queued work.
+                cache.trim(size_t(std::min<u64>(cacheCap,budget-reserve)));
+                const unsigned parallel=leaf&&!e.recipe.empty()&&e.recipe[0]=='W'?std::min(jobs,3u):jobs;
+                work.submit(reserve,budget-cache.used,parallel,[&,i,leaf]{
+                    codecThreadCap=perFileThreads();
+                    write(i,leaf);
+                });
+            }else{
+                // Dependency reconstruction may need much larger ancestors.
+                // Never overlap it with independent memory reservations.
+                work.wait();
+                if(jobs>1&&e.image()&&!e.recipe.empty()&&e.recipe[0]!='B'&&reserve<=budget){
+                    // Retain the original asynchronous container recovery
+                    // for layers/parents, but never decode shared cache
+                    // entries from a worker.
+                    auto image=pixels(i);
+                    cache.trim(size_t(std::min<u64>(cacheCap,budget-reserve)));
+                    work.submit(reserve,budget-cache.used,jobs,[&,i,image]{
+                        CodecProgress hook([&](const char* stage,double f){
+                            progress.step(i,rows[i].name,stage,.1+.85*f);
+                        });
+                        auto result=restore(*image,rows[i].recipe);
+                        write(i,false,&result);
                     });
-                    return restore(*image,rows[i].recipe);
-                })});
-                outstanding+=work;
-            }else write(e,nullptr,i);
+                }else write(i,false);
+            }
         }
-        while(!tasks.empty())drain();
+        work.wait();
         require(found||selection.empty(),"找不到指定条目");
         progress.phase(99,verify?"完成校验":"保存文件");
         if(staging){
@@ -1472,11 +1589,26 @@ void pack(fs::path dest,vector<fs::path> sources,Options opts){
     Archive check(file);
     require(check.rows.size()==files.size()&&check.original==w.original,"归档索引回读失败");
     progress.phase(95,"校验数据块");
-    int last=95;
-    for(u32 i=0;i<check.blocks.size();i++){
-        check.block(i);
-        int pc=95+int((i+1)*4/check.blocks.size());
-        if(pc!=last){progress.phase(pc,"校验数据块");last=pc;}
+    if(jobs>1&&check.blocks.size()>1&&shlimit::budgetBytes()>=4*blockCap){
+        // The packed block table is immutable. The read lock only protects
+        // seek/read; SHA-256 and Zstd validation run on separate cores.
+        std::atomic<size_t> done{0};
+        ParallelWork checks(jobs);
+        const u64 budget=shlimit::budgetBytes();
+        const size_t stride=std::max<size_t>(1,check.blocks.size()/4);
+        for(u32 i=0;i<check.blocks.size();++i)checks.submit(4*blockCap,budget,jobs,[&,i]{
+            check.block(i);
+            const auto n=++done;
+            if(n%stride==0)progress.phase(95+int(n*4/check.blocks.size()),"校验数据块");
+        });
+        checks.wait();
+    }else{
+        int last=95;
+        for(u32 i=0;i<check.blocks.size();i++){
+            check.block(i);
+            int pc=95+int((i+1)*4/check.blocks.size());
+            if(pc!=last){progress.phase(pc,"校验数据块");last=pc;}
+        }
     }
     check.in.close(); // Windows cannot rename an open std::ifstream.
     stage.commit(file);
@@ -1663,7 +1795,7 @@ void usage(){
           "  默认智能均衡。--max 极致压图，额外试压预算 1–86400 秒，默认 60 秒。--fast 极致快速。\n"
           "  --codec 可手选编码，详见 --codecs。--fast 不重编码。\n"
           "  智能均衡抽样比较 SPD1、FUS1、DIC1、HUE1、VIV1 和 TUR1，选编解码合计最快的。--max 从双路选优开始。\n"
-          "  --jobs N 分配 1–8 个并行图片任务。计时不含基础编码、校验，单次试压完成后再检查预算。\n"
+          "  --jobs N 分配 1–8 个并行归档任务。计时不含基础编码、校验，单次试压完成后再检查预算。\n"
           "  打包跳过各级 .DS_Store。--force-shc 强制重编码，可能增大。优化保留旧包全部条目并另存。\n";
 }
 }

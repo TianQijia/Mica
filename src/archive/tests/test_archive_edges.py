@@ -140,6 +140,61 @@ def maximum(root):
             assert (root / name / bmp.name).read_bytes() == bmp.read_bytes()
 
 
+
+def parallel_independent(root):
+    # Exercise real per-file coding workers, plain blocks and aliases in
+    # one archive. A corrupt final block must not publish a partial tree.
+    src = root / "parallel-source"
+    src.mkdir()
+    (src / "nested").mkdir()
+    for i in range(12):
+        w, h = 192+i*13, 144+i*7
+        buf = bytes((x*3+y*5+i*17+c*11)&255
+                    for y in range(h) for x in range(w) for c in range(3))
+        Image.frombytes("RGB", (w, h), buf).save(src / "nested" / f"{i:02d}.bmp")
+    for i in range(4):
+        Image.new("RGBA", (191+i, 151+i), (i+1, 23, 45, 0)).save(src / f"alpha-{i}.png")
+    Image.frombytes("RGB", (192, 160), random.Random(13).randbytes(192*160*3)).save(
+        src / "ordinary.jpg", quality=82, subsampling=0)
+    data = random.Random(33).randbytes(2*1024*1024+37)
+    (src / "data.bin").write_bytes(data)
+    (src / "copy.bin").write_bytes(data)
+    (src / "empty.txt").touch()
+    ref = digest(src)
+    archives = []
+    for jobs in (1, 4):
+        archive = root / f"parallel-{jobs}.shpack"
+        archives.append(archive)
+        call(PACK, "pack", "--cpu", "--force-shc", "--independent", "--codec", "speed",
+             "--jobs", str(jobs), archive, src, meter=True)
+        rows = entries(archive)
+        assert sum(r["kind"]=="SHC-SPD1" for r in rows)>=12, rows
+        assert any(r["kind"]=="alias" for r in rows), rows
+        for read_jobs in (1, 4):
+            out = root / f"parallel-{jobs}-{read_jobs}"
+            call(PACK, "verify", "--jobs", str(read_jobs), archive, meter=True)
+            call(PACK, "unpack", "--jobs", str(read_jobs), archive, out, meter=True)
+            assert digest(out)==ref
+    assert [r["kind"] for r in entries(archives[0])]==[r["kind"] for r in entries(archives[1])]
+    with patch.dict(os.environ, SHC_MEMORY_BUDGET_MIB="150"):
+        call(PACK, "verify", "--jobs", "8", archives[1], meter=True)
+        out = root / "parallel-low-memory"
+        call(PACK, "unpack", "--jobs", "8", archives[1], out, meter=True)
+        assert digest(out)==ref
+    out = root / "parallel-selected"
+    call(PACK, "unpack", "--jobs", "4", archives[1], out, "nested/03.bmp")
+    assert digest(out)=={"nested/03.bmp":ref["nested/03.bmp"]}
+    broken = root / "parallel-broken.shpack"
+    raw = bytearray(archives[1].read_bytes())
+    index_size, = struct.unpack_from("<Q", raw, len(raw)-56)
+    raw[len(raw)-56-index_size-1] ^= 1
+    broken.write_bytes(raw)
+    call(PACK, "verify", "--jobs", "4", broken, success=False, meter=True)
+    rejected = root / "parallel-rejected"
+    call(PACK, "unpack", "--jobs", "4", broken, rejected, success=False, meter=True)
+    assert not rejected.exists() and not list(root.glob(".shpack.*"))
+
+
 def legacy_alias(root):
     # A valid old writer stored two independent copies before aliasing the
     # second. Rewriting that target as another alias would break the index.
@@ -170,6 +225,6 @@ def legacy_alias(root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="mica-archive-") as tmp:
-        for test in (directories, composites, dependency_budget, maximum, legacy_alias):
+        for test in (directories, composites, dependency_budget, maximum, parallel_independent, legacy_alias):
             test(Path(tmp))
             print("PASS", test.__name__)
