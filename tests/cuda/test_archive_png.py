@@ -125,8 +125,9 @@ def check(folder):
 def mixed(folder):
     source = folder / "mixed"
     source.mkdir()
-    # A real bitmap, a ZIP with nested bytes, and a preceding GSA1 package
-    # exercise the ordinary stream alongside profitable and tiny PNGs.
+    # A profitable bitmap has its own complete BMP1 batch. A ZIP with
+    # nested bytes and a preceding GSA1 package exercise ordinary bytes
+    # alongside the independent BMP recipe and profitable/tiny PNGs.
     bitmap = (pack("<2sI4xI", b"BM", 54 + 768, 54)
               + pack("<IiiHH24x", 40, 16, 16, 1, 24) + bytes(range(256)) * 3)
     stream = BytesIO()
@@ -144,9 +145,15 @@ def mixed(folder):
     run("pack", PACK, "--jobs", "5", archive, source)
     info = json.loads(run("info", archive))
     kinds = {row["path"]: row["kind"] for row in info["entries"]}
-    assert info["blocks"] == 2 and len(kinds) == len(files)
-    assert kinds["bitmap.bmp"] == kinds["opaque.png"] == "GSC1"
+    assert info["blocks"] == 3 and len(kinds) == len(files)
+    assert kinds["bitmap.bmp"] == "GSC1-BMP"
+    assert kinds["opaque.png"] == "GSC1"
     assert kinds["indexed0.png"] == "GSC1-PNG" and kinds["tiny0.png"] == "store"
+    records = {row["path"]: row for row in info["entries"]}
+    assert records["bitmap.bmp"]["stored"] < len(bitmap)
+    for key,payload in files.items():
+        assert records[key]["sha256"] == sha256(payload).hexdigest()
+    run("verify", archive)
     run("unpack", archive, folder / "mixed-out")
     for key, payload in files.items():
         assert (folder / "mixed-out" / key).read_bytes() == payload

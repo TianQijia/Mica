@@ -72,12 +72,13 @@ raster and trailing bytes. The original BMP length and SHA-256 in the nested
 header must match the archive member index; the archived batch SHA-256 and
 restored original SHA-256 are both checked. A single whole BMP can form one
 kind-2 batch within the existing 32 MiB original-byte limit and current device
-budget. BMPs smaller than 4 KiB stay in shared ordinary byte batches to avoid the cost
-of a separate GPU image dispatch and frame envelope. Unsupported BMPs, large
-sources and unprofitable recipes use ordinary
+budget. Unsupported BMPs, large sources and unprofitable recipes use ordinary
 kind-0 byte frames; in listing, these are labelled GSC1 rather than GSC1-BMP.
 Specialized selection requires the full BMP1 payload to be smaller than the
-original; it does not trial against a second ordinary encoding.
+original; it does not trial against a second ordinary encoding. Each selected
+recipe is an independent whole-file batch, so the batch count can increase
+relative to the old shared ordinary byte stream, including for small profitable
+BMPs.
 
 The archive keeps the .gsa extension. Existing GSA1 kind-0/1 data remains
 unchanged and older readers reject kind 2 rather than silently rebuilding a
