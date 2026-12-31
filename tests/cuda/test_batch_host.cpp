@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     };
     std::atomic<int> writes{0};
     const auto gpuThread = std::this_thread::get_id();
-    auto convert = [&](Bytes& in) {
+    auto convert = [&](const b::Item&, Bytes& in) {
         assert(std::this_thread::get_id() == gpuThread);
         return Bytes(in.size() + 3, in.front());
     };

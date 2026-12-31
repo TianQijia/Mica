@@ -1,4 +1,7 @@
 #include "gsc_commands.hpp"
+#ifndef MICA_ARCHIVE
+#include "gsc_batch.hpp"
+#endif
 #include "../../engine/gpu/common/formats/gsc1.hpp"
 #include "../../engine/common/file_io.hpp"
 #include <fstream>
@@ -61,6 +64,62 @@ void describe(const Frame& f, size_t size) {
     std::cout << "GSC1 · " << backend << " · " << f.width << " × " << f.height <<
         (f.channels == 4 ? " RGBA8" : " RGB8") << " · " << size << " B · 校验通过\n";
 }
+// Stage the entire output tree on the destination volume. Neither a
+// failed image nor a competing writer may publish a partial batch.
+int batchMain(const std::string& input, const std::string& output, bool packing, bool fast) {
+    const auto root = shfile::inputPath(fs::u8path(input));
+    const auto items = batch::plan(root, packing, [](const fs::path& path) {
+        (void)shfile::inputPath(path);
+    });
+    shfile::Stage stage(fs::u8path(output));
+    Codec codec;
+    batch::run(items, [](const batch::Item& item) {
+        try {
+            // The planner's lengths also bound prefetch memory. Fail if a
+            // source changed before reading; read() checks the opened length.
+            check(fs::file_size(shfile::inputPath(item.source)) == item.size,
+                  "Batch source changed since enumeration");
+            auto data = read(item.source.u8string());
+            check(data.size() == item.size, "Batch source changed while reading");
+            return data;
+        } catch (const std::exception& e) {
+            throw Error(item.source.u8string() + ": " + e.what());
+        }
+    }, [&](const batch::Item& item, Bytes& data) {
+        auto convert = [&] {
+            return packing ? codec.encodePng(data, fast ? Preset::fast : Preset::normal)
+                           : codec.decodePng(data);
+        };
+        try {
+            Bytes result;
+            try { result = convert(); }
+            catch (const BudgetError&) {
+                // A previous larger image may have retained scratch. Retry
+                // once with a clean work set; never hide real GPU errors.
+#ifdef MICA_METAL
+                codec.device().discard();
+#endif
+                codec.releaseScratch();
+                result = convert();
+            }
+            const auto& ctx = codec.context();
+            if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();
+            return result;
+        } catch (const std::exception& e) {
+            throw Error(item.source.u8string() + ": " + e.what());
+        }
+    }, [&](const batch::Item& item, const Bytes& data) {
+        const auto path = stage.dir / item.relative;
+        fs::create_directories(path.parent_path());
+        shfile::Output out(path, 0644);
+        out.write(data);
+        out.finish();
+    });
+    stage.commit(stage.dir);
+    std::cout << "GSC1 · " << backend << " · " << items.size()
+              << (packing ? " images packed" : " images unpacked") << '\n';
+    return 0;
+}
 #endif
 }
 
@@ -112,8 +171,10 @@ std::optional<int> route(const std::vector<std::string>& args) {
                      "  GSA1 按字节还原文件。旧 SHPACK1 命令不变。\n\n";
 #else
         std::cout << "  shc pack gsc1 [--fast] INPUT.png OUT.gsc\n"
+                     "  shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR\n"
                      "  shc info|verify IN.gsc\n"
                      "  shc unpack IN.gsc OUT.png\n"
+                     "  shc unpack --batch INPUTDIR NEWDIR\n"
                      "  GSC1 保留 PNG 像素，PNG 输入与输出各限 512 MiB。保留原始文件请用 shpack pack "
                   << packFlag << "。\n\n";
 #endif
@@ -135,9 +196,18 @@ std::optional<int> route(const std::vector<std::string>& args) {
     }
 #else
     if (op == "pack" && args.size() >= 3 && args[2] == "gsc1") {
-        const bool fast = args.size() == 6 && args[3] == "--fast";
-        check(args.size() == 5 || fast, "Usage: shc pack gsc1 [--fast] INPUT.png OUTPUT.gsc");
-        auto file = read(args[fast ? 4 : 3]);
+        size_t i = 3;
+        bool fast = false, many = false;
+        while (i < args.size() && args[i].rfind("--", 0) == 0) {
+            const auto& flag = args[i++];
+            if (flag == "--") break;
+            if (flag == "--fast" && !fast) fast = true;
+            else if (flag == "--batch" && !many) many = true;
+            else throw Error("Unknown or repeated GSC1 option: " + flag);
+        }
+        check(args.size() == i + 2, "Usage: shc pack gsc1 [--fast] [--batch] INPUT OUTPUT");
+        if (many) return batchMain(args[i], args[i+1], true, fast);
+        auto file = read(args[i]);
         Codec codec;
         auto stream = codec.encodePng(file,fast ? Preset::fast : Preset::normal);
         shfile::writeNew(fs::u8path(args.back()), stream);
@@ -145,6 +215,13 @@ std::optional<int> route(const std::vector<std::string>& args) {
         return 0;
     }
     const bool unpack = op == "unpack";
+    if (unpack) {
+        const size_t i = args.size() > 2 && args[2] == "gsc1" ? 3 : 2;
+        if (i < args.size() && args[i] == "--batch") {
+            check(args.size() == i + 3, "Usage: shc unpack --batch INPUTDIR NEWDIR");
+            return batchMain(args[i+1], args[i+2], false, false);
+        }
+    }
     if (unpack || op == "info" || op == "verify") {
         const size_t pos = args.size() == size_t(unpack ? 5 : 4) && args[2] == "gsc1" ? 3 : 2;
         if (args.size() != pos + (unpack ? 2 : 1)) return {};

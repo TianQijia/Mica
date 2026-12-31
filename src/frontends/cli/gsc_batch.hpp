@@ -68,7 +68,7 @@ void run(const std::vector<Item>& items, Read read, Convert convert, Write write
             next = std::async(std::launch::async, [&, i] { return read(items[i+1]); });
         }
         if (input.size() > overlapBytes && previous.valid()) previous.get();
-        auto output = convert(input); // only this thread may use the GPU context
+        auto output = convert(items[i], input); // only this thread may use the GPU context
         Buffer{}.swap(input); // release input before queueing output
         if (previous.valid()) previous.get();
         if (output.size() <= overlapBytes) {
