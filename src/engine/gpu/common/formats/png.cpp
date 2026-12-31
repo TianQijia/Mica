@@ -194,7 +194,7 @@ Bytes Codec::encodePng(const Bytes& file, Preset preset) {
     result.reserve(size_t(total));
     result.insert(result.end(),frame.data,frame.data+frame.size);
     pngmeta::append(result,metadata);
-    (void)pngmeta::read(result.data(),result.size(),frame.size,c);
+    (void)Frame::readImageFile(result.data(),result.size());
     return result;
 }
 
