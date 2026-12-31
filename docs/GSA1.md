@@ -154,3 +154,23 @@ guaranteed speedup; all-JPEG workloads have no GPU image work to overlap.
 shpack pack --cuda --cpu-jpeg --jobs 5 deep.gsa mixed
 shpack pack --metal --jobs 5 throughput.gsa mixed
 ```
+
+
+### Kind 4 · native TIFF GPU reconstruction
+
+Kind 4 contains one complete [GSC1TIF1 method-5 record](GSC1-SOURCE.md#tif1--exact-classic-tiff-gpu-reconstruction).
+The ordinary 32 MiB batch bound applies. The record must save bytes after
+the entire envelope, and its original length/SHA-256 must agree with the
+archive index. Listing is GPU-independent and reports GSC1-TIFF for these
+native records. TIFF IFDs, EXIF/GPS, ICC, exact strip offsets/order, padding
+and trailing bytes are restored byte-for-byte. Unsupported TIFF layouts or
+unprofitable native trials fall back to the existing ordinary archive path,
+not a mislabeled TIF1 record. Older GSA1 readers reject kind 4.
+
+In mixed archives, the existing fixed CPU producer parses the bounded TIFF
+layout, reuses the original digest calculated while reading, and prepares
+the metadata shell. The single CUDA/Metal owner gathers/decompresses and
+scatters raster bytes on GPU. The independent ordered CPU writer constructs
+the wire packet on pack and verifies the reconstructed TIFF structure and
+original file SHA on restore. This does not imply GPU processing of TIFF
+LZW/Deflate/PackBits, BigTIFF, tiled/planar/multi-page, or 16-bit images.
