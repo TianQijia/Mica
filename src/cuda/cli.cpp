@@ -85,6 +85,8 @@ std::optional<int> route(const std::vector<std::string>& args) {
 #ifdef MICA_ARCHIVE
                      "  shpack --cuda-devices | --cuda-check\n"
                      "  shpack pack --cuda [--jobs N] [--progress] OUT.gsa PATH...\n"
+                     "  shpack pack --cuda-fast [--jobs N] [--progress] OUT.gsa PATH...\n"
+                     "  --cuda-fast 减少低收益图片试压，可能稍大，仍逐文件校验。\n"
                      "  shpack list|info|verify IN.gsa\n"
                      "  shpack unpack IN.gsa NEWDIR [条目]\n"
                      "  GSA1 按字节还原文件，仅 CUDA 版 CLI 支持。旧 SHPACK1 命令不变。\n\n";
@@ -106,14 +108,14 @@ std::optional<int> route(const std::vector<std::string>& args) {
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
-            if (flag == "--cuda") return archiveMain(args);
+            if (flag == "--cuda" || flag == "--cuda-fast") return archiveMain(args);
             if (flag == "--jobs" || flag == "--codec" || flag == "--budget") ++i;
         }
         if (op != "pack" && i < args.size() && signature(args[i], "GSA1")) return archiveMain(args);
     }
 #else
     if (op == "pack" && args.size() >= 3 && (args[2] == "gsc1" || args[2] == "gsc1-fast")) {
-        check(args.size() == 5, "Usage: shc pack gsc1 INPUT.png OUTPUT.gsc");
+        check(args.size() == 5, "Usage: shc pack gsc1|gsc1-fast INPUT.png OUTPUT.gsc");
         auto file = read(args[3]);
         Codec codec(args[2] == "gsc1");
         auto stream = codec.encodePng(file);
@@ -123,7 +125,7 @@ std::optional<int> route(const std::vector<std::string>& args) {
     }
     const bool unpack = op == "unpack";
     if (unpack || op == "info" || op == "verify") {
-        const size_t pos = args.size() > 2 && args[2] == "gsc1" ? 3 : 2;
+        const size_t pos = args.size() > 2 && (args[2] == "gsc1" || args[2] == "gsc1-fast") ? 3 : 2;
         if (args.size() != pos + (unpack ? 2 : 1)) return {};
         if (pos == 2 && !signature(args[2], "GSC1")) return {};
         auto stream = read(args[pos]);

@@ -27,6 +27,11 @@ struct Member {
     const Byte* frame = nullptr;
     U frameSize = 0, recipeBytes = 0;
     U pixels() const { return image.width * image.height * image.channels; }
+    bool worthReplay(U saving) const {
+        // In fast mode, offset the work of reconstructing every scanline
+        // and IDAT byte with at least 5% and 10% savings, respectively.
+        return Wide(saving) * 20 >= pixels() && Wide(saving) * 10 >= image.bytes;
+    }
     explicit Member(size_t i) : slot(i) {}
     bool parse(const Bytes& file, U offset) {
         png::File f(file);
@@ -159,6 +164,10 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
         }
         const U cost = m.pixels() + m.image.height;
         if (cost > maxRows - rows || m.image.bytes <= 12 + 52 + minimum + m.image.height) continue;
+        // Packed indices and grayscale use the byte codec directly. Avoid
+        // a second pass on already compressed data in fast mode.
+        if (fast && (preferBytes(m.image.bytes, cost) ||
+                     (m.image.channels < 3 && m.image.bytes < cost))) continue;
         rows += cost;
         m.collect(input, idat);
         jobs.push_back(m.image);
@@ -179,6 +188,9 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
         check(Wide(s.pixelOffset) + members[i].pixels() <= rows, "Invalid PNG device slice");
         auto frame = codec.encodeRaster(pngCodec.pixels() + s.pixelOffset, j.width, j.height, j.channels);
         if (frame.size() + 12 + minimum + j.height >= j.bytes) continue;
+        // An optimistic test avoids computing recipes that cannot qualify.
+        const U potential = j.bytes - U(frame.size()) - 12 - minimum - j.height;
+        if (fast && !members[i].worthReplay(potential)) continue;
         estimate -= j.bytes - 8 - minimum - j.height - frame.size();
         frames[i] = std::move(frame);
         keep[i] = 1;
@@ -193,6 +205,11 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
         const auto& j = jobs[i];
         const auto& s = slices[i];
         if (!keep[i] || s.status || !s.recipeBytes || frames[i].size() + s.recipeBytes + 12 >= j.bytes) {
+            keep[i] = 0;
+            continue;
+        }
+        const U saving = j.bytes - U(frames[i].size()) - s.recipeBytes - 12;
+        if (fast && !members[i].worthReplay(saving)) {
             keep[i] = 0;
             continue;
         }

@@ -6,6 +6,7 @@ GSA1 is the opt-in, byte-preserving archive format of the Windows x64 NVIDIA CLI
 
 ```text
 shpack pack --cuda --jobs 5 --progress collection.gsa pictures
+shpack pack --cuda-fast --jobs 5 quick.gsa pictures
 shpack info collection.gsa
 shpack list --tsv collection.gsa
 shpack verify collection.gsa
@@ -14,6 +15,8 @@ shpack unpack collection.gsa selected subfolder/photo.png
 ```
 
 A single source directory contributes its contents. Multiple sources retain their own names. Packing skips `.DS_Store` files. Extraction preserves paths, empty directories, read-only attributes and complete file bytes, including nested archives. A selected member keeps its relative path. The destination must be new. The CLI stages writes on the target volume and publishes only after verification. It does not store timestamps, ACLs, alternate streams or extended attributes.
+
+`--cuda-fast` changes the selection of records at pack time. It avoids speculative pixel work on small or already compact streams and requires the measured gain to cover more of the replay cost. With at least three workers, one ordered write may overlap device work and a bounded read-ahead. Both modes reopen the saved archive and check every member. No layer reference or tile dictionary points to a different image. A selected file can still share a batch with other files.
 
 The host handles files, paths, batch scheduling, metadata and independent SHA-256 checks. Device kernels compress and decompress byte frames. For eligible PNGs, device kernels also recover scanline bytes and record and replay the original DEFLATE decisions. The original file is stored when substitution cannot save space or a PNG feature is unsupported. A GPU failure aborts the operation. Listing reads metadata independently of CUDA.
 
@@ -62,6 +65,8 @@ A transformed record, including its four-byte descriptor, must be strictly small
 ## 中文
 
 GSA1 是 Windows x64 NVIDIA 命令行的可选逐字节归档格式。用 `shpack pack --cuda` 创建。读取命令按文件签名自动识别，旧 SHPACK1 继续沿用原有读写路径。旧版本无法读取 GSA1。单一目录收录目录内容，多来源保留各自名称。新建包跳过各级 `.DS_Store` 文件。解包保留原路径、空目录、只读属性和全部文件字节。按条目解包仍保留相对路径。输出位置必须尚不存在。
+
+`--cuda-fast` 只改变打包时选择哪些记录。它减少低收益的 PNG 试压，要求节省量至少达到像素字节的 5% 和原 IDAT 字节的 10%。至少 3 个作业时，按序写出可与预读和 GPU 工作重叠。两档均重开归档逐文件复验，用同一阅读器解包。GSA1 不建立跨图层或图块字典依赖。提取单个文件仍可能需要读取共享批次。
 
 每批最多 32 MiB 原始数据，普通文件可跨批，实际偏移按 64 位累加。主机读取文件、调度、维护索引和计算独立 SHA-256。设备负责 GSC1 压缩和解压。GPB1 图像批最多 512 张，重建候选的滤波行合计不超过 96 MiB。GPU 还原原始行和 DEFLATE 配方，保留低位深图像的填充位。壳数据保留原分块、长度、顺序、CRC 和元数据。仅在记录与整批严格缩小时才替换原件。无法适配的 PNG 可直接保留原文件。设备故障会使操作失败。
 

@@ -138,7 +138,7 @@ def main():
     sample.add_argument("--per-group", type=positive, default=1)
     sample.add_argument("--all", action="store_true")
     modes = ("fast", "balanced", "max")
-    parser.add_argument("--modes", nargs="+", choices=(*modes, "cuda"), default=modes)
+    parser.add_argument("--modes", nargs="+", choices=(*modes, "cuda", "cuda-fast"), default=modes)
     parser.add_argument("--budget", type=positive, default=60, help="extra trial seconds for max")
     parser.add_argument("--runs", type=positive, default=1)
     parser.add_argument("--warmup", action="store_true")
@@ -149,14 +149,14 @@ def main():
     args = parser.parse_args()
     if len(set(args.modes)) != len(args.modes) or args.budget > 86400:
         parser.error("use distinct modes and a budget of 1 to 86400 seconds")
-    if args.cpu and "cuda" in args.modes:
-        parser.error("the cuda archive mode cannot run with --cpu")
+    if args.cpu and any(mode.startswith("cuda") for mode in args.modes):
+        parser.error("CUDA archive modes cannot run with --cpu")
     if args.json and args.json.exists():
         parser.error("choose a new JSON output path")
     cli = args.shpack.resolve(strict=True)
     version = subprocess.check_output([cli, "--version"], text=True).strip()
     flags = {"fast": ["--fast"], "balanced": [], "max": ["--max", "--budget", str(args.budget)],
-             "cuda": ["--cuda"]}
+             "cuda": ["--cuda"], "cuda-fast": ["--cuda-fast"]}
     if args.cpu:
         for mode in flags:
             flags[mode].append("--cpu")

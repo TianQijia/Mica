@@ -302,7 +302,7 @@ struct BatchLimits {
     }
 };
 
-void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits limits) {
+void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits limits, bool fast) {
     struct Node { fs::path path; string name; };
     vector<Node> pending;
     for (const auto& arg : sources) {
@@ -349,9 +349,11 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, BatchLimits 
         const U rows = e.size <= limits.bytes ? rowBudget(e) : 0;
         // Larger individual images may span ordinary GPU byte frames.
         e.pngRows = rows <= limits.rows ? rows : 0;
+        if (fast && PngBatches::preferBytes(e.size, rows)) e.pngRows = 0;
     });
 #else
     (void)jobs;
+    (void)fast;
 #endif
     std::sort(c.entries.begin(), c.entries.end(), [](const Entry& a, const Entry& b) {
         if (a.directory != b.directory) return a.directory;
@@ -411,9 +413,9 @@ struct Input {
     }
 };
 
-void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs) {
+void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs, bool fast) {
 #ifdef MICA_CUDA_PNG
-    PngBatches png(codec);
+    PngBatches png(codec, fast);
 #endif
     vector<std::unique_ptr<Input>> inputs(c.entries.size());
     auto read = [&](Piece p, Byte* dst) {
@@ -470,11 +472,15 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs) {
     // At most one additional batch may be read and hashed while the current
     // one is on the GPU. A split file is always read in order by one owner.
     std::future<Ready> pending;
+    // Keep at most one write in flight. Its owner computes the batch
+    // digest and writes sequentially while the next batch uses the GPU.
+    const bool overlap = fast && jobs >= 3 && c.batches.size() > 1;
+    std::future<Bytes> finished;
     Bytes encoded;
     for (size_t index = 0; index < c.batches.size(); ++index) {
         auto packet = pending.valid() ? pending.get() : prepare(index, jobs);
         if (jobs > 1 && index + 1 < c.batches.size())
-            pending = std::async(std::launch::async, prepare, index + 1, jobs - 1);
+            pending = std::async(std::launch::async, prepare, index + 1, jobs - 1 - unsigned(overlap));
         auto& b = c.batches[index];
         auto& raw = packet.raw;
 #ifdef MICA_CUDA_PNG
@@ -492,13 +498,25 @@ void writeArchive(Catalog& c, Codec& codec, Output& output, unsigned jobs) {
             encoded = codec.encodeBytes(raw.data(), raw.size());
         }
         b.stored = U(encoded.size());
-        b.hash = shp::sha(encoded);
-        output.write(encoded);
+        if (overlap) {
+            Bytes reusable;
+            if (finished.valid()) reusable = finished.get();
+            finished = std::async(std::launch::async, [&output, &b](Bytes bytes) {
+                b.hash = shp::sha(bytes);
+                output.write(bytes);
+                return bytes;
+            }, std::move(encoded));
+            encoded = std::move(reusable);
+        } else {
+            b.hash = shp::sha(encoded);
+            output.write(encoded);
+        }
         for (const auto& p : packet.parts) {
             const auto& e = c.entries[p.id];
             progress.step(p.id, e.name, "CUDA 编码", double(p.offset + p.size) / double(e.size));
         }
     }
+    if (finished.valid()) (void)finished.get();
     const auto index = c.serialize();
     Bytes footerData;
     put64(footerData, index.size());
@@ -595,7 +613,7 @@ struct Archive : Catalog {
                            << " → " << packed << " B\n";
     }
 
-    void restore(Codec& codec, const fs::path& destination, string selection, unsigned jobs) {
+    void restore(Codec& codec, const fs::path& destination, string selection, unsigned jobs, bool pipeline = true) {
 #ifdef MICA_CUDA_PNG
         PngBatches png(codec);
 #endif
@@ -674,7 +692,20 @@ struct Archive : Catalog {
         };
         // A single read-ahead task owns the archive stream. All CUDA calls
         // remain on the submitting thread, including the post-pack reread.
+        // One ordered output task owns all file sinks. It may run while
+        // the next input is decoded, but must finish before a split file's
+        // next piece, directory permissions or publication can proceed.
+        const bool overlap = pipeline && jobs >= 3 && batches.size() > 1;
+        auto save = [&](vector<Piece> ranges, Bytes raw, vector<Bytes> images, unsigned workers) {
+            parallel(ranges.size(), workers, [&](size_t i) {
+                auto p = ranges[i];
+                if (!images.empty()) check(images[i].size() == p.size, "GSA1 PNG length mismatch");
+                if (selected(entries[p.id]))
+                    write(p, images.empty() ? raw.data() + p.pos : images[i].data());
+            });
+        };
         std::future<Ready> pending;
+        std::future<void> finished;
         for (size_t next = 0; next < batches.size();) {
             auto packet = pending.valid() ? pending.get() : load(next);
             if (packet.index == batches.size()) break;
@@ -685,34 +716,33 @@ struct Archive : Catalog {
             const auto& b = batches[packet.index];
             const auto& ranges = packet.ranges;
             const auto& data = packet.data;
+            Bytes raw;
+            vector<Bytes> images;
             if (b.kind == ordinary) {
                 const auto frame = Frame::read(data.data(), data.size());
                 check(frame.mode == Frame::bytes && frame.size == b.raw, "Unexpected GSA1 inner frame");
 #ifdef MICA_CUDA_PNG
                 png.makeRoom(2ull * b.raw + (2u << 20));
 #endif
-                auto raw = codec.decode(data.data(), data.size());
+                raw = codec.decode(data.data(), data.size());
                 check(raw.size() == b.raw, "GSA1 decoded length mismatch");
-                parallel(ranges.size(), workers, [&](size_t i) {
-                    auto p = ranges[i];
-                    if (selected(entries[p.id])) write(p, raw.data() + p.pos);
-                });
             } else {
 #ifdef MICA_CUDA_PNG
                 vector<U> sizes;
                 for (const auto& p : ranges) sizes.push_back(p.size);
-                auto images = png.decode(data, sizes);
+                images = png.decode(data, sizes);
                 check(images.size() == ranges.size(), "GSA1 PNG count mismatch");
-                parallel(ranges.size(), workers, [&](size_t i) {
-                    auto p = ranges[i];
-                    check(images[i].size() == p.size, "GSA1 PNG length mismatch");
-                    if (selected(entries[p.id])) write(p, images[i].data());
-                });
 #else
                 throw Error("GSA1 archive requires the CUDA PNG codec");
 #endif
             }
+            if (overlap) {
+                if (finished.valid()) finished.get();
+                finished = std::async(std::launch::async, save, std::move(packet.ranges),
+                                      std::move(raw), std::move(images), workers - 1);
+            } else save(std::move(packet.ranges), std::move(raw), std::move(images), workers);
         }
+        if (finished.valid()) finished.get();
         for (const auto& file : sinks) check(!file, "Truncated GSA1 member");
         progress.phase(99, verify ? "完成校验" : "保存文件");
         if (stage) {
@@ -729,18 +759,18 @@ void reportBuffers(const Codec& codec) {
     std::cout << " · CUDA 缓冲峰值 " << ctx.peak << " / " << ctx.limit << " B\n";
 }
 
-void pack(const fs::path& output, const vector<string>& sources, unsigned jobs) {
+void pack(const fs::path& output, const vector<string>& sources, unsigned jobs, bool fast) {
     progress.phase(0, "扫描目录");
     Codec codec;
     Catalog c;
-    scan(c, sources, jobs, BatchLimits(codec.context().limit));
+    scan(c, sources, jobs, BatchLimits(codec.context().limit), fast);
     Stage stage(output);
     auto path = stage.dir / "bundle";
     Output file(path, 0644);
     progress.interval(0, 65);
     beginProgress(c);
     progress.phase(1, "CUDA 批量编码");
-    writeArchive(c, codec, file, jobs);
+    writeArchive(c, codec, file, jobs, fast);
     progress.interval(65, 99);
     progress.phase(0, "复核归档");
     Archive saved(path);
@@ -752,7 +782,7 @@ void pack(const fs::path& output, const vector<string>& sources, unsigned jobs) 
         check(a.name == b.name && a.mode == b.mode && a.directory == b.directory &&
               a.size == b.size && a.hash == b.hash, "GSA1 member readback mismatch");
     }
-    saved.restore(codec, {}, {}, jobs);
+    saved.restore(codec, {}, {}, jobs, fast);
     saved.file.close();
     stage.commit(path);
     progress.interval(0, 100);
@@ -777,20 +807,25 @@ int archiveMain(const vector<string>& args) {
         check(writing || verify || op == "unpack", "Unsupported GSA1 operation");
         size_t i = 2;
         unsigned jobs = shjobs::automatic();
-        bool cuda = false;
+        bool cuda = false, fast = false;
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
             if (flag == "--progress") progress.enable();
-            else if (flag == "--cuda") cuda = true;
-            else if (flag == "--jobs" && i < args.size()) jobs = shp::number(args[i++], shjobs::limit);
+            else if (flag == "--cuda" || flag == "--cuda-fast") {
+                const bool quick = flag == "--cuda-fast";
+                check(!cuda || fast == quick, "Select a single CUDA archive mode");
+                check(writing || !quick, "--cuda-fast is a pack option");
+                fast = quick;
+                cuda = true;
+            } else if (flag == "--jobs" && i < args.size()) jobs = shp::number(args[i++], shjobs::limit);
             else throw Error("Unknown or incomplete GSA1 option: " + flag);
         }
         const size_t count = args.size() - i;
         if (writing) {
-            check(cuda && count >= 2, "Expected pack --cuda OUT PATH...");
+            check(cuda && count >= 2, "Expected pack --cuda or --cuda-fast followed by OUT PATH...");
             const auto start = args.begin() + vector<string>::difference_type(i + 1);
-            pack(fs::u8path(args[i]), vector<string>(start, args.end()), jobs);
+            pack(fs::u8path(args[i]), vector<string>(start, args.end()), jobs, fast);
             return 0;
         }
         check(verify ? count == 1 : (count == 2 || count == 3), "Invalid GSA1 arguments");

@@ -63,8 +63,10 @@ if(BUILD_TESTING)
              "${gsc}/tests/test_archive.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_archive_png COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc}/tests/test_archive_png.py" "$<TARGET_FILE:shpack>")
+    add_test(NAME cuda_archive_fast COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+             "${gsc}/tests/test_archive_fast.py" "$<TARGET_FILE:shpack>")
     add_test(NAME cuda_image_reference COMMAND "${Python3_EXECUTABLE}" -B -X utf8
              "${gsc}/tests/image_reference.py" "$<TARGET_FILE:shc>")
-    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_image_reference
+    set_tests_properties(cuda_png cuda_archive cuda_archive_png cuda_archive_fast cuda_image_reference
         PROPERTIES ENVIRONMENT "MICA_GPU=nvidia" TIMEOUT 300)
 endif()
