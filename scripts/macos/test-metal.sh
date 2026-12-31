@@ -35,3 +35,5 @@ python3 -B tests/cuda/png_roundtrip.py "$work/test_metal" ${png[@]+"${png[@]}"}
 python3 -B tests/cuda/test_archive_fast.py "$archive"
 python3 -B tests/cuda/test_archive.py "$archive" ${large[@]+"${large[@]}"}
 python3 -B tests/cuda/test_archive_png.py "$archive" ${large[@]+"${large[@]}"}
+
+python3 -B tests/cuda/test_mixed_documents.py "$archive"
