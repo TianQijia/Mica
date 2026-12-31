@@ -40,7 +40,10 @@ public:
     }
     void range(Wide at,Wide n) {
         check(at<=size&&n<=size-at,"Invalid TIFF metadata bounds");
-        if(n)metadata.push_back({U(at),U(n)});
+        if(n){
+            check(metadata.size()<65536,"Too many TIFF metadata ranges");
+            metadata.push_back({U(at),U(n)});
+        }
     }
     U shortAt(size_t at) const {
         check(at<=size&&size-at>=2,"Truncated TIFF SHORT");
@@ -221,8 +224,8 @@ struct Plan {
     Bytes shell;
     std::vector<Span> gather;
 };
-inline Plan prepare(const Bytes& input) {
-    Plan p;p.layout=Layout::read(input.data(),input.size());
+inline Plan prepare(const Bytes& input,Layout layout) {
+    Plan p;p.layout=std::move(layout);
     const auto& l=p.layout;
     auto order=detail::physicalOrder(l.strips,U(input.size()),l.raster);
     U file=0,logical=0;
@@ -237,6 +240,7 @@ inline Plan prepare(const Bytes& input) {
     check(p.shell.size()+logical==input.size(),"TIFF shell coverage mismatch");
     return p;
 }
+inline Plan prepare(const Bytes& input) {return prepare(input,Layout::read(input.data(),input.size()));}
 inline std::vector<Span> assemble(const std::vector<Strip>& strips,U original,U raster) {
     const auto order=detail::physicalOrder(strips,original,raster);
     std::vector<U> positions;positions.reserve(strips.size());
