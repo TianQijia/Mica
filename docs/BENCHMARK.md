@@ -2,6 +2,8 @@
 
 [Run index · 历次实测](../benchmark/) · [Build · 构建](BUILD.md) · [Architecture · 架构](ARCHITECTURE.md) · [中文](#中文)
 
+The [Windows x64 NVIDIA preview](CUDA.md#复测) uses a local CUDA worker. Its single-image table includes host/device transfers and synchronization. The separate archive and per-process measurements also include process startup and file I/O. 新版 NVIDIA CLI 需要在有实机的 Windows 环境中复测，单图内存计时、完整归档和逐次冷启动分别报告。GitHub 托管构建仅检查 CUDA 编译与解压后的程序包。
+
 ## Run on GitHub · 在 GitHub 上运行
 
 Open [Actions → Build Mica](https://github.com/TianQijia/Mica/actions/workflows/build.yml). Choose **Run workflow** and select the ref, benchmark size and platform. See [GitHub's manual run instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) for account permissions. No local corpus or compilation is required.

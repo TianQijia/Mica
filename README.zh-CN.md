@@ -14,6 +14,8 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 
 **需要保留原始文件时请选择 Archive。** Studio 生成的 .shc 保存解码后的像素，省略源文件容器、色彩配置及元数据。JPEG 先前已损失的画面细节无法恢复。重要文件建议保留原件和兼容的解码工具，先实际解压并校验。
 
+**Windows x64 NVIDIA 命令行预览版**使用一套 GSC1 核心处理单图像素和 GSA1 原件归档。打包时可加 `--fast`。预览版需[单独构建](docs/CUDA.md)，v1.3.0 稳定包不含此功能。请保留原件和匹配的阅读器。见[快速上手](docs/CUDA-CLI.md)。
+
 ## 下载与安装
 
 打开[最新稳定版](https://github.com/TianQijia/Mica/releases/latest)，在 **Assets** 选择对应系统的文件。预编译程序可以离线运行。

@@ -14,6 +14,8 @@ Mica is a pair of offline tools for lossless images and archives on macOS and Wi
 
 **Choose Archive for backups.** Studio saves decoded pixels to .shc and omits the original container, metadata and color profile. Re-encoding a JPEG as SHC cannot recover detail already lost in the JPEG. Keep the original files and a compatible decoder until you have verified your round trip.
 
+**Developer preview for Windows x64 and NVIDIA.** The [CUDA CLI](docs/CUDA-CLI.md#english) uses one GSC1 codec for images and GSA1 file archives. Add `--fast` when packing to favor speed. [Build and test the preview](docs/CUDA.md) separately from v1.3.0. Keep the original files and the matching reader while the formats are experimental.
+
 ## Downloads
 
 Choose a file under **Assets** on the [latest release](https://github.com/TianQijia/Mica/releases/latest). All prebuilt tools work offline. The GUI and most runtime messages are in Simplified Chinese.

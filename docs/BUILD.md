@@ -4,6 +4,8 @@
 
 **Windows** uses [build-windows.py](../scripts/build-windows.py) with LLVM-MinGW and CMake. See [Windows instructions · Windows 构建与打包](WINDOWS.md) for the prerequisites, test commands and portable ZIPs.
 
+For the opt-in [Windows x64 NVIDIA CLI](CUDA.md), use `python -B scripts/build-windows.py --cuda --arch x64 --benchmark --test --package` on a supported device. 不带 `--cuda` 的构建继续生成标准版。预览版的独立安装包位于 `dist/cuda/`。
+
 ## macOS · English
 
 Mica 1.3.0 builds Studio 1.6, Archive 1.7 and the native SHC decoder 1.3. Use an Apple silicon Mac with macOS 26 or newer, the macOS 26 SDK, Apple Clang, the Apple command line tools and Homebrew. Packaging and test fixtures use Python 3.11+ and a recent Pillow with WebP, TIFF and animation support. Release binaries run without these development packages.

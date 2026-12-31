@@ -1,69 +1,73 @@
-# Mica 的 NVIDIA 命令行实验
+# Windows x64 NVIDIA CLI · GPU 2 预览版
 
-[Windows 构建](WINDOWS.md) · [基准方法](BENCHMARK.md) · [第三方声明](../THIRD-PARTY.md)
+[使用方法 · Quick start](CUDA-CLI.md) · [构建 Windows 版](WINDOWS.md) · [基准方法](BENCHMARK.md) · [第三方声明](../THIRD-PARTY.md)
 
-此分支提供 Windows x64 的 `shc.exe` 和 `shpack.exe`。新格式仍在开发中，长期保存请保留原文件和对应版本的阅读器。v1.3.0 稳定包、GUI、旧版 C 解码 SDK 无法读取新格式。普通 SHC、SRA1 和 SHPACK1 仍由原路径读写。
+这里使用一套 GSC1 编解码核心。单图保留像素，归档保留完整原件。两个入口都可以在打包时添加 `--fast`，同一个解码器按文件头读取两档结果。旧版 SHC、SRA1 和 SHPACK1 命令保持兼容。v1.3.0 稳定包、GUI 和 SHC 解码 SDK 无法读取预览文件。请保留原件和对应版本的阅读器。
 
-## 构建与设备
+| 目标 | 命令 | 解包得到 |
+|---|---|---|
+| 单张图 | `shc pack gsc1 [--fast] input.png image.gsc` | 尺寸和直通 RGB 或 RGBA 样本，含透明像素的隐藏颜色 |
+| 文件和目录 | `shpack pack --cuda [--fast] --jobs 5 backup.gsa pictures` | 原文件字节、相对路径、空目录和只读属性 |
 
-在 Windows x64 上准备 Python 3.12 和 [windows-requirements.txt](../scripts/windows-requirements.txt) 中的构建依赖。以下命令在项目根目录执行。
+单图读取静态 PNG，包括低位深灰度/索引、tRNS 与 Adam7。高位深和动画会报错。输入与重建 PNG 各限 512 MiB。新 PNG 使用无压缩 DEFLATE 块，元数据与文件大小会变化。需要原始 PNG 的压缩方式和元数据时选归档。归档跳过 `.DS_Store`，不保存时间戳和 ACL。
+
+## 构建、打包和检查
+
+按 [Windows 构建指南](WINDOWS.md) 安装 x64 Python 3.12 及 [Python 依赖](../scripts/windows-requirements.txt)，在仓库根目录运行以下 PowerShell 命令。
 
 ~~~powershell
-python scripts/build-windows.py --cuda --arch x64 --benchmark --test
+python -B scripts/build-windows.py --arch x64 --cuda --benchmark --test --package
 $bin = "$PWD\build\cuda-x64\bin"
 & "$bin\shc.exe" --cuda-devices
-& "$bin\shpack.exe" --cuda-devices
+& "$bin\shc.exe" --cuda-check
+& "$bin\shpack.exe" --cuda-check
 ~~~
 
-可选的 `--cuda` 构建使用 LLVM-MinGW 和 [NVIDIA NVRTC](https://docs.nvidia.com/cuda/archive/12.9.1/nvrtc/index.html)，编译器仅在构建时使用。首次运行由脚本校验并提取 Windows NVRTC 12.9.86；已有安装可设置 `MICA_NVRTC_DIR` 指向含 `nvrtc64_120_0.dll` 和 `nvrtc-builtins64_129.dll` 的目录。程序嵌入 sm_120 的 CUBIN 和 compute_75 的 PTX。需要支持对应机器码或 PTX 8.8 的 NVIDIA 驱动，实测设备为 GeForce RTX 5060、驱动 595.95。其他计算能力 7.5 以上的设备需要实机复核。没有可用 CUDA 设备时，新模式明确失败。
+便携包和 SHA-256 清单在 `dist/cuda/`。运行时使用系统安装的 NVIDIA 驱动。仅构建时用 [NVRTC 12.9.86](https://pypi.org/project/nvidia-cuda-nvrtc-cu12/12.9.86/)，首次下载会核对 SHA-256。已有安装可把 `MICA_NVRTC_DIR` 指向同时含匹配的 `nvrtc64_120_0.dll` 和 `nvrtc-builtins64_129.dll` 的目录。无 GPU 的构建机可省略 `--test`，打包仍会解压核对目标架构、内嵌模块以及旧命令能否启动。
 
-`MICA_GPU` 可留空，或设置为 `nvidia`、`auto`。要指定一张卡，设置 `MICA_CUDA_DEVICE` 为 `--cuda-devices` 中的数字。CUDA 设备序号和旧的 D3D11 序号独立。
+**设备要求**为计算能力 7.5 及以上。程序优先加载适配的 sm_75、80、86、89、90、100、120 原生模块，另带 compute_75 PTX。无需显卡固件版本相同。驱动需能加载对应机器码或编译 PTX 8.8。参见 [NVIDIA 二进制兼容性说明](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html)及 [PTX 与驱动版本要求](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)。开发机使用 RTX 5060 和驱动 595.95。GTX 1650 属于 sm_75 目标，未直接实测。此路径不支持 Windows x86、核显、Apple GPU 或 Pascal。
 
-## 单图与归档
+| 可选环境变量 | 含义 |
+|---|---|
+| `MICA_GPU` | 留空或指定 `auto`、`nvidia`。显式禁用 GPU 时 CUDA 编解码会报错。 |
+| `MICA_CUDA_DEVICE` | 指定 `--cuda-devices` 列表中的设备序号，与 D3D11 的编号独立。 |
+| `MICA_CUDA_CODE=ptx` | 强制使用 PTX，供兼容性自检。默认优先原生模块。 |
+| `MICA_CUDA_MEMORY_MIB` | 以 MiB 为单位降低设备缓冲区限额。上限还受剩余显存限制，见[显存预算](GSA1.md)。 |
 
-~~~powershell
-& "$bin\shc.exe" pack gsc1 .\input.png .\photo.gsc
-& "$bin\shc.exe" info .\photo.gsc
-& "$bin\shc.exe" verify .\photo.gsc
-& "$bin\shc.exe" unpack .\photo.gsc .\recovered.png
+## 数据流和文件布局
 
-& "$bin\shpack.exe" pack --cuda --jobs 5 .\backup.gsa .\folder
-& "$bin\shpack.exe" info .\backup.gsa
-& "$bin\shpack.exe" list .\backup.gsa
-& "$bin\shpack.exe" verify --jobs 5 .\backup.gsa
-& "$bin\shpack.exe" unpack --jobs 5 .\backup.gsa .\recovered
-~~~
+主机解析参数、路径、文件和容器字段，调度设备并检查原文件 SHA-256。内容变换、像素预测、rANS 压缩和解压、字节块的 LZ 与差分选择、偏移计算、帧校验、PNG 解压与回放由 GPU 完成。CUDA 故障会中止操作。列出归档目录只需读索引和批次元数据。
 
-每个输出使用尚不存在的路径。按文件头识别新格式。
+| 区域 | 入口 |
+|---|---|
+| 命令 | [设备和单图命令](../src/frontends/cli/cuda_commands.cpp)与[归档命令](../src/frontends/cli/cuda_archive_commands.cpp) |
+| 单图 | [gsc1.cpp](../src/engine/gpu/cuda/formats/gsc1.cpp) 负责帧布局、检查、编码和解码调度。[png.cpp](../src/engine/gpu/cuda/formats/png.cpp) 负责 PNG 输入和导出。 |
+| 归档 | [gsa1.cpp](../src/engine/gpu/cuda/formats/gsa1.cpp) 负责目录、批次和归档读写。[gpb1.cpp](../src/engine/gpu/cuda/formats/gpb1.cpp) 和 [mpr1.cpp](../src/engine/gpu/cuda/formats/mpr1.cpp) 分别处理内部图片批与原件重建配方。 |
+| 共享实现 | [设备与帧布局](../src/engine/gpu/cuda/runtime/) · [字节编码](../src/engine/gpu/cuda/entropy/) · [图像编码](../src/engine/gpu/cuda/image/) · [PNG](../src/engine/gpu/cuda/png/) |
+| 构建和测试 | [内核清单](../src/engine/gpu/cuda/cuda.cmake) · [独立参考解码和回归测试](../tests/cuda/) |
 
-- **GSC1** 保留解码后的尺寸和所有直通 RGB 或 RGBA 样本，含透明像素的隐藏颜色。输入支持静态 PNG 的 8 位、低位深灰度和索引色、tRNS 与 Adam7。高位深和动画会报错。输出使用无压缩的 DEFLATE 块写入标准 PNG，可能比原图大。需要保留元数据、原始 PNG 压缩方式与所有文件字节时使用 GSA1。
-- **GSA1** 在完整归档或选取路径时验证所需文件的 SHA-256。保留文件名、相对路径、空目录和 Windows 只读属性。新建时跳过 .DS_Store，目录规则沿用 SHPACK1。使用 `--jobs 1` 至 `--jobs 8` 控制主机侧文件工作。不会覆盖已存在的目标。当前未提供跨图优化、GUI 预览或 CPU 版的新格式阅读器。
-- **主机与设备分工**　主机负责路径、文件 I/O、容器字段、设备调度、内存预算和独立的文件完整性核对。设备完成 GSC1 变换、模型、熵编码与解码、紧凑排列和 CRC，原始字节模式可选择 LZ、周期、整数差分或原样块。PNG 入口的 DEFLATE、去滤波、调色板、隔行恢复以及 PNG 写出也由内核完成。旧格式的 `gpu`、`gpufit` 和 `--gpu-zstd` 保持原有语义。
+GSC1 按图选择调色板、局部预测或拟合预测。绿色分量先编码，色差和透明度随后处理。独立区域内按 `x + 2y` 顺序交错 32 路 rANS。较小的预测区域能减少每个 warp 的串行工作。拟合区域用图内稀疏样本和两轮加权求解构建定点参数，解码使用整数计算。快速档在大图上仍可启用拟合。区域划分和参数都由帧决定，无外部模型依赖。
 
-### [GSA1 归档格式](GSA1.md)与 PNG 原件
+[GSA1](GSA1.md) 将文件分批。对适合重建的 PNG，归档保存原始非 IDAT 内容、分块边界、像素帧和 [MPR1 配方](MPR1.md)。已压得很小的文件可能直接进入通用字节批。原样保留的文件、目录和索引全部计入压缩体积。GSA1 没有跨图层和跨图字典引用，单独提取可能仍会读取共享批次。旧 SHPACK1 的跨图优化照常使用。
 
-GSA1 可以将一批 PNG 的 IDAT 交给 CUDA 解码，先比较像素帧和最低还原开销，再为可能节省体积的候选生成 [MPR1 逐字节配方](MPR1.md)。配方记录原始 DEFLATE 树头、行滤镜、匹配决策差异及尾部填充。归档保留 PNG 的非 IDAT 内容与原分块边界。逐个文件计入全部成本，节省空间时才替换原件。隔行图、不能可靠重建的输入和没有收益的候选可按原文件保存。归档读取时重建的结果必须通过原文件 SHA-256。
-
-## 验证与计时
+## 复测
 
 ~~~powershell
 $env:MICA_GPU = "nvidia"
 $env:MICA_BENCH = "$bin\mica-bench.exe"
 $env:SHC_CLI = "$bin\shc.exe"
 $env:SHPACK_CLI = "$bin\shpack.exe"
-python -B tests/cuda/reference.py "$bin\test_cuda.exe"
 python -B tests/cuda/test_archive.py "$bin\shpack.exe" --large
 python -B tests/cuda/test_archive_png.py "$bin\shpack.exe" --large
 python -B tests/cuda/png_roundtrip.py "$bin\test_cuda.exe" --all
-python -B scripts/benchmark-images.py --all --modes speed fusion turbo gsc1 --json images.json --csv trials.csv
-python -B scripts/benchmark-archive.py --all --jobs 5 --modes fast balanced cuda --json archive.json
-python -B scripts/benchmark_qoi.py --per-group 1 --modes speed gsc1 --csv cold-start.csv
+python -B scripts/benchmark-images.py --all --modes speed turbo gsc1 gsc1-fast --warmup --runs 3 --json images.json --csv trials.csv
+python -B scripts/benchmark-archive.py --all --jobs 5 --modes cuda cuda-fast --runs 3 --json archive.json
+python -B scripts/benchmark-archive.py --all --jobs 5 --modes fast balanced --cpu --json cpu.json
+python -B scripts/benchmark_qoi.py --per-group 1 --modes speed gsc1 gsc1-fast --csv cold-start.csv
 ~~~
 
-QOI 官方数据包的路径、输入筛选与校验方式见[基准方法](BENCHMARK.md)。输出文件名必须未被占用。单图对照从内存像素开始，包含主机到显卡、设备执行、完整数据流、回传和同步。首个上下文初始化在计时前完成。每图由主机逐字节核对。独立进程 CLI 测量另计初始化和文件读写。归档按完整目录测量进程时间与实际归档字节数，另做原文件复验。
+输出路径要未被占用。`gsc1-fast` 与 `cuda-fast` 是脚本中的测量标签，命令行统一使用 `--fast`。单图从内存像素开始，包含主机到设备、设备执行、完整帧回传与同步，预先创建 CUDA 上下文。独立进程计时另含启动开销和 PNG 读写。归档计时包含完整目录的实际进程和磁盘操作，打包后重开校验，再对解包文件做独立核对。
 
-## 实现与参考
-
-[编译与入口](../src/engine/gpu/cuda/cuda.cmake) · [帧格式](../src/engine/gpu/cuda/formats/gsc1.hpp) · [通用熵核](../src/engine/gpu/cuda/entropy/byte_rans.cu) · [预测器](../src/engine/gpu/cuda/image/wavefront_rans.cu) · [归档](../src/engine/gpu/cuda/formats/gsa1.cpp)
+## 参考
 
 独立编写并由 OpenAI Codex 辅助实现。研究参考 [DietGPU](https://github.com/facebookresearch/dietgpu) 的 warp 交错熵编码、[TurboWave](https://github.com/shrekoverflow/turbowave) 的图块方案、[LOCO-I](https://www.sfu.ca/~jiel/courses/861/ref/LOCOI.pdf) 的边缘预测、[Gompresso](https://arxiv.org/abs/1606.00519) 的依赖处理、[GDeflate](https://github.com/microsoft/DirectStorage/tree/main/GDeflate) 的分流思路和 [preflate-rs](https://github.com/microsoft/preflate-rs) 的原始压缩器决策修正思路。PNG 读写以 [W3C PNG](https://www.w3.org/TR/png-3/)、[RFC 1950](https://www.rfc-editor.org/rfc/rfc1950) 和 [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951) 为准。

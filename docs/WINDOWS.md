@@ -1,5 +1,7 @@
 # Mica for Windows · Windows 使用与构建
 
+[Windows x64 NVIDIA CLI 预览版](CUDA.md)单独构建，包含 GSC1 单图和 GSA1 原件归档。以下安装与兼容性说明针对 v1.3.0 标准版。
+
 **日常使用选 x64。** 64 位 Windows 请解压 `Mica-1.3.0-Windows-x64.zip`。需要运行 32 位程序或接入 32 位应用时选 `Mica-1.3.0-Windows-x86.zip`。两版使用同一套 SHC、SRA1 和 SHPACK1 格式，可以互相读写。
 
 目标系统为 Windows 10 1903 及以上或 Windows 11。x86 需要支持 SSE2 的处理器。运行时无需安装 Python、CUDA、oneAPI 或编译工具。压缩包没有签名，解压整个文件夹后使用。校验文件 `SHA256SUMS.txt` 与 ZIP 放在同一发布目录。
