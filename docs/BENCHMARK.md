@@ -200,7 +200,7 @@ This is a suggested manual protocol for performance claims. [The test suite](../
 
 - **Size** — Let `I` be the total included source file lengths and `O` the total output file lengths, in bytes. Report `I / O` and `100 × (1 − O / I)` for positive totals. For improvement over a baseline output `B` use `100 × (1 − O / B)`. Use sums before division. Label raw pixel bytes or disk allocation separately. For SHPACK count the complete file including the index and footer. Entry `stored` values explain payloads only.
 - **Time and memory** — Time each CLI end to end, including startup, I/O, built-in verification and PNG export where applicable. Run independent checks outside those timers. Report wall time and peak resident set size (RSS) separately for packing and unpacking. macOS `/usr/bin/time -l` reports maximum RSS in bytes. Use a separate trace for GPU memory or kernel timing. Avoid adding overlapping unified-memory figures. `--max --budget 60` budgets additional trials only. A running trial may finish late.
-- **Integrity** — Run `verify` and extract every result. Compare SHC dimensions and all straight RGBA bytes including hidden RGB against the shared input decoder, as in [test_parity.py](../src/archive/tests/test_parity.py). Check SHPACK for missing and extra paths, empty directories, permissions, lengths and SHA-256. Exclude Finder `.DS_Store` files only for new packs. For optimization, keep the old manifest intact and check that the new archive is no larger.
+- **Integrity** — Run `verify` and extract every result. Compare SHC dimensions and all straight RGBA bytes including hidden RGB against the shared input decoder, as in [test_parity.py](../tests/integration/test_parity.py). Check SHPACK for missing and extra paths, empty directories, permissions, lengths and SHA-256. Exclude Finder `.DS_Store` files only for new packs. For optimization, keep the old manifest intact and check that the new archive is no larger.
 - **Decision** — List failures and ordinary-storage fallbacks. Exclude invalid round trips from rankings. On the same corpus and constraints, one result dominates another when it is no worse in size, encode time and decode time and improves at least one. Report the remaining trade-offs together. Repeat close results before claiming a win.
 
 ## 中文
@@ -219,7 +219,7 @@ This is a suggested manual protocol for performance claims. [The test suite](../
 
 - **体积** — 用 `I` 表示纳入统计的源文件总字节数，`O` 表示输出文件总字节数。两者均为正时，压缩倍率为 `I / O`，节省百分比为 `100 × (1 − O / I)`。若基线产物为 `B` 字节，相对基线缩小的百分比为 `100 × (1 − O / B)`。先求和再相除。裸像素字节数与磁盘分配量另列。SHPACK 按含索引和包尾的完整文件长度统计，条目 `stored` 只解释数据块大小。
 - **时间与内存** — 分别测量 CLI 编码和解码的端到端耗时，包含启动、读写、内置校验和适用时的 PNG 导出。独立复核放在计时之外。分阶段报告实际耗时和常驻内存峰值（RSS）。macOS 的 `/usr/bin/time -l` 按字节报告最大 RSS。记录进程及线程累计用户态、内核态 CPU 时间，以 (user + sys) / wall 估算实际平均使用的逻辑 CPU 核数，同时报告 `--jobs 1/2/4/8` 扩展曲线；线程数量本身不能证明多核并行。GPU 内存与内核时间另行采样，避免重复累加统一内存。`--max --budget 60` 只限制额外试压，已开始的单次试压可能超时完成。
-- **完整性** — 每个产物都要执行 `verify` 并完整还原。参照 [test_parity.py](../src/archive/tests/test_parity.py)，以共用解码器输出为准，核对 SHC 尺寸及所有非预乘 RGBA 字节，包括全透明处的 RGB。SHPACK 核对路径增减、空目录、权限、长度及 SHA-256。仅新建归档时排除 Finder 的 `.DS_Store` 文件。优化旧包需保留完整清单，确认输出不大于输入。
+- **完整性** — 每个产物都要执行 `verify` 并完整还原。参照 [test_parity.py](../tests/integration/test_parity.py)，以共用解码器输出为准，核对 SHC 尺寸及所有非预乘 RGBA 字节，包括全透明处的 RGB。SHPACK 核对路径增减、空目录、权限、长度及 SHA-256。仅新建归档时排除 Finder 的 `.DS_Store` 文件。优化旧包需保留完整清单，确认输出不大于输入。
 - **判断结果** — 列明失败和回退到普通存储的数量。还原失败的结果不参与排名。在相同样本和约束下，如果一项方案的体积、编码时间和解码时间均不差于另一项，且至少一项更好，则前者占优。并列报告帕累托前沿上的方案。差距接近测量波动时追加复测。
 
 ## Example

@@ -148,6 +148,8 @@ cmp drawing.png "$out/level2/drawing.png"
 
 ## Development and notices
 
+The [Windows](src/frontends/windows) and [macOS](src/frontends/macos) frontends each have CLI and GUI entry points. The [engine](src/engine) groups image codecs, archive handling, GPU backends and platform services. The [test suites](tests) exercise these components and their integration.
+
 Anyone with a GitHub account can [fork Mica](https://github.com/TianQijia/Mica/fork) and propose changes through a pull request. No invitation is needed. See the [contribution guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [private security reporting instructions](SECURITY.md).
 
 [Build and test](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Benchmarks](docs/BENCHMARK.md) · [Release process](docs/RELEASING.md) · [Changelog](CHANGELOG.md)

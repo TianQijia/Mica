@@ -5,10 +5,10 @@
 #ifdef MICA_CUDA_PNG
 #include "archive_png.hpp"
 #endif
-#include "../archive/archive_hash.hpp"
-#include "../archive/file_io.hpp"
-#include "../archive/jobs.hpp"
-#include "../archive/progress.hpp"
+#include "../engine/archive/container/archive_hash.hpp"
+#include "../engine/common/file_io.hpp"
+#include "../engine/archive/container/jobs.hpp"
+#include "../engine/archive/container/progress.hpp"
 #include <atomic>
 #include <fstream>
 #include <future>

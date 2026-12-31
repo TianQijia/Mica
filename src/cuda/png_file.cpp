@@ -1,5 +1,5 @@
 #include "png_file.hpp"
-#include "../image_limits.hpp"
+#include "../engine/common/image_limits.hpp"
 
 namespace mica::cuda::png {
 namespace {

@@ -19,10 +19,10 @@ export MICA_BINDIR="$PWD/build/bin"
 export MICA_JXL_DIR="${MICA_JXL_DIR:-$PWD/build/jxl}"
 ./scripts/build-jxl.sh "$MICA_JXL_DIR"
 ./src/decoder/build-mac.sh
-./src/image/build-mac.sh
-./src/archive/package.sh
-cp 'src/archive/Mica Archive.app/Contents/MacOS/shpack' "$MICA_BINDIR/shpack"
-for product in 'src/Mica Studio.app' 'src/archive/Mica Archive.app' build/bin/shc build/bin/shpack; do
+./scripts/macos/build-studio.sh
+./scripts/macos/package-archive.sh
+cp 'build/macos/archive/Mica Archive.app/Contents/MacOS/shpack' "$MICA_BINDIR/shpack"
+for product in 'build/macos/studio/Mica Studio.app' 'build/macos/archive/Mica Archive.app' build/bin/shc build/bin/shpack; do
     codesign --verify --strict --deep "$product"
 done
 cmp <(build/bin/shc --formats) <(build/bin/shpack --formats)
