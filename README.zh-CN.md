@@ -150,6 +150,8 @@ cmp drawing.png "$out/level2/drawing.png"
 
 ## 开发与声明
 
+[Windows](src/frontends/windows) 和 [macOS](src/frontends/macos) 前端各自包含命令行与图形界面入口。[后端](src/engine)按图像编解码、归档处理、GPU 后端和系统服务分组。[测试套件](tests)覆盖各组件及其集成路径。
+
 有 GitHub 账号即可 [Fork Mica](https://github.com/TianQijia/Mica/fork) 并提交 PR，无需邀请。参与前请阅读[贡献指南](CONTRIBUTING.zh-CN.md)、[行为准则](CODE_OF_CONDUCT.md)和[安全问题私密报告方式](SECURITY.md)。
 
 [构建与测试](docs/BUILD.md) · [架构](docs/ARCHITECTURE.md) · [性能测试](docs/BENCHMARK.md) · [发布流程](docs/RELEASING.md) · [版本记录](CHANGELOG.md)

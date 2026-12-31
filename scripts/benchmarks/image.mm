@@ -8,7 +8,7 @@
 #include <io.h>
 #define MICA_POOL
 #endif
-#include "../../src/image/native/core.cpp"
+#include "../../src/engine/image/services/core.cpp"
 #include "standards.hpp"
 #ifdef MICA_CUDA
 #include "../../src/cuda/codec.hpp"

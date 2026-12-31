@@ -1,15 +1,15 @@
 // Standalone SHC C ABI. No files, model paths, desktop UI, GPU or image encoders
 // are needed to reconstruct RGB or straight RGBA pixels. Zero-copy input and caller-owned output.
 #include "shc.h"
-#include "../image_limits.hpp"
+#include "../engine/common/image_limits.hpp"
 #include <cstdint>
 #include <cstring>
 #include <new>
 #include <memory>
-#include "../image/native/sra.hpp"
+#include "../engine/image/services/sra.hpp"
 #include <zlib.h>
 #include "weights.inc"
-#include "../image/native/learn.hpp"
+#include "../engine/gpu/common/learn.hpp"
 
 // Some shared translation units also contain the *encoder*. A call to their
 // private GPU training entry point must fail closed in a decoder-only build.

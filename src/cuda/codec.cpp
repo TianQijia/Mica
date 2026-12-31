@@ -1,5 +1,5 @@
 #include "codec.hpp"
-#include "../image_limits.hpp"
+#include "../engine/common/image_limits.hpp"
 
 namespace mica::cuda {
 namespace {

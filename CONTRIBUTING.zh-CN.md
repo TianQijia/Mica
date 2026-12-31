@@ -38,7 +38,7 @@ git switch --no-track -c fix/alpha-preview upstream/main
 ## 图片与归档改动的兼容性检查
 
 - 保持旧版 `.shc`、`.shpack` 可读。补齐旧文件读取和新文件往返测试。格式有变时说明具体变化，以及旧版读取新数据时的行为。
-- Studio 与 Archive 共用 [src/archive](src/archive/convert.hpp) 中的 `imageExtensions()`、`canConvert()`、`imagePixels()` 和[图片尺寸与内存限制](src/image_limits.hpp)。同步更新界面打开、拖放、预览、命令行帮助及测试。核对 `build/bin/shc --formats` 与 `build/bin/shpack --formats` 输出一致，再用同一组图片在两端做往返测试。
+- Studio 与 Archive 共用 [src/engine/image/input](src/engine/image/input/convert.hpp) 中的 `imageExtensions()`、`canConvert()`、`imagePixels()` 和[图片尺寸与内存限制](src/engine/common/image_limits.hpp)。同步更新界面打开、拖放、预览、命令行帮助及测试。核对 `build/bin/shc --formats` 与 `build/bin/shpack --formats` 输出一致，再用同一组图片在两端做往返测试。
 - **SHC** 还原解码后的尺寸与每个 RGBA 值，包括完全透明像素的 RGB。无法处理的输入应明确说明原因。
 - **SHPACK** 还原已收录文件的相对路径、原文件名、权限和全部字节。解压后逐文件核对长度和 SHA-256，覆盖内嵌元数据及嵌套归档。禁止再次有损编码 JPEG。无法重编码的图片按普通文件保存。仅在新建归档时递归忽略 `.DS_Store`。优化旧包须保留全部条目，另存为不大于原包的新文件。
 

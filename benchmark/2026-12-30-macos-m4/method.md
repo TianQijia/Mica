@@ -37,9 +37,9 @@ Archive's `kind_*` counts partition the files. The `codec_*` columns describe th
 
 ## What stayed as ordinary data · 哪些文件沿用普通存储
 
-For diagnosis, we replayed Balanced on the same manifest and recorded the decisions in [PNG recognition](../../src/archive/formats.cpp) and [payload selection](../../src/archive/shpack.cpp). The replay matched the timed run’s size of 917,059,183 bytes and all entry-kind and codec counts. Its diagnostic time is excluded. The 1,334 image and cross-image records and two duplicate references are outside the table.
+For diagnosis, we replayed Balanced on the same manifest and recorded the decisions in [PNG recognition](../../src/engine/archive/formats/formats.cpp) and [payload selection](../../src/engine/archive/container/shpack.cpp). The replay matched the timed run’s size of 917,059,183 bytes and all entry-kind and codec counts. Its diagnostic time is excluded. The 1,334 image and cross-image records and two duplicate references are outside the table.
 
-为查明原因，另用相同清单复跑「智能均衡」，记录 [PNG 还原参数匹配](../../src/archive/formats.cpp)和[存储方式选择](../../src/archive/shpack.cpp)的结果。复跑包为 917,059,183 字节，各存储类型和内部编码数量均与计时轮一致。诊断耗时未计入成绩。下表不含 1,334 条图像及跨图记录和 2 条重复引用。
+为查明原因，另用相同清单复跑「智能均衡」，记录 [PNG 还原参数匹配](../../src/engine/archive/formats/formats.cpp)和[存储方式选择](../../src/engine/archive/container/shpack.cpp)的结果。复跑包为 917,059,183 字节，各存储类型和内部编码数量均与计时轮一致。诊断耗时未计入成绩。下表不含 1,334 条图像及跨图记录和 2 条重复引用。
 
 | Reason · 原因 | Original PNG bytes · 输入字节 | Store · 原样 | Zstandard | Files · 张 |
 |---|---:|---:|---:|---:|

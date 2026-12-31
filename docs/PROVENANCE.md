@@ -14,9 +14,9 @@ Mica 源自早期插画压缩实验。最初导入的文件包括 `fitted.cpp`�
 
 ## Model files · 模型文件
 
-The files in `src/image/models/` match the SHA-256 digests in the original training logs. Studio, `shc` and the native SHC decoder embed these parameters for the streams below. Changing a model can break decoding of existing files. MGD1 fits parameters separately for each image using Metal or Direct3D and writes them into the stream for integer CPU decoding.
+The files in `src/engine/image/models/` match the SHA-256 digests in the original training logs. Studio, `shc` and the native SHC decoder embed these parameters for the streams below. Changing a model can break decoding of existing files. MGD1 fits parameters separately for each image using Metal or Direct3D and writes them into the stream for integer CPU decoding.
 
-`src/image/models/` 下的文件与原训练日志中的 SHA-256 一致。Studio、`shc` 和原生 SHC 解码库内嵌这些参数，用于下表所列码流。更换模型可能导致旧文件无法解码。MGD1 另用 Metal 或 Direct3D 逐图拟合，将参数写入码流，由 CPU 以整数运算解码。
+`src/engine/image/models/` 下的文件与原训练日志中的 SHA-256 一致。Studio、`shc` 和原生 SHC 解码库内嵌这些参数，用于下表所列码流。更换模型可能导致旧文件无法解码。MGD1 另用 Metal 或 Direct3D 逐图拟合，将参数写入码流，由 CPU 以整数运算解码。
 
 | File · 文件 | Stream · 码流 | SHA-256 |
 |---|---|---|

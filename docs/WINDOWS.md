@@ -91,7 +91,7 @@ py -3.12 -m venv .venv
 ~~~powershell
 $env:SHC_CLI = "$PWD\build\windows-x64\bin\shc.exe"
 $env:SHPACK_CLI = "$PWD\build\windows-x64\bin\shpack.exe"
-.\.venv\Scripts\python.exe -X utf8 src\archive\tests\test_large_images.py --square
+.\.venv\Scripts\python.exe -X utf8 tests\integration\test_large_images.py --square
 ~~~
 
 ## English quick start

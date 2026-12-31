@@ -1,6 +1,6 @@
 #include "cli.hpp"
 #include "codec.hpp"
-#include "../archive/file_io.hpp"
+#include "../engine/common/file_io.hpp"
 #ifdef MICA_ARCHIVE
 #include "archive.hpp"
 #endif
