@@ -75,4 +75,3 @@ int main(int argc,char** argv){
     check(good==6&&bad>=10,"Missing TIFF fixtures");
     std::cout<<"TIFF host contract: "<<good<<" exact strip/shell fixtures, "<<bad<<" safe fallback layouts; malformed bounds rejected\n";
 }
-
