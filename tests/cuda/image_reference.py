@@ -295,13 +295,13 @@ def predict(neighbors, errors, pixel, current_errors, component, coeff, interior
         upper_run = b == right
         left_run = a == west
         if a == b:
-            group = int(a != c) + 2 * vertically_repeated
+            group = int(a != c) + 2 * upper_run
         elif a == c:
-            group = 4 + vertically_repeated
+            group = 4 + upper_run
         elif b == c:
-            group = 6 + horizontally_repeated
+            group = 6 + left_run
         else:
-            group = 9 if vertically_repeated else 10 if horizontally_repeated else 8
+            group = 9 if upper_run else 10 if left_run else 8
         return p, group * 10 + level, reverse
     cross = abs(current_errors[0]) + (2 * abs(current_errors[1]) if k == 2 else 0)
     band = (1 if k == 1 else 4) + (cross > 0) + (cross > 6) if chroma else 7
