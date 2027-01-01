@@ -35,7 +35,7 @@ def setup():
     prepare_sources(SRC, CACHE)
 
 
-def build(arch, jobs, test, benchmark=False, cuda=False):
+def build(arch, jobs, test, benchmark=False, cuda=False, viewer=False):
     target = "x86_64" if arch == "x64" else "i686"
     out = BUILD / ("cuda-x64" if cuda else f"windows-{arch}")
     deps = out / "deps"
@@ -48,6 +48,7 @@ def build(arch, jobs, test, benchmark=False, cuda=False):
     build_dependencies(SRC, deps, flags, jobs)
     run("cmake", "-S", ROOT, "-B", out, *flags, "--no-warn-unused-cli",
         "-DMICA_BUILD_TOOLS=ON", "-DMICA_BUILD_GUI=" + ("OFF" if cuda else "ON"),
+        "-DMICA_BUILD_VIEWER=" + ("ON" if viewer or not cuda else "OFF"),
         "-DMICA_BUILD_CUDA=" + ("ON" if cuda else "OFF"), f"-DPython3_EXECUTABLE={sys.executable}",
         *(["-DMICA_BUILD_BENCHMARK=ON"] if benchmark else []),
         "-DBUILD_TESTING=" + ("ON" if test else "OFF"))
@@ -73,6 +74,7 @@ if __name__ == "__main__":
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--benchmark", action="store_true", help="also build the in-memory QOI worker")
     parser.add_argument("--cuda", action="store_true", help="build NVIDIA x64 CLIs in build/cuda-x64")
+    parser.add_argument("--viewer", action="store_true", help="also build Mica Viewer in a CUDA configuration")
     parser.add_argument("--package", action="store_true")
     args = parser.parse_args()
     if os.name != "nt" or sys.version_info < (3, 12) or args.jobs < 1:
@@ -86,7 +88,7 @@ if __name__ == "__main__":
     setup()
     arches = ("x64", "x86") if args.arch == "both" else [args.arch]
     for arch in arches:
-        build(arch, str(args.jobs), args.test, args.benchmark, args.cuda)
+        build(arch, str(args.jobs), args.test, args.benchmark, args.cuda, args.viewer)
     if args.test and args.arch == "both":
         cross_check("x64", "x86")
         cross_check("x86", "x64")
