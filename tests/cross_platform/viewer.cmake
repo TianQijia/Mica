@@ -13,6 +13,12 @@ if(MICA_BUILD_CUDA AND (WIN32 OR MICA_TEST_CUDA))
     list(APPEND viewer_backends cuda)
 endif()
 foreach(backend IN LISTS viewer_backends)
+    add_test(NAME viewer_adaptive_png_${backend} COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+        "${viewer_tests}/test_adaptive_png.py" "$<TARGET_FILE:mica>" --backend "${backend}")
+    set_tests_properties(viewer_adaptive_png_${backend} PROPERTIES TIMEOUT 120)
+    add_test(NAME viewer_budget_png_${backend} COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+        "${viewer_tests}/test_budget_png_probe.py" "$<TARGET_FILE:mica>" --backend "${backend}")
+    set_tests_properties(viewer_budget_png_${backend} PROPERTIES TIMEOUT 120)
     add_test(NAME viewer_parallel_${backend} COMMAND "${Python3_EXECUTABLE}" -B -X utf8
         "${viewer_tests}/test_parallel_verification.py" "$<TARGET_FILE:mica>" --backend "${backend}")
     set_tests_properties(viewer_parallel_${backend} PROPERTIES TIMEOUT 240)

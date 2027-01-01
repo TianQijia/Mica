@@ -81,15 +81,7 @@ GSC_KERNEL(mica_png_model) {
     using namespace mica_png;
     U id=gid*groupSize+tid;
     if(id>=count)return;
-    Profile s=stats[id];
-    U flevel=idat[jobs[id].input+1]>>6;
-    U kind=!s.matches?0:!s.nonRun?1:s.shorts*5>s.matches?3:6;
-    U level=flevel==3?9:6;
-    // Keep the existing model for literal, RLE, short and fast-preset jobs.
-    U hint=selection[id];
-    U depth=level==9?32u:16u;
-    if(kind==6 && flevel==2 && (hint==24 || hint==32))depth=hint;
-    models[id]={kind,depth,kind<3||flevel==0?0u:level==9?259u:16u,level};
+    models[id]=replayModel(stats[id],idat[jobs[id].input+1]>>6,selection[id]);
 }
 struct mica_png_costArgs {
     device const uchar* idat;

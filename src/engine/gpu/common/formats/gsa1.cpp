@@ -397,7 +397,7 @@ bool storeCandidate(const Entry& e){
     return cpu_block::compressedSource(head,size_t(input.gcount()));
 }
 
-// Only probe PNGs displaced by the device budget. A stored DEFLATE stream
+// Only probe PNGs displaced by the encoder budget. A stored DEFLATE stream
 // can still be very compressible as bytes. The normal CPU block writer
 // validates the actual saving and retains its STORE fallback.
 bool compressiblePrefix(const Entry& e) {

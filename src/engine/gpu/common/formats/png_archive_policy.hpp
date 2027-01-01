@@ -1,6 +1,6 @@
 #pragma once
 #include <cstdint>
-namespace gsc_metal {
+namespace mica::gsc::png {
 // Restrict the additional predictor work to large, compressed true-colour
 // rasters. Tiny images, highly compact images, high-effort zlib matches and
 // the requested fast preset retain the original selection thresholds.
@@ -21,4 +21,4 @@ inline constexpr unsigned replayHint(bool fitted, unsigned bytes, unsigned pixel
     if (density < uint64_t(pixels)*10 || density >= uint64_t(pixels)*40) return 1;
     return density >= uint64_t(pixels)*20 && density < uint64_t(pixels)*35 ? 32 : 24;
 }
-} // namespace gsc_metal
+} // namespace mica::gsc::png

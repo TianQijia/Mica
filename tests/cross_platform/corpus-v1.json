@@ -18,6 +18,10 @@
     "Mica-v1-04-Quick.zip": {
       "bytes": 1499460,
       "sha256": "300a2ecf1af815644a9557531fb2fda9b4764282fe8078714a13b7119eb93f93"
+    },
+    "Mica-v1-05-FLEVEL2.zip": {
+      "bytes": 16204015,
+      "sha256": "e75d9591c98ae78704ae58809f98cf9d4c33232d72519aab907e405777554b52"
     }
   },
   "cases": {
@@ -69,6 +73,13 @@
       "directories": 9,
       "bytes": 4180409,
       "tree_sha256": "23db955fe9ac741fdbad80f729e575170a15223f6c84123b419fd0bda9afdb45"
+    },
+    "inputs": {
+      "zip": "Mica-v1-05-FLEVEL2.zip",
+      "files": 13,
+      "directories": 0,
+      "bytes": 16264763,
+      "tree_sha256": "b1fc2b57e0b7ee86fc6585089330ce1e31d0f3228dea91fda6b05d6ad5ffba82"
     }
   }
 }

@@ -1,9 +1,7 @@
 // GPB1 preserves the PNG shell (including original chunk sizes, order and
 // CRCs). Only IDAT data bytes are replaced. GPU rasters stay on device. CPU rasters stay in host memory.
 #include "gpb1.hpp"
-#ifdef MICA_METAL
-#include "../../metal/png/archive_policy.hpp"
-#endif
+#include "png_archive_policy.hpp"
 #include "mpr1.hpp"
 #include "png.hpp"
 #ifdef MICA_GSC_CPU
@@ -60,13 +58,10 @@ struct Member {
     const Byte* frame = nullptr;
     U frameSize = 0, recipeBytes = 0;
     ReplayPolicy selection{};
-#ifdef MICA_METAL
-    bool fitArchive=false;
-#endif
+    bool fitArchive = false;
 
-    void selectPolicy(bool fast, [[maybe_unused]] const Bytes& src) {
+    void selectPolicy(bool fast, const Bytes& src) {
         bool longest = false;
-#ifdef MICA_METAL
         // The zlib FLG byte can lie in a different chunk than CMF.
         for (const auto& chunk : chunks) {
             if (chunk.idat < 2 && chunk.size > 1 - chunk.idat) {
@@ -74,13 +69,10 @@ struct Member {
                 break;
             }
         }
-#endif
         selection = policy(fast, longest);
-#ifdef MICA_METAL
-        fitArchive=gsc_metal::fitArchiveRaster(image.channels,image.bytes,pixels(),fast,longest);
+        fitArchive = png::fitArchiveRaster(image.channels,image.bytes,pixels(),fast,longest);
         // The final saving must still be >=2% of the raster and >=4% of IDAT.
         if(fitArchive)selection={128,8,2,true,true};
-#endif
     }
     U pixels() const { return image.width * image.height * image.channels; }
     bool worthReplay(U saving) const {
@@ -91,9 +83,7 @@ struct Member {
                Wide(saving) * 50 >= Wide(image.bytes) * minimum;
     }
     bool fit() const {
-#ifdef MICA_METAL
-        if(fitArchive)return true;
-#endif
+        if (fitArchive) return true;
         return selection.fit && image.channels >= 3 && image.bytes >= (128u << 10) &&
                image.bytes < pixels() && Wide(image.bytes) * 10 >= Wide(pixels()) * 3;
     }
@@ -236,19 +226,43 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded,const Che
                 if (task) task->checkpoint();
                 const auto& j=jobs[i];
                 check(Wide(j.offset)+j.bytes<=idat.size(),"Invalid GPB1 input slice");
-                Bytes pixels,stream(idat.begin()+j.offset,idat.begin()+j.offset+j.bytes);
-                Bytes replay;
-                // An unrecognised input file may still be archived opaquely.
-                // Errors from an encoded frame or from replay are always fatal.
-                try { replay=cpu::mpr1::encode(stream,j.width,j.height,j.channels,pixels); }
-                catch (const Error&) { continue; }
-                if (checkpoint) checkpoint(members[i].slot,Encoded::pixels,1);
+                Bytes stream(idat.begin()+j.offset,idat.begin()+j.offset+j.bytes);
+                auto& member=members[i];
+                const U flevel=stream[1]>>6;
+                const bool fitted=png::fitArchiveRaster(j.channels,j.bytes,member.pixels(),fast,flevel==3);
+                Bytes frame;
+                bool started=false;
+                auto encodeFrame=[&](const Bytes& pixels) {
+                    if (task) task->checkpoint();
+                    check(pixels.size()==member.pixels(),"Invalid CPU PNG spatial raster");
+                    frame=j.channels<3 ? codec.encodeBytes(pixels.data(),pixels.size()) :
+                        codec.encodeImage(pixels.data(),j.width,j.height,j.channels,0,
+                                          fast?Preset::fast:Preset::normal).copy();
+                    if (checkpoint) checkpoint(member.slot,Encoded::frame,1);
+                    if (task) task->checkpoint();
+                };
+                // Measure the frame before prediction only when its size can
+                // affect search depth. Keep the frame for final assembly.
+                cpu::mpr1::DepthHint hint;
+                if (flevel==2 && png::replayHint(fitted,j.bytes,member.pixels(),0)>1) {
+                    hint=[&](const Bytes& pixels) {
+                        started=true;
+                        if (checkpoint) checkpoint(member.slot,Encoded::pixels,1);
+                        encodeFrame(pixels);
+                        return png::replayHint(fitted,j.bytes,member.pixels(),U(frame.size()));
+                    };
+                }
+                cpu::mpr1::Capture captured;
+                try { captured=cpu::mpr1::capture(stream,j.width,j.height,j.channels,hint); }
+                catch (const Error&) {
+                    // Opaque input is allowed, but never hide an encoding or callback failure.
+                    if (started) throw;
+                    continue;
+                }
+                if (!started && checkpoint) checkpoint(member.slot,Encoded::pixels,1);
+                const auto& replay=captured.recipe;
                 if (replay.empty() || replay.size()+52+12>=j.bytes) continue;
-                check(pixels.size()==members[i].pixels(),"Invalid CPU PNG spatial raster");
-                auto frame=j.channels<3 ? codec.encodeBytes(pixels.data(),pixels.size()) :
-                    codec.encodeImage(pixels.data(),j.width,j.height,j.channels,0,
-                                      fast?Preset::fast:Preset::normal).copy();
-                if (checkpoint) checkpoint(members[i].slot,Encoded::frame,1);
+                if (!started) encodeFrame(captured.pixels);
                 if (frame.size()+replay.size()+12>=j.bytes) continue;
                 slices[i]={0,0,U(recipes.size()),U(replay.size())};
                 recipes.insert(recipes.end(),replay.begin(),replay.end());
@@ -291,12 +305,8 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded,const Che
                 if (!members[i].worthReplay(potential)) continue;
                 potentialSize -= j.bytes - 8 - minimum - j.height - frame.size();
                 frames[i] = std::move(frame);
-#ifdef MICA_METAL
-                keep[i] = gsc_metal::replayHint(members[i].fitArchive,j.bytes,
-                                                  members[i].pixels(),U(frames[i].size()));
-#else
-                keep[i] = 1;
-#endif
+                keep[i] = png::replayHint(members[i].fitArchive, j.bytes,
+                                          members[i].pixels(), U(frames[i].size()));
             }
             if (potentialSize >= original) return false;
             if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();

@@ -7,6 +7,15 @@ GSC_CONST U mpr=0x3152504du, prefixBytes=32, blockBytes=16;
 GSC_CONST U maxReplayBlock=16u<<20, maxReplayEdits=1u<<20;
 enum ReplayError : U { malformed=20, notSupported, mismatch, noSpace };
 struct Profile { U matches,shorts,nonRun,other; };
+// Only standard, fitted FLEVEL 2 streams can request a longer search.
+// The selected depth already travels in the MPR1 model word.
+GSC_FN Forecast replayModel(Profile s,U flevel,U hint){
+    U kind=!s.matches?0:!s.nonRun?1:s.shorts*5>s.matches?3:6;
+    U level=flevel==3?9:6;
+    U depth=level==9?32u:16u;
+    if(kind==6 && flevel==2 && (hint==24 || hint==32))depth=hint;
+    return {kind,depth,kind<3||flevel==0?0u:level==9?259u:16u,level};
+}
 struct Portion { U first,previous,bytes,offset; };
 GSC_CONST U partitions=8;
 GSC_FN Block partOf(Block r,U i){

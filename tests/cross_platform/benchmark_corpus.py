@@ -69,8 +69,9 @@ def write(path, obj):
         f.write("\n")
 
 
-def run(exe, env, backend, jobs, log, op, *paths):
-    cmd = [exe, op, "--backend", backend, "--jobs", str(jobs), *paths]
+def run(exe, env, backend, jobs, log, op, *paths, fast=False):
+    preset = ["--fast"] if fast and op == "pack" else []
+    cmd = [exe, op, "--backend", backend, "--jobs", str(jobs), *preset, *paths]
     start = time.perf_counter_ns()
     events, diagnostics, progress = [], [], []
     with subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
@@ -118,15 +119,16 @@ def main():
     ap.add_argument("--backend", choices=["cpu", "cuda", "metal"], required=True)
     ap.add_argument("--jobs", type=int, choices=range(1, 9), nargs="+", default=[1, 8])
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--fast", action="store_true", help="use the fast preset for packing only")
     ap.add_argument("--gpu-mib", type=int, help="device budget ceiling, in MiB")
-    ap.add_argument("--host-mib", type=int, help="POSIX host budget ceiling, in MiB")
+    ap.add_argument("--host-mib", type=int, help="host budget ceiling, in MiB")
     ap.add_argument("--case-id", help="require this input to match a named corpus-v1.json case")
     args = ap.parse_args()
     exe, src, out = (p.resolve() for p in (args.mica, args.input, args.output))
     if not src.is_dir() or out.is_relative_to(src) or args.repeat < 1 or len(set(args.jobs)) != len(args.jobs):
         ap.error("Choose an input folder, separate new output, positive repeats and distinct jobs")
-    if args.host_mib is not None and (os.name == "nt" or args.host_mib <= 0):
-        ap.error("--host-mib requires a positive ceiling on a POSIX host")
+    if args.host_mib is not None and args.host_mib <= 0:
+        ap.error("--host-mib requires a positive ceiling")
     if args.gpu_mib is not None and (args.backend == "cpu" or args.gpu_mib <= 0):
         ap.error("--gpu-mib requires a positive ceiling and a GPU")
     expected = manifest(src)
@@ -151,7 +153,8 @@ def main():
     write(out / "machine.json", dict(system=platform.system(), release=platform.release(),
           machine=platform.machine(), processors=os.cpu_count(), executable=sha(exe),
           requested=args.backend, device=devices.decode("utf-8"), gpu_mib=args.gpu_mib,
-          host_mib=args.host_mib, original_bytes=size, case=args.case_id or src.name, tree_sha256=digest))
+          host_mib=args.host_mib, fast=args.fast, original_bytes=size,
+          case=args.case_id or src.name, tree_sha256=digest))
     for trial in range(1, args.repeat + 1):
         for jobs in (args.jobs if trial % 2 else reversed(args.jobs)):
             folder = out / f"r{trial}-j{jobs}"
@@ -161,7 +164,8 @@ def main():
                 row = dict(trial=trial, jobs=jobs, original_bytes=size)
                 for op, paths in (("pack", (archive, src)), ("verify", (archive,)),
                                   ("unpack", (archive, restored))):
-                    row[op] = run(exe, env, args.backend, jobs, folder / f"{op}.json", op, *paths)
+                    row[op] = run(exe, env, args.backend, jobs, folder / f"{op}.json",
+                                  op, *paths, fast=args.fast)
                 listing = json.loads(subprocess.check_output([exe, "list", "--json", archive],
                                      env=dict(env, MICA_VERIFY_STATS="0")))
                 write(folder / "index.json", listing)
