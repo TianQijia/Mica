@@ -5,22 +5,42 @@
 #include "gsc_common_source.hpp"
 #include "bmp_layout.hpp"
 #include "../../../archive/container/jobs.hpp"
+#include "../../../archive/container/archive_hash.hpp"
 #include "../../../common/file_io.hpp"
 #include <fstream>
 
 namespace mica::gsc {
 namespace {
 namespace fs=std::filesystem;
-Bytes read(const std::string& path, std::optional<uintmax_t> expected = {}) {
-    std::ifstream input(shfile::inputPath(fs::u8path(path)), std::ios::binary | std::ios::ate);
+Bytes read(const batch::Item& item,source::Header* envelope) {
+    std::ifstream input(shfile::inputPath(item.source), std::ios::binary | std::ios::ate);
     auto n = input.tellg();
     check(n > 0 && n <= std::streamoff(source::maxStream), "Cannot open GSC1 input or length exceeds 512 MiB");
-    if (expected) check(static_cast<uintmax_t>(n) == *expected, "Batch source changed since enumeration");
-    Bytes data(static_cast<size_t>(n));
+    check(static_cast<uintmax_t>(n)==item.size,"Batch source changed since enumeration");
     input.seekg(0);
+    if (envelope) {
+        Byte head[source::headerBytes];
+        check(bool(input.read(reinterpret_cast<char*>(head),sizeof(head))),"Truncated GSC1 batch source");
+        *envelope=source::Header::read(head,sizeof(head),size_t(n));
+    }
+    Bytes data(envelope?envelope->payload:static_cast<size_t>(n));
     check(bool(input.read(reinterpret_cast<char*>(data.data()), data.size())) && input.peek() == EOF,
           "GSC1 input changed during reading");
     return data;
+}
+
+void checkSourceType(const batch::Item& item,const source::Header& h) {
+    const auto ext=batch::fold(item.relative.extension().u8string());
+    const bool compatible=h.sourceMarker==source::imageMarker?
+        image_source::matchesExtension(h.format,ext):h.sourceMarker==source::tiffMarker?
+        image_source::matchesExtension(image_source::tiff,ext):ext==source::sourceExtension(h);
+    check(compatible && std::max(item.size,uintmax_t(h.original))==item.budget && h.rows==item.rows &&
+          item.tiff==(h.sourceMarker==source::tiffMarker) &&
+          item.cpuOnly==(h.sourceMarker==source::imageMarker || item.tiff || h.method==source::raw),
+          "Batch GSC source type or geometry changed");
+}
+void checkSourceType(const batch::Item& item,const Bytes& stream) {
+    checkSourceType(item,source::Header::read(stream.data(),stream.size(),stream.size()));
 }
 
 // Retry only an allocation-budget failure. Old scratch from a previous
@@ -46,7 +66,7 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
     const auto jobs=task.jobs;
     const auto selected=task.backend;
     task.report(Phase::scanning);
-    auto extension=[&](const fs::directory_entry& entry)->std::optional<std::string> {
+    auto extension=[&](const fs::directory_entry& entry,batch::Item& item)->std::optional<std::string> {
         const auto originalExt=entry.path().extension().u8string();
         const auto ext=batch::fold(originalExt);
         if(packing){
@@ -60,7 +80,12 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
         in.read(reinterpret_cast<char*>(head),sizeof(head));
         const size_t n=size_t(in.gcount());
         if(source::exact(head,n)){
-            const auto h=source::Header::read(head,n,entry.file_size());
+            const auto h=source::Header::read(head,n,item.size);
+            item.budget=std::max(item.size,uintmax_t(h.original));
+            item.rows=h.rows;
+            item.tiff=h.sourceMarker==source::tiffMarker;
+            item.cpuOnly=h.sourceMarker==source::imageMarker || item.tiff || h.method==source::raw;
+            item.solitary=h.sourceMarker!=source::marker || item.cpuOnly;
             if(h.sourceMarker==source::imageMarker||h.sourceMarker==source::tiffMarker){
                 const auto ext=batch::fold(entry.path().stem().extension().u8string());
                 const U kind=h.sourceMarker==source::tiffMarker?U(image_source::tiff):h.format;
@@ -68,6 +93,10 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
             }
             return source::sourceExtension(h);
         }
+        // The compressed length does not bound the exported PNG. Drain
+        // in-flight writes before a standalone frame and do not prefetch.
+        item.solitary=true;
+        item.budget=source::maxBatch+1;
         return ".png";
     };
     std::vector<batch::Item> items;
@@ -78,13 +107,15 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
             task.checkpoint();
             const fs::directory_entry entry(shfile::inputPath(path));
             check(fs::is_regular_file(entry.symlink_status()),"Expected a regular image file");
-            const auto ext=extension(entry);
+            batch::Item item{entry.path(),{},entry.file_size()};
+            const auto ext=extension(entry,item);
             if (!ext) throw Error("Unsupported image in GSC1 queue: "+path.u8string());
             auto relative=entry.path().filename();
             relative.replace_extension(*ext);
             if (!names.emplace(batch::fold(relative.u8string())).second)
                 throw Error("Batch output name collision: "+relative.u8string());
-            items.push_back({entry.path(),std::move(relative),entry.file_size()});
+            item.relative=std::move(relative);
+            items.push_back(std::move(item));
         }
     } else {
         auto absolute=shfile::absolutePath(input);
@@ -98,7 +129,7 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
     std::unique_ptr<Codec> device;
     DeviceUsage usage(task,device);
     std::unique_ptr<source::Session> session;
-    auto schedule=workBudget(jobs,selected);
+    WorkBudget schedule{jobs,1};
     auto gpu=[&]() -> Codec& {if(!device)device=std::make_unique<Codec>(selected,schedule.inner);return *device;};
     auto original=[&]() -> source::Session& {
         if(!session)session=std::make_unique<source::Session>(gpu(),fast);
@@ -107,8 +138,25 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
     auto load = [&](const batch::Item& item) {
         task.checkpoint();
         try {
-            return read(item.source.u8string(),item.size);
-        } catch(const std::exception& e) {
+            // Read CPU-only originals straight into the output allocation.
+            // Consume and revalidate the header from this same open handle.
+            const bool host=!packing && item.cpuOnly && !item.tiff;
+            source::Header h;
+            auto data=task.tracked(Backend::cpu,Phase::reading,item.size,[&]{
+                return read(item,host?&h:nullptr);
+            });
+            if (host) {
+                checkSourceType(item,h);
+                if (h.sourceMarker==source::imageMarker)
+                    return source::decodeCommonPayload(h,std::move(data),task);
+                check(h.method==source::raw,"Unexpected CPU image recipe");
+                task.tracked(Backend::cpu,Phase::verifying,h.original,[&]{
+                    source::validateOriginal(h,data);
+                });
+            }
+            return data;
+        } catch(const Cancelled&) { throw; }
+        catch(const std::exception& e) {
             throw Error(item.source.u8string()+": "+e.what());
         }
     };
@@ -123,21 +171,25 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
             const auto h=source::Header::read(data.data(),data.size(),data.size());
             ++methods.at(h.method);
         }
-        const auto path=stage.dir/item.relative;
-        fs::create_directories(path.parent_path());
-        shfile::Output out(path,0644);
-        out.write(data);out.finish();
+        task.tracked(Backend::cpu,Phase::writing,data.size(),[&]{
+            const auto path=stage.dir/item.relative;
+            fs::create_directories(path.parent_path());
+            shfile::Output out(path,0644);
+            out.write(data);out.finish();
+        });
         task.report(phase,++completedItems,items.size(),0,"",item.relative.generic_u8string());
     };
     if(packing&&pixelsOnly){
+        schedule=workBudget(jobs,selected);
         batch::run(items,schedule.outer,load,[&](const batch::Item&,Bytes& data){
             auto& codec=gpu();
             return retryPixels(codec,[&]{releasePixelScratch(codec);},[&]{
-                return codec.encodePng(data,fast?Preset::fast:Preset::normal);
+                return task.tracked(codec.backend(),Phase::encoding,data.size(),[&]{
+                    return codec.encodePng(data,fast?Preset::fast:Preset::normal);
+                });
             });
         },save);
     } else {
-        std::vector<bool> tiffItems(items.size(),false);
         if(packing)for(size_t j=0;j<items.size();++j){
             task.checkpoint();
             auto& item=items[j];
@@ -147,81 +199,53 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
             const size_t n=size_t(in.gcount());
             item.cpuOnly=image_source::detect(head,n)!=image_source::unknown||
                 image_source::supportedExtension(batch::fold(item.source.extension().u8string()));
-            tiffItems[j]=tiff::signature(head,n)&&item.size<=tiff::maxSource;
+            item.tiff=tiff::signature(head,n)&&item.size<=tiff::maxSource;
             if(bmp::signature(head,n)||item.cpuOnly)item.solitary=true;
         }
-        if(!packing)for(size_t j=0;j<items.size();++j){
-            task.checkpoint();
-            auto& item=items[j];
-            std::ifstream in(shfile::inputPath(item.source),std::ios::binary);
-            Byte head[source::headerBytes]{};
-            in.read(reinterpret_cast<char*>(head),sizeof(head));
-            const size_t n=size_t(in.gcount());
-            if(source::exact(head,n)){
-                const auto h=source::Header::read(head,n,item.size);
-                item.budget=std::max(item.size,uintmax_t(h.original));item.rows=h.rows;
-                if(h.sourceMarker!=source::marker)item.solitary=true;
-                tiffItems[j]=h.sourceMarker==source::tiffMarker;
-                item.cpuOnly=h.sourceMarker==source::imageMarker||tiffItems[j];
-            } else {
-                // Packed raster size does not bound restored PNG memory.
-                // Drain previous writes and do not prefetch the next group.
-                item.solitary=true;item.budget=source::maxBatch+1;
-            }
-        }
+        const bool hasTiff=std::any_of(items.begin(),items.end(),[](const auto& item){return item.tiff;});
         // Common standalone CPU records require no nested SPD2 region workers.
-        if (std::all_of(items.begin(),items.end(),[](const batch::Item& item){return item.cpuOnly;}) &&
-            std::none_of(tiffItems.begin(),tiffItems.end(),[](bool item){return item;}))
-            schedule={jobs,1};
-        auto checkSourceType=[&](batch::Group g,const std::vector<Bytes>& data){
-            for(size_t j=0;j<data.size();++j){
-                const auto h=source::Header::read(data[j].data(),data[j].size(),data[j].size());
-                const auto ext=batch::fold(items[g.begin+j].relative.extension().u8string());
-                const bool compatible=h.sourceMarker==source::imageMarker?
-                    image_source::matchesExtension(h.format,ext):h.sourceMarker==source::tiffMarker?
-                    image_source::matchesExtension(image_source::tiff,ext):ext==source::sourceExtension(h);
-                check(compatible,"Batch GSC source type changed");
-            }
-        };
+        if (hasTiff || std::any_of(items.begin(),items.end(),[](const auto& item){return !item.cpuOnly;}))
+            schedule=workBudget(jobs,selected);
         auto cpuConvert=[&](batch::Group g,std::vector<Bytes>& data){
             try{
                 check(data.size()==1&&items[g.begin].cpuOnly,"Invalid CPU source group");
-                Bytes output;
-                if(packing){
-                    const auto kind=image_source::detect(data.front().data(),data.front().size());
-                    const auto ext=batch::fold(items[g.begin].source.extension().u8string());
-                    check(image_source::matchesExtension(kind,ext),"Image source signature does not match extension");
-                    output=source::encodeCommonImage(data.front(),fast);
-                    check(!output.empty(),"Image source type changed during encoding");
-                }else{
-                    checkSourceType(g,data);
-                    output=source::decodeCommonImage(data.front());
-                }
+                if(!packing)return std::move(data); // verified during CPU load
+                const auto kind=image_source::detect(data.front().data(),data.front().size());
+                const auto ext=batch::fold(items[g.begin].source.extension().u8string());
+                check(image_source::matchesExtension(kind,ext),"Image source signature does not match extension");
+                const auto digest=task.tracked(Backend::cpu,Phase::verifying,data.front().size(),[&]{
+                    return shp::sha(data.front());
+                });
+                auto output=task.tracked(Backend::cpu,Phase::encoding,data.front().size(),[&]{
+                    return source::encodeCommonImage(data.front(),fast,digest);
+                });
+                check(!output.empty(),"Image source type changed during encoding");
                 std::vector<Bytes> result;result.push_back(std::move(output));return result;
-            }catch(const std::exception& e){throw Error(items[g.begin].source.u8string()+": "+e.what());}
+            }catch(const Cancelled&){throw;}
+            catch(const std::exception& e){throw Error(items[g.begin].source.u8string()+": "+e.what());}
         };
         auto deviceConvert=[&](batch::Group g,std::vector<Bytes>& data){
             try{
                 check(!items[g.begin].cpuOnly,"CPU image source dispatched on GPU owner");
-                if(packing)return original().encode(data);
+                if(packing)return original().encode(data,task);
                 if(source::exact(data.front().data(),data.front().size())){
-                    checkSourceType(g,data);
-                    for(const auto& f:data){
-                        const auto h=source::Header::read(f.data(),f.size(),f.size());
-                        check(h.sourceMarker!=source::imageMarker,"CPU image source changed after planning");
-                    }
-                    return original().decode(data);
+                    for(size_t j=0;j<data.size();++j)checkSourceType(items[g.begin+j],data[j]);
+                    return original().decode(data,task);
                 }
                 check(data.size()==1&&items[g.begin].relative.extension()==".png","Invalid legacy GSC batch");
                 auto& codec=gpu();
                 std::vector<Bytes> legacy;
                 legacy.push_back(retryPixels(codec,[&]{if(session)session->release();else releasePixelScratch(codec);},[&]{
-                    return codec.decodePng(data.front());
+                    return task.tracked(codec.backend(),Phase::decoding,data.front().size(),[&]{
+                        return codec.decodePng(data.front());
+                    });
                 }));
                 return legacy;
-            }catch(const std::exception& e){throw Error(items[g.begin].source.u8string()+": "+e.what());}
+            }catch(const Cancelled&){throw;}
+            catch(const BudgetError&){throw;}
+            catch(const std::exception& e){throw Error(items[g.begin].source.u8string()+": "+e.what());}
         };
-        if(std::any_of(tiffItems.begin(),tiffItems.end(),[](bool b){return b;})){
+        if(hasTiff){
             // TIFF is CPU-prepared even when it then needs a GPU. Unsupported
             // or malformed classic TIFF can be stored by the CPU lane without
             // initializing a device. The writer verifies restored originals.
@@ -241,7 +265,7 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
             };
             auto cpu=[&](size_t i){
                 auto packet=readGroup(i);const auto g=groups[i];
-                if(!tiffItems[g.begin]){
+                if(!items[g.begin].tiff){
                     packet.data=cpuConvert(g,packet.data);return packet;
                 }
                 check(packet.data.size()==1,"TIFF requires an independent source group");
@@ -249,10 +273,12 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
                     const auto kind=image_source::detect(packet.data.front().data(),packet.data.front().size());
                     check(kind==image_source::tiff&&image_source::matchesExtension(kind,
                           batch::fold(items[g.begin].source.extension().u8string())),"TIFF source type changed during encoding");
-                    packet.tiff=source::prepareTiff(packet.data.front());
+                    packet.tiff=task.tracked(Backend::cpu,Phase::verifying,packet.data.front().size(),[&]{
+                        return source::prepareTiff(packet.data.front());
+                    });
                     if(!packet.tiff)packet.data=cpuConvert(g,packet.data);
                 }else{
-                    checkSourceType(g,packet.data);
+                    checkSourceType(items[g.begin],packet.data.front());
                     packet.replay=source::inspectTiffRecipe(packet.data.front());
                 }
                 return packet;
@@ -261,11 +287,15 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
                 check(bool(prior),"GSC device packet was not prepared");
                 auto packet=std::move(*prior);
                 if(packet.tiff){
-                    auto encoded=original().encodeTiff(packet.data.front(),*packet.tiff);
+                    auto encoded=task.tracked(gpu().backend(),Phase::encoding,packet.data.front().size(),[&]{
+                        return original().encodeTiff(packet.data.front(),*packet.tiff);
+                    });
                     if(encoded.empty())packet.store=true;
                     else packet.data.front()=std::move(encoded);
                 }else if(packet.replay){
-                    packet.data.front()=original().decodeTiff(packet.data.front(),*packet.replay);
+                    packet.data.front()=task.tracked(gpu().backend(),Phase::decoding,packet.data.front().size(),[&]{
+                        return original().decodeTiff(packet.data.front(),*packet.replay);
+                    });
                 }else packet.data=deviceConvert(groups[i],packet.data);
                 return packet;
             };
@@ -279,7 +309,9 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
                     const auto g=groups[i];
                     if(packet.tiff)packet.data.front()=packet.store?source::storeTiffFallback(packet.data.front(),*packet.tiff):
                         source::finishTiffRecipe(*packet.tiff,packet.data.front());
-                    if(packet.replay)source::validateTiffOriginal(packet.data.front(),*packet.replay);
+                    if(packet.replay)task.tracked(Backend::cpu,Phase::verifying,packet.data.front().size(),[&]{
+                        source::validateTiffOriginal(packet.data.front(),*packet.replay);
+                    });
                     check(packet.data.size()==g.end-g.begin,"Invalid GSC TIFF batch count");
                     for(size_t j=g.begin;j<g.end;++j)save(items[j],packet.data[j-g.begin]);
                 });

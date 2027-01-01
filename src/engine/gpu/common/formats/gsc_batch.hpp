@@ -12,6 +12,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace mica::gsc::batch {
@@ -20,7 +21,7 @@ struct Item {
     fs::path source, relative;
     uintmax_t size;
     uintmax_t budget=0, rows=0;
-    bool solitary=false,cpuOnly=false;
+    bool solitary=false,cpuOnly=false,tiff=false;
 };
 
 inline std::string fold(std::string name) {
@@ -44,7 +45,14 @@ std::vector<Item> plan(const fs::path& root, Validate validate, OutputExtension 
         if (fs::is_directory(type)) continue;
         if (!fs::is_regular_file(type))
             throw std::runtime_error("Batch input contains a non-regular file: " + entry.path().u8string());
-        const auto ext=extension(entry);
+        Item item{entry.path(),{},entry.file_size()};
+        // A GSC header determines both the output suffix and scheduling
+        // metadata. Keep them together when sorting the output plan.
+        const auto ext=[&]{
+            if constexpr(std::is_invocable_v<OutputExtension,const fs::directory_entry&,Item&>)
+                return extension(entry,item);
+            else return extension(entry);
+        }();
         if(!ext)continue;
         auto relative = entry.path().lexically_relative(root);
         relative.replace_extension(*ext);
@@ -56,7 +64,8 @@ std::vector<Item> plan(const fs::path& root, Validate validate, OutputExtension 
             if (!inserted && it->second != exact)
                 throw std::runtime_error("Batch output directory collision: " + exact);
         }
-        items.push_back({entry.path(), std::move(relative), entry.file_size()});
+        item.relative=std::move(relative);
+        items.push_back(std::move(item));
     }
     for (const auto& dir : directories)
         if (names.count(dir.first))

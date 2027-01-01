@@ -22,6 +22,7 @@ if(NOT WIN32)
 endif()
 
 add_library(mica_gsc STATIC
+    "${gsc_format}/verification.cpp"
     "${gsc_format}/gsc1.cpp" "${gsc_format}/gsc_viewer.cpp" "${gsc_format}/png.cpp" "${spd2}/png.cpp"
     "${gsc_format}/gpb1.cpp" "${gsc_format}/gsc_source.cpp" "${gsc_format}/gsc_batch.cpp"
     "${gsc_format}/gsc_common_source.cpp" "${gsc_format}/gsc_tiff_source.cpp")

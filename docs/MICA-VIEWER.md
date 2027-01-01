@@ -85,6 +85,18 @@ in applications. CLI output and desktop controls subscribe to the same
 | `determinate`, `percent` | Display the backend percentage when determinate. Otherwise show an indeterminate control. |
 | `state` | Running events followed by exactly one of `succeeded`, `failed` or `cancelled` |
 | `published` | True only after committing a new file or directory. Successful verify and memory reads leave it false. |
+| `cpu`, `gpu` | Concurrent per-operation snapshots. Show the active backend, stage and work counts for each lane. |
+| `activityOnly` | An activity update retains the current overall progress. The six-field CLI stream omits these extra callbacks. |
+
+Both `LaneProgress` snapshots carry `Backend backend`, `Phase phase` and
+four `Wide` counters. `active` counts operations in flight. `total` counts
+submissions so far. `completed` and `bytes` count successful jobs and their
+input bytes. Separate stages may process the same bytes. When several
+phases are active, the snapshot names one active phase. Idle lanes have
+zero active jobs. The GPU backend starts as `automatic` until device work
+begins. CPU and GPU jobs can overlap. Their durations include host-side
+submission and synchronization and do not represent hardware utilization.
+Callbacks are serialized per request and may run on worker threads.
 
 GSA progress weights each selected file by its size with a minimum of
 4096 bytes and counts split files once. Packing reserves the first 65%
@@ -92,6 +104,36 @@ for writing, followed by readback and publication. An item or phase can
 finish before the operation does. `publishing` is the last cancellable
 point. Only a successful terminal event has 100%. Failures also propagate
 as exceptions. Never derive percentages from the item counters.
+
+### Verification and diagnostics
+
+Archive packing reopens the staged archive and verifies the index, each
+stored batch and the reconstructed members before publication. Archive
+reads use bounded positional I/O. A file spanning several batches keeps a
+single ordered SHA-256 state. Independent complete inputs can run in
+parallel using the system SHA provider or a CUDA or Metal kernel. The
+device assigns one complete message to each thread. A fully resident
+GPB1 group can reuse its original canvas. Small groups and long individual
+messages normally use the host. Device errors propagate to the operation.
+
+`ReadOptions::digests` selects `DigestPolicy::automatic`, `cpu` or `gpu`
+for eligible groups. For diagnostics the `MICA_VERIFY_BACKEND` environment
+variable accepts `auto`, `cpu` and `gpu`. This controls grouped digests
+independently of the codec. Index checks, split files and single-image
+source digests still use the system provider. The standard frame CRC and
+exact reconstruction checks remain in place.
+
+`MICA_VERIFY_STATS=1` writes an extra diagnostic line to stderr.
+`wall_us` covers the operation. `readback_us` covers a successful archive
+pack from reopening the stage to the publication checkpoint. `verify_us`
+measures the union of tracked verification intervals, including checks
+during encoding. These intervals can overlap other work. The
+`sha_gpu_batches`, `sha_gpu_messages`, `sha_gpu_bytes` and
+`sha_resident_bytes` counters record completed SHA dispatches. Their C++
+counterparts are `Usage::gpuDigestBatches`, `gpuDigestMessages`,
+`gpuDigestBytes` and `residentDigestBytes`. `device_peak` reports the
+engine's peak device allocation in bytes. `overlap_starts` counts activity
+starts with work in flight on the other lane.
 
 Copy the borrowed event and dispatch to the main thread. Coalesce running
 updates and always deliver the latest ticket's terminal state. Each request needs its own

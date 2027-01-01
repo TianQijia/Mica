@@ -1,12 +1,15 @@
 #pragma once
 #include "gsc_source_layout.hpp"
+#include "verification.hpp"
 
 namespace mica::gsc::source {
 // Recognizable non-PNG/BMP sources are archived opaquely. Baseline JPEG may
 // additionally use the existing, explicitly CPU-only reversible JER1 codec.
 Bytes encodeCommonImage(const Bytes& input,bool fast=false);
+Bytes encodeCommonImage(const Bytes& input,bool fast,const OriginalDigest& digest);
 Bytes decodeCommonImage(const Bytes& stream);
-Bytes tryJpegRecipe(const Bytes& input);
+Bytes decodeCommonPayload(const Header& h,Bytes payload,const ReadOptions& task);
+Bytes tryJpegRecipe(const Bytes& input,const OriginalDigest* digest=nullptr);
 Bytes restoreJpegRecipe(const Bytes& stream,U original,const std::array<Byte,32>& digest);
 inline const char* sourceExtension(const Header& h){
     if(h.sourceMarker==imageMarker)return image_source::extension(h.format);

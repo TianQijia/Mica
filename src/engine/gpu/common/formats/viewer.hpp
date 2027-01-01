@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <type_traits>
 
 namespace mica::gsc {
 struct Cancelled : Error {
@@ -17,6 +18,15 @@ enum class TaskKind {
 enum class TaskState { running, succeeded, failed, cancelled };
 enum class Unit { none, bytes, items };
 
+// Counts are operation-local. Total is work submitted so far, not a
+// prediction of future jobs. Bytes count successful input, including
+// multiple passes over the same file at different phases.
+struct LaneProgress {
+    Backend backend = Backend::automatic;
+    Phase phase = Phase::scanning;
+    Wide active = 0, completed = 0, total = 0, bytes = 0;
+};
+
 struct ProgressEvent {
     TaskKind kind{};
     TaskState state = TaskState::running;
@@ -26,12 +36,19 @@ struct ProgressEvent {
     unsigned percent = 0;
     bool determinate = false, published = false;
     std::string label, name;
+    LaneProgress cpu{Backend::cpu}, gpu{};
+    bool activityOnly = false;
 };
+
+enum class Activity { begin, succeeded, failed };
+enum class DigestPolicy { automatic, cpu, gpu };
 
 struct Usage {
     Backend backend = Backend::cpu;
     size_t peakDeviceBytes = 0;
     size_t deviceBudget = 0;
+    Wide gpuDigestBatches = 0, gpuDigestMessages = 0, gpuDigestBytes = 0;
+    Wide residentDigestBytes = 0;
 };
 
 // Callbacks belong to one operation. Cancellation may be polled on several
@@ -50,6 +67,38 @@ struct ReadOptions {
     // publication. Only a successful return from the operation does.
     std::function<void(const ProgressEvent&)> onProgress;
     Usage* usage = nullptr; // per-request storage, read only after all work joins
+    // Populated by runTask. Workers never call the client concurrently.
+    std::function<void(Backend,Phase,Wide,Activity)> activity;
+    DigestPolicy digests = DigestPolicy::automatic;
+
+    template<class Fn>
+    auto tracked(Backend actual, Phase phase, Wide bytes, Fn fn) const -> std::invoke_result_t<Fn&> {
+        checkpoint();
+        if (!activity) return fn();
+        activity(actual,phase,bytes,Activity::begin);
+        bool finished=false;
+        auto done=[&] {
+            finished=true;
+            activity(actual,phase,bytes,Activity::succeeded);
+            checkpoint();
+        };
+        try {
+            checkpoint();
+            if constexpr (std::is_void_v<std::invoke_result_t<Fn&>>) {
+                fn();
+                done();
+            } else {
+                std::invoke_result_t<Fn&> result=fn();
+                done();
+                return result;
+            }
+        } catch (...) {
+            if (!finished) {
+                try { activity(actual,phase,bytes,Activity::failed); } catch (...) {}
+            }
+            throw;
+        }
+    }
 
     void checkpoint() const {
         if (cancelled && cancelled()) throw Cancelled();
