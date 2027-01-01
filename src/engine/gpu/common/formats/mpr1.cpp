@@ -1,8 +1,6 @@
 #if defined(MICA_METAL) || defined(MICA_CUDA)
 #include "mpr1.hpp"
-#ifdef MICA_METAL
-#include "../../metal/runtime/inflate_pages.hpp"
-#endif
+#include "../runtime/inflate_pages.hpp"
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -111,16 +109,13 @@ void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
     const auto nodesOff = arena.add(32ull * b.blocks);
     const auto bucketSize = 4ull * (b.total / 256 + 1);
     const auto linkSize = 4ull * b.raw;
-#ifdef MICA_METAL
     if (tokens) {
         auto fixed = arena;
         fixed.add(bucketSize);
         fixed.add(linkSize);
         const size_t available = ctx.limit - ctx.allocated + scratchBytes;
-        maxPages = gsc_metal::inflatePages(maxPages, b.total, b.raw, 4 * pageWords,
-                                           fixed.bytes, available);
+        maxPages=inflatePages(maxPages,b.total,b.raw,4*pageWords,fixed.bytes,available);
     }
-#endif
     const auto pagesOff = arena.add(4ull * pageWords * maxPages);
     const auto bucketOff = arena.add(bucketSize);
     const auto linksOff = arena.add(linkSize);
@@ -192,8 +187,8 @@ void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
     const auto* flag=std::getenv("MICA_PNG_STATS");
     if (flag && flag[0]=='1' && !flag[1])
         std::fprintf(stderr,"MICA_PNG_STATS images=%u idat=%u raw=%u candidates=%u accepted=%u direct=%u "
-                     "rounds=%u scan_us=%lld validate_us=%lld chain_us=%lld resolve_us=%lld direct_us=%lld\n",
-                     b.count,b.total,b.raw,counts[0],counts[1],direct?1u:0u,rounds,scan,validate,chain,
+                     "rounds=%u page_requests=%u page_capacity=%u scan_us=%lld validate_us=%lld chain_us=%lld resolve_us=%lld direct_us=%lld\n",
+                     b.count,b.total,b.raw,counts[0],counts[1],direct?1u:0u,rounds,counts[2],maxPages,scan,validate,chain,
                      resolve,direct?since():0LL);
 }
 
