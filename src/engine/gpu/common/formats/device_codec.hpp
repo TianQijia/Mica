@@ -3,6 +3,7 @@
 #include "frame.hpp"
 
 namespace mica::gsc {
+struct ReadOptions;
 class DeviceCodec {
     Context ctx;
     HostBuffer encodedHost{ctx}, decodedHost{ctx};
@@ -30,6 +31,7 @@ public:
     void decodeRasters(const std::vector<Raster>& rasters);
     Bytes encodePng(const Bytes& file, Preset preset = Preset::normal);
     Bytes decodePng(const Bytes& stream);
+    Bytes decodePng(const Bytes& stream,const ReadOptions& task);
     View encodeImage(const Byte* data, U width, U height, U channels, U stride = 0,
                      Preset preset = Preset::normal);
     View decodeImage(const Byte* data, size_t length);

@@ -529,7 +529,7 @@ Bytes decodePixels(const Bytes& idat,U width,U height,U channels) {
     const Geometry g(width,height,channels);
     return unfilter(inflate(idat,g,false).raw,g);
 }
-Capture capture(const Bytes& idat,U width,U height,U channels) {
+Capture capture(const Bytes& idat,U width,U height,U channels,const DepthHint& hint) {
     const Geometry g(width,height,channels);
     auto source=inflate(idat,g,true);
     Capture out;
@@ -541,9 +541,13 @@ Capture capture(const Bytes& idat,U width,U height,U channels) {
     const auto s=source.stats;
     const U kind=!s.matches?0:!s.nonRun?1:Wide(s.shorts)*5>s.matches?3:6;
     Model model{kind,level==9?32u:16u,kind<3||flevel==0?0u:level==9?259u:16u,level};
-    Predictor predictor(raw,model);
     const Wide prefix=32ull+g.height+16ull*blocks.size();
     if(prefix>maxInput) return out;
+    if (hint && kind==6 && flevel==2) {
+        const U depth=hint(out.pixels);
+        if (depth==24 || depth==32) model.depth=depth;
+    }
+    Predictor predictor(raw,model);
     auto& recipe=out.recipe;
     recipe.resize(size_t(prefix),0);
     put32(recipe.data(),magic);

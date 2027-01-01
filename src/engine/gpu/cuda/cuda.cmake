@@ -10,7 +10,7 @@ set(gsc_tests "${CMAKE_SOURCE_DIR}/tests/cuda")
 set(gsc_sources
     ../common/runtime/frame_layout.cuh ../common/runtime/math.cuh
     ../common/image/prediction.cuh ../common/image/wavefront.cuh ../common/image/palette.cuh
-    ../common/entropy/bytes.cuh runtime/frame_scan_crc.cu
+    ../common/entropy/bytes.cuh runtime/frame_scan_crc.cu runtime/sha256_batch.cu
     image/tile_transform.cu image/palette_index.cu image/palette_rans.cu
     image/wavefront_rans.cu ../common/entropy/state_flush.cuh ../common/entropy/predictive_rans.cuh
     image/predictor_fit.cu
