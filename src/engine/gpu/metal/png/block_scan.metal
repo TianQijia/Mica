@@ -139,6 +139,9 @@ namespace mica_png {
 // packed tokens are written to pages before its true output offset is known.
 constant constexpr U pageSize=512;
 constant constexpr U staged=0xfffffff0u;
+// Stored DEFLATE blocks need only the validated byte range in their node.
+// Regular pages have at most 512 tokens so this tag is unambiguous.
+constant constexpr U literalPage=0xffffffffu;
 struct Page {
     U node,position,count,unused;
     U token[pageSize];
@@ -342,11 +345,16 @@ GSC_KERNEL(mica_png_parse) {
             U f=s.word(bit/8);
             bit+=32;body=bit;nt=pos=f&65535;
             if((f>>16)!=(nt^65535u)||nt>j.size||s.limit()-bit<nt*8)return;
-            if(budget<=1+nt/8)return;
-            budget-=1+nt/8;
-            for(U start=0;start<nt;start+=32){
-                U off=start+lane;
-                if(writer.submit(start,off,U(off<nt),off<nt?s.in[bit/8+off]:0,0,0))return;
+            if(!budget)return;
+            --budget;
+            if(nt){
+                U page=from(!lane?addWord(counts+2,1u):0,0);
+                if(page>=maxPages)return;
+                if(!lane){
+                    pages[page].node=node;
+                    pages[page].position=0;
+                    pages[page].count=literalPage;
+                }
             }
             bit+=8*nt;
         }else{
@@ -437,6 +445,16 @@ GSC_KERNEL(mica_png_expand) {
     device U* out=links+j.output;
     if(tokens)tokens+=j.output;
     U offset=node.offset+page.position;
+    if(page.count==literalPage){
+        // parse checked LEN/NLEN, alignment and input bounds. chain checked
+        // the output extent and adjacency before marking the stream staged.
+        device const Byte* bytes=idat+j.input+2+(node.body>>3);
+        for(U k=lane;k<node.bytes;k+=32){
+            if(tokens)tokens[offset+k]=0;
+            out[offset+k]=0x80000000u|bytes[k];
+        }
+        return;
+    }
     U window=256u<<(idat[j.input]>>4);
     for(U i=0;i<page.count;i+=32){
         U n=i+lane,word=n<page.count?page.token[n]:0;
