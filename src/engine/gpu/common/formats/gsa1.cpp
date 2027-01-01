@@ -978,7 +978,11 @@ struct Archive : Catalog {
                     return b.raw>maxBatch?std::max(weight,cap+1):weight;
                 },cpu,prepareGpu,gpu,[](const Decoded&){return false;},
                 [&](size_t,Decoded result){save(std::move(result.ranges),std::move(result.raw),std::move(result.images),1,std::move(result.tiff));});
-            mixed::report(verify?"gsa-verify":"gsa-unpack",stats,device&&device->onCpu(),schedule.outer,device?device->cpuJobs():1);
+            // The pack's readback can reuse an initialized image codec even
+            // when every selected batch is ordinary/stored. No inner worker
+            // is invoked in that case; report the effective reservation.
+            mixed::report(verify?"gsa-verify":"gsa-unpack",stats,device&&device->onCpu(),schedule.outer,
+                          imageWork&&device?device->cpuJobs():1);
         }else{
         std::future<Ready> pending;
         std::future<void> finished;

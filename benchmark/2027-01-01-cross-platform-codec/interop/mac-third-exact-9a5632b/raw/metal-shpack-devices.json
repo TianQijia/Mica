@@ -1,0 +1,1 @@
+{"schema":1,"requested":"auto","selected":"metal","devices":[{"backend":"metal","name":"Apple M4","compiled":true,"available":true,"reason":""},{"backend":"cuda","name":"CUDA","compiled":false,"available":false,"reason":"not compiled"},{"backend":"cpu","name":"SPD2 CPU","compiled":true,"available":true,"reason":""}]}

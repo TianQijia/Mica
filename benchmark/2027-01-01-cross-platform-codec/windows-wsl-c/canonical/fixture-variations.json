@@ -1,0 +1,419 @@
+{
+  "mac-cpu": {
+    "docs/project.docx": {
+      "win_sha": "ba69d827617e3752d3d1135a161485def5779b18ed6c1bccf12b8f5922bb573a",
+      "other_sha": "f5e69d4cb9f2ddc08a6d862f2ddf30050f419627cc0100706d810bd229448e8d",
+      "size": [
+        1132,
+        1132
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/slides.pptx": {
+      "win_sha": "8e36cca2b8caa9b4d69383f60f5efa781b80319dcda766a1d30cf311e5dd492e",
+      "other_sha": "6ff6d2782c12b93207d90ddc253d6e62b0ddff693f4aca5c64a038d741b7f346",
+      "size": [
+        4394,
+        4394
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/table.xlsx": {
+      "win_sha": "57faca854e26e7cae001165ae1b8f724ff5a76d1929481e90be4e4ff3ba521e9",
+      "other_sha": "5cebedc4a1604295d5439a151aae213ce9150279876f4c735f02fb401a753282",
+      "size": [
+        1708,
+        1708
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "misc/already.gz": {
+      "win_sha": "e2ed2f61f462c929987563cf0fab779068b65df64cb73d0ec90d00c45ccee889",
+      "other_sha": "fc86d36ecce88750087a21571d47bbbb3e98bdf99ea1d9483564124c66569029",
+      "size": [
+        58,
+        58
+      ],
+      "OS": [
+        10,
+        255
+      ],
+      "decoded_identical": true
+    },
+    "misc/packed.zip": {
+      "win_sha": "37130cdaf97a90a15839fe4051525831d5a2e7fe568209642aa33bcb461f202b",
+      "other_sha": "b6b6c56fc29a3189bf1d4f51965255454cdc9e6bf5ec3c5ed1df12c0ef240c31",
+      "size": [
+        633,
+        633
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    }
+  },
+  "mac-metal": {
+    "docs/project.docx": {
+      "win_sha": "ba69d827617e3752d3d1135a161485def5779b18ed6c1bccf12b8f5922bb573a",
+      "other_sha": "f5e69d4cb9f2ddc08a6d862f2ddf30050f419627cc0100706d810bd229448e8d",
+      "size": [
+        1132,
+        1132
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/slides.pptx": {
+      "win_sha": "8e36cca2b8caa9b4d69383f60f5efa781b80319dcda766a1d30cf311e5dd492e",
+      "other_sha": "6ff6d2782c12b93207d90ddc253d6e62b0ddff693f4aca5c64a038d741b7f346",
+      "size": [
+        4394,
+        4394
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/table.xlsx": {
+      "win_sha": "57faca854e26e7cae001165ae1b8f724ff5a76d1929481e90be4e4ff3ba521e9",
+      "other_sha": "5cebedc4a1604295d5439a151aae213ce9150279876f4c735f02fb401a753282",
+      "size": [
+        1708,
+        1708
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "misc/already.gz": {
+      "win_sha": "e2ed2f61f462c929987563cf0fab779068b65df64cb73d0ec90d00c45ccee889",
+      "other_sha": "fc86d36ecce88750087a21571d47bbbb3e98bdf99ea1d9483564124c66569029",
+      "size": [
+        58,
+        58
+      ],
+      "OS": [
+        10,
+        255
+      ],
+      "decoded_identical": true
+    },
+    "misc/packed.zip": {
+      "win_sha": "37130cdaf97a90a15839fe4051525831d5a2e7fe568209642aa33bcb461f202b",
+      "other_sha": "b6b6c56fc29a3189bf1d4f51965255454cdc9e6bf5ec3c5ed1df12c0ef240c31",
+      "size": [
+        633,
+        633
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    }
+  },
+  "linux-cpu": {
+    "docs/project.docx": {
+      "win_sha": "ba69d827617e3752d3d1135a161485def5779b18ed6c1bccf12b8f5922bb573a",
+      "other_sha": "f5e69d4cb9f2ddc08a6d862f2ddf30050f419627cc0100706d810bd229448e8d",
+      "size": [
+        1132,
+        1132
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/slides.pptx": {
+      "win_sha": "8e36cca2b8caa9b4d69383f60f5efa781b80319dcda766a1d30cf311e5dd492e",
+      "other_sha": "6ff6d2782c12b93207d90ddc253d6e62b0ddff693f4aca5c64a038d741b7f346",
+      "size": [
+        4394,
+        4394
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/table.xlsx": {
+      "win_sha": "57faca854e26e7cae001165ae1b8f724ff5a76d1929481e90be4e4ff3ba521e9",
+      "other_sha": "5cebedc4a1604295d5439a151aae213ce9150279876f4c735f02fb401a753282",
+      "size": [
+        1708,
+        1708
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "misc/already.gz": {
+      "win_sha": "e2ed2f61f462c929987563cf0fab779068b65df64cb73d0ec90d00c45ccee889",
+      "other_sha": "6cfb35ed694977833ed9b8cd980e783f2ad9d69f021ed848bfde852330ef1a16",
+      "size": [
+        58,
+        58
+      ],
+      "OS": [
+        10,
+        3
+      ],
+      "decoded_identical": true
+    },
+    "misc/packed.zip": {
+      "win_sha": "37130cdaf97a90a15839fe4051525831d5a2e7fe568209642aa33bcb461f202b",
+      "other_sha": "b6b6c56fc29a3189bf1d4f51965255454cdc9e6bf5ec3c5ed1df12c0ef240c31",
+      "size": [
+        633,
+        633
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    }
+  },
+  "win-cpu": {},
+  "win-cuda": {},
+  "wsl-cpu": {
+    "docs/project.docx": {
+      "win_sha": "ba69d827617e3752d3d1135a161485def5779b18ed6c1bccf12b8f5922bb573a",
+      "other_sha": "f5e69d4cb9f2ddc08a6d862f2ddf30050f419627cc0100706d810bd229448e8d",
+      "size": [
+        1132,
+        1132
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/slides.pptx": {
+      "win_sha": "8e36cca2b8caa9b4d69383f60f5efa781b80319dcda766a1d30cf311e5dd492e",
+      "other_sha": "6ff6d2782c12b93207d90ddc253d6e62b0ddff693f4aca5c64a038d741b7f346",
+      "size": [
+        4394,
+        4394
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/table.xlsx": {
+      "win_sha": "57faca854e26e7cae001165ae1b8f724ff5a76d1929481e90be4e4ff3ba521e9",
+      "other_sha": "5cebedc4a1604295d5439a151aae213ce9150279876f4c735f02fb401a753282",
+      "size": [
+        1708,
+        1708
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "misc/already.gz": {
+      "win_sha": "e2ed2f61f462c929987563cf0fab779068b65df64cb73d0ec90d00c45ccee889",
+      "other_sha": "6cfb35ed694977833ed9b8cd980e783f2ad9d69f021ed848bfde852330ef1a16",
+      "size": [
+        58,
+        58
+      ],
+      "OS": [
+        10,
+        3
+      ],
+      "decoded_identical": true
+    },
+    "misc/packed.zip": {
+      "win_sha": "37130cdaf97a90a15839fe4051525831d5a2e7fe568209642aa33bcb461f202b",
+      "other_sha": "b6b6c56fc29a3189bf1d4f51965255454cdc9e6bf5ec3c5ed1df12c0ef240c31",
+      "size": [
+        633,
+        633
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    }
+  },
+  "wsl-cuda": {
+    "docs/project.docx": {
+      "win_sha": "ba69d827617e3752d3d1135a161485def5779b18ed6c1bccf12b8f5922bb573a",
+      "other_sha": "f5e69d4cb9f2ddc08a6d862f2ddf30050f419627cc0100706d810bd229448e8d",
+      "size": [
+        1132,
+        1132
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/slides.pptx": {
+      "win_sha": "8e36cca2b8caa9b4d69383f60f5efa781b80319dcda766a1d30cf311e5dd492e",
+      "other_sha": "6ff6d2782c12b93207d90ddc253d6e62b0ddff693f4aca5c64a038d741b7f346",
+      "size": [
+        4394,
+        4394
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "docs/table.xlsx": {
+      "win_sha": "57faca854e26e7cae001165ae1b8f724ff5a76d1929481e90be4e4ff3ba521e9",
+      "other_sha": "5cebedc4a1604295d5439a151aae213ce9150279876f4c735f02fb401a753282",
+      "size": [
+        1708,
+        1708
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    },
+    "misc/already.gz": {
+      "win_sha": "e2ed2f61f462c929987563cf0fab779068b65df64cb73d0ec90d00c45ccee889",
+      "other_sha": "6cfb35ed694977833ed9b8cd980e783f2ad9d69f021ed848bfde852330ef1a16",
+      "size": [
+        58,
+        58
+      ],
+      "OS": [
+        10,
+        3
+      ],
+      "decoded_identical": true
+    },
+    "misc/packed.zip": {
+      "win_sha": "37130cdaf97a90a15839fe4051525831d5a2e7fe568209642aa33bcb461f202b",
+      "other_sha": "b6b6c56fc29a3189bf1d4f51965255454cdc9e6bf5ec3c5ed1df12c0ef240c31",
+      "size": [
+        633,
+        633
+      ],
+      "create_system": [
+        [
+          0
+        ],
+        [
+          3
+        ]
+      ],
+      "decoded_identical": true
+    }
+  }
+}

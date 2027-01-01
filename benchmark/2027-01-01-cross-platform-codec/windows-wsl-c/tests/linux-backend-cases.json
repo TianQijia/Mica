@@ -1,0 +1,6060 @@
+[
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {},
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {},
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-2.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-4.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-6.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-8.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-10.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nViDiA"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nViDiA"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-12.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "metal",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "metal backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-14.gsc"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-16.gsc"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "<tmp>/sample.png",
+      "<tmp>/case-18.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "<tmp>/sample.png",
+      "<tmp>/case-20.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cuda",
+      "<tmp>/sample.png",
+      "<tmp>/case-22.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "<tmp>/sample.png",
+      "<tmp>/case-24.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "<tmp>/sample.png",
+      "<tmp>/case-26.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "<tmp>/sample.png",
+      "<tmp>/case-28.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "nvidia",
+      "<tmp>/sample.png",
+      "<tmp>/case-30.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "metal",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "metal backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "metal",
+      "<tmp>/sample.png",
+      "<tmp>/case-32.gsc"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "bad"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "bad",
+      "<tmp>/sample.png",
+      "<tmp>/case-34.gsc"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "<tmp>/sample.png",
+      "<tmp>/case-36.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cuda",
+      "<tmp>/sample.png",
+      "<tmp>/case-38.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "<tmp>/sample.png",
+      "<tmp>/case-40.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cuda",
+      "<tmp>/sample.png",
+      "<tmp>/case-42.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-44.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": true,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cuda",
+      "<tmp>/sample.png",
+      "<tmp>/case-46.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "<tmp>/sample.png",
+      "<tmp>/case-48.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {},
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nViDiA"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "metal",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "metal backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cpu",
+      "--jobs",
+      "1",
+      "<tmp>/case-59.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-59.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-59.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-59.gsa"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-59.gsa"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-59.gsa"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-59.gsa"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cpu",
+      "--jobs",
+      "1",
+      "<tmp>/case-67.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-67.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-67.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-67.gsa"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-67.gsa"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-67.gsa"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-67.gsa"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cuda",
+      "--jobs",
+      "1",
+      "<tmp>/case-75.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cpu",
+      "--jobs",
+      "1",
+      "<tmp>/case-77.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-77.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-77.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-77.gsa"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-77.gsa"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-77.gsa"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-77.gsa"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "--jobs",
+      "1",
+      "<tmp>/case-85.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "--jobs",
+      "1",
+      "<tmp>/case-87.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "nvidia",
+      "--jobs",
+      "1",
+      "<tmp>/case-89.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "metal",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "metal backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "metal",
+      "--jobs",
+      "1",
+      "<tmp>/case-91.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "bad"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "bad",
+      "--jobs",
+      "1",
+      "<tmp>/case-93.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "--jobs",
+      "1",
+      "<tmp>/case-95.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cuda",
+      "--jobs",
+      "1",
+      "<tmp>/case-97.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "--jobs",
+      "1",
+      "<tmp>/case-99.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cuda",
+      "--jobs",
+      "1",
+      "<tmp>/case-101.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": true,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "--backend",
+      "cuda",
+      "--jobs",
+      "1",
+      "<tmp>/case-104.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: not compiled"
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cpu",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "--backend",
+      "cpu",
+      "--jobs",
+      "1",
+      "<tmp>/case-106.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {},
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {},
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-109.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-111.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-113.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-115.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-117.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nViDiA"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nViDiA"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-119.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "metal",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "metal backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-121.gsc"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-123.gsc"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "<tmp>/sample.png",
+      "<tmp>/case-125.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "<tmp>/sample.png",
+      "<tmp>/case-127.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cuda",
+      "<tmp>/sample.png",
+      "<tmp>/case-129.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "<tmp>/sample.png",
+      "<tmp>/case-131.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "<tmp>/sample.png",
+      "<tmp>/case-133.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "<tmp>/sample.png",
+      "<tmp>/case-135.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "nvidia",
+      "<tmp>/sample.png",
+      "<tmp>/case-137.gsc"
+    ],
+    "signal": "GSC1 · CUDA · mode=5 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "metal",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "metal backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "metal",
+      "<tmp>/sample.png",
+      "<tmp>/case-139.gsc"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "bad"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "bad",
+      "<tmp>/sample.png",
+      "<tmp>/case-141.gsc"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "No NVIDIA CUDA device visible. Check the driver and GPU access."
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "<tmp>/sample.png",
+      "<tmp>/case-143.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "No NVIDIA CUDA device visible. Check the driver and GPU access."
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cuda",
+      "<tmp>/sample.png",
+      "<tmp>/case-145.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: No NVIDIA CUDA device visible. Check the driver and GPU access."
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "no compatible CUDA device or driver"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "<tmp>/sample.png",
+      "<tmp>/case-147.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "no compatible CUDA device or driver"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "cpu",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cuda",
+      "<tmp>/sample.png",
+      "<tmp>/case-149.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: no compatible CUDA device or driver"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "NVIDIA CUDA driver unavailable (libcuda.so.1). Check the NVIDIA driver and GPU access. libcuda.so.1: cannot open shared object file: No such file or directory"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "<tmp>/sample.png",
+      "<tmp>/case-151.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": true,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "NVIDIA CUDA driver unavailable (libcuda.so.1). Check the NVIDIA driver and GPU access. libcuda.so.1: cannot open shared object file: No such file or directory"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cuda",
+      "<tmp>/sample.png",
+      "<tmp>/case-153.gsc"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: NVIDIA CUDA driver unavailable (libcuda.so.1). Check the NVIDIA driver and GPU access. libcuda.so.1: cannot open shared object file: No such file or directory"
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "NVIDIA CUDA driver unavailable (libcuda.so.1). Check the NVIDIA driver and GPU access. libcuda.so.1: cannot open shared object file: No such file or directory"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "<tmp>/sample.png",
+      "<tmp>/case-155.gsc"
+    ],
+    "signal": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shc",
+    "env": {
+      "MICA_CUDA_CODE": "invalid"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "auto",
+      "--pixels",
+      "<tmp>/sample.png",
+      "<tmp>/invalid-shc"
+    ],
+    "signal": "",
+    "error": "MICA_CUDA_CODE accepts auto or ptx"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {},
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nViDiA"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "metal",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "metal backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cpu",
+      "--jobs",
+      "1",
+      "<tmp>/case-167.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-167.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-167.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-167.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-167.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-167.gsa"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-167.gsa"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cpu",
+      "--jobs",
+      "1",
+      "<tmp>/case-175.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-175.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-175.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-175.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-175.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-175.gsa"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-175.gsa"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cuda",
+      "--jobs",
+      "1",
+      "<tmp>/case-183.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 34461 B · CUDA 缓冲峰值 4587520 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cpu",
+      "--jobs",
+      "1",
+      "<tmp>/case-185.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-185.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-185.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-185.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-185.gsa"
+    ],
+    "signal": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 2555904 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "metal"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-185.gsa"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "bad"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "verify",
+      "<tmp>/case-185.gsa"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "--jobs",
+      "1",
+      "<tmp>/case-193.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 34461 B · CUDA 缓冲峰值 4587520 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "--jobs",
+      "1",
+      "<tmp>/case-195.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 34461 B · CUDA 缓冲峰值 4587520 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "nvidia",
+      "--jobs",
+      "1",
+      "<tmp>/case-197.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 34461 B · CUDA 缓冲峰值 4587520 / 4273242112 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "metal",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "metal backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cuda"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "metal",
+      "--jobs",
+      "1",
+      "<tmp>/case-199.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "metal backend unavailable: not compiled"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "bad"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "bad",
+      "--jobs",
+      "1",
+      "<tmp>/case-201.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "Expected backend auto, cpu, metal or cuda"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "No NVIDIA CUDA device visible. Check the driver and GPU access."
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "--jobs",
+      "1",
+      "<tmp>/case-203.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "No NVIDIA CUDA device visible. Check the driver and GPU access."
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia",
+      "CUDA_VISIBLE_DEVICES": "-1"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cuda",
+      "--jobs",
+      "1",
+      "<tmp>/case-205.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: No NVIDIA CUDA device visible. Check the driver and GPU access."
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "auto"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "no compatible CUDA device or driver"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": true,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "--jobs",
+      "1",
+      "<tmp>/case-207.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "no compatible CUDA device or driver"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "cpu",
+      "MICA_CUDA_DEVICE": "99999"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "cuda",
+      "--jobs",
+      "1",
+      "<tmp>/case-209.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: no compatible CUDA device or driver"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "devices"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "auto",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "NVIDIA CUDA driver unavailable (libcuda.so.1). Check the NVIDIA driver and GPU access. libcuda.so.1: cannot open shared object file: No such file or directory"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": true,
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": null,
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "NVIDIA CUDA driver unavailable (libcuda.so.1). Check the NVIDIA driver and GPU access. libcuda.so.1: cannot open shared object file: No such file or directory"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": "cuda backend unavailable"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "auto"
+    },
+    "ok": false,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "--backend",
+      "cuda",
+      "--jobs",
+      "1",
+      "<tmp>/case-212.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "cuda backend unavailable: NVIDIA CUDA driver unavailable (libcuda.so.1). Check the NVIDIA driver and GPU access. libcuda.so.1: cannot open shared object file: No such file or directory"
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "devices",
+      "--backend",
+      "cpu"
+    ],
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": true,
+          "available": false,
+          "reason": "NVIDIA CUDA driver unavailable (libcuda.so.1). Check the NVIDIA driver and GPU access. libcuda.so.1: cannot open shared object file: No such file or directory"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_GPU": "nvidia"
+    },
+    "ok": true,
+    "no_driver": true,
+    "args": [
+      "pack",
+      "--backend",
+      "cpu",
+      "--jobs",
+      "1",
+      "<tmp>/case-214.gsa",
+      "<tmp>/sample.png"
+    ],
+    "signal": "GSA1 · 1 项 · 1 个批次 · 134941 → 27967 B · SPD2 CPU · GPU 缓冲 0 B",
+    "error": ""
+  },
+  {
+    "target": "cuda",
+    "tool": "shpack",
+    "env": {
+      "MICA_CUDA_CODE": "invalid"
+    },
+    "ok": false,
+    "no_driver": false,
+    "args": [
+      "pack",
+      "--backend",
+      "auto",
+      "<tmp>/invalid-shpack",
+      "<tmp>/sample.png"
+    ],
+    "signal": "",
+    "error": "Mica Archive · MICA_CUDA_CODE accepts auto or ptx"
+  }
+]

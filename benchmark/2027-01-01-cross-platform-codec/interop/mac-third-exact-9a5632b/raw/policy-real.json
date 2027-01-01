@@ -1,0 +1,1119 @@
+[
+  {
+    "binary": "cpu/shc",
+    "args": [
+      "devices"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"auto\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu/shc",
+    "args": [
+      "devices"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"cpu\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"metal\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "metal backend unavailable"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "devices"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"auto\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "devices"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"cpu\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"metal\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "metal backend unavailable"
+  },
+  {
+    "binary": "cpu/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cpu",
+      "--pixels",
+      "--jobs",
+      "4",
+      "$TMP/sample.png",
+      "$TMP/real-cpu.gsc"
+    ],
+    "requested": "cuda",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/auto-cpu.gsc"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cuda",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/refuse-cpu.gsc"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "",
+    "stderr": "cuda backend unavailable: not compiled"
+  },
+  {
+    "binary": "cpu-scalar/shc",
+    "args": [
+      "devices"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"auto\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-scalar/shc",
+    "args": [
+      "devices"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"cpu\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-scalar/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu-scalar/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu-scalar/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"metal\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "metal backend unavailable"
+  },
+  {
+    "binary": "cpu-scalar/shpack",
+    "args": [
+      "devices"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"auto\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-scalar/shpack",
+    "args": [
+      "devices"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"cpu\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-scalar/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu-scalar/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu-scalar/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"metal\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "metal backend unavailable"
+  },
+  {
+    "binary": "cpu-scalar/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cpu",
+      "--pixels",
+      "--jobs",
+      "4",
+      "$TMP/sample.png",
+      "$TMP/real-cpu-scalar.gsc"
+    ],
+    "requested": "cuda",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-scalar/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/auto-cpu-scalar.gsc"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-scalar/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cuda",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/refuse-cpu-scalar.gsc"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "",
+    "stderr": "cuda backend unavailable: not compiled"
+  },
+  {
+    "binary": "cpu-native/shc",
+    "args": [
+      "devices"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"auto\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-native/shc",
+    "args": [
+      "devices"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"cpu\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-native/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu-native/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu-native/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"metal\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "metal backend unavailable"
+  },
+  {
+    "binary": "cpu-native/shpack",
+    "args": [
+      "devices"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"auto\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-native/shpack",
+    "args": [
+      "devices"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"cpu\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-native/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu-native/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "cpu-native/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"metal\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Metal\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "metal backend unavailable"
+  },
+  {
+    "binary": "cpu-native/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cpu",
+      "--pixels",
+      "--jobs",
+      "4",
+      "$TMP/sample.png",
+      "$TMP/real-cpu-native.gsc"
+    ],
+    "requested": "cuda",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-native/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/auto-cpu-native.gsc"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu-native/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cuda",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/refuse-cpu-native.gsc"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "",
+    "stderr": "cuda backend unavailable: not compiled"
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "devices"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"auto\",\"selected\":\"metal\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "devices"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"cpu\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"metal\",\"selected\":\"metal\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "devices"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"auto\",\"selected\":\"metal\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "devices"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"cpu\",\"selected\":\"cpu\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "cuda"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "nvidia"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 1,
+    "stdout": "{\"schema\":1,\"requested\":\"cuda\",\"selected\":null,\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": "cuda backend unavailable"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "devices",
+      "--backend",
+      "metal"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"schema\":1,\"requested\":\"metal\",\"selected\":\"metal\",\"devices\":[{\"backend\":\"metal\",\"name\":\"Apple M4\",\"compiled\":true,\"available\":true,\"reason\":\"\"},{\"backend\":\"cuda\",\"name\":\"CUDA\",\"compiled\":false,\"available\":false,\"reason\":\"not compiled\"},{\"backend\":\"cpu\",\"name\":\"SPD2 CPU\",\"compiled\":true,\"available\":true,\"reason\":\"\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cpu",
+      "--pixels",
+      "--jobs",
+      "4",
+      "$TMP/sample.png",
+      "$TMP/real-metal.gsc"
+    ],
+    "requested": "cuda",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/auto-metal.gsc"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSC1 · Metal · mode=5 · 257 × 131 RGBA8 · 27465 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cuda",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/refuse-metal.gsc"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 1,
+    "stdout": "",
+    "stderr": "cuda backend unavailable: not compiled"
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/invalid.gsc"
+    ],
+    "requested": "auto",
+    "options": {
+      "MICA_METAL_MEMORY_MIB": "invalid"
+    },
+    "rc": 1,
+    "stdout": "",
+    "stderr": "MICA_METAL_MEMORY_MIB requires a positive integer"
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/invalid.gsc"
+    ],
+    "requested": "metal",
+    "options": {
+      "MICA_METAL_MEMORY_MIB": "invalid"
+    },
+    "rc": 1,
+    "stdout": "",
+    "stderr": "MICA_METAL_MEMORY_MIB requires a positive integer"
+  },
+  {
+    "binary": "metal/shc",
+    "args": [
+      "pack",
+      "gsc1",
+      "--backend",
+      "cpu",
+      "--pixels",
+      "$TMP/sample.png",
+      "$TMP/invalid.gsc"
+    ],
+    "requested": "metal",
+    "options": {
+      "MICA_METAL_MEMORY_MIB": "invalid"
+    },
+    "rc": 0,
+    "stdout": "GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 27474 B · 校验通过",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "pack",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "$TMP/cpu-auto-1.gsa",
+      "$TMP/collection"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 6 项 · 4 个批次 · 829166 → 56404 B · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-pack cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=3235912 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1\nMICA_MIXED_STATS gsa-verify cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2734988 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "verify",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "$TMP/cpu-auto-1.gsa"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-verify cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2734988 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "unpack",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "$TMP/cpu-auto-1.gsa",
+      "$TMP/cpu-auto-1"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-unpack cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2734988 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "info",
+      "$TMP/cpu-auto-1.gsa"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"version\":1,\"format\":\"GSA1\",\"original\":829166,\"packed\":56404,\"blocks\":4,\"storedAccounting\":\"proportional\",\"entries\":[{\"id\":0,\"path\":\"empty\",\"size\":0,\"stored\":0,\"kind\":\"dir\",\"width\":0,\"height\":0,\"mode\":493,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":1,\"path\":\"text.txt\",\"size\":81920,\"stored\":40,\"kind\":\"CPU-ZSTD\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"dd589dbe5f7c5a9cc68cd93fa2a228da780bb4e5b56c4da5fc7f03e025b2b5e7\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"CPU-ZSTD\"},{\"id\":2,\"path\":\"photo.jpg\",\"size\":1676,\"stored\":1676,\"kind\":\"CPU-STORE\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"df67efd4f1f3798c839e507354dec28d63eda7db38ce54376705e6900ba3a611\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":3,\"path\":\"img.png\",\"size\":134941,\"stored\":27797,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"709e1ed5ef8c5209907cb91a326554adc63ec9f4d23b903fc2e98da3c12c6ba2\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":4,\"path\":\"img2.png\",\"size\":411893,\"stored\":18113,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"1b581c5464a159b7e0836a8240bf64ee4ff33cf55c81323ce487cbaf620093db\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":5,\"path\":\"bitmap.bmp\",\"size\":198736,\"stored\":8179,\"kind\":\"GSC1-BMP\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-BMP\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "pack",
+      "--jobs",
+      "4",
+      "--backend",
+      "auto",
+      "$TMP/cpu-auto-4.gsa",
+      "$TMP/collection"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 6 项 · 4 个批次 · 829166 → 56404 B · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-pack cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=7510968 peak_items=4 prep=2 writer=4 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=6 pipeline_jobs=3 codec_jobs=2 job_budget=4\nMICA_MIXED_STATS gsa-verify cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=6737607 peak_items=4 prep=2 writer=4 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=6 pipeline_jobs=3 codec_jobs=2 job_budget=4"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "verify",
+      "--jobs",
+      "4",
+      "--backend",
+      "auto",
+      "$TMP/cpu-auto-4.gsa"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-verify cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=6737607 peak_items=4 prep=2 writer=4 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=6 pipeline_jobs=3 codec_jobs=2 job_budget=4"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "unpack",
+      "--jobs",
+      "4",
+      "--backend",
+      "auto",
+      "$TMP/cpu-auto-4.gsa",
+      "$TMP/cpu-auto-4"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-unpack cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=6737607 peak_items=4 prep=2 writer=4 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=6 pipeline_jobs=3 codec_jobs=2 job_budget=4"
+  },
+  {
+    "binary": "cpu/shpack",
+    "args": [
+      "info",
+      "$TMP/cpu-auto-4.gsa"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"version\":1,\"format\":\"GSA1\",\"original\":829166,\"packed\":56404,\"blocks\":4,\"storedAccounting\":\"proportional\",\"entries\":[{\"id\":0,\"path\":\"empty\",\"size\":0,\"stored\":0,\"kind\":\"dir\",\"width\":0,\"height\":0,\"mode\":493,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":1,\"path\":\"text.txt\",\"size\":81920,\"stored\":40,\"kind\":\"CPU-ZSTD\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"dd589dbe5f7c5a9cc68cd93fa2a228da780bb4e5b56c4da5fc7f03e025b2b5e7\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"CPU-ZSTD\"},{\"id\":2,\"path\":\"photo.jpg\",\"size\":1676,\"stored\":1676,\"kind\":\"CPU-STORE\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"df67efd4f1f3798c839e507354dec28d63eda7db38ce54376705e6900ba3a611\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":3,\"path\":\"img.png\",\"size\":134941,\"stored\":27797,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"709e1ed5ef8c5209907cb91a326554adc63ec9f4d23b903fc2e98da3c12c6ba2\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":4,\"path\":\"img2.png\",\"size\":411893,\"stored\":18113,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"1b581c5464a159b7e0836a8240bf64ee4ff33cf55c81323ce487cbaf620093db\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":5,\"path\":\"bitmap.bmp\",\"size\":198736,\"stored\":8179,\"kind\":\"GSC1-BMP\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-BMP\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "pack",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "$TMP/metal-cpu-1.gsa",
+      "$TMP/collection"
+    ],
+    "requested": "metal",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 6 项 · 4 个批次 · 829166 → 56404 B · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-pack cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=3235912 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1\nMICA_MIXED_STATS gsa-verify cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2734988 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "verify",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "$TMP/metal-cpu-1.gsa"
+    ],
+    "requested": "metal",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-verify cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2734988 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "unpack",
+      "--jobs",
+      "1",
+      "--backend",
+      "cpu",
+      "$TMP/metal-cpu-1.gsa",
+      "$TMP/metal-cpu-1"
+    ],
+    "requested": "metal",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-unpack cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2734988 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "info",
+      "$TMP/metal-cpu-1.gsa"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"version\":1,\"format\":\"GSA1\",\"original\":829166,\"packed\":56404,\"blocks\":4,\"storedAccounting\":\"proportional\",\"entries\":[{\"id\":0,\"path\":\"empty\",\"size\":0,\"stored\":0,\"kind\":\"dir\",\"width\":0,\"height\":0,\"mode\":493,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":1,\"path\":\"text.txt\",\"size\":81920,\"stored\":40,\"kind\":\"CPU-ZSTD\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"dd589dbe5f7c5a9cc68cd93fa2a228da780bb4e5b56c4da5fc7f03e025b2b5e7\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"CPU-ZSTD\"},{\"id\":2,\"path\":\"photo.jpg\",\"size\":1676,\"stored\":1676,\"kind\":\"CPU-STORE\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"df67efd4f1f3798c839e507354dec28d63eda7db38ce54376705e6900ba3a611\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":3,\"path\":\"img.png\",\"size\":134941,\"stored\":27797,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"709e1ed5ef8c5209907cb91a326554adc63ec9f4d23b903fc2e98da3c12c6ba2\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":4,\"path\":\"img2.png\",\"size\":411893,\"stored\":18113,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"1b581c5464a159b7e0836a8240bf64ee4ff33cf55c81323ce487cbaf620093db\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":5,\"path\":\"bitmap.bmp\",\"size\":198736,\"stored\":8179,\"kind\":\"GSC1-BMP\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-BMP\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "pack",
+      "--jobs",
+      "4",
+      "--backend",
+      "cpu",
+      "$TMP/metal-cpu-4.gsa",
+      "$TMP/collection"
+    ],
+    "requested": "metal",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 6 项 · 4 个批次 · 829166 → 56404 B · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-pack cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=7510968 peak_items=4 prep=2 writer=4 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=6 pipeline_jobs=3 codec_jobs=2 job_budget=4\nMICA_MIXED_STATS gsa-verify cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=6737607 peak_items=4 prep=2 writer=4 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=6 pipeline_jobs=3 codec_jobs=2 job_budget=4"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "verify",
+      "--jobs",
+      "4",
+      "--backend",
+      "cpu",
+      "$TMP/metal-cpu-4.gsa"
+    ],
+    "requested": "metal",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-verify cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=6737607 peak_items=4 prep=2 writer=4 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=6 pipeline_jobs=3 codec_jobs=2 job_budget=4"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "unpack",
+      "--jobs",
+      "4",
+      "--backend",
+      "cpu",
+      "$TMP/metal-cpu-4.gsa",
+      "$TMP/metal-cpu-4"
+    ],
+    "requested": "metal",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+    "stderr": "MICA_MIXED_STATS gsa-unpack cpu=4 gpu=0 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=6737607 peak_items=4 prep=2 writer=4 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=6 pipeline_jobs=3 codec_jobs=2 job_budget=4"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "info",
+      "$TMP/metal-cpu-4.gsa"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"version\":1,\"format\":\"GSA1\",\"original\":829166,\"packed\":56404,\"blocks\":4,\"storedAccounting\":\"proportional\",\"entries\":[{\"id\":0,\"path\":\"empty\",\"size\":0,\"stored\":0,\"kind\":\"dir\",\"width\":0,\"height\":0,\"mode\":493,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":1,\"path\":\"text.txt\",\"size\":81920,\"stored\":40,\"kind\":\"CPU-ZSTD\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"dd589dbe5f7c5a9cc68cd93fa2a228da780bb4e5b56c4da5fc7f03e025b2b5e7\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"CPU-ZSTD\"},{\"id\":2,\"path\":\"photo.jpg\",\"size\":1676,\"stored\":1676,\"kind\":\"CPU-STORE\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"df67efd4f1f3798c839e507354dec28d63eda7db38ce54376705e6900ba3a611\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":3,\"path\":\"img.png\",\"size\":134941,\"stored\":27797,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"709e1ed5ef8c5209907cb91a326554adc63ec9f4d23b903fc2e98da3c12c6ba2\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":4,\"path\":\"img2.png\",\"size\":411893,\"stored\":18113,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"1b581c5464a159b7e0836a8240bf64ee4ff33cf55c81323ce487cbaf620093db\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":5,\"path\":\"bitmap.bmp\",\"size\":198736,\"stored\":8179,\"kind\":\"GSC1-BMP\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-BMP\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "pack",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "$TMP/metal-auto-1.gsa",
+      "$TMP/collection"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 6 项 · 4 个批次 · 829166 → 62898 B · Metal 缓冲峰值 16384000 / 13400301568 B",
+    "stderr": "MICA_MIXED_STATS gsa-pack cpu=2 gpu=2 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=3235912 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1\nMICA_MIXED_STATS gsa-verify cpu=2 gpu=2 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2741482 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "verify",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "$TMP/metal-auto-1.gsa"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 全部内容校验通过 · Metal 缓冲峰值 8585216 / 13400301568 B",
+    "stderr": "MICA_MIXED_STATS gsa-verify cpu=2 gpu=2 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2741482 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "unpack",
+      "--jobs",
+      "1",
+      "--backend",
+      "auto",
+      "$TMP/metal-auto-1.gsa",
+      "$TMP/metal-auto-1"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 解压并校验通过 · Metal 缓冲峰值 8585216 / 13400301568 B",
+    "stderr": "MICA_MIXED_STATS gsa-unpack cpu=2 gpu=2 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=2741482 peak_items=1 prep=2 writer=0 peak_workers=1 gpu_while_prep_pending=0 gpu_while_writer_pending=0 waits=4 pipeline_jobs=1 codec_jobs=1 job_budget=1"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "info",
+      "$TMP/metal-auto-1.gsa"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"version\":1,\"format\":\"GSA1\",\"original\":829166,\"packed\":62898,\"blocks\":4,\"storedAccounting\":\"proportional\",\"entries\":[{\"id\":0,\"path\":\"empty\",\"size\":0,\"stored\":0,\"kind\":\"dir\",\"width\":0,\"height\":0,\"mode\":493,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":1,\"path\":\"text.txt\",\"size\":81920,\"stored\":40,\"kind\":\"CPU-ZSTD\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"dd589dbe5f7c5a9cc68cd93fa2a228da780bb4e5b56c4da5fc7f03e025b2b5e7\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"CPU-ZSTD\"},{\"id\":2,\"path\":\"photo.jpg\",\"size\":1676,\"stored\":1676,\"kind\":\"CPU-STORE\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"df67efd4f1f3798c839e507354dec28d63eda7db38ce54376705e6900ba3a611\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":3,\"path\":\"img.png\",\"size\":134941,\"stored\":34291,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"709e1ed5ef8c5209907cb91a326554adc63ec9f4d23b903fc2e98da3c12c6ba2\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":4,\"path\":\"img2.png\",\"size\":411893,\"stored\":18113,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"1b581c5464a159b7e0836a8240bf64ee4ff33cf55c81323ce487cbaf620093db\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":5,\"path\":\"bitmap.bmp\",\"size\":198736,\"stored\":8179,\"kind\":\"GSC1-BMP\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-BMP\"}]}",
+    "stderr": ""
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "pack",
+      "--jobs",
+      "4",
+      "--backend",
+      "auto",
+      "$TMP/metal-auto-4.gsa",
+      "$TMP/collection"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 6 项 · 4 个批次 · 829166 → 62898 B · Metal 缓冲峰值 16384000 / 13400301568 B",
+    "stderr": "MICA_MIXED_STATS gsa-pack cpu=2 gpu=2 gpu_while_cpu_pending=0 peak_cpu=1 peak_reserved_bytes=7510968 peak_items=4 prep=2 writer=4 peak_workers=2 gpu_while_prep_pending=1 gpu_while_writer_pending=2 waits=4 pipeline_jobs=4 codec_jobs=1 job_budget=4\nMICA_MIXED_STATS gsa-verify cpu=2 gpu=2 gpu_while_cpu_pending=1 peak_cpu=1 peak_reserved_bytes=6744101 peak_items=4 prep=2 writer=4 peak_workers=2 gpu_while_prep_pending=1 gpu_while_writer_pending=2 waits=3 pipeline_jobs=4 codec_jobs=1 job_budget=4"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "verify",
+      "--jobs",
+      "4",
+      "--backend",
+      "auto",
+      "$TMP/metal-auto-4.gsa"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 全部内容校验通过 · Metal 缓冲峰值 8585216 / 13400301568 B",
+    "stderr": "MICA_MIXED_STATS gsa-verify cpu=2 gpu=2 gpu_while_cpu_pending=1 peak_cpu=1 peak_reserved_bytes=6744101 peak_items=4 prep=2 writer=4 peak_workers=2 gpu_while_prep_pending=1 gpu_while_writer_pending=2 waits=3 pipeline_jobs=4 codec_jobs=1 job_budget=4"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "unpack",
+      "--jobs",
+      "4",
+      "--backend",
+      "auto",
+      "$TMP/metal-auto-4.gsa",
+      "$TMP/metal-auto-4"
+    ],
+    "requested": "cpu",
+    "options": null,
+    "rc": 0,
+    "stdout": "GSA1 · 解压并校验通过 · Metal 缓冲峰值 8585216 / 13400301568 B",
+    "stderr": "MICA_MIXED_STATS gsa-unpack cpu=2 gpu=2 gpu_while_cpu_pending=1 peak_cpu=1 peak_reserved_bytes=6744101 peak_items=4 prep=2 writer=4 peak_workers=2 gpu_while_prep_pending=1 gpu_while_writer_pending=2 waits=3 pipeline_jobs=4 codec_jobs=1 job_budget=4"
+  },
+  {
+    "binary": "metal/shpack",
+    "args": [
+      "info",
+      "$TMP/metal-auto-4.gsa"
+    ],
+    "requested": "auto",
+    "options": null,
+    "rc": 0,
+    "stdout": "{\"version\":1,\"format\":\"GSA1\",\"original\":829166,\"packed\":62898,\"blocks\":4,\"storedAccounting\":\"proportional\",\"entries\":[{\"id\":0,\"path\":\"empty\",\"size\":0,\"stored\":0,\"kind\":\"dir\",\"width\":0,\"height\":0,\"mode\":493,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":1,\"path\":\"text.txt\",\"size\":81920,\"stored\":40,\"kind\":\"CPU-ZSTD\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"dd589dbe5f7c5a9cc68cd93fa2a228da780bb4e5b56c4da5fc7f03e025b2b5e7\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"CPU-ZSTD\"},{\"id\":2,\"path\":\"photo.jpg\",\"size\":1676,\"stored\":1676,\"kind\":\"CPU-STORE\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"df67efd4f1f3798c839e507354dec28d63eda7db38ce54376705e6900ba3a611\",\"depth\":0,\"parents\":[],\"layers\":[]},{\"id\":3,\"path\":\"img.png\",\"size\":134941,\"stored\":34291,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"709e1ed5ef8c5209907cb91a326554adc63ec9f4d23b903fc2e98da3c12c6ba2\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":4,\"path\":\"img2.png\",\"size\":411893,\"stored\":18113,\"kind\":\"GSC1-PNG\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"1b581c5464a159b7e0836a8240bf64ee4ff33cf55c81323ce487cbaf620093db\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-PNG\"},{\"id\":5,\"path\":\"bitmap.bmp\",\"size\":198736,\"stored\":8179,\"kind\":\"GSC1-BMP\",\"width\":0,\"height\":0,\"mode\":420,\"sha256\":\"fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3\",\"depth\":0,\"parents\":[],\"layers\":[],\"codec\":\"GSC1-BMP\"}]}",
+    "stderr": ""
+  }
+]

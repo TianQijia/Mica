@@ -18,7 +18,7 @@ python3 scripts/package-linux.py --build build/linux-x64
 python3 scripts/package-linux.py --build build/linux-cuda-x64 --cuda
 ```
 
-Packaging verifies both ELF files, direct dynamic dependencies, embedded device modules in CUDA builds, checksum and executable startup from the extracted package. Inspect the printed runtime library list to confirm the target distribution supports those ABI versions.
+Packaging verifies both ELF files, direct dynamic dependencies, embedded device modules in CUDA builds, checksum, native backend capability matching the selected package mode, and executable startup from the extracted package. Inspect the printed runtime library list to confirm the target distribution supports those ABI versions.
 
 打包会检查 ELF、动态依赖、CUDA 模块、文件校验和及解包后程序启动。请检查随包运行库列表，确认目标发行版 ABI 兼容。
 
@@ -48,21 +48,23 @@ The initial native matrix was run at C/D/E commit `7e22e2ca81caa354c8632d9d08c30
 
 初始原生矩阵基于 C/D/E 提交；最终资源预算和验收补丁之前。Linux CUDA 为 RTX 5060、Ubuntu 24.04.4 LTS WSL2 真实硬件运行，另有 Debian 13 CPU 独立读端。每个写端生成 14 个像素帧、22 个原件与 2 个混合归档。通过表示预期像素、原件 SHA-256 和归档成员完全一致，不要求不同编码器输出字节相同。
 
-| Writer → reader (C stock) | Mac CPU | Mac Metal | Win CPU | Win CUDA | Linux WSL CPU | Linux WSL CUDA |
-|---|---|---|---|---|---|---|
-| Mac CPU | pass | pass | pass | pass | pass | pass |
-| Mac Metal | pass | pass | pass | pass | pass | pass |
-| Win CPU | pass | pass | pass | pass | pass | pass |
-| Win CUDA | pass | pass | pass | pass | pass | pass |
-| Linux WSL CPU | pass | pass | pass | pass | pass | pass |
-| Linux WSL CUDA | pass | pass | pass | pass | pass | pass |
-| Linux Debian CPU (C + path fixes) | pass | pass | pass | pass | pass | pass |
+| Writer → reader | Mac CPU C | Mac Metal C | Win CPU C | Win CUDA C | Linux WSL CPU C | Linux WSL CUDA C | Linux Debian CPU F1 |
+|---|---|---|---|---|---|---|---|
+| Mac CPU C | pass | pass | pass | pass | pass | pass | pass |
+| Mac Metal C | pass | pass | pass | pass | pass | pass | pass |
+| Win CPU C | pass | pass | pass | pass | pass | pass | pass |
+| Win CUDA C | pass | pass | pass | pass | pass | pass | pass |
+| Linux WSL CPU C | pass | pass | pass | pass | pass | pass | pass |
+| Linux WSL CUDA C | pass | pass | pass | pass | pass | pass | pass |
+| Linux Debian CPU (C + path fixes) | pass | pass | pass | pass | pass | pass | pass |
 
-Mac's native C JSON evidence and the final integrated Debian reader evidence live in [the interop report directory](../benchmark/2027-01-01-cross-platform-codec/interop/). The initial 42 native combinations are a baseline, not a claim that every row has already been repeated after the final patch. Bare-metal Linux CUDA and Ubuntu 22.04 are not validated.
+Mac's native C JSON evidence and the final integrated Debian reader evidence live in [the interop report directory](../benchmark/2027-01-01-cross-platform-codec/interop/). The Windows/WSL native C reader evidence is in [the complete native Windows/WSL report](../benchmark/2027-01-01-cross-platform-codec/windows-wsl-c/README.md), including 28 raw reader JSON records and all timed variants. See the [benchmark index](../benchmark/2027-01-01-cross-platform-codec/README.md) for the matched-sample comparisons. All 49 native writer/reader combinations passed (the first six reader columns at stock C; Debian read column was tested on F1, whose exact source tree is the third commit `9a5632bc182faef3f3e8b80c3197300a6cc70223`). This is not a claim that every row was reread on every later scheduling change. Bare-metal Linux CUDA and Ubuntu 22.04 are not validated. The exact third Mac native reread [report](../benchmark/2027-01-01-cross-platform-codec/interop/mac-third-exact-9a5632b/README.md) independently passed 14 current writer→third reader groups, four historical groups and four newly written third→third CPU/Metal groups, with all AUTO/SCALAR/NATIVE CTests passing (27/27).
 
 Hosted CI covers CPU writers/readers on all three operating systems, plus Linux CUDA module compilation, package dependency checks and CPU/no-driver operation. Genuine GPU writer and reader cells must come from actual hardware executions. WSL2 Ubuntu with a real GPU is a valid Linux CUDA execution environment, but report it explicitly rather than saying bare-metal Linux was tested.
 
 托管 CI 负责三平台 CPU 互读和 Linux CUDA 编译、打包、无驱动 CPU 回退。GPU 矩阵必须用真实硬件验证。Ubuntu WSL2 若真实调用 NVIDIA GPU，属于 Linux CUDA 验证，但需明确标记为 WSL2，不声称裸机 Linux 已测。
+
+The first integrated F1 GitHub workflow [run 53096658056](https://github.com/TianQijia/Mica/actions/runs/53096658056) completed all seven native CPU/CUDA-build jobs successfully, including Ubuntu 24.04 built and extracted package no-driver runtime tests, three CPU writers and three readers verifying each writer. The Linux CUDA build job intentionally has no physical GPU test. Later commits must pass their own workflow.
 
 
 ## Performance comparison / 性能对比

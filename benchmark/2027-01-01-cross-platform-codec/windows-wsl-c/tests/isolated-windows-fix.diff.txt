@@ -1,0 +1,29 @@
+diff --git a/src/frontends/cli/gsc_commands.cpp b/src/frontends/cli/gsc_commands.cpp
+index e3e41d2..d6c9c28 100644
+--- a/src/frontends/cli/gsc_commands.cpp
++++ b/src/frontends/cli/gsc_commands.cpp
+@@ -337,8 +337,8 @@ std::optional<int> route(const std::vector<std::string>& input) {
+     constexpr bool archive=false;
+ #endif
+     cli::Selection selection(args,archive);
+-#if defined(_WIN32) && !defined(MICA_ARCHIVE)
+-    // Keep the original shc --devices Direct3D inventory.
++#ifdef _WIN32
++    // Keep both legacy --devices commands on the Direct3D inventory.
+     if (op=="--devices") return {};
+ #endif
+     if (op=="devices" || op=="--devices") {
+diff --git a/tests/spd2/tests.cmake b/tests/spd2/tests.cmake
+index 776aa85..c543bcd 100644
+--- a/tests/spd2/tests.cmake
++++ b/tests/spd2/tests.cmake
+@@ -4,6 +4,9 @@ add_executable(test_spd2_vectors "${spd2_tests}/vectors.cpp")
+ add_executable(test_spd2_frames "${spd2_tests}/frames.cpp")
+ foreach(worker IN ITEMS test_spd2_mpr1 test_spd2_vectors test_spd2_frames)
+     target_link_libraries(${worker} PRIVATE mica_spd2 mica_zlib)
++    if(WIN32)
++        target_sources(${worker} PRIVATE ${mica_memory})
++    endif()
+ endforeach()
+ add_test(NAME spd2_mpr1 COMMAND test_spd2_mpr1)
+ add_test(NAME spd2_vectors COMMAND "${Python3_EXECUTABLE}" -B -X utf8

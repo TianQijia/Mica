@@ -1,0 +1,1110 @@
+[
+  {
+    "host": "win",
+    "round": 0,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:51:50.720115+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2030 MiB, 38, P0",
+      "cpu_system_pct": 7.0
+    },
+    "pack": {
+      "ns": 6156342900,
+      "rss_bytes": 40112128,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14326682 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 2587959100,
+      "rss_bytes": 31416320,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 2531274700,
+      "rss_bytes": 31428608,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "0ba92138eb95d39f542d5c9ba3aef737bc9764fb16ab75cc19844d93fb709b0b",
+    "bytes": 14326682,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 0,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {},
+    "pack": {
+      "ns": 2441372800,
+      "rss_bytes": 43769856,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14326682 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 995275300,
+      "rss_bytes": 35328000,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 968609800,
+      "rss_bytes": 35270656,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "0ba92138eb95d39f542d5c9ba3aef737bc9764fb16ab75cc19844d93fb709b0b",
+    "bytes": 14326682,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 0,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {},
+    "pack": {
+      "ns": 390072700,
+      "rss_bytes": 167436288,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14607504 B · CUDA 缓冲峰值 321716224 / 1073741824 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 238960400,
+      "rss_bytes": 153587712,
+      "log": "GSA1 · 解压并校验通过 · CUDA 缓冲峰值 205062144 / 1073741824 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 212326500,
+      "rss_bytes": 150425600,
+      "log": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 205062144 / 1073741824 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "fe88587a00fa9d4eea1a9f380a343c32d7c2eb7aa2f3580d7d75dfb27501b605",
+    "bytes": 14607504,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 321716224,
+      "decode_device": 205062144,
+      "verify_device": 205062144
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 0,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "fast",
+    "baseline": {},
+    "pack": {
+      "ns": 2849739900,
+      "rss_bytes": 39411712,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15205879 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1198990900,
+      "rss_bytes": 31690752,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 1145939400,
+      "rss_bytes": 31694848,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "7576fdb8dfa28f529e2a36b1a9a7ee953f0596e594dc699ee4b5e1315a88e864",
+    "bytes": 15205879,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 0,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {},
+    "pack": {
+      "ns": 1481877900,
+      "rss_bytes": 49217536,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15205879 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 635808800,
+      "rss_bytes": 35561472,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 619636100,
+      "rss_bytes": 35618816,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "7576fdb8dfa28f529e2a36b1a9a7ee953f0596e594dc699ee4b5e1315a88e864",
+    "bytes": 15205879,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 0,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {},
+    "pack": {
+      "ns": 324126600,
+      "rss_bytes": 165339136,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15443437 B · CUDA 缓冲峰值 249102336 / 1073741824 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 214631900,
+      "rss_bytes": 155877376,
+      "log": "GSA1 · 解压并校验通过 · CUDA 缓冲峰值 116064256 / 1073741824 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 181481800,
+      "rss_bytes": 149393408,
+      "log": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 116064256 / 1073741824 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "e7828f8b077343366df8bf3d5b83f552fc275c90fb4b7fec0ae2f60148564673",
+    "bytes": 15443437,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 16,
+      "GSC1-PNG": 3,
+      "store": 2,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 249102336,
+      "decode_device": 116064256,
+      "verify_device": 116064256
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 1,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:52:17.238095+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2026 MiB, 40, P1",
+      "cpu_system_pct": 10.5
+    },
+    "pack": {
+      "ns": 386494100,
+      "rss_bytes": 163704832,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14607504 B · CUDA 缓冲峰值 321716224 / 1073741824 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 248704700,
+      "rss_bytes": 153686016,
+      "log": "GSA1 · 解压并校验通过 · CUDA 缓冲峰值 205062144 / 1073741824 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 214647700,
+      "rss_bytes": 150577152,
+      "log": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 205062144 / 1073741824 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "fe88587a00fa9d4eea1a9f380a343c32d7c2eb7aa2f3580d7d75dfb27501b605",
+    "bytes": 14607504,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 321716224,
+      "decode_device": 205062144,
+      "verify_device": 205062144
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 1,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:52:18.641567+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 23 %, 2026 MiB, 40, P1",
+      "cpu_system_pct": 16.7
+    },
+    "pack": {
+      "ns": 2883956800,
+      "rss_bytes": 39612416,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15205879 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1186336900,
+      "rss_bytes": 31744000,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 1156583000,
+      "rss_bytes": 31686656,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "7576fdb8dfa28f529e2a36b1a9a7ee953f0596e594dc699ee4b5e1315a88e864",
+    "bytes": 15205879,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 1,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:52:24.432171+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2022 MiB, 38, P3",
+      "cpu_system_pct": 8.1
+    },
+    "pack": {
+      "ns": 1502707200,
+      "rss_bytes": 49745920,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15205879 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 644649900,
+      "rss_bytes": 32927744,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 618177100,
+      "rss_bytes": 32985088,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "7576fdb8dfa28f529e2a36b1a9a7ee953f0596e594dc699ee4b5e1315a88e864",
+    "bytes": 15205879,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 1,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:52:27.750768+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2022 MiB, 37, P3",
+      "cpu_system_pct": 8.5
+    },
+    "pack": {
+      "ns": 324451000,
+      "rss_bytes": 165470208,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15443437 B · CUDA 缓冲峰值 249102336 / 1073741824 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 242445400,
+      "rss_bytes": 155332608,
+      "log": "GSA1 · 解压并校验通过 · CUDA 缓冲峰值 116064256 / 1073741824 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 197394400,
+      "rss_bytes": 150544384,
+      "log": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 116064256 / 1073741824 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "e7828f8b077343366df8bf3d5b83f552fc275c90fb4b7fec0ae2f60148564673",
+    "bytes": 15443437,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 16,
+      "GSC1-PNG": 3,
+      "store": 2,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 249102336,
+      "decode_device": 116064256,
+      "verify_device": 116064256
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 1,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:52:29.068421+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2022 MiB, 40, P1",
+      "cpu_system_pct": 21.7
+    },
+    "pack": {
+      "ns": 6109778600,
+      "rss_bytes": 40157184,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14326682 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 2568720500,
+      "rss_bytes": 31449088,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 2519741100,
+      "rss_bytes": 31404032,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "0ba92138eb95d39f542d5c9ba3aef737bc9764fb16ab75cc19844d93fb709b0b",
+    "bytes": 14326682,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 1,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:52:40.831989+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 3 %, 2021 MiB, 37, P3",
+      "cpu_system_pct": 9.9
+    },
+    "pack": {
+      "ns": 2399098300,
+      "rss_bytes": 43876352,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14326682 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 981899000,
+      "rss_bytes": 32681984,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 985028900,
+      "rss_bytes": 35311616,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "0ba92138eb95d39f542d5c9ba3aef737bc9764fb16ab75cc19844d93fb709b0b",
+    "bytes": 14326682,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 2,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:52:45.745267+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 3 %, 2021 MiB, 37, P3",
+      "cpu_system_pct": 11.5
+    },
+    "pack": {
+      "ns": 1492616100,
+      "rss_bytes": 43896832,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15205879 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 642776700,
+      "rss_bytes": 35667968,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 615620100,
+      "rss_bytes": 35545088,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "7576fdb8dfa28f529e2a36b1a9a7ee953f0596e594dc699ee4b5e1315a88e864",
+    "bytes": 15205879,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 2,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:52:49.045916+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2021 MiB, 37, P3",
+      "cpu_system_pct": 5.9
+    },
+    "pack": {
+      "ns": 331560500,
+      "rss_bytes": 163917824,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15443437 B · CUDA 缓冲峰值 249102336 / 1073741824 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 216957900,
+      "rss_bytes": 155406336,
+      "log": "GSA1 · 解压并校验通过 · CUDA 缓冲峰值 116064256 / 1073741824 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 187198600,
+      "rss_bytes": 149360640,
+      "log": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 116064256 / 1073741824 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "e7828f8b077343366df8bf3d5b83f552fc275c90fb4b7fec0ae2f60148564673",
+    "bytes": 15443437,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 16,
+      "GSC1-PNG": 3,
+      "store": 2,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 249102336,
+      "decode_device": 116064256,
+      "verify_device": 116064256
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 2,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:52:50.335156+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2021 MiB, 39, P0",
+      "cpu_system_pct": 8.1
+    },
+    "pack": {
+      "ns": 6163699200,
+      "rss_bytes": 40165376,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14326682 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 2602760600,
+      "rss_bytes": 31404032,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 2523111300,
+      "rss_bytes": 31440896,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "0ba92138eb95d39f542d5c9ba3aef737bc9764fb16ab75cc19844d93fb709b0b",
+    "bytes": 14326682,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 2,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:53:02.178571+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2018 MiB, 37, P3",
+      "cpu_system_pct": 6.5
+    },
+    "pack": {
+      "ns": 2394655200,
+      "rss_bytes": 44085248,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14326682 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 987246600,
+      "rss_bytes": 32681984,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 967766200,
+      "rss_bytes": 35291136,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "0ba92138eb95d39f542d5c9ba3aef737bc9764fb16ab75cc19844d93fb709b0b",
+    "bytes": 14326682,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 2,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:53:07.096789+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2018 MiB, 37, P3",
+      "cpu_system_pct": 9.7
+    },
+    "pack": {
+      "ns": 392141900,
+      "rss_bytes": 163655680,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14607504 B · CUDA 缓冲峰值 321716224 / 1073741824 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 244982000,
+      "rss_bytes": 152199168,
+      "log": "GSA1 · 解压并校验通过 · CUDA 缓冲峰值 205062144 / 1073741824 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 208314000,
+      "rss_bytes": 150638592,
+      "log": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 205062144 / 1073741824 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "fe88587a00fa9d4eea1a9f380a343c32d7c2eb7aa2f3580d7d75dfb27501b605",
+    "bytes": 14607504,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 321716224,
+      "decode_device": 205062144,
+      "verify_device": 205062144
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 2,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:53:08.494525+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 21 %, 2018 MiB, 39, P0",
+      "cpu_system_pct": 23.9
+    },
+    "pack": {
+      "ns": 2839983400,
+      "rss_bytes": 39493632,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15205879 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1247487800,
+      "rss_bytes": 31723520,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 1158800600,
+      "rss_bytes": 31735808,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "7576fdb8dfa28f529e2a36b1a9a7ee953f0596e594dc699ee4b5e1315a88e864",
+    "bytes": 15205879,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 3,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:53:14.292197+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2108 MiB, 37, P3",
+      "cpu_system_pct": 15.6
+    },
+    "pack": {
+      "ns": 6145619900,
+      "rss_bytes": 40226816,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14326682 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 2579107900,
+      "rss_bytes": 31449088,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 2525176300,
+      "rss_bytes": 31395840,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "0ba92138eb95d39f542d5c9ba3aef737bc9764fb16ab75cc19844d93fb709b0b",
+    "bytes": 14326682,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 3,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:53:26.099571+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 3 %, 2023 MiB, 37, P3",
+      "cpu_system_pct": 15.5
+    },
+    "pack": {
+      "ns": 2400789800,
+      "rss_bytes": 49307648,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14326682 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 985977400,
+      "rss_bytes": 32714752,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 966315200,
+      "rss_bytes": 35295232,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "0ba92138eb95d39f542d5c9ba3aef737bc9764fb16ab75cc19844d93fb709b0b",
+    "bytes": 14326682,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 3,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:53:31.002504+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2023 MiB, 37, P3",
+      "cpu_system_pct": 9.4
+    },
+    "pack": {
+      "ns": 395406400,
+      "rss_bytes": 167419904,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 14607504 B · CUDA 缓冲峰值 321716224 / 1073741824 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 249086600,
+      "rss_bytes": 152944640,
+      "log": "GSA1 · 解压并校验通过 · CUDA 缓冲峰值 205062144 / 1073741824 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 209988200,
+      "rss_bytes": 150777856,
+      "log": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 205062144 / 1073741824 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "fe88587a00fa9d4eea1a9f380a343c32d7c2eb7aa2f3580d7d75dfb27501b605",
+    "bytes": 14607504,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 321716224,
+      "decode_device": 205062144,
+      "verify_device": 205062144
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 3,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:53:32.415259+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 3 %, 2023 MiB, 39, P0",
+      "cpu_system_pct": 7.1
+    },
+    "pack": {
+      "ns": 2836751600,
+      "rss_bytes": 39628800,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15205879 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1211576100,
+      "rss_bytes": 31694848,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 1131715600,
+      "rss_bytes": 31682560,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "7576fdb8dfa28f529e2a36b1a9a7ee953f0596e594dc699ee4b5e1315a88e864",
+    "bytes": 15205879,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 3,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:53:38.173805+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2022 MiB, 37, P3",
+      "cpu_system_pct": 7.4
+    },
+    "pack": {
+      "ns": 1495285800,
+      "rss_bytes": 43855872,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15205879 B · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 641816600,
+      "rss_bytes": 32927744,
+      "log": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 620378300,
+      "rss_bytes": 35569664,
+      "log": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "7576fdb8dfa28f529e2a36b1a9a7ee953f0596e594dc699ee4b5e1315a88e864",
+    "bytes": 15205879,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 5,
+      "GSC1-PNG": 8,
+      "store": 8,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 0,
+      "decode_device": 0,
+      "verify_device": 0
+    },
+    "verified": 55
+  },
+  {
+    "host": "win",
+    "round": 3,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:53:41.482303+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2027 MiB, 37, P3",
+      "cpu_system_pct": 11.8
+    },
+    "pack": {
+      "ns": 329686600,
+      "rss_bytes": 165474304,
+      "log": "GSA1 · 60 项 · 35 个批次 · 46922087 → 15443437 B · CUDA 缓冲峰值 249102336 / 1073741824 B",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 221716000,
+      "rss_bytes": 155533312,
+      "log": "GSA1 · 解压并校验通过 · CUDA 缓冲峰值 116064256 / 1073741824 B",
+      "stderr": ""
+    },
+    "verify": {
+      "ns": 185159900,
+      "rss_bytes": 149536768,
+      "log": "GSA1 · 全部内容校验通过 · CUDA 缓冲峰值 116064256 / 1073741824 B",
+      "stderr": ""
+    },
+    "encoded_sha256": "e7828f8b077343366df8bf3d5b83f552fc275c90fb4b7fec0ae2f60148564673",
+    "bytes": 15443437,
+    "methods": {
+      "CPU-ZSTD": 2,
+      "CPU-STORE": 16,
+      "GSC1-PNG": 3,
+      "store": 2,
+      "GSC1-TIFF": 16,
+      "GSC1-BMP": 16
+    },
+    "buffers": {
+      "method": "native CLI high water bytes",
+      "encode_device": 249102336,
+      "decode_device": 116064256,
+      "verify_device": 116064256
+    },
+    "verified": 55
+  }
+]

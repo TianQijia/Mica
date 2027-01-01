@@ -103,6 +103,31 @@ def native(shc, shpack, root):
             assert int(counters["peak_workers"])<=max(1,outer-(2 if outer>=3 else 1)),counters
         print("CPU mixed bounded",jobs,"jobs",flush=True)
         run(shpack,"verify","--backend","cpu",archive)
+    # Tiny PNG initializes the codec during candidate encoding but is stored
+    # when the recipe is unprofitable. Pack readback shares the initialized
+    # device; it must report the full ordinary pipeline and one inner owner,
+    # not charge the idle image codec's old reservation a second time.
+    raw_folder=root/"raw-budget-source"
+    raw_folder.mkdir()
+    (raw_folder/"tiny.png").write_bytes(original_png(raster(1,1,3),level=0))
+    (raw_folder/"ordinary.txt").write_bytes(b"Mica ordinary text\n"*4096)
+    raw_archive=root/"raw-budget.gsa"
+    raw_env={**os.environ,"MICA_GPU":"auto","MICA_MIXED_STATS":"1"}
+    raw_result=subprocess.run([shpack,"pack","--backend","cpu","--jobs","4",raw_archive,raw_folder],
+                              env=raw_env,capture_output=True,timeout=120)
+    assert raw_result.returncode==0,raw_result.stderr
+    index=json.loads(run(shpack,"info",raw_archive,device="cpu"))
+    assert {Path(x["path"]).name:x["kind"] for x in index["entries"]} == {
+        "tiny.png":"CPU-STORE", "ordinary.txt":"CPU-ZSTD"},index
+    assert b"SPD2 CPU" in raw_result.stdout, raw_result.stdout
+    counters=[dict(x.split("=") for x in line.decode().split()[2:])
+              for line in raw_result.stderr.splitlines() if line.startswith(b"MICA_MIXED_STATS gsa-verify ")]
+    assert counters and all(int(x["pipeline_jobs"])==4 and int(x["codec_jobs"])==1
+                            and int(x["job_budget"])==4 for x in counters),raw_result.stderr
+    restored_raw=root/"raw-budget-restored"
+    run(shpack,"unpack","--backend","cpu","--jobs","4",raw_archive,restored_raw,device="auto")
+    assert tree(restored_raw)==tree(raw_folder)
+    print("Stored PNG readback uses only ordinary pipeline, cap 4",flush=True)
     run(shpack,"info",archive,device="invalid")
     run(shpack,"list",archive,device="invalid")
     for name in ("metal","cuda"):

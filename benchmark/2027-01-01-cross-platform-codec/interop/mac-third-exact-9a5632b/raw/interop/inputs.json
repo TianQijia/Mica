@@ -1,0 +1,87 @@
+{
+  "reader_ref": "9a5632bc182faef3f3e8b80c3197300a6cc70223",
+  "harness_sha256": "6428579656a908aa7136aaf2326cae30dc8a7cb182a5da1762ac892b7a5cf69e",
+  "verified_inputs": {
+    "linux-cpu": {
+      "writer": "linux-debian13-cpu-7e22e2c-posix",
+      "backend": "cpu",
+      "sha256": "623f652d5010f027046565adc80f49461ae7769a25ad1ee866bc7e226c1af797",
+      "bytes": 1004356,
+      "exact_sources": 22,
+      "pixel_frames": 14,
+      "archives": 2
+    },
+    "mac-cpu": {
+      "writer": "mac-cpu",
+      "backend": "cpu",
+      "sha256": "941337e22c117ec3274fd652e5847f9231886b53f9514c8bedf6a0b0e588d8fe",
+      "bytes": 1004334,
+      "exact_sources": 22,
+      "pixel_frames": 14,
+      "archives": 2
+    },
+    "mac-metal": {
+      "writer": "mac-metal",
+      "backend": "metal",
+      "sha256": "99a47b0355890840c2365a4a2c4ffbbcd0afb9a2afd0fa0cb59417661d4146d8",
+      "bytes": 1168816,
+      "exact_sources": 22,
+      "pixel_frames": 14,
+      "archives": 2
+    },
+    "win-cpu": {
+      "writer": "win-cpu",
+      "backend": "cpu",
+      "sha256": "ee455abb183d64bb3cb14371f1a1e92c05d74f0bc40faf303c47326853212736",
+      "bytes": 1004340,
+      "exact_sources": 22,
+      "pixel_frames": 14,
+      "archives": 2
+    },
+    "win-cuda": {
+      "writer": "win-cuda",
+      "backend": "cuda",
+      "sha256": "d66ed62a47b5522d12fab14d59c2fa5ce5d4dad06978de015281a01ffdc96354",
+      "bytes": 1087545,
+      "exact_sources": 22,
+      "pixel_frames": 14,
+      "archives": 2
+    },
+    "wsl-cpu": {
+      "writer": "wsl-cpu",
+      "backend": "cpu",
+      "sha256": "a0e091c057d0ef554837e3a3eedf84f8ed667e98dd2a56e82aa15b9f3c981c73",
+      "bytes": 1004361,
+      "exact_sources": 22,
+      "pixel_frames": 14,
+      "archives": 2
+    },
+    "wsl-cuda": {
+      "writer": "wsl-cuda",
+      "backend": "cuda",
+      "sha256": "83d9d26525b4d946727dc3c4b3135a7287a9c8149c08c5488b34dea71b8b434c",
+      "bytes": 1087565,
+      "exact_sources": 22,
+      "pixel_frames": 14,
+      "archives": 2
+    },
+    "historical-cuda": {
+      "sha256": "e111455996e6dadb1c110be7136d24268a24fe16217cd6cdf80778cf679e26cf",
+      "bytes": 1480162
+    },
+    "historical-metal": {
+      "sha256": "89ffedaf333c544ec24fd5599a8100868d3a67ab5b75b4e61a9befa264c0f3ac",
+      "bytes": 1528507
+    }
+  },
+  "reader_sha256": {
+    "cpu": {
+      "shc": "e8ab001c3f19a64953fa09caced3a43bfc18fffc3702d88f9d2634b666e16313",
+      "shpack": "bb635cd11a100ceb4ccc61efeddf9912edd11c631dd917cf3a567d3b00471192"
+    },
+    "metal": {
+      "shc": "99300390f728db1da7346ebdc38ca71efcb9bdaf8b6439750ced9ddb243ede87",
+      "shpack": "516132edbaa26fc0410ac140ebcd6c1c2294db468bc9370a7a49cba492892a61"
+    }
+  }
+}

@@ -1,0 +1,447 @@
+{
+  "info": {
+    "mac-cpu": {
+      "writer": "mac-cpu",
+      "backend": "cpu",
+      "modes": {
+        "1": 4,
+        "2": 2,
+        "4": 2,
+        "5": 3,
+        "3": 3
+      },
+      "methods": {
+        "1": 4,
+        "3": 4,
+        "0": 9,
+        "5": 4,
+        "4": 1
+      },
+      "total": 95
+    },
+    "mac-metal": {
+      "writer": "mac-metal",
+      "backend": "metal",
+      "modes": {
+        "1": 4,
+        "2": 2,
+        "4": 2,
+        "5": 3,
+        "3": 3
+      },
+      "methods": {
+        "1": 2,
+        "0": 11,
+        "3": 4,
+        "5": 4,
+        "4": 1
+      },
+      "total": 95
+    },
+    "linux-cpu": {
+      "writer": "linux-debian13-cpu-7e22e2c-posix",
+      "backend": "cpu",
+      "modes": {
+        "1": 4,
+        "2": 2,
+        "4": 2,
+        "5": 3,
+        "3": 3
+      },
+      "methods": {
+        "1": 4,
+        "3": 4,
+        "0": 9,
+        "5": 4,
+        "4": 1
+      },
+      "total": 95
+    },
+    "win-cpu": {
+      "writer": "win-cpu",
+      "backend": "cpu",
+      "modes": {
+        "1": 4,
+        "2": 2,
+        "4": 2,
+        "5": 3,
+        "3": 3
+      },
+      "methods": {
+        "1": 4,
+        "3": 4,
+        "0": 9,
+        "5": 4,
+        "4": 1
+      },
+      "total": 95
+    },
+    "win-cuda": {
+      "writer": "win-cuda",
+      "backend": "cuda",
+      "modes": {
+        "1": 4,
+        "2": 2,
+        "4": 2,
+        "5": 3,
+        "3": 3
+      },
+      "methods": {
+        "1": 3,
+        "0": 10,
+        "3": 4,
+        "5": 4,
+        "4": 1
+      },
+      "total": 95
+    },
+    "wsl-cpu": {
+      "writer": "wsl-cpu",
+      "backend": "cpu",
+      "modes": {
+        "1": 4,
+        "2": 2,
+        "4": 2,
+        "5": 3,
+        "3": 3
+      },
+      "methods": {
+        "1": 4,
+        "3": 4,
+        "0": 9,
+        "5": 4,
+        "4": 1
+      },
+      "total": 95
+    },
+    "wsl-cuda": {
+      "writer": "wsl-cuda",
+      "backend": "cuda",
+      "modes": {
+        "1": 4,
+        "2": 2,
+        "4": 2,
+        "5": 3,
+        "3": 3
+      },
+      "methods": {
+        "1": 3,
+        "0": 10,
+        "3": 4,
+        "5": 4,
+        "4": 1
+      },
+      "total": 95
+    }
+  },
+  "matches": {
+    "mac-cpu": {
+      "mac-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      },
+      "mac-metal": {
+        "pixels": 6,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 57
+      },
+      "linux-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "win-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "win-cuda": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "wsl-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "wsl-cuda": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 56
+      }
+    },
+    "mac-metal": {
+      "mac-cpu": {
+        "pixels": 6,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 57
+      },
+      "mac-metal": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      },
+      "linux-cpu": {
+        "pixels": 6,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "win-cpu": {
+        "pixels": 6,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "win-cuda": {
+        "pixels": 11,
+        "sources": 21,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "wsl-cpu": {
+        "pixels": 6,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "wsl-cuda": {
+        "pixels": 11,
+        "sources": 21,
+        "archives": 0,
+        "fixtures": 56
+      }
+    },
+    "linux-cpu": {
+      "mac-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "mac-metal": {
+        "pixels": 6,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "linux-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      },
+      "win-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "win-cuda": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "wsl-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      },
+      "wsl-cuda": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 57
+      }
+    },
+    "win-cpu": {
+      "mac-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "mac-metal": {
+        "pixels": 6,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "linux-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "win-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      },
+      "win-cuda": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 57
+      },
+      "wsl-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "wsl-cuda": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      }
+    },
+    "win-cuda": {
+      "mac-cpu": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "mac-metal": {
+        "pixels": 11,
+        "sources": 21,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "linux-cpu": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "win-cpu": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 57
+      },
+      "win-cuda": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      },
+      "wsl-cpu": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "wsl-cuda": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 52
+      }
+    },
+    "wsl-cpu": {
+      "mac-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "mac-metal": {
+        "pixels": 6,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "linux-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      },
+      "win-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "win-cuda": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "wsl-cpu": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      },
+      "wsl-cuda": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 57
+      }
+    },
+    "wsl-cuda": {
+      "mac-cpu": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "mac-metal": {
+        "pixels": 11,
+        "sources": 21,
+        "archives": 0,
+        "fixtures": 56
+      },
+      "linux-cpu": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 57
+      },
+      "win-cpu": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "win-cuda": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 0,
+        "fixtures": 52
+      },
+      "wsl-cpu": {
+        "pixels": 7,
+        "sources": 20,
+        "archives": 0,
+        "fixtures": 57
+      },
+      "wsl-cuda": {
+        "pixels": 14,
+        "sources": 22,
+        "archives": 2,
+        "fixtures": 57
+      }
+    }
+  }
+}

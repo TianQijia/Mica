@@ -1,0 +1,132 @@
+[
+  {
+    "index": 0,
+    "path": "images/icon_512/actions-address-book-new.png",
+    "width": 512,
+    "height": 512,
+    "channels": 4,
+    "png_bytes": 73450,
+    "source_sha256": "670d7e6d35cb6d69fad2a073d90f6947d5a66f19180f916dc4b130155968fc1d",
+    "raw_sha256": "3784e5befe04e964130d08b568f8e666b894e1532302c7b46c8992be11ed1e63"
+  },
+  {
+    "index": 1,
+    "path": "images/icon_64/actions-address-book-new.png",
+    "width": 64,
+    "height": 64,
+    "channels": 4,
+    "png_bytes": 5087,
+    "source_sha256": "8f5788e6620128b9441012fd3d875974f6fefcf0d97f165e58c698b8472e648c",
+    "raw_sha256": "b18fb58bd3e84495943c8d2dbaeecbb9e572709d1c27ad26b3b4a07caffe442b"
+  },
+  {
+    "index": 2,
+    "path": "images/photo_kodak/kodim01.png",
+    "width": 768,
+    "height": 512,
+    "channels": 3,
+    "png_bytes": 736501,
+    "source_sha256": "a56e27cbf5f843c048b6af1d6e090760e9c92fadba88b7dee0205918a37523bd",
+    "raw_sha256": "a00210743353594464ac67e680a41710f484444ca5f9dfddeb570de25c428273"
+  },
+  {
+    "index": 3,
+    "path": "images/photo_tecnick/RGB_OR_1200x1200_001.png",
+    "width": 1200,
+    "height": 1200,
+    "channels": 3,
+    "png_bytes": 1946630,
+    "source_sha256": "bfe1b3af0363f4cb6186f4138bc6d4e2008f288c865dadfc7040b9620bae33bd",
+    "raw_sha256": "77a7998ef986f89ae661e8ecffd862c3f3733faaeecc9f5056d6c46458d8f9b6"
+  },
+  {
+    "index": 4,
+    "path": "images/photo_wikipedia/001.png",
+    "width": 1276,
+    "height": 850,
+    "channels": 3,
+    "png_bytes": 1616664,
+    "source_sha256": "16a6fbdd5de73d8d591b928a72dd6721a75d71aa40b1c2a1b4cd229ff4cce729",
+    "raw_sha256": "93f06693baa3bbfcf95b968fe4b15447415ef64856c3178bae6e89d1dec5e831"
+  },
+  {
+    "index": 5,
+    "path": "images/pngimg/Number 2 PNG images free download_PNG14940.png",
+    "width": 600,
+    "height": 600,
+    "channels": 4,
+    "png_bytes": 22188,
+    "source_sha256": "69690d41535555c816f91170612e261d04f6a3e4f08128cd684c26295937c201",
+    "raw_sha256": "6adaf2f6969c46224ffa425b345aab8becc30cc4872ef696da97a30a53d896f1"
+  },
+  {
+    "index": 6,
+    "path": "images/screenshot_game/20XX_Menu_picture.png",
+    "width": 634,
+    "height": 406,
+    "channels": 3,
+    "png_bytes": 175090,
+    "source_sha256": "148a7a9078f389e318d3f7b8a7a0316d58da1ede3e2eeb60914bbee4f8aed928",
+    "raw_sha256": "49f563f8885403b962e71e4493bfbacac5cb3b49f328f3370c2bb661d541c288"
+  },
+  {
+    "index": 7,
+    "path": "images/screenshot_web/amazon.com.png",
+    "width": 1313,
+    "height": 6097,
+    "channels": 3,
+    "png_bytes": 6381202,
+    "source_sha256": "a9d8a383928d44b4977a5b915001aa3e496d4fd9c646a12b6b33c64d18c30f54",
+    "raw_sha256": "4d34d7949267de7c278284e54aa988c81261fc615050c91297dcd1b59a00dc6f"
+  },
+  {
+    "index": 8,
+    "path": "images/textures_photo/IMGP5480_seamless.png",
+    "width": 1024,
+    "height": 1024,
+    "channels": 3,
+    "png_bytes": 2015771,
+    "source_sha256": "21d96a4534fe23d05e1c302bd9c4fe1bfe8a5e9cf0808d232a74f93ece3e5a3d",
+    "raw_sha256": "bd1eb150ae271cdaaa2f0dc3332024a31ae5b6164ef8726987864cc45e154dca"
+  },
+  {
+    "index": 9,
+    "path": "images/textures_pk/!pkf_water1.png",
+    "width": 128,
+    "height": 128,
+    "channels": 3,
+    "png_bytes": 14967,
+    "source_sha256": "30d47aaa2e732b449388fc147dead3b9df03df50fe06c3d416413cc0173e3b50",
+    "raw_sha256": "19fbb12223e35b1405b6a5a1ff7fa075525057592720ab10fbdcd8ee14db4e3b"
+  },
+  {
+    "index": 10,
+    "path": "images/textures_pk01/pk01_door01_add.png",
+    "width": 256,
+    "height": 512,
+    "channels": 3,
+    "png_bytes": 8754,
+    "source_sha256": "46400d72f72e39045a031b75463940ba531d3475800158892c7b7294523a5baf",
+    "raw_sha256": "661196d066aea775cdad48771bdb1318dca0abbe291b8c81b809f20889bc25e4"
+  },
+  {
+    "index": 11,
+    "path": "images/textures_pk02/pk02_ceiling02_C.png",
+    "width": 256,
+    "height": 512,
+    "channels": 3,
+    "png_bytes": 229869,
+    "source_sha256": "64808b8069e9ceb199583c7923fbee445ed056a258154b49218a41d8cec93033",
+    "raw_sha256": "0e890de7b8fd9521ca9a3cc9f4aa08f105f5ecf373d98619fb7c04c5546e89c4"
+  },
+  {
+    "index": 12,
+    "path": "images/textures_plants/plant_01.png",
+    "width": 166,
+    "height": 1022,
+    "channels": 4,
+    "png_bytes": 54660,
+    "source_sha256": "db2c99bcfd9c6cbfdcf3877d3ed49827e34014704ff0014c2d996155c48ad306",
+    "raw_sha256": "62879d8e67a3b2f5d5743b885f92436895fd53462f3416c45cb7272cb0a7a8e3"
+  }
+]

@@ -2,6 +2,7 @@
 """Package validated Linux ELF command lines without CUDA toolkit runtime files."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import platform
@@ -53,6 +54,21 @@ def inspect(path, cuda, modules):
     return listing + "\nDynamic dependencies:\n" + dependencies + "\nSymbol version requirements:\n" + run("readelf", "--version-info", path)
 
 
+def inspect_backend(path, cuda, env):
+    # Dynamic linkage alone cannot distinguish dlopen-based CUDA from CPU-only.
+    # Query the actual native capability inventory with CPU explicitly selected;
+    # this works on build machines without an NVIDIA device or driver.
+    report = json.loads(run(path, "devices", "--backend", "cpu", env=env))
+    devices = {device["backend"]: device for device in report["devices"]}
+    if (report["selected"] != "cpu" or not devices["cpu"]["compiled"]
+            or not devices["cpu"]["available"]):
+        raise ValueError(f"{path}: native CPU backend unavailable")
+    if devices["cuda"]["compiled"] != cuda:
+        raise ValueError(f"{path}: CUDA compiled capability does not match package mode; check --cuda")
+    if devices["metal"]["compiled"]:
+        raise ValueError(f"{path}: unexpected Metal backend in a Linux package")
+
+
 def notices(source):
     rows = ["This software is based in part on the work of the Independent JPEG Group.\n"]
     for library, names in LICENSES.items():
@@ -101,6 +117,7 @@ def main():
             shutil.copy2(build/"bin"/binary,stage/binary)
             inspect(stage/binary,a.cuda,modules)
             run(stage/binary,"--version",env=env)
+            inspect_backend(stage/binary,a.cuda,env)
         shutil.copy2(ROOT/"LICENSE",stage/"LICENSE.txt")
         shutil.copy2(ROOT/"THIRD-PARTY.md",stage/"THIRD-PARTY.md")
         (stage/"THIRD-PARTY.txt").write_text(notices(a.source_deps or build/"sources"),"utf-8")
@@ -119,6 +136,7 @@ def main():
             assert restored.read_bytes() == (stage/binary).read_bytes()
             inspect(restored,a.cuda,modules)
             run(restored,"--version",env=env)
+            inspect_backend(restored,a.cuda,env)
         with draft.open("rb") as stream:
             digest = hashlib.file_digest(stream,"sha256").hexdigest()
         os.link(draft,archive)  # atomic no-overwrite publication

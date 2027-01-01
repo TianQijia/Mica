@@ -78,7 +78,7 @@ inline constexpr WorkBudget budgetForInner(unsigned total,unsigned inner) {
 }
 inline constexpr WorkBudget workBudget(unsigned total,bool cpuExpected,bool imageWork=true) {
     if (!cpuExpected || !imageWork) return {total,1};
-    const unsigned inner=total==2 ? 2u : (total+1)/2;
+    const unsigned inner=total/2+1;
     return budgetForInner(total,inner);
 }
 inline WorkBudget workBudget(unsigned total,Backend request,bool imageWork=true) {

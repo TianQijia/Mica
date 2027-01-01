@@ -155,6 +155,11 @@ jobs:
         run: python scripts/build-linux.py --cuda
       - name: Package, check runtime dependencies, and run CPU path
         run: |
+          if python scripts/package-linux.py --build build/linux-cuda-x64 --output rejected-mislabeled; then
+            echo 'CUDA build was incorrectly accepted as CPU-only' >&2
+            exit 1
+          fi
+          test -z "$(find rejected-mislabeled -name '*.tar.gz' -print)"
           python scripts/package-linux.py --build build/linux-cuda-x64 --cuda
           mkdir package-cuda
           tar xzf dist/linux/*CUDA-CLI.tar.gz -C package-cuda

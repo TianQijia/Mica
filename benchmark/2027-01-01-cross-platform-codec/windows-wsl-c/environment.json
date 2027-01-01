@@ -1,0 +1,277 @@
+{
+  "revision": "7e22e2ca81caa354c8632d9d08c307265f115f5f",
+  "parent": "81e9dbf23bd279950ad8452a4f3d7edd6e23966a",
+  "win": "Windows 11 x64 10.0.26200, Clang 23.1.8 LLVM-MinGW, CMake 3.31.10, Python 3.12.14, Pillow 13.0.0",
+  "linux": "Ubuntu 24.04.4 LTS x86_64 glibc 2.39 on WSL2 6.18.40.1, GCC 13.3.0, CMake 3.28.3, Python 3.12.3, Pillow 10.2.0",
+  "cpu": "Intel Core Ultra 7 265, 20 logical processors",
+  "gpu": "NVIDIA GeForce RTX 5060, ordinal 0, CC 12.0, driver 595.95, CUDA Driver API 13.2, 8151 MiB, native sm_120; PTX compute_75 also tested",
+  "NVRTC": "12.9.86 build only, embedded PTX and CUBIN",
+  "build_type": "Release",
+  "jobs": [
+    1,
+    4
+  ],
+  "device_budget_mib": 1024,
+  "builds": {
+    "win-cpu": {
+      "abi": "PE32+ x86-64",
+      "benchmark_compile_flags": [
+        "-DJXL_CMS_STATIC_DEFINE",
+        "-DJXL_STATIC_DEFINE",
+        "-DJXL_THREADS_STATIC_DEFINE",
+        "-DMICA_GSC_CPU",
+        "-DNOMINMAX",
+        "-DSHP_ZSTD_D3D11",
+        "-DSH_D3D11",
+        "-DUNICODE",
+        "-DWIN32_LEAN_AND_MEAN",
+        "-D_UNICODE",
+        "-D_WIN32_WINNT=0x0A00",
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-ffp-contract=off",
+        "-ffunction-sections",
+        "-fdata-sections"
+      ],
+      "executables": {
+        "shc": {
+          "sha256": "15ba32d906d3b3c23387d934005cc6505669f5a04c25fc1e45a88dd7fd16a55f",
+          "runtime_imports": [
+            "bcrypt.dll",
+            "KERNEL32.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-private-l1-1-0.dll",
+            "d3d11.dll",
+            "dxgi.dll",
+            "USER32.dll",
+            "api-ms-win-crt-time-l1-1-0.dll",
+            "api-ms-win-crt-multibyte-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "ole32.dll",
+            "WindowsCodecs.dll",
+            "api-ms-win-crt-filesystem-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll"
+          ],
+          "cuda_loader_present": false
+        },
+        "shpack": {
+          "sha256": "6ae79118e111e750c9dd1ec3230706ed78cfb2bad634d44bf33fa992991e569c",
+          "runtime_imports": [
+            "bcrypt.dll",
+            "KERNEL32.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-private-l1-1-0.dll",
+            "d3d11.dll",
+            "dxgi.dll",
+            "USER32.dll",
+            "api-ms-win-crt-time-l1-1-0.dll",
+            "api-ms-win-crt-multibyte-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "ole32.dll",
+            "WindowsCodecs.dll",
+            "api-ms-win-crt-filesystem-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll"
+          ],
+          "cuda_loader_present": false
+        }
+      },
+      "commands_success": 43,
+      "expected_failures": 51
+    },
+    "win-cuda": {
+      "abi": "PE32+ x86-64",
+      "benchmark_compile_flags": [
+        "-DJXL_CMS_STATIC_DEFINE",
+        "-DJXL_STATIC_DEFINE",
+        "-DJXL_THREADS_STATIC_DEFINE",
+        "-DMICA_CUDA",
+        "-DMICA_GSC_CPU",
+        "-DNOMINMAX",
+        "-DSHP_ZSTD_D3D11",
+        "-DSH_D3D11",
+        "-DUNICODE",
+        "-DWIN32_LEAN_AND_MEAN",
+        "-D_UNICODE",
+        "-D_WIN32_WINNT=0x0A00",
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-ffp-contract=off",
+        "-ffunction-sections",
+        "-fdata-sections"
+      ],
+      "executables": {
+        "shc": {
+          "sha256": "6097468fc89c167bd40580374282c106d77b0c8825b40906f53f0dcc84c3604a",
+          "runtime_imports": [
+            "bcrypt.dll",
+            "KERNEL32.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-private-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "d3d11.dll",
+            "dxgi.dll",
+            "USER32.dll",
+            "api-ms-win-crt-time-l1-1-0.dll",
+            "api-ms-win-crt-multibyte-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "ole32.dll",
+            "WindowsCodecs.dll",
+            "api-ms-win-crt-filesystem-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll"
+          ],
+          "cuda_loader_present": true
+        },
+        "shpack": {
+          "sha256": "a841b12e43bbca4d8ce8ce7378cd058c7e41ca5a89077af58c5310ec4b498411",
+          "runtime_imports": [
+            "bcrypt.dll",
+            "KERNEL32.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-private-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "d3d11.dll",
+            "dxgi.dll",
+            "USER32.dll",
+            "api-ms-win-crt-time-l1-1-0.dll",
+            "api-ms-win-crt-multibyte-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "ole32.dll",
+            "WindowsCodecs.dll",
+            "api-ms-win-crt-filesystem-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll"
+          ],
+          "cuda_loader_present": true
+        }
+      },
+      "commands_success": 66,
+      "expected_failures": 30
+    },
+    "linux-cpu": {
+      "abi": "ELF64 x86-64",
+      "benchmark_compile_flags": [
+        "-DJXL_CMS_STATIC_DEFINE",
+        "-DJXL_STATIC_DEFINE",
+        "-DJXL_THREADS_STATIC_DEFINE",
+        "-DMICA_GSC_CPU",
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-ffp-contract=off",
+        "-ffunction-sections",
+        "-fdata-sections"
+      ],
+      "executables": {
+        "shc": {
+          "sha256": "bb53ed973337a5f3b315a4abc7f6f49ee74c8d79c6a5de84e0254379364cddb4",
+          "runtime_imports": [
+            "linux-vdso.so.1",
+            "libcrypto.so.3",
+            "libstdc++.so.6",
+            "libm.so.6",
+            "libgcc_s.so.1",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "cuda_loader_present": false
+        },
+        "shpack": {
+          "sha256": "5e7c427b97d0e1886974da61ae773a7c79a6c596ce0b762f73867c107b5db3b5",
+          "runtime_imports": [
+            "linux-vdso.so.1",
+            "libicuuc.so.74",
+            "libcrypto.so.3",
+            "libstdc++.so.6",
+            "libm.so.6",
+            "libgcc_s.so.1",
+            "libc.so.6",
+            "libicudata.so.74",
+            "ld-linux-x86-64.so.2"
+          ],
+          "cuda_loader_present": false
+        }
+      },
+      "commands_success": 50,
+      "expected_failures": 55
+    },
+    "linux-cuda": {
+      "abi": "ELF64 x86-64",
+      "benchmark_compile_flags": [
+        "-DJXL_CMS_STATIC_DEFINE",
+        "-DJXL_STATIC_DEFINE",
+        "-DJXL_THREADS_STATIC_DEFINE",
+        "-DMICA_CUDA",
+        "-DMICA_GSC_CPU",
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-ffp-contract=off",
+        "-ffunction-sections",
+        "-fdata-sections"
+      ],
+      "executables": {
+        "shc": {
+          "sha256": "a17d3929507c1096586f3e7df3966f1697dd08fa9219f1f7e76d3c467de71a6f",
+          "runtime_imports": [
+            "linux-vdso.so.1",
+            "libcrypto.so.3",
+            "libstdc++.so.6",
+            "libm.so.6",
+            "libgcc_s.so.1",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "cuda_loader_present": true
+        },
+        "shpack": {
+          "sha256": "67cad50d16d1a8f10d222f478477088308ab38b812f79f29fb6ccef209880a91",
+          "runtime_imports": [
+            "linux-vdso.so.1",
+            "libicuuc.so.74",
+            "libcrypto.so.3",
+            "libstdc++.so.6",
+            "libm.so.6",
+            "libgcc_s.so.1",
+            "libc.so.6",
+            "libicudata.so.74",
+            "ld-linux-x86-64.so.2"
+          ],
+          "cuda_loader_present": true
+        }
+      },
+      "commands_success": 73,
+      "expected_failures": 34
+    }
+  }
+}
