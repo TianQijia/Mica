@@ -84,7 +84,11 @@ GSC_KERNEL(mica_png_model) {
     U flevel=idat[jobs[id].input+1]>>6;
     U kind=!s.matches?0:!s.nonRun?1:s.shorts*5>s.matches?3:6;
     U level=flevel==3?9:6;
-    models[id]={kind,level==9?32u:16u,kind<3||flevel==0?0u:level==9?259u:16u,level};
+    // Six-byte matches are common in filtered RGB(A). A longer search
+    // reduces the explicit corrections needed for exact IDAT replay.
+    // The depth is part of the existing model, not a decoder-side default.
+    U depth=(level==9 || kind==6)?32u:16u;
+    models[id]={kind,depth,kind<3||flevel==0?0u:level==9?259u:16u,level};
 }
 struct mica_png_costArgs {
     device const uchar* idat;
