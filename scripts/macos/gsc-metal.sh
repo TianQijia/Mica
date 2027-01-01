@@ -6,7 +6,7 @@ metal=src/engine/gpu/metal
 gsc_sources=("$metal"/runtime/{dispatch.metal,limits.hpp} src/engine/gpu/common/runtime/{frame_layout,math,png_layout}.cuh
     src/engine/gpu/common/image/{prediction,wavefront,palette}.cuh
     src/engine/gpu/common/entropy/bytes.cuh
-    "$metal"/runtime/frame_scan_crc.metal
+    "$metal"/runtime/{frame_scan_crc,sha256}.metal
     "$metal"/image/{tile_transform,palette_index,palette_rans,prediction_model}.metal
     src/engine/gpu/common/entropy/{state_flush,predictive_rans}.cuh
     "$metal"/image/{wavefront_rans,predictor_fit,probability_tables}.metal

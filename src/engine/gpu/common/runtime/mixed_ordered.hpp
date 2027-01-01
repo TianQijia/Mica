@@ -18,6 +18,7 @@ namespace mica::gsc::mixed {
 struct Stats {
     size_t peakBytes=0,peakItems=0,peakCpu=0,cpuTasks=0,gpuTasks=0,gpuWhileCpu=0,waits=0;
     size_t prepTasks=0,writerTasks=0,peakWorkers=0,gpuWhilePrep=0,gpuWhileWriter=0;
+    size_t ownerUs=0,ownerMaxUs=0,hostWaitUs=0,writerWaitUs=0,writerUs=0;
 };
 inline void report(const char* label,Stats s,bool cpuCodec=false,unsigned outerJobs=0,unsigned codecJobs=1){
     const auto flag=std::getenv("MICA_MIXED_STATS");
@@ -33,7 +34,9 @@ inline void report(const char* label,Stats s,bool cpuCodec=false,unsigned outerJ
                  <<" peak_reserved_bytes="<<s.peakBytes<<" peak_items="<<s.peakItems
                  <<" prep="<<s.prepTasks<<" writer="<<s.writerTasks<<" peak_workers="<<s.peakWorkers
                  <<" gpu_while_prep_pending="<<s.gpuWhilePrep<<" gpu_while_writer_pending="<<s.gpuWhileWriter
-                 <<" waits="<<s.waits;
+                 <<" waits="<<s.waits<<" owner_us="<<s.ownerUs<<" max_owner_us="<<s.ownerMaxUs
+                 <<" host_wait_us="<<s.hostWaitUs<<" writer_wait_us="<<s.writerWaitUs
+                 <<" writer_us="<<s.writerUs;
     if(outerJobs) std::cerr<<" pipeline_jobs="<<outerJobs<<" codec_jobs="<<codecJobs
                            <<" job_budget="<<(outerJobs+codecJobs-1);
     std::cerr<<'\n';

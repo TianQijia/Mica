@@ -10,9 +10,30 @@
 #include <vector>
 
 namespace mica::gsc::mixed {
+// Notify the owner when any future is ready. Keep a generation to avoid
+// losing completions that arrive while inspecting the window.
+class Completions {
+    std::mutex gate;
+    std::condition_variable ready;
+    size_t epoch=0;
+public:
+    size_t generation() {
+        std::lock_guard<std::mutex> lock(gate);
+        return epoch;
+    }
+    void signal() {
+        {std::lock_guard<std::mutex> lock(gate);++epoch;}
+        ready.notify_one();
+    }
+    void wait(size_t seen) {
+        std::unique_lock<std::mutex> lock(gate);
+        ready.wait(lock,[&]{return epoch!=seen;});
+    }
+};
 // Fixed-size host worker pool. The admitted packet window, not this queue,
 // bounds bytes; tasks are submitted only for a reserved packet.
 class HostPool {
+    Completions& completed;
     std::vector<std::thread> workers;
     std::queue<std::function<void()>> tasks;
     std::mutex mutex;
@@ -24,7 +45,7 @@ class HostPool {
         for(auto& t:workers)if(t.joinable())t.join();
     }
 public:
-    explicit HostPool(size_t count){
+    HostPool(size_t count,Completions& signal):completed(signal){
         try{
             for(size_t i=0;i<count;++i)workers.emplace_back([this]{
                 for(;;){
@@ -34,6 +55,7 @@ public:
                     if(stop&&tasks.empty())return;
                     task=std::move(tasks.front());tasks.pop();}
                     task();
+                    completed.signal();
                 }
             });
         }catch(...){shutdown();throw;}
@@ -73,14 +95,26 @@ Stats runPreparedWithFallback(size_t count,unsigned jobs,size_t maxBytes,IsCpu i
     bool hasPrep=false;
     for(size_t i=0;i<count&&!hasPrep;++i)hasPrep=!isCpu(i);
     const size_t cpuLimit=hasPrep&&workers>1?workers-1:workers;
-    HostPool pool(workers);
+    using Clock=std::chrono::steady_clock;
+    const auto elapsed=[](Clock::time_point start) {
+        return size_t(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-start).count());
+    };
+    Stats stats;
+    // Only one writer updates writerUs. Its future joins before reading it.
+    auto emit=[&](size_t i,Result result) {
+        const auto start=Clock::now();
+        sink(i,std::move(result));
+        stats.writerUs+=elapsed(start);
+    };
+    Completions completions;
+    HostPool pool(workers,completions);
     std::unique_ptr<HostPool> writerPool;
-    if(asyncWrite)writerPool=std::make_unique<HostPool>(1);
+    if(asyncWrite)writerPool=std::make_unique<HostPool>(1,completions);
     std::future<void> writer;
     size_t writingBytes=0,next=0,reserved=0,activeCpu=0,activePrep=0;
     std::deque<Node> window;
-    Stats stats;
     while(next<count||!window.empty()||writer.valid()){
+        const size_t generation=completions.generation();
         if(writer.valid()&&writer.wait_for(std::chrono::seconds(0))==std::future_status::ready){
             writer.get();reserved-=writingBytes;writingBytes=0;
         }
@@ -101,7 +135,10 @@ Stats runPreparedWithFallback(size_t count,unsigned jobs,size_t maxBytes,IsCpu i
         }
         // Always reserve preparation capacity for GPU input before admitting
         // expensive independent CPU-only codec work.
-        for(auto& n:window)if(n.state==prepPending&&!activePrep&&activeCpu+activePrep<workers){
+        // Permit a second independent read when a CPU slot remains for
+        // ordinary blocks. Each packet is already charged to the window.
+        const size_t prepLimit=workers>=3?2:1;
+        for(auto& n:window)if(n.state==prepPending&&activePrep<prepLimit&&activeCpu+activePrep<workers){
             n.future=pool.submit([&,i=n.index]{return prepare(i);});n.state=prepRunning;
             ++activePrep;++stats.prepTasks;
         }
@@ -122,10 +159,10 @@ Stats runPreparedWithFallback(size_t count,unsigned jobs,size_t maxBytes,IsCpu i
             if(asyncWrite){
                 writingBytes=n.bytes;
                 writer=writerPool->submit([&,i=n.index,result=std::move(*n.result)]() mutable{
-                    sink(i,std::move(result));
+                    emit(i,std::move(result));
                 });
                 ++stats.writerTasks;
-            }else{sink(n.index,std::move(*n.result));reserved-=n.bytes;}
+            }else{emit(n.index,std::move(*n.result));reserved-=n.bytes;}
             window.pop_front();drained=true;
         }
         if(drained)continue;
@@ -134,16 +171,20 @@ Stats runPreparedWithFallback(size_t count,unsigned jobs,size_t maxBytes,IsCpu i
             ++stats.gpuTasks;if(activeCpu)++stats.gpuWhileCpu;
             if(activePrep)++stats.gpuWhilePrep;
             if(writer.valid())++stats.gpuWhileWriter;
+            const auto start=Clock::now();
             auto result=gpu(it->index,std::move(it->result));
+            const auto time=elapsed(start);
+            stats.ownerUs+=time;
+            stats.ownerMaxUs=std::max(stats.ownerMaxUs,time);
             it->result.emplace(std::move(result));it->state=needsCpu(*it->result)?cpuPending:ready;continue;
         }
-        // No ready device work. A short wait for any host progress avoids
-        // blocking indefinitely on an unrelated slow writer/CPU recipe.
-        auto waiting=std::find_if(window.begin(),window.end(),[](const Node& n){
-            return n.state==cpuRunning||n.state==prepRunning;
-        });
-        if(waiting!=window.end()){++stats.waits;waiting->future.wait_for(std::chrono::milliseconds(1));continue;}
-        if(writer.valid()){++stats.waits;writer.wait_for(std::chrono::milliseconds(1));continue;}
+        if(activeCpu || activePrep || writer.valid()){
+            ++stats.waits;
+            const auto start=Clock::now();
+            completions.wait(generation);
+            (activeCpu || activePrep ? stats.hostWaitUs : stats.writerWaitUs)+=elapsed(start);
+            continue;
+        }
         if(std::any_of(window.begin(),window.end(),[](const Node& n){return n.state==cpuPending||n.state==prepPending;}))continue;
         if(!window.empty())throw std::runtime_error("Prepared mixed scheduler made no progress");
     }
