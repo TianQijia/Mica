@@ -1,0 +1,1 @@
+{"schema":1,"requested":"auto","selected":"cpu","devices":[{"backend":"metal","name":"Metal","compiled":false,"available":false,"reason":"not compiled"},{"backend":"cuda","name":"CUDA","compiled":false,"available":false,"reason":"not compiled"},{"backend":"cpu","name":"SPD2 CPU","compiled":true,"available":true,"reason":""}]}

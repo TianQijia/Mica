@@ -1,0 +1,42 @@
+{
+  "mac-cpu": {
+    "title": "C-mac-cpu-interchange.zip",
+    "size": 1004334,
+    "sha256": "941337e22c117ec3274fd652e5847f9231886b53f9514c8bedf6a0b0e588d8fe"
+  },
+  "mac-metal": {
+    "title": "C-mac-metal-interchange.zip",
+    "size": 1168816,
+    "sha256": "99a47b0355890840c2365a4a2c4ffbbcd0afb9a2afd0fa0cb59417661d4146d8"
+  },
+  "linux-cpu": {
+    "title": "C-linux-cpu-interchange.zip",
+    "size": 1004356,
+    "sha256": "623f652d5010f027046565adc80f49461ae7769a25ad1ee866bc7e226c1af797"
+  },
+  "harness": {
+    "title": "Mica-C-interop-test_backends.py",
+    "size": 25658,
+    "sha256": "6428579656a908aa7136aaf2326cae30dc8a7cb182a5da1762ac892b7a5cf69e"
+  },
+  "win-cpu": {
+    "title": "C-win-cpu-interchange.zip",
+    "size": 1004340,
+    "sha256": "ee455abb183d64bb3cb14371f1a1e92c05d74f0bc40faf303c47326853212736"
+  },
+  "win-cuda": {
+    "title": "C-win-cuda-interchange.zip",
+    "size": 1087545,
+    "sha256": "d66ed62a47b5522d12fab14d59c2fa5ce5d4dad06978de015281a01ffdc96354"
+  },
+  "wsl-cpu": {
+    "title": "C-wsl-cpu-interchange.zip",
+    "size": 1004361,
+    "sha256": "a0e091c057d0ef554837e3a3eedf84f8ed667e98dd2a56e82aa15b9f3c981c73"
+  },
+  "wsl-cuda": {
+    "title": "C-wsl-cuda-interchange.zip",
+    "size": 1087565,
+    "sha256": "83d9d26525b4d946727dc3c4b3135a7287a9c8149c08c5488b34dea71b8b434c"
+  }
+}

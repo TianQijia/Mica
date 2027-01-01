@@ -1,0 +1,16 @@
+{
+  "historical_writer": "RTX 5060",
+  "reader": "mac-cpu-9a5632b",
+  "reader_backend": "cpu",
+  "bundle_sha256": "e111455996e6dadb1c110be7136d24268a24fe16217cd6cdf80778cf679e26cf",
+  "pixel_frames": 10,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}

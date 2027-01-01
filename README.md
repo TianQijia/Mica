@@ -4,7 +4,7 @@
 
 [中文安装与使用](README.zh-CN.md) · [Download latest release](https://github.com/TianQijia/Mica/releases/latest) · [Build from source](docs/BUILD.md) · [QOI benchmark](benchmark/)
 
-Mica is a pair of offline tools for lossless images and archives on macOS and Windows. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Both have command-line tools.
+Mica is a pair of offline tools for lossless images and archives on macOS and Windows, with source-built command lines also available on Linux x86-64. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Both have command-line tools.
 
 | Goal | Choose | What comes back |
 |---|---|---|
@@ -14,7 +14,7 @@ Mica is a pair of offline tools for lossless images and archives on macOS and Wi
 
 **Choose Archive for backups.** Studio saves decoded pixels to .shc and omits the original container, metadata and color profile. Re-encoding a JPEG as SHC cannot recover detail already lost in the JPEG. Keep the original files and a compatible decoder until you have verified your round trip.
 
-**Native GPU CLI preview.** [Apple silicon Metal](docs/METAL.md#english) and [Windows x64 CUDA](docs/CUDA.md) share GSC1 for image pixels and GSA1 for byte-exact file archives. Each CLI can unpack the other writer's files. Add `--fast` when packing to favor speed. Build from source and keep your originals. The v1.3.0 packages use the older formats.
+**Second-generation native CLI (source build).** macOS Apple silicon (CPU, [Metal](docs/METAL.md#english)), Windows x64 (CPU, [CUDA](docs/CUDA.md)), and Linux x86-64 (CPU, CUDA) share GSC1 and GSA1. Native CPU SPD2 implements the same image predictors and entropy formats; CUDA needs a compatible NVIDIA driver, not a CUDA Toolkit at runtime. `shc devices` / `shpack devices` reports available backends; use `--backend auto|cpu|metal|cuda` (or `MICA_GPU`) for GSC1/GSA1. `shc pack gsc1` preserves the source file by default; add `--pixels` for PNG pixel mode. `shpack pack --backend cpu out.gsa folder` creates a byte-exact archive. `--fast` favors speed. [Build, package and validate the native CLI](docs/CROSS_PLATFORM_VALIDATION.md). Existing v1.3.0 published packages and first-generation SHC/SHPACK command syntax remain unchanged; no Linux GUI is included.
 
 ## Downloads
 

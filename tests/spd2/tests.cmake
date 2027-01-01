@@ -1,0 +1,41 @@
+set(spd2_tests "${CMAKE_CURRENT_LIST_DIR}")
+add_executable(test_spd2_backend_policy "${spd2_tests}/backend_policy.cpp")
+add_test(NAME spd2_backend_policy COMMAND test_spd2_backend_policy)
+add_executable(test_spd2_mpr1 "${spd2_tests}/../cpu/test_mpr1.cpp")
+add_executable(test_spd2_vectors "${spd2_tests}/vectors.cpp")
+add_executable(test_spd2_frames "${spd2_tests}/frames.cpp")
+add_executable(test_spd2_simd "${spd2_tests}/../cpu/test_gsc_simd.cpp")
+foreach(worker IN ITEMS test_spd2_mpr1 test_spd2_vectors test_spd2_frames test_spd2_simd)
+    target_link_libraries(${worker} PRIVATE mica_spd2 mica_zlib)
+    if(WIN32)
+        # wire::validateImage uses the Windows host memory-budget query.
+        target_sources(${worker} PRIVATE ${mica_memory})
+    endif()
+endforeach()
+add_test(NAME spd2_mpr1 COMMAND test_spd2_mpr1)
+add_test(NAME spd2_simd COMMAND test_spd2_simd)
+set_tests_properties(spd2_simd PROPERTIES TIMEOUT 300)
+add_test(NAME spd2_vectors COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+    "${spd2_tests}/../cuda/byte_reference.py" "$<TARGET_FILE:test_spd2_vectors>")
+add_test(NAME spd2_frames COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+    "${spd2_tests}/test_frames.py" "$<TARGET_FILE:test_spd2_frames>")
+set_tests_properties(spd2_vectors spd2_frames spd2_mpr1 PROPERTIES TIMEOUT 300)
+add_test(NAME spd2_cli COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+    "${spd2_tests}/test_cli.py" "$<TARGET_FILE:shc>" "$<TARGET_FILE:shpack>")
+set_tests_properties(spd2_cli PROPERTIES TIMEOUT 420)
+if(MICA_BUILD_CUDA AND (WIN32 OR MICA_TEST_CUDA))
+    add_test(NAME spd2_cpu_cuda COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+        "${spd2_tests}/test_cli.py" "$<TARGET_FILE:shc>" "$<TARGET_FILE:shpack>" --gpu cuda)
+    set_tests_properties(spd2_cpu_cuda PROPERTIES TIMEOUT 600)
+endif()
+if(NOT WIN32)
+    set(posix_tests "${spd2_tests}/../cross_platform")
+    add_executable(test_spd2_stage "${posix_tests}/test_stage_rollback.cpp")
+    add_test(NAME spd2_posix_stage COMMAND test_spd2_stage)
+    set_tests_properties(spd2_posix_stage PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+    add_test(NAME spd2_posix_names COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+        "${posix_tests}/test_gsa_paths.py" "$<TARGET_FILE:shpack>")
+    add_test(NAME spd2_posix_sources COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+        "${posix_tests}/test_source_paths.py" "$<TARGET_FILE:shc>" "$<TARGET_FILE:shpack>")
+    set_tests_properties(spd2_posix_names spd2_posix_sources PROPERTIES TIMEOUT 120)
+endif()

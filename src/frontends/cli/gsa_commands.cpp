@@ -14,7 +14,9 @@ using std::vector;
 using shp::progress;
 
 void reportBuffers(const gsa1::Summary& info) {
-    std::cout << " · " << (info.budget?backend:"CPU-only") << " 缓冲峰值 " << info.peak << " / " << info.budget << " B\n";
+    if (info.images==Backend::cpu) { std::cout<<" · SPD2 CPU · GPU 缓冲 0 B\n";return; }
+    std::cout << " · " << (info.budget?backendName(info.images):"CPU-only")
+              << " 缓冲峰值 " << info.peak << " / " << info.budget << " B\n";
 }
 
 void list(const fs::path& path, bool json, bool tsv) {
@@ -56,7 +58,7 @@ void list(const fs::path& path, bool json, bool tsv) {
 }
 } // namespace
 
-int archiveMain(const vector<string>& args) {
+int archiveMain(const vector<string>& args,Backend selection) {
     try {
         check(args.size() >= 3, "Expected a GSA1 command and filename");
         const string& op = args[1];
@@ -70,15 +72,11 @@ int archiveMain(const vector<string>& args) {
         check(writing || verify || op == "unpack", "Unsupported GSA1 operation");
         size_t i = 2;
         unsigned jobs = shjobs::automatic();
-        bool requested = false, fast = false,cpuJpeg=false;
+        bool fast = false,cpuJpeg=false;
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
             if (flag == "--progress") progress.enable();
-            else if (flag == packFlag) {
-                check(!requested, "Repeated GSA1 backend option");
-                requested = true;
-            }
             else if (flag == "--fast") {
                 check(writing && !fast, "Use --fast once when packing GSA1");
                 fast = true;
@@ -89,9 +87,9 @@ int archiveMain(const vector<string>& args) {
         }
         const size_t count = args.size() - i;
         if (writing) {
-            check(requested && count >= 2 && !(fast&&cpuJpeg), "Expected GSA1 pack [--fast|--cpu-jpeg] OUT PATH...");
+            check(count >= 2 && !(fast&&cpuJpeg), "Expected GSA1 pack [--fast|--cpu-jpeg] OUT PATH...");
             const auto start = args.begin() + vector<string>::difference_type(i + 1);
-            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast,cpuJpeg);
+            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast,cpuJpeg,selection);
             std::cout << "GSA1 · " << info.entries << " 项 · " << info.blocks
                       << " 个批次 · " << info.original << " → " << info.packed << " B";
             reportBuffers(info);
@@ -101,7 +99,7 @@ int archiveMain(const vector<string>& args) {
         if (!verify) check(!args[i + 1].empty() && (count == 2 || !args[i + 2].empty()),
                            "Empty GSA1 destination or selector");
         const auto info=gsa1::restore(fs::u8path(args[i]),verify ? fs::path{} : fs::u8path(args[i+1]),
-                                      count==3 ? args[i+2] : "",jobs);
+                                      count==3 ? args[i+2] : "",jobs,selection);
         std::cout << (verify ? "GSA1 · 全部内容校验通过" : "GSA1 · 解压并校验通过");
         reportBuffers(info);
         return 0;

@@ -1,0 +1,10 @@
+GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 28215 B · 校验通过 jobs 1
+GSC1 · SPD2 CPU · mode=5 fits=1 samples=5694 nonzero=475 · 257 × 131 RGBA8 · 28215 B · 校验通过 jobs 4
+CPU mixed bounded 1 jobs
+CPU mixed bounded 4 jobs
+PASS cpu to cpu 10 pixel frames and 2 archives
+cpu to cpu default 8 exact batch, methods [0, 1, 3, 4, 5]
+cpu to cpu fast 8 exact batch, methods [0, 1, 3, 5]
+cpu to cpu default GSA1 SHA-256 and paths ['CPU-STORE', 'CPU-ZSTD', 'GSC1', 'GSC1-BMP', 'GSC1-PNG', 'GSC1-TIFF', 'dir', 'store']
+cpu to cpu fast GSA1 SHA-256 and paths ['CPU-STORE', 'CPU-ZSTD', 'GSC1', 'GSC1-BMP', 'GSC1-PNG', 'GSC1-TIFF', 'dir', 'store']
+cpu to cpu jpeg GSA1 SHA-256 and paths ['CPU-ZSTD', 'GSC1', 'GSC1-BMP', 'GSC1-PNG', 'GSC1-TIFF', 'JER1-CPU', 'dir', 'store']

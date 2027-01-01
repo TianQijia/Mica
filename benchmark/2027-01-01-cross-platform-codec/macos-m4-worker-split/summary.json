@@ -1,0 +1,54 @@
+[
+  {
+    "kind": "gsa",
+    "plan": "outer3-inner2",
+    "jobs": 4,
+    "stored": 7701964,
+    "rounds": 3,
+    "pack_s": 2.459838708,
+    "pack_rss": 215629824,
+    "unpack_s": 1.106464541,
+    "unpack_rss": 147668992,
+    "verify_s": 1.09908875,
+    "verify_rss": 147619840
+  },
+  {
+    "kind": "gsa",
+    "plan": "outer2-inner3",
+    "jobs": 4,
+    "stored": 7701964,
+    "rounds": 3,
+    "pack_s": 2.19790275,
+    "pack_rss": 215465984,
+    "unpack_s": 0.957036125,
+    "unpack_rss": 147685376,
+    "verify_s": 0.950995333,
+    "verify_rss": 147652608
+  },
+  {
+    "kind": "batch-exact",
+    "plan": "outer3-inner2",
+    "jobs": 4,
+    "stored": 7700847,
+    "rounds": 3,
+    "pack_s": 2.180042583,
+    "pack_rss": 232800256,
+    "unpack_s": 1.006352083,
+    "unpack_rss": 159334400,
+    "verify_s": 0.821029875,
+    "verify_rss": 125468672
+  },
+  {
+    "kind": "batch-exact",
+    "plan": "outer2-inner3",
+    "jobs": 4,
+    "stored": 7700847,
+    "rounds": 3,
+    "pack_s": 1.906605166,
+    "pack_rss": 232980480,
+    "unpack_s": 0.850436083,
+    "unpack_rss": 159334400,
+    "verify_s": 0.831356667,
+    "verify_rss": 125730816
+  }
+]

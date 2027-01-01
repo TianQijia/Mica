@@ -17,6 +17,8 @@ inline PathKey pathKey(const std::filesystem::path& path) {
     if (!raw) throw std::bad_alloc();
     std::unique_ptr<std::remove_pointer_t<CFMutableStringRef>, decltype(&CFRelease)> owned(raw, CFRelease);
     CFStringAppendCString(raw, text.c_str(), kCFStringEncodingUTF8);
+    // Normalize before folding too: combining U+0345 folds to a starter.
+    CFStringNormalize(raw, kCFStringNormalizationFormD);
     CFStringFold(raw, kCFCompareCaseInsensitive, nullptr);
     CFStringNormalize(raw, kCFStringNormalizationFormD);
     const auto length = CFStringGetLength(raw);

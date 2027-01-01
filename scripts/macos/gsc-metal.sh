@@ -1,7 +1,7 @@
 #!/bin/bash
 # Source from an Apple silicon CLI or test build. Keep the device program
 # embedded so the CLI needs neither Xcode nor external shader files.
-gsc=src/engine/gpu/common/formats
+source scripts/macos/gsc-common.sh
 metal=src/engine/gpu/metal
 gsc_sources=("$metal"/runtime/{dispatch.metal,limits.hpp} src/engine/gpu/common/runtime/{frame_layout,math,png_layout}.cuh
     src/engine/gpu/common/image/{prediction,wavefront,palette}.cuh
@@ -26,7 +26,4 @@ embed_gsc_metal() {
         printf '\n)gscmetal"\n'
     } > "$1/gsc_metal.inc"
 }
-gsc_core=("$metal"/runtime/driver.mm "$gsc"/{gsc1,png,mpr1,gpb1,gsc_source,gsc_common_source,gsc_tiff_source}.cpp)
-gsc_archive=("$gsc"/gsa1.cpp src/frontends/cli/gsa_commands.cpp)
-
-gsc_cpu_source=(src/engine/archive/formats/jpeg_exact.cpp)
+gsc_core=("$metal/runtime/driver.mm" "${gsc_core[@]}" "$gsc/mpr1.cpp")

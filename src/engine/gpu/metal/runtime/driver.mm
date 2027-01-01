@@ -95,15 +95,22 @@ void Context::discard() noexcept {
     endPaletteChoice();
 }
 
+std::string metalDeviceName() {
+    @autoreleasepool {
+        auto device=MTLCreateSystemDefaultDevice();
+        if (!device || !device.hasUnifiedMemory || device.argumentBuffersSupport!=MTLArgumentBuffersTier2 ||
+            ![device supportsFamily:MTLGPUFamilyApple7]) return {};
+        return device.name.UTF8String;
+    }
+}
+
 void Context::open() {
     @autoreleasepool {
-        if (const char* gpu = std::getenv("MICA_GPU"))
-            check(!*gpu || !strcasecmp(gpu, "auto") || !strcasecmp(gpu, "metal"),
-                  "Metal requires MICA_GPU=metal or auto");
         check(!impl->device, "Metal context already open");
         auto device = MTLCreateSystemDefaultDevice();
-        check(device && device.hasUnifiedMemory && device.argumentBuffersSupport == MTLArgumentBuffersTier2 &&
-              [device supportsFamily:MTLGPUFamilyApple7], "GSC1 requires Apple silicon and Metal");
+        if (!device || !device.hasUnifiedMemory || device.argumentBuffersSupport != MTLArgumentBuffersTier2 ||
+            ![device supportsFamily:MTLGPUFamilyApple7])
+            throw BackendUnavailable("GSC1 requires Apple silicon and compatible Metal");
         name = device.name.UTF8String;
         impl->device = device;
         impl->queue = [device newCommandQueue];

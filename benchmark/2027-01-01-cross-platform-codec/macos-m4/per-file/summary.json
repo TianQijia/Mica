@@ -1,0 +1,86 @@
+[
+  {
+    "profile": "SPD1-speed",
+    "files": 13,
+    "input_bytes": 13280833,
+    "frame_bytes": 6353739,
+    "pack_seconds": 0.6293709594756365,
+    "unpack_seconds": 0.6205414636060596,
+    "verify_seconds": 0.28914900217205286,
+    "pack_peak_rss_bytes": 107970560,
+    "unpack_peak_rss_bytes": 83378176,
+    "verify_peak_rss_bytes": 56442880
+  },
+  {
+    "profile": "SPD2-CPU-default-1",
+    "files": 13,
+    "input_bytes": 13280833,
+    "frame_bytes": 6711432,
+    "pack_seconds": 2.109115334227681,
+    "unpack_seconds": 1.3592134164646268,
+    "verify_seconds": 1.0251793367788196,
+    "pack_peak_rss_bytes": 161349632,
+    "unpack_peak_rss_bytes": 90226688,
+    "verify_peak_rss_bytes": 44843008
+  },
+  {
+    "profile": "SPD2-CPU-default-4",
+    "files": 13,
+    "input_bytes": 13280833,
+    "frame_bytes": 6711432,
+    "pack_seconds": 0.7764525432139635,
+    "unpack_seconds": 0.6627757493406534,
+    "verify_seconds": 0.32650208566337824,
+    "pack_peak_rss_bytes": 162185216,
+    "unpack_peak_rss_bytes": 90423296,
+    "verify_peak_rss_bytes": 45678592
+  },
+  {
+    "profile": "SPD2-Metal-default",
+    "files": 13,
+    "input_bytes": 13280833,
+    "frame_bytes": 6711423,
+    "pack_seconds": 1.1489416658878326,
+    "unpack_seconds": 0.6818434596061707,
+    "verify_seconds": 0.4857685808092356,
+    "pack_peak_rss_bytes": 35618816,
+    "unpack_peak_rss_bytes": 101941248,
+    "verify_peak_rss_bytes": 26787840
+  },
+  {
+    "profile": "SPD2-CPU-fast-1",
+    "files": 13,
+    "input_bytes": 13280833,
+    "frame_bytes": 6756448,
+    "pack_seconds": 1.977981879375875,
+    "unpack_seconds": 1.3046172931790352,
+    "verify_seconds": 0.9590593343600631,
+    "pack_peak_rss_bytes": 161366016,
+    "unpack_peak_rss_bytes": 90226688,
+    "verify_peak_rss_bytes": 44843008
+  },
+  {
+    "profile": "SPD2-CPU-fast-4",
+    "files": 13,
+    "input_bytes": 13280833,
+    "frame_bytes": 6756448,
+    "pack_seconds": 0.7343797078356147,
+    "unpack_seconds": 0.6460018754005432,
+    "verify_seconds": 0.3105658320710063,
+    "pack_peak_rss_bytes": 162447360,
+    "unpack_peak_rss_bytes": 90488832,
+    "verify_peak_rss_bytes": 45727744
+  },
+  {
+    "profile": "SPD2-Metal-fast",
+    "files": 13,
+    "input_bytes": 13280833,
+    "frame_bytes": 6756438,
+    "pack_seconds": 1.1431787088513374,
+    "unpack_seconds": 0.6860715402290225,
+    "verify_seconds": 0.46518837194889784,
+    "pack_peak_rss_bytes": 35651584,
+    "unpack_peak_rss_bytes": 101974016,
+    "verify_peak_rss_bytes": 26705920
+  }
+]

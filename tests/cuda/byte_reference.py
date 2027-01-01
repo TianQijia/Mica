@@ -497,10 +497,10 @@ def run(process, rounds):
             counts[payload[p]] += 1
         expected = wrap(raw, payload, table)
         frame = query(process, 1, raw) if process else expected
-        checked_match(frame, expected, "GPU to reference frame", i)
+        checked_match(frame, expected, "native to reference frame", i)
         checked_match(unwrap(frame), raw, "reference decode", i)
         if process:
-            checked_match(query(process, 2, expected), raw, "reference to GPU", i)
+            checked_match(query(process, 2, expected), raw, "reference to native", i)
         total += len(raw)
         digest.update(pack("<I", len(frame)) + frame)
     if not all(counts):
@@ -509,7 +509,7 @@ def run(process, rounds):
         wire = wrap(raw, payload, [0, len(payload)])
         checked_match(unwrap(wire), raw, "manual reference vector", j)
         if process:
-            checked_match(query(process, 2, wire), raw, "manual GPU vector", j)
+            checked_match(query(process, 2, wire), raw, "manual native vector", j)
     for k, frame in enumerate(malformed(), 1):
         try:
             unwrap(frame)
@@ -518,8 +518,8 @@ def run(process, rounds):
         else:
             raise AssertionError(f"reference accepted malformed frame {k}")
         if process and query(process, 2, frame) is not None:
-            raise AssertionError(f"GPU accepted malformed frame {k}")
-    print("GPU + reference" if process else "reference only", i, "round trips,", total, "bytes,",
+            raise AssertionError(f"native codec accepted malformed frame {k}")
+    print("native + reference" if process else "reference only", i, "round trips,", total, "bytes,",
           j, "wire vectors,", k, "malformed frames rejected, blocks by mode", counts)
     print("SHA-256 of length-prefixed frames", digest.hexdigest())
 

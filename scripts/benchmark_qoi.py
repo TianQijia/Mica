@@ -30,7 +30,7 @@ from time import perf_counter
 from PIL import Image, __version__ as pillow_version
 
 BUILD = Path(__file__).resolve().parents[1] / "build"
-BIN = BUILD / ("windows-x64/bin" if os.name == "nt" else "bin")
+BIN = BUILD / ("windows-x64/bin" if os.name == "nt" else "linux-x64/bin" if sys.platform == "linux" else "bin")
 EXE = ".exe" if os.name == "nt" else ""
 SHC = BIN / ("shc" + EXE)
 
@@ -56,6 +56,20 @@ def environment():
                     machine=platform.machine(), windows=platform.version(),
                     gpu_selector=os.environ.get("MICA_GPU", "auto"),
                     python=platform.python_version(), pillow=pillow_version)
+    if sys.platform == "linux":
+        chip = platform.machine()
+        try:
+            for line in Path("/proc/cpuinfo").read_text().splitlines():
+                if line.startswith("model name") and ":" in line:
+                    chip = line.partition(":")[2].strip()
+                    break
+        except OSError:
+            pass
+        return dict(chip=chip, cores=os.cpu_count(), machine=platform.machine(), linux=platform.release(),
+                    memory_bytes=os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"),
+                    gpu_selector=os.environ.get("MICA_GPU", "auto"),
+                    python=platform.python_version(), pillow=pillow_version)
+
     def sysctl(key):
         return subprocess.check_output(["sysctl", "-n", key], text=True).strip()
     return dict(chip=sysctl("machdep.cpu.brand_string"), model=sysctl("hw.model"),

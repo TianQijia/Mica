@@ -1,0 +1,2790 @@
+[
+  {
+    "host": "linux",
+    "round": 0,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:46:28.412540+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2103 MiB, 37, P3",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 3721858705,
+      "rss_bytes": 162172928,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1678986778,
+      "rss_bytes": 137281536,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "b1fc218ca3772821a74de786c9fb68be802fc608ab52cce24518e197b9d3b91e",
+    "bytes": 7700847,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        60649,
+        1,
+        "a959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        115336,
+        1,
+        "fcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        159913,
+        1,
+        "d35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        47367,
+        1,
+        "ea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\na959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\nfcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3\nea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 0,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {},
+    "pack": {
+      "ns": 2019990095,
+      "rss_bytes": 160829440,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 914040329,
+      "rss_bytes": 137162752,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "b1fc218ca3772821a74de786c9fb68be802fc608ab52cce24518e197b9d3b91e",
+    "bytes": 7700847,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        60649,
+        1,
+        "a959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        115336,
+        1,
+        "fcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        159913,
+        1,
+        "d35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        47367,
+        1,
+        "ea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\na959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\nfcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3\nea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 0,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {},
+    "pack": {
+      "ns": 485398219,
+      "rss_bytes": 179650560,
+      "log": "GSC1 · 13 images packed · GPU recipes/bytes 8 · JER1-CPU 0 · store-original 5",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 291535636,
+      "rss_bytes": 154341376,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "29597a2cb4364102951f8add76e80492e3bd66fc2439036561aa15f373c4d78d",
+    "bytes": 7967402,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1146268,
+        1,
+        "9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1616732,
+        0,
+        "005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2882127,
+        1,
+        "1f9f2d13508b07d45fa545bc3917fbd74373cc44d32eb758adcca2094d62011b"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1132378,
+        1,
+        "9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 8,
+      "0": 5
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 887226368,
+      "decode_device": 495976448,
+      "log": "887226368 1073741824\n495976448 1073741824\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc\n005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n1f9f2d13508b07d45fa545bc3917fbd74373cc44d32eb758adcca2094d62011b\n9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 0,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "fast",
+    "baseline": {},
+    "pack": {
+      "ns": 3515001965,
+      "rss_bytes": 161812480,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1502166240,
+      "rss_bytes": 137191424,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "e81c392f6c0df2e2bddbf53c254193b61ad389baad59a30b734beb4af25f255f",
+    "bytes": 7721242,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 0,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {},
+    "pack": {
+      "ns": 1914820779,
+      "rss_bytes": 160477184,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 888108474,
+      "rss_bytes": 137347072,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "e81c392f6c0df2e2bddbf53c254193b61ad389baad59a30b734beb4af25f255f",
+    "bytes": 7721242,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 0,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {},
+    "pack": {
+      "ns": 336399209,
+      "rss_bytes": 177610752,
+      "log": "GSC1 · 13 images packed · GPU recipes/bytes 3 · JER1-CPU 0 · store-original 10",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 263168900,
+      "rss_bytes": 154005504,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "4cbec333e8ee1b5c90529138cbafc02a742353a31c443ad75f5f58f47b51dbf1",
+    "bytes": 11538422,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        73518,
+        0,
+        "3b6dd5aea979b1e53be9a58f552dd4bcff1b1cab21af29d4ae0160000a38c490"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1146268,
+        1,
+        "9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1616732,
+        0,
+        "005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        175158,
+        0,
+        "3b144e49496540b30039542291e3c8512caf075a6801725b21472ff3c80bc3a2"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        6381270,
+        0,
+        "042f91e2403d75b5016343e87d3b6f1af7f01cffec8a4ebc13d13597da590abe"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1132378,
+        1,
+        "9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        8822,
+        0,
+        "8ce9819472493411e76fc088e89d5712e4ac1c54a351450b1a564b51e0c8fcaa"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        54728,
+        0,
+        "11867a4ce76b722c23a6d4d95a6c11d7bb7996375f50b55f92233539693b7312"
+      ]
+    ],
+    "methods": {
+      "0": 10,
+      "1": 3
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 225705984,
+      "decode_device": 96796672,
+      "log": "225705984 1073741824\n96796672 1073741824\n3b6dd5aea979b1e53be9a58f552dd4bcff1b1cab21af29d4ae0160000a38c490\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc\n005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n3b144e49496540b30039542291e3c8512caf075a6801725b21472ff3c80bc3a2\n042f91e2403d75b5016343e87d3b6f1af7f01cffec8a4ebc13d13597da590abe\n9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\n8ce9819472493411e76fc088e89d5712e4ac1c54a351450b1a564b51e0c8fcaa\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n11867a4ce76b722c23a6d4d95a6c11d7bb7996375f50b55f92233539693b7312"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 1,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:04.024372+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 24 %, 2030 MiB, 38, P0",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 462811927,
+      "rss_bytes": 179736576,
+      "log": "GSC1 · 13 images packed · GPU recipes/bytes 8 · JER1-CPU 0 · store-original 5",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 306045547,
+      "rss_bytes": 154189824,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "29597a2cb4364102951f8add76e80492e3bd66fc2439036561aa15f373c4d78d",
+    "bytes": 7967402,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1146268,
+        1,
+        "9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1616732,
+        0,
+        "005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2882127,
+        1,
+        "1f9f2d13508b07d45fa545bc3917fbd74373cc44d32eb758adcca2094d62011b"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1132378,
+        1,
+        "9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 8,
+      "0": 5
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 887226368,
+      "decode_device": 495976448,
+      "log": "887226368 1073741824\n495976448 1073741824\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc\n005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n1f9f2d13508b07d45fa545bc3917fbd74373cc44d32eb758adcca2094d62011b\n9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 1,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:47:05.234083+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 37 %, 2030 MiB, 39, P0",
+      "cpu_system_pct": 0.6
+    },
+    "pack": {
+      "ns": 3308282891,
+      "rss_bytes": 161906688,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1520218028,
+      "rss_bytes": 137216000,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "e81c392f6c0df2e2bddbf53c254193b61ad389baad59a30b734beb4af25f255f",
+    "bytes": 7721242,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 1,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:47:10.491969+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2030 MiB, 37, P3",
+      "cpu_system_pct": 0.5
+    },
+    "pack": {
+      "ns": 1909681275,
+      "rss_bytes": 163127296,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 909930150,
+      "rss_bytes": 137322496,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "e81c392f6c0df2e2bddbf53c254193b61ad389baad59a30b734beb4af25f255f",
+    "bytes": 7721242,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 1,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:47:13.756086+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2030 MiB, 37, P3",
+      "cpu_system_pct": 0.7
+    },
+    "pack": {
+      "ns": 293012541,
+      "rss_bytes": 177967104,
+      "log": "GSC1 · 13 images packed · GPU recipes/bytes 3 · JER1-CPU 0 · store-original 10",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 230390029,
+      "rss_bytes": 153980928,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "4cbec333e8ee1b5c90529138cbafc02a742353a31c443ad75f5f58f47b51dbf1",
+    "bytes": 11538422,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        73518,
+        0,
+        "3b6dd5aea979b1e53be9a58f552dd4bcff1b1cab21af29d4ae0160000a38c490"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1146268,
+        1,
+        "9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1616732,
+        0,
+        "005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        175158,
+        0,
+        "3b144e49496540b30039542291e3c8512caf075a6801725b21472ff3c80bc3a2"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        6381270,
+        0,
+        "042f91e2403d75b5016343e87d3b6f1af7f01cffec8a4ebc13d13597da590abe"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1132378,
+        1,
+        "9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        8822,
+        0,
+        "8ce9819472493411e76fc088e89d5712e4ac1c54a351450b1a564b51e0c8fcaa"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        54728,
+        0,
+        "11867a4ce76b722c23a6d4d95a6c11d7bb7996375f50b55f92233539693b7312"
+      ]
+    ],
+    "methods": {
+      "0": 10,
+      "1": 3
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 225705984,
+      "decode_device": 96796672,
+      "log": "225705984 1073741824\n96796672 1073741824\n3b6dd5aea979b1e53be9a58f552dd4bcff1b1cab21af29d4ae0160000a38c490\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc\n005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n3b144e49496540b30039542291e3c8512caf075a6801725b21472ff3c80bc3a2\n042f91e2403d75b5016343e87d3b6f1af7f01cffec8a4ebc13d13597da590abe\n9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\n8ce9819472493411e76fc088e89d5712e4ac1c54a351450b1a564b51e0c8fcaa\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n11867a4ce76b722c23a6d4d95a6c11d7bb7996375f50b55f92233539693b7312"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 1,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:14.720053+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 6 %, 2030 MiB, 39, P0",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 3565799260,
+      "rss_bytes": 162193408,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1615397635,
+      "rss_bytes": 137129984,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "b1fc218ca3772821a74de786c9fb68be802fc608ab52cce24518e197b9d3b91e",
+    "bytes": 7700847,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        60649,
+        1,
+        "a959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        115336,
+        1,
+        "fcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        159913,
+        1,
+        "d35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        47367,
+        1,
+        "ea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\na959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\nfcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3\nea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 1,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:20.339463+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2027 MiB, 37, P3",
+      "cpu_system_pct": 0.5
+    },
+    "pack": {
+      "ns": 1991956997,
+      "rss_bytes": 163471360,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 899631193,
+      "rss_bytes": 137248768,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "b1fc218ca3772821a74de786c9fb68be802fc608ab52cce24518e197b9d3b91e",
+    "bytes": 7700847,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        60649,
+        1,
+        "a959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        115336,
+        1,
+        "fcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        159913,
+        1,
+        "d35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        47367,
+        1,
+        "ea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\na959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\nfcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3\nea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 2,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:47:23.681140+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2027 MiB, 37, P3",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 1957337503,
+      "rss_bytes": 160845824,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 888215443,
+      "rss_bytes": 137326592,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "e81c392f6c0df2e2bddbf53c254193b61ad389baad59a30b734beb4af25f255f",
+    "bytes": 7721242,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 2,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:47:26.969199+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2027 MiB, 37, P3",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 303710244,
+      "rss_bytes": 177930240,
+      "log": "GSC1 · 13 images packed · GPU recipes/bytes 3 · JER1-CPU 0 · store-original 10",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 221901907,
+      "rss_bytes": 154451968,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "4cbec333e8ee1b5c90529138cbafc02a742353a31c443ad75f5f58f47b51dbf1",
+    "bytes": 11538422,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        73518,
+        0,
+        "3b6dd5aea979b1e53be9a58f552dd4bcff1b1cab21af29d4ae0160000a38c490"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1146268,
+        1,
+        "9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1616732,
+        0,
+        "005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        175158,
+        0,
+        "3b144e49496540b30039542291e3c8512caf075a6801725b21472ff3c80bc3a2"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        6381270,
+        0,
+        "042f91e2403d75b5016343e87d3b6f1af7f01cffec8a4ebc13d13597da590abe"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1132378,
+        1,
+        "9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        8822,
+        0,
+        "8ce9819472493411e76fc088e89d5712e4ac1c54a351450b1a564b51e0c8fcaa"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        54728,
+        0,
+        "11867a4ce76b722c23a6d4d95a6c11d7bb7996375f50b55f92233539693b7312"
+      ]
+    ],
+    "methods": {
+      "0": 10,
+      "1": 3
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 225705984,
+      "decode_device": 96796672,
+      "log": "225705984 1073741824\n96796672 1073741824\n3b6dd5aea979b1e53be9a58f552dd4bcff1b1cab21af29d4ae0160000a38c490\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc\n005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n3b144e49496540b30039542291e3c8512caf075a6801725b21472ff3c80bc3a2\n042f91e2403d75b5016343e87d3b6f1af7f01cffec8a4ebc13d13597da590abe\n9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\n8ce9819472493411e76fc088e89d5712e4ac1c54a351450b1a564b51e0c8fcaa\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n11867a4ce76b722c23a6d4d95a6c11d7bb7996375f50b55f92233539693b7312"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 2,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:27.942982+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2027 MiB, 38, P0",
+      "cpu_system_pct": 0.6
+    },
+    "pack": {
+      "ns": 3678964002,
+      "rss_bytes": 162398208,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1669923379,
+      "rss_bytes": 137048064,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "b1fc218ca3772821a74de786c9fb68be802fc608ab52cce24518e197b9d3b91e",
+    "bytes": 7700847,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        60649,
+        1,
+        "a959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        115336,
+        1,
+        "fcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        159913,
+        1,
+        "d35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        47367,
+        1,
+        "ea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\na959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\nfcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3\nea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 2,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:34.449228+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 3 %, 2028 MiB, 37, P3",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 2014612483,
+      "rss_bytes": 163233792,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 903022027,
+      "rss_bytes": 137338880,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "b1fc218ca3772821a74de786c9fb68be802fc608ab52cce24518e197b9d3b91e",
+    "bytes": 7700847,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        60649,
+        1,
+        "a959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        115336,
+        1,
+        "fcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        159913,
+        1,
+        "d35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        47367,
+        1,
+        "ea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\na959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\nfcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3\nea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 2,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:37.814324+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2028 MiB, 37, P3",
+      "cpu_system_pct": 0.5
+    },
+    "pack": {
+      "ns": 466841107,
+      "rss_bytes": 179580928,
+      "log": "GSC1 · 13 images packed · GPU recipes/bytes 8 · JER1-CPU 0 · store-original 5",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 291193585,
+      "rss_bytes": 154132480,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "29597a2cb4364102951f8add76e80492e3bd66fc2439036561aa15f373c4d78d",
+    "bytes": 7967402,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1146268,
+        1,
+        "9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1616732,
+        0,
+        "005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2882127,
+        1,
+        "1f9f2d13508b07d45fa545bc3917fbd74373cc44d32eb758adcca2094d62011b"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1132378,
+        1,
+        "9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 8,
+      "0": 5
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 887226368,
+      "decode_device": 495976448,
+      "log": "887226368 1073741824\n495976448 1073741824\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc\n005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n1f9f2d13508b07d45fa545bc3917fbd74373cc44d32eb758adcca2094d62011b\n9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 2,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:47:39.010917+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 26 %, 2028 MiB, 40, P0",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 3461117138,
+      "rss_bytes": 161849344,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1623937132,
+      "rss_bytes": 137277440,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "e81c392f6c0df2e2bddbf53c254193b61ad389baad59a30b734beb4af25f255f",
+    "bytes": 7721242,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 3,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:44.540538+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2033 MiB, 37, P3",
+      "cpu_system_pct": 0.6
+    },
+    "pack": {
+      "ns": 3632938098,
+      "rss_bytes": 162340864,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1652656941,
+      "rss_bytes": 137031680,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "b1fc218ca3772821a74de786c9fb68be802fc608ab52cce24518e197b9d3b91e",
+    "bytes": 7700847,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        60649,
+        1,
+        "a959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        115336,
+        1,
+        "fcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        159913,
+        1,
+        "d35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        47367,
+        1,
+        "ea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\na959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\nfcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3\nea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 3,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:50.271324+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2026 MiB, 37, P3",
+      "cpu_system_pct": 0.5
+    },
+    "pack": {
+      "ns": 2000340533,
+      "rss_bytes": 163696640,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 907889302,
+      "rss_bytes": 137158656,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "b1fc218ca3772821a74de786c9fb68be802fc608ab52cce24518e197b9d3b91e",
+    "bytes": 7700847,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        60649,
+        1,
+        "a959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        115336,
+        1,
+        "fcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        159913,
+        1,
+        "d35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        47367,
+        1,
+        "ea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\na959dcb156dd0e5b9b9533ea31ba8364678267a76d113e33e7f334ccb7127ea3\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\nfcec434e11df253ed3616bf7b5c0c008eada205593e3dd9711f80597e5b9719e\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd35e5619bf803c6a9f4a812fc58c9a5c1323a32440d421359483b2dfc2e5e2f3\nea2c566a2852e03b7505c3d088ba8b034eac3009ad6122f59dfcbb609cbb9814"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 3,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "default",
+    "baseline": {
+      "utc": "2027-01-01T05:47:53.614685+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2032 MiB, 37, P3",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 464109529,
+      "rss_bytes": 179486720,
+      "log": "GSC1 · 13 images packed · GPU recipes/bytes 8 · JER1-CPU 0 · store-original 5",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 288973963,
+      "rss_bytes": 154107904,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "29597a2cb4364102951f8add76e80492e3bd66fc2439036561aa15f373c4d78d",
+    "bytes": 7967402,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1146268,
+        1,
+        "9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1616732,
+        0,
+        "005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2882127,
+        1,
+        "1f9f2d13508b07d45fa545bc3917fbd74373cc44d32eb758adcca2094d62011b"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1132378,
+        1,
+        "9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 8,
+      "0": 5
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 887226368,
+      "decode_device": 495976448,
+      "log": "887226368 1073741824\n495976448 1073741824\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc\n005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n1f9f2d13508b07d45fa545bc3917fbd74373cc44d32eb758adcca2094d62011b\n9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 3,
+    "backend": "cpu",
+    "jobs": 1,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:47:54.814191+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 34 %, 2032 MiB, 39, P0",
+      "cpu_system_pct": 0.6
+    },
+    "pack": {
+      "ns": 3494776899,
+      "rss_bytes": 162037760,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 1627471805,
+      "rss_bytes": 137449472,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "e81c392f6c0df2e2bddbf53c254193b61ad389baad59a30b734beb4af25f255f",
+    "bytes": 7721242,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 3,
+    "backend": "cpu",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:48:00.378128+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 3 %, 2026 MiB, 37, P3",
+      "cpu_system_pct": 0.4
+    },
+    "pack": {
+      "ns": 1946778231,
+      "rss_bytes": 162304000,
+      "log": "GSC1 · 13 images packed · SPD2 CPU recipes/bytes 9 · JER1-CPU 0 · store-original 4",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 885183744,
+      "rss_bytes": 136990720,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "e81c392f6c0df2e2bddbf53c254193b61ad389baad59a30b734beb4af25f255f",
+    "bytes": 7721242,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        65950,
+        1,
+        "e24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1096395,
+        1,
+        "911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1566096,
+        1,
+        "3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        121358,
+        1,
+        "1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        2776060,
+        1,
+        "64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1092794,
+        1,
+        "47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        7222,
+        1,
+        "a5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        45819,
+        1,
+        "90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+      ]
+    ],
+    "methods": {
+      "1": 9,
+      "0": 4
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 0,
+      "decode_device": 0,
+      "log": "0 1610612736\n0 1610612736\ne24df4bb4c9cf06c0a806325f2ac9196799eee751d7230d9951bb9ec692f7f51\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n911b7ff71c78d681a3e508eaac328491343c179c51e0d72e97d516b3d680f991\n3707ff7ababdc768014a79d90c37e919cff89689838f52658974adba42171690\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n1d842aa84becba0c769426d127cc8cd5b5550807dfd80e96aed601ea44cdf8a0\n64901f5150dc101be4081d56564710fea21739beaf728b0d358fc4c626c3adaa\n47e3ce7fd611eeb6e99e299a9976ba5686fcb0326f1d0536966459bf77a5f50b\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\na5099d0d6e9b98156432935fc5b637f4e55924e7967218b8cbcfa7329d4334d1\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n90b09b6290534c8f0df63f6fa20fba46de4c90229a7a046763b529152b89cfe9"
+    },
+    "verified": 13
+  },
+  {
+    "host": "linux",
+    "round": 3,
+    "backend": "cuda",
+    "jobs": 4,
+    "preset": "fast",
+    "baseline": {
+      "utc": "2027-01-01T05:48:03.653947+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 3 %, 2026 MiB, 37, P3",
+      "cpu_system_pct": 0.5
+    },
+    "pack": {
+      "ns": 310779567,
+      "rss_bytes": 177389568,
+      "log": "GSC1 · 13 images packed · GPU recipes/bytes 3 · JER1-CPU 0 · store-original 10",
+      "stderr": ""
+    },
+    "unpack": {
+      "ns": 213846858,
+      "rss_bytes": 154251264,
+      "log": "GSC1 · 13 images unpacked",
+      "stderr": ""
+    },
+    "encoded_sha256": "4cbec333e8ee1b5c90529138cbafc02a742353a31c443ad75f5f58f47b51dbf1",
+    "bytes": 11538422,
+    "entries": [
+      [
+        "images/icon_512/actions-address-book-new.gsc",
+        73518,
+        0,
+        "3b6dd5aea979b1e53be9a58f552dd4bcff1b1cab21af29d4ae0160000a38c490"
+      ],
+      [
+        "images/icon_64/actions-address-book-new.gsc",
+        5155,
+        0,
+        "30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c"
+      ],
+      [
+        "images/photo_kodak/kodim01.gsc",
+        736569,
+        0,
+        "c018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f"
+      ],
+      [
+        "images/photo_tecnick/RGB_OR_1200x1200_001.gsc",
+        1146268,
+        1,
+        "9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc"
+      ],
+      [
+        "images/photo_wikipedia/001.gsc",
+        1616732,
+        0,
+        "005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2"
+      ],
+      [
+        "images/pngimg/Number 2 PNG images free download_PNG14940.gsc",
+        22256,
+        0,
+        "53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0"
+      ],
+      [
+        "images/screenshot_game/20XX_Menu_picture.gsc",
+        175158,
+        0,
+        "3b144e49496540b30039542291e3c8512caf075a6801725b21472ff3c80bc3a2"
+      ],
+      [
+        "images/screenshot_web/amazon.com.gsc",
+        6381270,
+        0,
+        "042f91e2403d75b5016343e87d3b6f1af7f01cffec8a4ebc13d13597da590abe"
+      ],
+      [
+        "images/textures_photo/IMGP5480_seamless.gsc",
+        1132378,
+        1,
+        "9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04"
+      ],
+      [
+        "images/textures_pk/!pkf_water1.gsc",
+        15035,
+        0,
+        "84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0"
+      ],
+      [
+        "images/textures_pk01/pk01_door01_add.gsc",
+        8822,
+        0,
+        "8ce9819472493411e76fc088e89d5712e4ac1c54a351450b1a564b51e0c8fcaa"
+      ],
+      [
+        "images/textures_pk02/pk02_ceiling02_C.gsc",
+        170533,
+        1,
+        "d522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b"
+      ],
+      [
+        "images/textures_plants/plant_01.gsc",
+        54728,
+        0,
+        "11867a4ce76b722c23a6d4d95a6c11d7bb7996375f50b55f92233539693b7312"
+      ]
+    ],
+    "methods": {
+      "0": 10,
+      "1": 3
+    },
+    "buffers": {
+      "method": "separate evidence probe outside timed CLI, one Session and 13 SHA checks",
+      "encode_device": 225705984,
+      "decode_device": 96796672,
+      "log": "225705984 1073741824\n96796672 1073741824\n3b6dd5aea979b1e53be9a58f552dd4bcff1b1cab21af29d4ae0160000a38c490\n30331e6d9229559b24d95daaeac77a5b2958c43475680585a21614a8fa97d20c\nc018e1f641e853b87160b9a381921ab1be33643fdaf58adc597ca8a9b14b374f\n9dfa62f7f654b0596dd85c8851f3c6dd8372331e3a5b056a8a41eda3752f87fc\n005895287a6cfe783ba9f08a37b04785d9ab101ea9863830f6dd31d870b51ce2\n53679bc72d6a9e3958305b4404a38aaf6c6e933845a8c89395599f9849b1f7a0\n3b144e49496540b30039542291e3c8512caf075a6801725b21472ff3c80bc3a2\n042f91e2403d75b5016343e87d3b6f1af7f01cffec8a4ebc13d13597da590abe\n9117961807cc7e0906f8c34a2ae5a1d7f2b225ee47392a77429077a904e58f04\n84956bb8afe202cf60fabfb92b0aa98ae0440cefdc09d10398afb4f37c35b5f0\n8ce9819472493411e76fc088e89d5712e4ac1c54a351450b1a564b51e0c8fcaa\nd522a6621288ed0b10610fa0d2de2c8c153496a06217e73b56b3ab245dd12f4b\n11867a4ce76b722c23a6d4d95a6c11d7bb7996375f50b55f92233539693b7312"
+    },
+    "verified": 13
+  }
+]

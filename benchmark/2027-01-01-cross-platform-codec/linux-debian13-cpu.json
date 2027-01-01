@@ -1,0 +1,999 @@
+{
+  "schema": "mica-cross-platform-linux-13-v1",
+  "source_commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f",
+  "source_note": "C with focused POSIX safety fixes and GCC channel guard, before optional SIMD and selector optimization",
+  "sample_zip_sha256": "188ebd55fc4850d64d57719d7b7af31736da5b9d2783a1423c20848b6ea9e2b2",
+  "sample_original_bytes": 13280833,
+  "sample_images": 13,
+  "repeats": 3,
+  "gpu_runtime": "unavailable (cloud has no NVIDIA driver/GPU)",
+  "results": {
+    "C-linux-archive-cpu-j1": {
+      "schema": "mica-cross-archive-bench-v1",
+      "commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f + validated POSIX/guard patch",
+      "build_flags": "GCC 14.2 Release; C CPU-only scalar",
+      "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "processor": "",
+      "logical_cpu_count": 9,
+      "hardware": {
+        "chip": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "cores": 9,
+        "memory_bytes": 10451398656,
+        "kernel": "6.18.64",
+        "machine": "x86_64",
+        "wsl": false
+      },
+      "binary_sha256": "341407e80495dcc550ac80525b975dfd946ccfaf347c9419d35dc1e092482c52",
+      "devices": {
+        "schema": 1,
+        "requested": "cpu",
+        "selected": "cpu",
+        "devices": [
+          {
+            "backend": "metal",
+            "name": "Metal",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cuda",
+            "name": "CUDA",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cpu",
+            "name": "SPD2 CPU",
+            "compiled": true,
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      "manifest_sha256": "bbd0bef325ff6184cef103eb4db882853d1ef56f1141eabe87d70d5f7cea2680",
+      "input_bytes": 13280833,
+      "files": 13,
+      "backend": "cpu",
+      "profile": "default",
+      "jobs": 1,
+      "runs": [
+        {
+          "run": 1,
+          "archive_bytes": 7701964,
+          "pack": {
+            "seconds": 8.817529431999901,
+            "host_peak_rss_bytes": 150585344,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 26 项 · 1 个批次 · 13280833 → 7701964 B · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 4.804014468000105,
+            "host_peak_rss_bytes": 128958464,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 3.899193266000111,
+            "host_peak_rss_bytes": 128933888,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "GSC1-PNG": 9,
+            "dir": 13,
+            "store": 4
+          }
+        },
+        {
+          "run": 2,
+          "archive_bytes": 7701964,
+          "pack": {
+            "seconds": 8.985349901000063,
+            "host_peak_rss_bytes": 150642688,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 26 项 · 1 个批次 · 13280833 → 7701964 B · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 4.298799793999933,
+            "host_peak_rss_bytes": 128851968,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 3.9621069490001446,
+            "host_peak_rss_bytes": 128798720,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "GSC1-PNG": 9,
+            "dir": 13,
+            "store": 4
+          }
+        },
+        {
+          "run": 3,
+          "archive_bytes": 7701964,
+          "pack": {
+            "seconds": 10.042788591999852,
+            "host_peak_rss_bytes": 150589440,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 26 项 · 1 个批次 · 13280833 → 7701964 B · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 6.503941221999867,
+            "host_peak_rss_bytes": 128663552,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 5.306136411999887,
+            "host_peak_rss_bytes": 128958464,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "GSC1-PNG": 9,
+            "dir": 13,
+            "store": 4
+          }
+        }
+      ],
+      "median_seconds": {
+        "pack": 8.985349901000063,
+        "verify": 4.804014468000105,
+        "unpack": 3.9621069490001446
+      },
+      "median_packed_bytes": 7701964,
+      "peak_host_rss_bytes": {
+        "pack": 150642688,
+        "verify": 128958464,
+        "unpack": 128958464
+      },
+      "ratio": 0.5799307919917372
+    },
+    "C-linux-archive-cpu-j4": {
+      "schema": "mica-cross-archive-bench-v1",
+      "commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f + validated POSIX/guard patch",
+      "build_flags": "GCC 14.2 Release; C CPU-only scalar",
+      "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "processor": "",
+      "logical_cpu_count": 9,
+      "hardware": {
+        "chip": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "cores": 9,
+        "memory_bytes": 10451398656,
+        "kernel": "6.18.64",
+        "machine": "x86_64",
+        "wsl": false
+      },
+      "binary_sha256": "341407e80495dcc550ac80525b975dfd946ccfaf347c9419d35dc1e092482c52",
+      "devices": {
+        "schema": 1,
+        "requested": "cpu",
+        "selected": "cpu",
+        "devices": [
+          {
+            "backend": "metal",
+            "name": "Metal",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cuda",
+            "name": "CUDA",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cpu",
+            "name": "SPD2 CPU",
+            "compiled": true,
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      "manifest_sha256": "bbd0bef325ff6184cef103eb4db882853d1ef56f1141eabe87d70d5f7cea2680",
+      "input_bytes": 13280833,
+      "files": 13,
+      "backend": "cpu",
+      "profile": "default",
+      "jobs": 4,
+      "runs": [
+        {
+          "run": 1,
+          "archive_bytes": 7701964,
+          "pack": {
+            "seconds": 6.396405632999858,
+            "host_peak_rss_bytes": 152694784,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 26 项 · 1 个批次 · 13280833 → 7701964 B · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 3.1533177859998887,
+            "host_peak_rss_bytes": 129273856,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 3.54312188699987,
+            "host_peak_rss_bytes": 129380352,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "GSC1-PNG": 9,
+            "dir": 13,
+            "store": 4
+          }
+        },
+        {
+          "run": 2,
+          "archive_bytes": 7701964,
+          "pack": {
+            "seconds": 5.8618485599999985,
+            "host_peak_rss_bytes": 152432640,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 26 项 · 1 个批次 · 13280833 → 7701964 B · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 2.1936765300001753,
+            "host_peak_rss_bytes": 129253376,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 2.938349356000117,
+            "host_peak_rss_bytes": 129175552,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "GSC1-PNG": 9,
+            "dir": 13,
+            "store": 4
+          }
+        },
+        {
+          "run": 3,
+          "archive_bytes": 7701964,
+          "pack": {
+            "seconds": 6.109176959000024,
+            "host_peak_rss_bytes": 151625728,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 26 项 · 1 个批次 · 13280833 → 7701964 B · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 2.64637659899995,
+            "host_peak_rss_bytes": 129306624,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 全部内容校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 2.4938891599999806,
+            "host_peak_rss_bytes": 129228800,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "GSA1 · 解压并校验通过 · SPD2 CPU · GPU 缓冲 0 B\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "GSC1-PNG": 9,
+            "dir": 13,
+            "store": 4
+          }
+        }
+      ],
+      "median_seconds": {
+        "pack": 6.109176959000024,
+        "verify": 2.64637659899995,
+        "unpack": 2.938349356000117
+      },
+      "median_packed_bytes": 7701964,
+      "peak_host_rss_bytes": {
+        "pack": 152694784,
+        "verify": 129306624,
+        "unpack": 129380352
+      },
+      "ratio": 0.5799307919917372
+    },
+    "C-linux-archive-spd1-j1": {
+      "schema": "mica-cross-archive-bench-v1",
+      "commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f + validated POSIX/guard patch",
+      "build_flags": "GCC 14.2 Release; C CPU-only scalar",
+      "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "processor": "",
+      "logical_cpu_count": 9,
+      "hardware": {
+        "chip": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "cores": 9,
+        "memory_bytes": 10451398656,
+        "kernel": "6.18.64",
+        "machine": "x86_64",
+        "wsl": false
+      },
+      "binary_sha256": "341407e80495dcc550ac80525b975dfd946ccfaf347c9419d35dc1e092482c52",
+      "devices": {
+        "schema": 1,
+        "requested": "cpu",
+        "selected": "cpu",
+        "devices": [
+          {
+            "backend": "metal",
+            "name": "Metal",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cuda",
+            "name": "CUDA",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cpu",
+            "name": "SPD2 CPU",
+            "compiled": true,
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      "manifest_sha256": "bbd0bef325ff6184cef103eb4db882853d1ef56f1141eabe87d70d5f7cea2680",
+      "input_bytes": 13280833,
+      "files": 13,
+      "backend": "spd1",
+      "profile": "default",
+      "jobs": 1,
+      "runs": [
+        {
+          "run": 1,
+          "archive_bytes": 7526875,
+          "pack": {
+            "seconds": 7.421540224000182,
+            "host_peak_rss_bytes": 105447424,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "SHPACK1 · 26 项 · 13280833 → 7526875 B\nSPD1 · 8 张\n包内 SHC 8 张 · 择优保留 5 张 · 其他原图 0 张\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 5.6617694349999965,
+            "host_peak_rss_bytes": 105664512,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "全部内容校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 4.2889440020001075,
+            "host_peak_rss_bytes": 105553920,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "解压并校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "SPD1": 8,
+            "dir": 13,
+            "store": 4,
+            "zstd": 1
+          }
+        },
+        {
+          "run": 2,
+          "archive_bytes": 7526875,
+          "pack": {
+            "seconds": 8.573934908999945,
+            "host_peak_rss_bytes": 105353216,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "SHPACK1 · 26 项 · 13280833 → 7526875 B\nSPD1 · 8 张\n包内 SHC 8 张 · 择优保留 5 张 · 其他原图 0 张\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 5.999716974999956,
+            "host_peak_rss_bytes": 105361408,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "全部内容校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 5.946917098000085,
+            "host_peak_rss_bytes": 105619456,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "解压并校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "SPD1": 8,
+            "dir": 13,
+            "store": 4,
+            "zstd": 1
+          }
+        },
+        {
+          "run": 3,
+          "archive_bytes": 7526875,
+          "pack": {
+            "seconds": 8.693181273000164,
+            "host_peak_rss_bytes": 105324544,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "SHPACK1 · 26 项 · 13280833 → 7526875 B\nSPD1 · 8 张\n包内 SHC 8 张 · 择优保留 5 张 · 其他原图 0 张\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 5.094857996999963,
+            "host_peak_rss_bytes": 105684992,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "全部内容校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 7.298622679000118,
+            "host_peak_rss_bytes": 105807872,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "解压并校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "SPD1": 8,
+            "dir": 13,
+            "store": 4,
+            "zstd": 1
+          }
+        }
+      ],
+      "median_seconds": {
+        "pack": 8.573934908999945,
+        "verify": 5.6617694349999965,
+        "unpack": 5.946917098000085
+      },
+      "median_packed_bytes": 7526875,
+      "peak_host_rss_bytes": {
+        "pack": 105447424,
+        "verify": 105684992,
+        "unpack": 105807872
+      },
+      "ratio": 0.5667472062934606
+    },
+    "C-linux-archive-spd1-j4": {
+      "schema": "mica-cross-archive-bench-v1",
+      "commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f + validated POSIX/guard patch",
+      "build_flags": "GCC 14.2 Release; C CPU-only scalar",
+      "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "processor": "",
+      "logical_cpu_count": 9,
+      "hardware": {
+        "chip": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "cores": 9,
+        "memory_bytes": 10451398656,
+        "kernel": "6.18.64",
+        "machine": "x86_64",
+        "wsl": false
+      },
+      "binary_sha256": "341407e80495dcc550ac80525b975dfd946ccfaf347c9419d35dc1e092482c52",
+      "devices": {
+        "schema": 1,
+        "requested": "cpu",
+        "selected": "cpu",
+        "devices": [
+          {
+            "backend": "metal",
+            "name": "Metal",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cuda",
+            "name": "CUDA",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cpu",
+            "name": "SPD2 CPU",
+            "compiled": true,
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      "manifest_sha256": "bbd0bef325ff6184cef103eb4db882853d1ef56f1141eabe87d70d5f7cea2680",
+      "input_bytes": 13280833,
+      "files": 13,
+      "backend": "spd1",
+      "profile": "default",
+      "jobs": 4,
+      "runs": [
+        {
+          "run": 1,
+          "archive_bytes": 7526875,
+          "pack": {
+            "seconds": 6.843648484000141,
+            "host_peak_rss_bytes": 119259136,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "SHPACK1 · 26 项 · 13280833 → 7526875 B\nSPD1 · 8 张\n包内 SHC 8 张 · 择优保留 5 张 · 其他原图 0 张\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 3.074674861999938,
+            "host_peak_rss_bytes": 94752768,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "全部内容校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 2.736175430000003,
+            "host_peak_rss_bytes": 91197440,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "解压并校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "SPD1": 8,
+            "dir": 13,
+            "store": 4,
+            "zstd": 1
+          }
+        },
+        {
+          "run": 2,
+          "archive_bytes": 7526875,
+          "pack": {
+            "seconds": 6.398485249000032,
+            "host_peak_rss_bytes": 111562752,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "SHPACK1 · 26 项 · 13280833 → 7526875 B\nSPD1 · 8 张\n包内 SHC 8 张 · 择优保留 5 张 · 其他原图 0 张\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 2.905335788000002,
+            "host_peak_rss_bytes": 95813632,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "全部内容校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 3.450400484000056,
+            "host_peak_rss_bytes": 94347264,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "解压并校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "SPD1": 8,
+            "dir": 13,
+            "store": 4,
+            "zstd": 1
+          }
+        },
+        {
+          "run": 3,
+          "archive_bytes": 7526875,
+          "pack": {
+            "seconds": 5.702783640999996,
+            "host_peak_rss_bytes": 123944960,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "SHPACK1 · 26 项 · 13280833 → 7526875 B\nSPD1 · 8 张\n包内 SHC 8 张 · 择优保留 5 张 · 其他原图 0 张\n",
+            "stderr": ""
+          },
+          "verify": {
+            "seconds": 3.459583029999976,
+            "host_peak_rss_bytes": 96272384,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "全部内容校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "unpack": {
+            "seconds": 3.7528877949998787,
+            "host_peak_rss_bytes": 95621120,
+            "memory_method": "GNU time child max RSS",
+            "stdout": "解压并校验通过 · 13 个文件\n",
+            "stderr": ""
+          },
+          "codec_counts": {
+            "SPD1": 8,
+            "dir": 13,
+            "store": 4,
+            "zstd": 1
+          }
+        }
+      ],
+      "median_seconds": {
+        "pack": 6.398485249000032,
+        "verify": 3.074674861999938,
+        "unpack": 3.450400484000056
+      },
+      "median_packed_bytes": 7526875,
+      "peak_host_rss_bytes": {
+        "pack": 123944960,
+        "verify": 96272384,
+        "unpack": 95621120
+      },
+      "ratio": 0.5667472062934606
+    },
+    "C-linux-pixels-cpu-j1": {
+      "schema": "mica-cross-pixel-bench-v1",
+      "manifest_sha256": "eb8335f289f175fc24af3ebe5efd9ff7501bded5aeec1badbe3f4be59f48af6d",
+      "commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f + validated POSIX/guard patch",
+      "build_flags": "GCC 14.2 Release; C CPU-only scalar",
+      "binary_sha256": "8bcb6bf607d4c9823ec4b4df0c8695171d475be886e62f882250c01e9e093909",
+      "hardware": {
+        "chip": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "cores": 9,
+        "memory_bytes": 10451398656,
+        "kernel": "6.18.64",
+        "machine": "x86_64",
+        "wsl": false
+      },
+      "devices": {
+        "schema": 1,
+        "requested": "cpu",
+        "selected": "cpu",
+        "devices": [
+          {
+            "backend": "metal",
+            "name": "Metal",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cuda",
+            "name": "CUDA",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cpu",
+            "name": "SPD2 CPU",
+            "compiled": true,
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      "backend": "cpu",
+      "profile": "default",
+      "batch_jobs": null,
+      "image_jobs": 1,
+      "files": 13,
+      "input_bytes": 13280833,
+      "runs": [
+        {
+          "run": 1,
+          "packed_bytes": 6711432,
+          "pack": {
+            "seconds": 5.634853765000116,
+            "host_peak_rss_bytes": 109993984,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 3.1321837770001366,
+            "host_peak_rss_bytes": 39989248,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 4.118085698000186,
+            "host_peak_rss_bytes": 81592320,
+            "memory_method": "GNU time child max RSS"
+          }
+        },
+        {
+          "run": 2,
+          "packed_bytes": 6711432,
+          "pack": {
+            "seconds": 7.107053769999084,
+            "host_peak_rss_bytes": 109973504,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 2.827458882000201,
+            "host_peak_rss_bytes": 40005632,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 3.7049422370000684,
+            "host_peak_rss_bytes": 81469440,
+            "memory_method": "GNU time child max RSS"
+          }
+        },
+        {
+          "run": 3,
+          "packed_bytes": 6711432,
+          "pack": {
+            "seconds": 6.169877607000217,
+            "host_peak_rss_bytes": 110047232,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 2.776597588999948,
+            "host_peak_rss_bytes": 39968768,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 3.5332483379991118,
+            "host_peak_rss_bytes": 81408000,
+            "memory_method": "GNU time child max RSS"
+          }
+        }
+      ],
+      "median_packed_bytes": 6711432,
+      "median_seconds": {
+        "pack": 6.169877607000217,
+        "verify": 2.827458882000201,
+        "unpack": 3.7049422370000684
+      },
+      "peak_host_rss_bytes": {
+        "pack": 110047232,
+        "verify": 40005632,
+        "unpack": 81592320
+      }
+    },
+    "C-linux-pixels-cpu-j4": {
+      "schema": "mica-cross-pixel-bench-v1",
+      "manifest_sha256": "eb8335f289f175fc24af3ebe5efd9ff7501bded5aeec1badbe3f4be59f48af6d",
+      "commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f + validated POSIX/guard patch",
+      "build_flags": "GCC 14.2 Release; C CPU-only scalar",
+      "binary_sha256": "8bcb6bf607d4c9823ec4b4df0c8695171d475be886e62f882250c01e9e093909",
+      "hardware": {
+        "chip": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "cores": 9,
+        "memory_bytes": 10451398656,
+        "kernel": "6.18.64",
+        "machine": "x86_64",
+        "wsl": false
+      },
+      "devices": {
+        "schema": 1,
+        "requested": "cpu",
+        "selected": "cpu",
+        "devices": [
+          {
+            "backend": "metal",
+            "name": "Metal",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cuda",
+            "name": "CUDA",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cpu",
+            "name": "SPD2 CPU",
+            "compiled": true,
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      "backend": "cpu",
+      "profile": "default",
+      "batch_jobs": null,
+      "image_jobs": 4,
+      "files": 13,
+      "input_bytes": 13280833,
+      "runs": [
+        {
+          "run": 1,
+          "packed_bytes": 6711432,
+          "pack": {
+            "seconds": 3.5812640429994644,
+            "host_peak_rss_bytes": 110833664,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 1.3600305329998719,
+            "host_peak_rss_bytes": 40366080,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 2.76886703400055,
+            "host_peak_rss_bytes": 81973248,
+            "memory_method": "GNU time child max RSS"
+          }
+        },
+        {
+          "run": 2,
+          "packed_bytes": 6711432,
+          "pack": {
+            "seconds": 3.4440628040003958,
+            "host_peak_rss_bytes": 110362624,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 1.1403813229997013,
+            "host_peak_rss_bytes": 40337408,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 3.0506234529996163,
+            "host_peak_rss_bytes": 81928192,
+            "memory_method": "GNU time child max RSS"
+          }
+        },
+        {
+          "run": 3,
+          "packed_bytes": 6711432,
+          "pack": {
+            "seconds": 3.3646204309995937,
+            "host_peak_rss_bytes": 110780416,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 1.1205903179998131,
+            "host_peak_rss_bytes": 40484864,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 2.8947852740000144,
+            "host_peak_rss_bytes": 82096128,
+            "memory_method": "GNU time child max RSS"
+          }
+        }
+      ],
+      "median_packed_bytes": 6711432,
+      "median_seconds": {
+        "pack": 3.4440628040003958,
+        "verify": 1.1403813229997013,
+        "unpack": 2.8947852740000144
+      },
+      "peak_host_rss_bytes": {
+        "pack": 110833664,
+        "verify": 40484864,
+        "unpack": 82096128
+      }
+    },
+    "C-linux-pixels-spd1-j1": {
+      "schema": "mica-cross-pixel-bench-v1",
+      "manifest_sha256": "eb8335f289f175fc24af3ebe5efd9ff7501bded5aeec1badbe3f4be59f48af6d",
+      "commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f + validated POSIX/guard patch",
+      "build_flags": "GCC 14.2 Release; C CPU-only scalar",
+      "binary_sha256": "8bcb6bf607d4c9823ec4b4df0c8695171d475be886e62f882250c01e9e093909",
+      "hardware": {
+        "chip": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "cores": 9,
+        "memory_bytes": 10451398656,
+        "kernel": "6.18.64",
+        "machine": "x86_64",
+        "wsl": false
+      },
+      "devices": {
+        "schema": 1,
+        "requested": "cpu",
+        "selected": "cpu",
+        "devices": [
+          {
+            "backend": "metal",
+            "name": "Metal",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cuda",
+            "name": "CUDA",
+            "compiled": false,
+            "available": false,
+            "reason": "not compiled"
+          },
+          {
+            "backend": "cpu",
+            "name": "SPD2 CPU",
+            "compiled": true,
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      "backend": "spd1",
+      "profile": "default",
+      "batch_jobs": null,
+      "image_jobs": null,
+      "files": 13,
+      "input_bytes": 13280833,
+      "runs": [
+        {
+          "run": 1,
+          "packed_bytes": 6353739,
+          "pack": {
+            "seconds": 3.867381151000018,
+            "host_peak_rss_bytes": 84234240,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 1.7691245109997453,
+            "host_peak_rss_bytes": 50089984,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 2.607574496999405,
+            "host_peak_rss_bytes": 59318272,
+            "memory_method": "GNU time child max RSS"
+          }
+        },
+        {
+          "run": 2,
+          "packed_bytes": 6353739,
+          "pack": {
+            "seconds": 3.8846839180002917,
+            "host_peak_rss_bytes": 84230144,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 1.448355752000225,
+            "host_peak_rss_bytes": 50044928,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 2.6676430360000722,
+            "host_peak_rss_bytes": 59346944,
+            "memory_method": "GNU time child max RSS"
+          }
+        },
+        {
+          "run": 3,
+          "packed_bytes": 6353739,
+          "pack": {
+            "seconds": 3.391095707999966,
+            "host_peak_rss_bytes": 84189184,
+            "memory_method": "GNU time child max RSS"
+          },
+          "verify": {
+            "seconds": 1.5754774389997692,
+            "host_peak_rss_bytes": 50061312,
+            "memory_method": "GNU time child max RSS"
+          },
+          "unpack": {
+            "seconds": 2.7683467330002713,
+            "host_peak_rss_bytes": 59326464,
+            "memory_method": "GNU time child max RSS"
+          }
+        }
+      ],
+      "median_packed_bytes": 6353739,
+      "median_seconds": {
+        "pack": 3.867381151000018,
+        "verify": 1.5754774389997692,
+        "unpack": 2.6676430360000722
+      },
+      "peak_host_rss_bytes": {
+        "pack": 84234240,
+        "verify": 50089984,
+        "unpack": 59346944
+      }
+    }
+  }
+}

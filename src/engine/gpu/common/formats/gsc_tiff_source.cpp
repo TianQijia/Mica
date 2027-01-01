@@ -13,8 +13,9 @@ void frameShape(const TiffReplay& r,const Byte* frame,size_t n) {
     const bool shape=l.channels==1?f.mode==Frame::bytes:
         f.mode!=Frame::bytes&&f.width==l.width&&f.height==l.height&&f.channels==l.channels&&
         f.stride==l.width*l.channels;
-    check(shape&&f.size==l.raster,"Invalid TIFF GPU raster frame");
+    check(shape&&f.size==l.raster,"Invalid TIFF raster frame");
 }
+#ifdef MICA_GSC_DEVICE
 void copySpans(Context& ctx,Buffer& table,const std::vector<Span>& spans,Device shell,Device raster,Device out) {
     // Use the same native CUDA and Metal scatter kernel as GPB1. Every
     // descriptor has validated disjoint output bounds; no TIFF parsing or
@@ -27,12 +28,17 @@ void copySpans(Context& ctx,Buffer& table,const std::vector<Span>& spans,Device 
         ctx.run("gsc_png_assemble",count,128,shell,raster,table.data(),out);
     }
 }
-void discard(Codec& codec){
-#ifdef MICA_METAL
-    codec.device().discard();
 #endif
-    codec.releaseScratch();
+#ifdef MICA_GSC_CPU
+void gather(const std::vector<Span>& spans,View shell,View raster,Bytes& output) {
+    for (const auto& span:spans) {
+        View src=span.idat?raster:shell;
+        check(Wide(span.source)+span.bytes<=src.size && Wide(span.destination)+span.bytes<=output.size(),
+              "Invalid TIFF strip span");
+        std::memcpy(output.data()+span.destination,src.data+span.source,span.bytes);
+    }
 }
+#endif
 }
 
 std::optional<TiffPrepared> prepareTiff(const Bytes& input,const TiffDigest* digest){
@@ -54,6 +60,20 @@ Bytes tryTiffRaster(Codec& codec,PngBatches& scratch,const Bytes& input,const Ti
     const auto& l=prepared.plan.layout;
     check(input.size()==prepared.header.original&&prepared.plan.shell.size()+l.raster==input.size(),
           "Prepared TIFF source length changed");
+#ifdef MICA_GSC_CPU
+    if (codec.onCpu()) {
+        Bytes pixels(l.raster);
+        gather(prepared.plan.gather,{input.data(),input.size()},{},pixels);
+        auto frame=l.channels==1?codec.encodeBytes(pixels.data(),pixels.size()):
+            codec.encodeImage(pixels.data(),l.width,l.height,l.channels,0,
+                              fast?Preset::fast:Preset::normal).copy();
+        const Wide overhead=headerBytes+directoryBytes+stripBytes*l.strips.size();
+        if (overhead+prepared.plan.shell.size()+frame.size()>=input.size()) return {};
+        check(codec.decode(frame.data(),frame.size())==pixels,"TIFF CPU readback changed raster");
+        return frame;
+    }
+#endif
+#ifdef MICA_GSC_DEVICE
     auto& ctx=codec.device();
     auto attempt=[&]()->Bytes{
         scratch.makeRoom(input.size()+3ull*l.raster+(2u<<20));
@@ -78,8 +98,11 @@ Bytes tryTiffRaster(Codec& codec,PngBatches& scratch,const Bytes& input,const Ti
     };
     for(int retry=0;retry<2;++retry){
         try{return attempt();}
-        catch(const BudgetError&){discard(codec);scratch.makeRoom(ctx.limit);}
+        catch(const BudgetError&){codec.releaseScratch();scratch.makeRoom(ctx.limit);}
     }
+#else
+    (void)scratch;
+#endif
     return {};
 }
 
@@ -87,7 +110,7 @@ Bytes finishTiffRecipe(const TiffPrepared& prepared,const Bytes& frame){
     const auto& l=prepared.plan.layout;
     const Wide size=headerBytes+directoryBytes+stripBytes*l.strips.size()+
                     prepared.plan.shell.size()+frame.size();
-    check(!frame.empty()&&size<prepared.header.original,"Unprofitable TIFF GPU recipe");
+    check(!frame.empty()&&size<prepared.header.original,"Unprofitable TIFF recipe");
     Bytes payload(directoryBytes+stripBytes*l.strips.size());
     put(payload.data(),U(l.strips.size()));
     put(payload.data()+4,U(prepared.plan.shell.size()));
@@ -139,10 +162,22 @@ TiffReplay inspectTiffRecipe(const Bytes& stream,U original,const TiffDigest* di
 }
 
 Bytes restoreTiffRecipe(Codec& codec,PngBatches& scratch,const Bytes& stream,const TiffReplay& plan) {
-    const auto& h=plan.header;const auto& l=plan.layout;auto& ctx=codec.device();
+    const auto& h=plan.header;
     check(plan.frameAt<=stream.size()&&plan.frameBytes==stream.size()-plan.frameAt&&
           plan.shellAt<=plan.frameAt&&plan.shellBytes==plan.frameAt-plan.shellAt,
           "Invalid TIFF recipe bounds");
+#ifdef MICA_GSC_CPU
+    if (codec.onCpu()) {
+        const auto raster=codec.decodeImage(stream.data()+plan.frameAt,plan.frameBytes);
+        check(raster.size==h.rows,"TIFF raster size mismatch");
+        Bytes out(h.original);
+        gather(plan.assembly,{stream.data()+plan.shellAt,plan.shellBytes},raster,out);
+        return out;
+    }
+#endif
+#ifdef MICA_GSC_DEVICE
+    const auto& l=plan.layout;
+    auto& ctx=codec.device();
     auto attempt=[&]()->Bytes {
         scratch.makeRoom(2ull*h.original+h.rows+plan.frameBytes+(2u<<20));
         Buffer raster{ctx},shell{ctx},out{ctx},ranges{ctx};
@@ -156,7 +191,11 @@ Bytes restoreTiffRecipe(Codec& codec,PngBatches& scratch,const Bytes& stream,con
         return result;
     };
     try{return attempt();}
-    catch(const BudgetError&){discard(codec);scratch.makeRoom(ctx.limit);return attempt();}
+    catch(const BudgetError&){codec.releaseScratch();scratch.makeRoom(ctx.limit);return attempt();}
+#else
+    (void)scratch;
+    throw Error("Missing TIFF backend");
+#endif
 }
 
 void validateTiffOriginal(const Bytes& data,const TiffReplay& plan,bool hash) {

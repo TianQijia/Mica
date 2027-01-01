@@ -1,0 +1,701 @@
+[
+  {
+    "host": "linux",
+    "name": "linux-hot-speed-1-default-0",
+    "case": [
+      "speed",
+      1,
+      "default"
+    ],
+    "round": 0,
+    "baseline": {
+      "utc": "2027-01-01T05:43:03.877679+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2102 MiB, 38, P3",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 2793219434,
+      "rss_bytes": 111898624,
+      "stderr": ""
+    },
+    "bytes": 6353739,
+    "modes": {
+      "SRA1": 4,
+      "SPD1": 9
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 0,
+    "hash": "684d42b68a9ac9a1445a9ac438b6db5d9a71dbd71c086271ff48f37a91a1f745",
+    "encode_ns": 433849438,
+    "decode_ns": 224591606
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-1-default-0",
+    "case": [
+      "cpu",
+      1,
+      "default"
+    ],
+    "round": 0,
+    "baseline": {
+      "utc": "2027-01-01T05:43:07.077076+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2038 MiB, 38, P3",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 9058973157,
+      "rss_bytes": 170205184,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 10,
+    "fit_samples": 438502,
+    "fit_nonzero": 8256,
+    "device_peak": 0,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 1207759315,
+    "decode_ns": 1035860194
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-4-default-0",
+    "case": [
+      "cpu",
+      4,
+      "default"
+    ],
+    "round": 0,
+    "baseline": {
+      "utc": "2027-01-01T05:43:16.543885+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2035 MiB, 38, P3",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 2576855518,
+      "rss_bytes": 171081728,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 10,
+    "fit_samples": 438502,
+    "fit_nonzero": 8256,
+    "device_peak": 0,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 348644364,
+    "decode_ns": 268796936
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cuda-4-default-0",
+    "case": [
+      "cuda",
+      4,
+      "default"
+    ],
+    "round": 0,
+    "baseline": {
+      "utc": "2027-01-01T05:43:19.538859+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2028 MiB, 38, P3",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 462387585,
+      "rss_bytes": 224899072,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 278724608,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 16695024,
+    "decode_ns": 15365248
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-1-fast-0",
+    "case": [
+      "cpu",
+      1,
+      "fast"
+    ],
+    "round": 0,
+    "baseline": {
+      "utc": "2027-01-01T05:43:20.410227+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 45 %, 2029 MiB, 38, P0",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 8388378820,
+      "rss_bytes": 169218048,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 4,
+    "fit_samples": 301497,
+    "fit_nonzero": 3701,
+    "device_peak": 0,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 1088007866,
+    "decode_ns": 974407438
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-4-fast-0",
+    "case": [
+      "cpu",
+      4,
+      "fast"
+    ],
+    "round": 0,
+    "baseline": {
+      "utc": "2027-01-01T05:43:29.212749+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2030 MiB, 38, P3",
+      "cpu_system_pct": 0.6
+    },
+    "process": {
+      "ns": 2389649922,
+      "rss_bytes": 170315776,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 4,
+    "fit_samples": 301497,
+    "fit_nonzero": 3701,
+    "device_peak": 0,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 317210474,
+    "decode_ns": 253243725
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cuda-4-fast-0",
+    "case": [
+      "cuda",
+      4,
+      "fast"
+    ],
+    "round": 0,
+    "baseline": {
+      "utc": "2027-01-01T05:43:32.013577+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2030 MiB, 38, P3",
+      "cpu_system_pct": 0.6
+    },
+    "process": {
+      "ns": 431353211,
+      "rss_bytes": 224768000,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 278724608,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 14691221,
+    "decode_ns": 11383862
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-4-default-1",
+    "case": [
+      "cpu",
+      4,
+      "default"
+    ],
+    "round": 1,
+    "baseline": {
+      "utc": "2027-01-01T05:43:32.853506+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 25 %, 2030 MiB, 38, P0",
+      "cpu_system_pct": 0.4
+    },
+    "process": {
+      "ns": 2371281261,
+      "rss_bytes": 170430464,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 10,
+    "fit_samples": 438502,
+    "fit_nonzero": 8256,
+    "device_peak": 0,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 321912679,
+    "decode_ns": 247991628
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cuda-4-default-1",
+    "case": [
+      "cuda",
+      4,
+      "default"
+    ],
+    "round": 1,
+    "baseline": {
+      "utc": "2027-01-01T05:43:35.633088+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2030 MiB, 38, P3",
+      "cpu_system_pct": 0.6
+    },
+    "process": {
+      "ns": 442072906,
+      "rss_bytes": 224890880,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 278724608,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 15919836,
+    "decode_ns": 14459352
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-1-fast-1",
+    "case": [
+      "cpu",
+      1,
+      "fast"
+    ],
+    "round": 1,
+    "baseline": {
+      "utc": "2027-01-01T05:43:36.479011+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 42 %, 2030 MiB, 38, P0",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 8175086673,
+      "rss_bytes": 169209856,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 4,
+    "fit_samples": 301497,
+    "fit_nonzero": 3701,
+    "device_peak": 0,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 1077477783,
+    "decode_ns": 965914419
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-4-fast-1",
+    "case": [
+      "cpu",
+      4,
+      "fast"
+    ],
+    "round": 1,
+    "baseline": {
+      "utc": "2027-01-01T05:43:45.077047+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 3 %, 2118 MiB, 38, P3",
+      "cpu_system_pct": 0.6
+    },
+    "process": {
+      "ns": 2389271016,
+      "rss_bytes": 170336256,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 4,
+    "fit_samples": 301497,
+    "fit_nonzero": 3701,
+    "device_peak": 0,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 318708413,
+    "decode_ns": 253558267
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cuda-4-fast-1",
+    "case": [
+      "cuda",
+      4,
+      "fast"
+    ],
+    "round": 1,
+    "baseline": {
+      "utc": "2027-01-01T05:43:47.873578+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2032 MiB, 38, P3",
+      "cpu_system_pct": 0.4
+    },
+    "process": {
+      "ns": 435056734,
+      "rss_bytes": 224690176,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 278724608,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 14860797,
+    "decode_ns": 11828275
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-speed-1-default-1",
+    "case": [
+      "speed",
+      1,
+      "default"
+    ],
+    "round": 1,
+    "baseline": {
+      "utc": "2027-01-01T05:43:48.722293+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 29 %, 2030 MiB, 38, P0",
+      "cpu_system_pct": 0.4
+    },
+    "process": {
+      "ns": 2662377725,
+      "rss_bytes": 111419392,
+      "stderr": ""
+    },
+    "bytes": 6353739,
+    "modes": {
+      "SRA1": 4,
+      "SPD1": 9
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 0,
+    "hash": "684d42b68a9ac9a1445a9ac438b6db5d9a71dbd71c086271ff48f37a91a1f745",
+    "encode_ns": 421842130,
+    "decode_ns": 220051750
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-1-default-1",
+    "case": [
+      "cpu",
+      1,
+      "default"
+    ],
+    "round": 1,
+    "baseline": {
+      "utc": "2027-01-01T05:43:51.787490+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2030 MiB, 38, P3",
+      "cpu_system_pct": 0.6
+    },
+    "process": {
+      "ns": 8986356323,
+      "rss_bytes": 170455040,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 10,
+    "fit_samples": 438502,
+    "fit_nonzero": 8256,
+    "device_peak": 0,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 1181274234,
+    "decode_ns": 1032090011
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-1-fast-2",
+    "case": [
+      "cpu",
+      1,
+      "fast"
+    ],
+    "round": 2,
+    "baseline": {
+      "utc": "2027-01-01T05:44:01.183702+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 6 %, 2037 MiB, 38, P3",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 8430030234,
+      "rss_bytes": 169299968,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 4,
+    "fit_samples": 301497,
+    "fit_nonzero": 3701,
+    "device_peak": 0,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 1100309289,
+    "decode_ns": 978901260
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-4-fast-2",
+    "case": [
+      "cpu",
+      4,
+      "fast"
+    ],
+    "round": 2,
+    "baseline": {
+      "utc": "2027-01-01T05:44:10.706911+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2030 MiB, 37, P3",
+      "cpu_system_pct": 0.4
+    },
+    "process": {
+      "ns": 2374265785,
+      "rss_bytes": 170414080,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 4,
+    "fit_samples": 301497,
+    "fit_nonzero": 3701,
+    "device_peak": 0,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 312338521,
+    "decode_ns": 252552800
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cuda-4-fast-2",
+    "case": [
+      "cuda",
+      4,
+      "fast"
+    ],
+    "round": 2,
+    "baseline": {
+      "utc": "2027-01-01T05:44:13.490441+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 5 %, 2030 MiB, 37, P3",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 420769878,
+      "rss_bytes": 224600064,
+      "stderr": ""
+    },
+    "bytes": 6740188,
+    "modes": {
+      "3": 6,
+      "1": 1,
+      "5": 4,
+      "4": 2
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 278724608,
+    "hash": "c90a54011fc26ccf36c0e3b89758235bd0641612d75b269ba55e65bb8ea3e4e4",
+    "encode_ns": 14227283,
+    "decode_ns": 11165369
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-speed-1-default-2",
+    "case": [
+      "speed",
+      1,
+      "default"
+    ],
+    "round": 2,
+    "baseline": {
+      "utc": "2027-01-01T05:44:14.320581+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 34 %, 2030 MiB, 37, P0",
+      "cpu_system_pct": 0.4
+    },
+    "process": {
+      "ns": 2693730227,
+      "rss_bytes": 111534080,
+      "stderr": ""
+    },
+    "bytes": 6353739,
+    "modes": {
+      "SRA1": 4,
+      "SPD1": 9
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 0,
+    "hash": "684d42b68a9ac9a1445a9ac438b6db5d9a71dbd71c086271ff48f37a91a1f745",
+    "encode_ns": 432526566,
+    "decode_ns": 220096526
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-1-default-2",
+    "case": [
+      "cpu",
+      1,
+      "default"
+    ],
+    "round": 2,
+    "baseline": {
+      "utc": "2027-01-01T05:44:17.420028+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2030 MiB, 38, P3",
+      "cpu_system_pct": 0.5
+    },
+    "process": {
+      "ns": 8610829670,
+      "rss_bytes": 170201088,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 10,
+    "fit_samples": 438502,
+    "fit_nonzero": 8256,
+    "device_peak": 0,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 1126302038,
+    "decode_ns": 991638401
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cpu-4-default-2",
+    "case": [
+      "cpu",
+      4,
+      "default"
+    ],
+    "round": 2,
+    "baseline": {
+      "utc": "2027-01-01T05:44:26.438468+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2038 MiB, 37, P3",
+      "cpu_system_pct": 0.6
+    },
+    "process": {
+      "ns": 2581646377,
+      "rss_bytes": 171884544,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 10,
+    "fit_samples": 438502,
+    "fit_nonzero": 8256,
+    "device_peak": 0,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 349630529,
+    "decode_ns": 268965594
+  },
+  {
+    "host": "linux",
+    "name": "linux-hot-cuda-4-default-2",
+    "case": [
+      "cuda",
+      4,
+      "default"
+    ],
+    "round": 2,
+    "baseline": {
+      "utc": "2027-01-01T05:44:29.433529+00:00",
+      "gpu": "NVIDIA GeForce RTX 5060, 4 %, 2038 MiB, 37, P3",
+      "cpu_system_pct": 0.4
+    },
+    "process": {
+      "ns": 450214246,
+      "rss_bytes": 224788480,
+      "stderr": ""
+    },
+    "bytes": 6695268,
+    "modes": {
+      "5": 10,
+      "1": 1,
+      "4": 2
+    },
+    "fits": 0,
+    "fit_samples": 0,
+    "fit_nonzero": 0,
+    "device_peak": 278724608,
+    "hash": "f392b8c724fd21bf5f3944dac4f029e2e3f6699e219addd48c775e8852cf44c8",
+    "encode_ns": 16762530,
+    "decode_ns": 15018393
+  }
+]

@@ -15,6 +15,9 @@ using Wide = uint64_t;
 using Device = uint64_t;
 using Error = std::runtime_error;
 struct BudgetError : Error { using Error::Error; };
+// Only positive backend availability failures during device setup use this
+// exception. Data, codec, checksum, resource integrity and compute errors do not.
+struct BackendUnavailable : Error { using Error::Error; };
 
 inline void check(bool ok, const char* message) {
     if (!ok) throw Error(message);

@@ -1,8 +1,11 @@
 // GPB1 preserves the PNG shell (including original chunk sizes, order and
-// CRCs). Only IDAT data bytes are replaced. Pixels are never mapped to host.
+// CRCs). Only IDAT data bytes are replaced. GPU rasters stay on device. CPU rasters stay in host memory.
 #include "gpb1.hpp"
 #include "mpr1.hpp"
 #include "png.hpp"
+#ifdef MICA_GSC_CPU
+#include "../../../cpu/gsc/mpr1.hpp"
+#endif
 
 namespace mica::gsc {
 namespace {
@@ -131,17 +134,21 @@ bool PngBatches::fastByteBatch(Wide bytes, U rows) {
 bool PngBatches::pipeline(bool fast) { return policy(fast).pipeline; }
 
 void PngBatches::release() {
+#ifdef MICA_GSC_DEVICE
+    if (gpu) {
 #ifdef MICA_METAL
-    ctx.discard();
+        gpu->ctx.discard();
 #endif
-    pngCodec.release();
-    payload.reset();
-    canvas.reset();
+        gpu->pngCodec.release();
+        gpu->payload.reset();
+        gpu->canvas.reset();
+    }
+#endif
     codec.releaseScratch();
 }
 
 void PngBatches::makeRoom(size_t required) {
-    if (required > ctx.limit - ctx.allocated) release();
+    if (required>=codec.limit()-codec.deviceBytes()) release();
 }
 
 bool PngBatches::encode(const vector<Bytes>& inputs, Bytes& encoded) {
@@ -188,7 +195,8 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
         if (cost > maxRows - rows || m.image.bytes <= 12 + 52 + minimum + m.image.height) continue;
         // Packed indices and grayscale use the byte codec directly. Avoid
         // a second pass on already compressed data in fast mode.
-        m.selectPolicy(fast, input);
+        if (codec.onCpu()) m.selection={0,0,0,!fast,true};
+        else m.selectPolicy(fast, input);
         if (m.selection.preferBytes(m.image.bytes, cost, fast) ||
             (fast && m.image.channels < 3 && m.image.bytes < cost)) continue;
         rows += cost;
@@ -197,34 +205,65 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
         members.push_back(std::move(m));
     }
     if (jobs.empty()) return false;
-    const auto source = payload.reserve(idat.size());
-    ctx.upload(source, idat.data(), idat.size());
-    const auto ready = pngCodec.prepare(source, U(idat.size()), jobs);
-    check(ready.size() == jobs.size(), "Invalid PNG batch result");
     vector<U> keep(jobs.size());
     vector<Bytes> frames(jobs.size());
-    size_t estimate = original + directory(inputs.size());
-    for (size_t i = 0; i < jobs.size(); ++i) {
-        const auto& j = jobs[i];
-        const auto& s = ready[i];
-        if (s.status) continue;
-        check(Wide(s.pixelOffset) + members[i].pixels() <= rows, "Invalid PNG device slice");
-        auto frame = codec.encodeRaster(pngCodec.pixels() + s.pixelOffset, j.width, j.height,
-                                        j.channels, members[i].fit());
-        if (frame.size() + 12 + minimum + j.height >= j.bytes) continue;
-        // An optimistic test avoids computing recipes that cannot qualify.
-        const U potential = j.bytes - U(frame.size()) - 12 - minimum - j.height;
-        if (!members[i].worthReplay(potential)) continue;
-        estimate -= j.bytes - 8 - minimum - j.height - frame.size();
-        frames[i] = std::move(frame);
-        keep[i] = 1;
+    vector<png::Slice> slices(jobs.size());
+    recipes.clear();
+#ifdef MICA_GSC_CPU
+    if (codec.onCpu()) {
+        for (size_t i=0;i<jobs.size();++i) {
+            const auto& j=jobs[i];
+            check(Wide(j.offset)+j.bytes<=idat.size(),"Invalid GPB1 input slice");
+            Bytes pixels,stream(idat.begin()+j.offset,idat.begin()+j.offset+j.bytes);
+            Bytes replay;
+            // An unrecognised input file may still be archived opaquely.
+            // Errors from an encoded frame or from replay are always fatal.
+            try { replay=cpu::mpr1::encode(stream,j.width,j.height,j.channels,pixels); }
+            catch (const Error&) { continue; }
+            if (replay.empty() || replay.size()+52+12>=j.bytes) continue;
+            check(pixels.size()==members[i].pixels(),"Invalid CPU PNG spatial raster");
+            auto frame=j.channels<3 ? codec.encodeBytes(pixels.data(),pixels.size()) :
+                codec.encodeImage(pixels.data(),j.width,j.height,j.channels,0,
+                                  fast?Preset::fast:Preset::normal).copy();
+            if (frame.size()+replay.size()+12>=j.bytes) continue;
+            slices[i]={0,0,U(recipes.size()),U(replay.size())};
+            recipes.insert(recipes.end(),replay.begin(),replay.end());
+            frames[i]=std::move(frame);
+            keep[i]=1;
+        }
     }
-    if (estimate >= original) return false;
-    if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();
-    const auto slices = pngCodec.finish(source, U(idat.size()), jobs, keep);
-    check(slices.size() == jobs.size(), "Invalid PNG recipe count");
+#endif
+#ifdef MICA_GSC_DEVICE
+    if (gpu) {
+        auto& [ctx,pngCodec,payload,canvas]=*gpu;
+        const auto source = payload.reserve(idat.size());
+        ctx.upload(source, idat.data(), idat.size());
+        const auto ready = pngCodec.prepare(source, U(idat.size()), jobs);
+        check(ready.size() == jobs.size(), "Invalid PNG batch result");
+        size_t potentialSize = original + directory(inputs.size());
+        for (size_t i = 0; i < jobs.size(); ++i) {
+            const auto& j = jobs[i];
+            const auto& s = ready[i];
+            if (s.status) continue;
+            check(Wide(s.pixelOffset) + members[i].pixels() <= rows, "Invalid PNG device slice");
+            auto frame = codec.encodeRaster(pngCodec.pixels() + s.pixelOffset, j.width, j.height,
+                                            j.channels, members[i].fit());
+            if (frame.size() + 12 + minimum + j.height >= j.bytes) continue;
+            // An optimistic test avoids computing recipes that cannot qualify.
+            const U potential = j.bytes - U(frame.size()) - 12 - minimum - j.height;
+            if (!members[i].worthReplay(potential)) continue;
+            potentialSize -= j.bytes - 8 - minimum - j.height - frame.size();
+            frames[i] = std::move(frame);
+            keep[i] = 1;
+        }
+        if (potentialSize >= original) return false;
+        if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();
+        slices = pngCodec.finish(source, U(idat.size()), jobs, keep);
+        check(slices.size() == jobs.size(), "Invalid PNG recipe count");
+    }
+#endif
     U span = 0;
-    estimate = original + directory(inputs.size());
+    size_t estimate = original + directory(inputs.size());
     for (size_t i = 0; i < jobs.size(); ++i) {
         const auto& j = jobs[i];
         const auto& s = slices[i];
@@ -244,11 +283,14 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
     if (estimate >= original) return false;
     // One transfer for a normal batch. If a discarded recipe was unusually
     // large, bound host scratch by downloading only the retained slices.
-    recipes.clear();
-    if (span <= maxInput) {
+#ifdef MICA_GSC_DEVICE
+    if (gpu && span<=maxInput) {
         recipes.resize(span);
-        ctx.download(recipes.data(), pngCodec.recipes(), span);
+        gpu->ctx.download(recipes.data(),gpu->pngCodec.recipes(),span);
     }
+#else
+    (void)span;
+#endif
     encoded.reserve(estimate);
     encoded.resize(directory(inputs.size()));
     put(encoded.data(), magic);
@@ -275,8 +317,14 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
         check(encoded.size() == start + shell + 8, "GPB1 shell assembly mismatch");
         encoded.resize(start + 8 + shell + s.recipeBytes);
         auto* dst = encoded.data() + start + 8 + shell;
-        if (recipes.empty()) ctx.download(dst, pngCodec.recipes() + s.recipeOffset, s.recipeBytes);
-        else std::memcpy(dst, recipes.data() + s.recipeOffset, s.recipeBytes);
+#ifdef MICA_GSC_DEVICE
+        if (gpu && recipes.empty()) gpu->ctx.download(dst,gpu->pngCodec.recipes()+s.recipeOffset,s.recipeBytes);
+        else
+#endif
+        {
+            check(Wide(s.recipeOffset)+s.recipeBytes<=recipes.size(),"Invalid GPB1 recipe slice");
+            std::memcpy(dst,recipes.data()+s.recipeOffset,s.recipeBytes);
+        }
         encoded.insert(encoded.end(), frames[i].begin(), frames[i].end());
         put(encoded.data() + 8 + slot * 4, U(encoded.size() - start));
     }
@@ -318,6 +366,41 @@ vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expected
     }
     check(pos == encoded.size() && !members.empty(), "Invalid GPB1 member count");
 
+#ifdef MICA_GSC_CPU
+    if (codec.onCpu()) {
+        for (const auto& m:members) {
+            auto f=Frame::read(m.frame,m.frameSize);
+            const auto& j=m.image;
+            check(j.channels<3 ? f.mode==Frame::bytes :
+                  f.width==j.width && f.height==j.height && f.channels==j.channels &&
+                  f.stride==j.width*j.channels,"Invalid GSC1 archive raster geometry");
+            auto pixels=codec.decode(m.frame,m.frameSize);
+            auto idatBytes=cpu::mpr1::decode(pixels,j.width,j.height,j.channels,
+                                             Bytes(m.frame-m.recipeBytes,m.frame),j.bytes);
+            const U shell=expectedSizes[m.slot]-j.bytes;
+            check(idatBytes.size()==j.bytes,"MPR1 replay has invalid length");
+            auto& out=result[m.slot];
+            out.reserve(expectedSizes[m.slot]);
+            U offset=0;
+            for (const auto& c:m.chunks) if (c.idat!=UINT32_MAX) {
+                const U start=c.offset+4;
+                check(offset<=start && start<=shell && Wide(c.idat)+c.size<=idatBytes.size(),
+                      "Invalid GPB1 PNG chunk range");
+                out.insert(out.end(),m.shell+offset,m.shell+start);
+                out.insert(out.end(),idatBytes.begin()+c.idat,idatBytes.begin()+c.idat+c.size);
+                offset=start;
+            }
+            out.insert(out.end(),m.shell+offset,m.shell+shell);
+            check(out.size()==expectedSizes[m.slot],"Invalid GPB1 restored PNG size");
+        }
+        return result;
+    }
+#endif
+#ifdef MICA_GSC_DEVICE
+    auto& ctx=gpu->ctx;
+    auto& pngCodec=gpu->pngCodec;
+    auto& payload=gpu->payload;
+    auto& canvas=gpu->canvas;
     // A wire batch can come from a larger GPU. Every retained PNG is
     // independently replayable, so give each working set its own compact
     // pixel, recipe and IDAT offsets without changing any frame on disk.
@@ -439,6 +522,7 @@ vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expected
         bounded(bounded, first, end, working > ctx.limit / 2);
         first = end;
     }
+#endif
     return result;
 }
 } // namespace mica::gsc

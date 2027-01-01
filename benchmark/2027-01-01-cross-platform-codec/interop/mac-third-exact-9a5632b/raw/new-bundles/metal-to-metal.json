@@ -1,0 +1,89 @@
+{
+  "schema": "mica-native-interop-v2",
+  "writer": "mac-metal-9a5632b",
+  "writer_backend": "metal",
+  "reader": "mac-metal-9a5632b",
+  "reader_backend": "metal",
+  "reader_devices": [
+    {
+      "schema": 1,
+      "requested": "metal",
+      "selected": "metal",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Apple M4",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "requested": "metal",
+      "selected": "metal",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Apple M4",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "bundle_sha256": "9ada89a7880c328d9ce1b26e4c355c630edf61ac5450314d48d9608f28759228",
+  "pixel_frames": 14,
+  "exact_sources": 22,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "methods": [
+    0,
+    1,
+    3,
+    4,
+    5
+  ],
+  "independent_legacy_modes": [
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}

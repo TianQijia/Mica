@@ -1,3 +1,4 @@
+#if defined(MICA_METAL) || defined(MICA_CUDA)
 #include "mpr1.hpp"
 #include <array>
 
@@ -358,3 +359,4 @@ std::vector<U> Codec::decode(Device pixels, U pixelBytes, Device recipes, U reci
     return result;
 }
 }
+#endif

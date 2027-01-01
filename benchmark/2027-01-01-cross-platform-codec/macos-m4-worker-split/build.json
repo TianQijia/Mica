@@ -1,0 +1,11 @@
+{
+  "base": "7e22e2ca81caa354c8632d9d08c307265f115f5f",
+  "f1_patch_archive_sha256": "afd34da2b0b80dfd4699e378cb1e740ff7954a29be91f2d04c5fdb19544a0250",
+  "f2_patch_sha256": "be169df4f8a7fdab8fde77b3a1f5396fcd789ab36ef64d800d024bb67bd10cbd",
+  "binary_sha256": {
+    "outer3-inner2/shpack": "019106da03cb7e7e83f798729289a3b8794fcb9585d42c5812e1551b0139c07f",
+    "outer3-inner2/shc": "ae56104468ad3b64b19fb129bc1efe1af0744c6f5744ac51b88c73270930c15b",
+    "outer2-inner3/shpack": "ad64e7a343d4af9befc06484b622d5dd1d2a43d7d7ea3cb7908ff0797814bb06",
+    "outer2-inner3/shc": "d1f3fca0ab334ebc0bc886926a14720ecc809115032d09c611880ca54262501d"
+  }
+}

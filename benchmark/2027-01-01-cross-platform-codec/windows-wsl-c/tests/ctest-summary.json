@@ -1,0 +1,830 @@
+{
+  "original-win-cpu": {
+    "counts": {
+      "Passed": 28,
+      "Skipped": 1,
+      "Failed": 3
+    },
+    "tests": {
+      "d3d11_auto": [
+        "Passed",
+        0.82
+      ],
+      "d3d11_nvidia": [
+        "Passed",
+        0.78
+      ],
+      "d3d11_amd": [
+        "Skipped",
+        0.4
+      ],
+      "d3d11_intel": [
+        "Passed",
+        1.0
+      ],
+      "d3d11_cpu": [
+        "Passed",
+        0.28
+      ],
+      "d3d11_invalid": [
+        "Passed",
+        0.28
+      ],
+      "benchmark_fixture": [
+        "Passed",
+        4.34
+      ],
+      "spd2_mpr1": [
+        "Passed",
+        0.11
+      ],
+      "spd2_vectors": [
+        "Failed",
+        0.07
+      ],
+      "spd2_frames": [
+        "Failed",
+        0.08
+      ],
+      "spd2_cli": [
+        "Passed",
+        7.9
+      ],
+      "windows_paths": [
+        "Passed",
+        0.04
+      ],
+      "gsc_tiff_layout": [
+        "Passed",
+        0.18
+      ],
+      "gsc_png_metadata": [
+        "Passed",
+        0.04
+      ],
+      "gsc_png_export": [
+        "Passed",
+        0.05
+      ],
+      "gsc_source_layout": [
+        "Passed",
+        0.03
+      ],
+      "predict": [
+        "Passed",
+        0.09
+      ],
+      "formats": [
+        "Passed",
+        0.77
+      ],
+      "jpeg_exact": [
+        "Passed",
+        0.84
+      ],
+      "mgd": [
+        "Passed",
+        2.15
+      ],
+      "gpu": [
+        "Passed",
+        2.62
+      ],
+      "windows_archive": [
+        "Passed",
+        1.18
+      ],
+      "windows_studio": [
+        "Failed",
+        4.26
+      ],
+      "windows_gui": [
+        "Passed",
+        7.19
+      ],
+      "commands": [
+        "Passed",
+        0.33
+      ],
+      "convert": [
+        "Passed",
+        10.83
+      ],
+      "parity": [
+        "Passed",
+        6.82
+      ],
+      "menu": [
+        "Passed",
+        7.93
+      ],
+      "nested": [
+        "Passed",
+        0.52
+      ],
+      "optimize": [
+        "Passed",
+        3.05
+      ],
+      "archive_edges": [
+        "Passed",
+        7.82
+      ],
+      "shc": [
+        "Passed",
+        3.62
+      ]
+    }
+  },
+  "original-wsl-cpu": {
+    "counts": {
+      "Passed": 8
+    },
+    "tests": {
+      "benchmark_fixture": [
+        "Passed",
+        2.53
+      ],
+      "spd2_mpr1": [
+        "Passed",
+        0.09
+      ],
+      "spd2_vectors": [
+        "Passed",
+        1.32
+      ],
+      "spd2_frames": [
+        "Passed",
+        3.99
+      ],
+      "spd2_cli": [
+        "Passed",
+        7.82
+      ],
+      "linux_cli": [
+        "Passed",
+        0.3
+      ],
+      "linux_mixed_ordered": [
+        "Passed",
+        0.0
+      ],
+      "linux_gsa_cpu_block": [
+        "Passed",
+        0.0
+      ]
+    }
+  },
+  "two-fixes-win-cpu": {
+    "counts": {
+      "Passed": 31,
+      "Skipped": 1
+    },
+    "tests": {
+      "d3d11_auto": [
+        "Passed",
+        0.85
+      ],
+      "d3d11_nvidia": [
+        "Passed",
+        0.75
+      ],
+      "d3d11_amd": [
+        "Skipped",
+        0.4
+      ],
+      "d3d11_intel": [
+        "Passed",
+        1.01
+      ],
+      "d3d11_cpu": [
+        "Passed",
+        0.28
+      ],
+      "d3d11_invalid": [
+        "Passed",
+        0.29
+      ],
+      "benchmark_fixture": [
+        "Passed",
+        4.1
+      ],
+      "spd2_mpr1": [
+        "Passed",
+        0.08
+      ],
+      "spd2_vectors": [
+        "Passed",
+        1.22
+      ],
+      "spd2_frames": [
+        "Passed",
+        5.8
+      ],
+      "spd2_cli": [
+        "Passed",
+        7.9
+      ],
+      "windows_paths": [
+        "Passed",
+        0.04
+      ],
+      "gsc_tiff_layout": [
+        "Passed",
+        0.17
+      ],
+      "gsc_png_metadata": [
+        "Passed",
+        0.03
+      ],
+      "gsc_png_export": [
+        "Passed",
+        0.04
+      ],
+      "gsc_source_layout": [
+        "Passed",
+        0.04
+      ],
+      "predict": [
+        "Passed",
+        0.08
+      ],
+      "formats": [
+        "Passed",
+        0.78
+      ],
+      "jpeg_exact": [
+        "Passed",
+        0.82
+      ],
+      "mgd": [
+        "Passed",
+        2.14
+      ],
+      "gpu": [
+        "Passed",
+        2.59
+      ],
+      "windows_archive": [
+        "Passed",
+        1.19
+      ],
+      "windows_studio": [
+        "Passed",
+        6.44
+      ],
+      "windows_gui": [
+        "Passed",
+        6.57
+      ],
+      "commands": [
+        "Passed",
+        0.33
+      ],
+      "convert": [
+        "Passed",
+        10.67
+      ],
+      "parity": [
+        "Passed",
+        4.01
+      ],
+      "menu": [
+        "Passed",
+        8.44
+      ],
+      "nested": [
+        "Passed",
+        0.45
+      ],
+      "optimize": [
+        "Passed",
+        2.64
+      ],
+      "archive_edges": [
+        "Passed",
+        7.15
+      ],
+      "shc": [
+        "Passed",
+        3.51
+      ]
+    }
+  },
+  "original-win-cuda": {
+    "counts": {
+      "Passed": 44,
+      "Skipped": 1,
+      "Failed": 3
+    },
+    "tests": {
+      "d3d11_auto": [
+        "Passed",
+        0.84
+      ],
+      "d3d11_nvidia": [
+        "Passed",
+        0.79
+      ],
+      "d3d11_amd": [
+        "Skipped",
+        0.41
+      ],
+      "d3d11_intel": [
+        "Passed",
+        1.05
+      ],
+      "d3d11_cpu": [
+        "Passed",
+        0.28
+      ],
+      "d3d11_invalid": [
+        "Passed",
+        0.29
+      ],
+      "benchmark_fixture": [
+        "Passed",
+        6.07
+      ],
+      "spd2_mpr1": [
+        "Passed",
+        0.13
+      ],
+      "spd2_vectors": [
+        "Failed",
+        0.12
+      ],
+      "spd2_frames": [
+        "Failed",
+        0.1
+      ],
+      "spd2_cli": [
+        "Passed",
+        8.19
+      ],
+      "spd2_cpu_cuda": [
+        "Passed",
+        21.25
+      ],
+      "cuda_native": [
+        "Passed",
+        0.98
+      ],
+      "cuda_device_check": [
+        "Passed",
+        0.13
+      ],
+      "cuda_archive_check": [
+        "Passed",
+        0.12
+      ],
+      "cuda_reference": [
+        "Passed",
+        1.56
+      ],
+      "cuda_png": [
+        "Passed",
+        1.56
+      ],
+      "cuda_archive": [
+        "Passed",
+        4.32
+      ],
+      "cuda_archive_png": [
+        "Passed",
+        4.68
+      ],
+      "cuda_tiff_native": [
+        "Passed",
+        14.77
+      ],
+      "cuda_archive_fast": [
+        "Passed",
+        3.58
+      ],
+      "cuda_image_reference": [
+        "Passed",
+        8.56
+      ],
+      "cuda_interop": [
+        "Passed",
+        8.98
+      ],
+      "cuda_batch": [
+        "Passed",
+        4.68
+      ],
+      "cuda_cpu_mixed_documents": [
+        "Passed",
+        2.93
+      ],
+      "cuda_cpu_ordinary": [
+        "Passed",
+        0.91
+      ],
+      "cuda_common_sources": [
+        "Passed",
+        6.23
+      ],
+      "cuda_source_exact": [
+        "Passed",
+        8.47
+      ],
+      "windows_paths": [
+        "Passed",
+        0.04
+      ],
+      "gsc_tiff_layout": [
+        "Passed",
+        0.17
+      ],
+      "gsc_png_metadata": [
+        "Passed",
+        0.04
+      ],
+      "gsc_png_export": [
+        "Passed",
+        0.05
+      ],
+      "gsc_source_layout": [
+        "Passed",
+        0.04
+      ],
+      "predict": [
+        "Passed",
+        0.08
+      ],
+      "formats": [
+        "Passed",
+        0.8
+      ],
+      "jpeg_exact": [
+        "Passed",
+        0.81
+      ],
+      "mgd": [
+        "Passed",
+        2.13
+      ],
+      "gpu": [
+        "Passed",
+        2.77
+      ],
+      "windows_archive": [
+        "Passed",
+        1.2
+      ],
+      "windows_studio": [
+        "Failed",
+        4.26
+      ],
+      "commands": [
+        "Passed",
+        0.33
+      ],
+      "convert": [
+        "Passed",
+        3.02
+      ],
+      "parity": [
+        "Passed",
+        3.73
+      ],
+      "menu": [
+        "Passed",
+        8.11
+      ],
+      "nested": [
+        "Passed",
+        0.47
+      ],
+      "optimize": [
+        "Passed",
+        2.64
+      ],
+      "archive_edges": [
+        "Passed",
+        7.09
+      ],
+      "shc": [
+        "Passed",
+        3.55
+      ]
+    }
+  },
+  "original-wsl-cuda": {
+    "counts": {
+      "Passed": 27
+    },
+    "tests": {
+      "benchmark_fixture": [
+        "Passed",
+        1.57
+      ],
+      "spd2_mpr1": [
+        "Passed",
+        0.07
+      ],
+      "spd2_vectors": [
+        "Passed",
+        1.02
+      ],
+      "spd2_frames": [
+        "Passed",
+        2.97
+      ],
+      "spd2_cli": [
+        "Passed",
+        6.47
+      ],
+      "spd2_cpu_cuda": [
+        "Passed",
+        24.11
+      ],
+      "cuda_native": [
+        "Passed",
+        0.6
+      ],
+      "cuda_device_check": [
+        "Passed",
+        0.2
+      ],
+      "cuda_archive_check": [
+        "Passed",
+        0.2
+      ],
+      "cuda_reference": [
+        "Passed",
+        1.31
+      ],
+      "cuda_png": [
+        "Passed",
+        1.28
+      ],
+      "cuda_archive": [
+        "Passed",
+        6.36
+      ],
+      "cuda_archive_png": [
+        "Passed",
+        7.0
+      ],
+      "cuda_tiff_native": [
+        "Passed",
+        21.05
+      ],
+      "cuda_archive_fast": [
+        "Passed",
+        4.55
+      ],
+      "cuda_image_reference": [
+        "Passed",
+        11.41
+      ],
+      "cuda_interop": [
+        "Passed",
+        11.94
+      ],
+      "cuda_batch": [
+        "Passed",
+        7.41
+      ],
+      "cuda_cpu_mixed_documents": [
+        "Passed",
+        3.94
+      ],
+      "cuda_cpu_ordinary": [
+        "Passed",
+        1.14
+      ],
+      "cuda_common_sources": [
+        "Passed",
+        10.87
+      ],
+      "cuda_source_exact": [
+        "Passed",
+        13.47
+      ],
+      "linux_cli": [
+        "Passed",
+        0.32
+      ],
+      "linux_mixed_ordered": [
+        "Passed",
+        0.0
+      ],
+      "linux_gsa_cpu_block": [
+        "Passed",
+        0.0
+      ],
+      "cuda_linux_probe": [
+        "Passed",
+        0.17
+      ],
+      "cuda_linux_ptx": [
+        "Passed",
+        0.19
+      ]
+    }
+  },
+  "two-fixes-win-cuda": {
+    "counts": {
+      "Passed": 47,
+      "Skipped": 1
+    },
+    "tests": {
+      "d3d11_auto": [
+        "Passed",
+        0.81
+      ],
+      "d3d11_nvidia": [
+        "Passed",
+        0.75
+      ],
+      "d3d11_amd": [
+        "Skipped",
+        0.4
+      ],
+      "d3d11_intel": [
+        "Passed",
+        1.03
+      ],
+      "d3d11_cpu": [
+        "Passed",
+        0.28
+      ],
+      "d3d11_invalid": [
+        "Passed",
+        0.29
+      ],
+      "benchmark_fixture": [
+        "Passed",
+        4.49
+      ],
+      "spd2_mpr1": [
+        "Passed",
+        0.08
+      ],
+      "spd2_vectors": [
+        "Passed",
+        1.21
+      ],
+      "spd2_frames": [
+        "Passed",
+        5.94
+      ],
+      "spd2_cli": [
+        "Passed",
+        8.27
+      ],
+      "spd2_cpu_cuda": [
+        "Passed",
+        20.92
+      ],
+      "cuda_native": [
+        "Passed",
+        0.99
+      ],
+      "cuda_device_check": [
+        "Passed",
+        0.13
+      ],
+      "cuda_archive_check": [
+        "Passed",
+        0.13
+      ],
+      "cuda_reference": [
+        "Passed",
+        1.56
+      ],
+      "cuda_png": [
+        "Passed",
+        1.58
+      ],
+      "cuda_archive": [
+        "Passed",
+        4.38
+      ],
+      "cuda_archive_png": [
+        "Passed",
+        4.71
+      ],
+      "cuda_tiff_native": [
+        "Passed",
+        14.67
+      ],
+      "cuda_archive_fast": [
+        "Passed",
+        3.35
+      ],
+      "cuda_image_reference": [
+        "Passed",
+        9.32
+      ],
+      "cuda_interop": [
+        "Passed",
+        9.6
+      ],
+      "cuda_batch": [
+        "Passed",
+        5.15
+      ],
+      "cuda_cpu_mixed_documents": [
+        "Passed",
+        3.07
+      ],
+      "cuda_cpu_ordinary": [
+        "Passed",
+        0.92
+      ],
+      "cuda_common_sources": [
+        "Passed",
+        6.75
+      ],
+      "cuda_source_exact": [
+        "Passed",
+        8.73
+      ],
+      "windows_paths": [
+        "Passed",
+        0.04
+      ],
+      "gsc_tiff_layout": [
+        "Passed",
+        0.17
+      ],
+      "gsc_png_metadata": [
+        "Passed",
+        0.04
+      ],
+      "gsc_png_export": [
+        "Passed",
+        0.04
+      ],
+      "gsc_source_layout": [
+        "Passed",
+        0.03
+      ],
+      "predict": [
+        "Passed",
+        0.08
+      ],
+      "formats": [
+        "Passed",
+        0.82
+      ],
+      "jpeg_exact": [
+        "Passed",
+        0.81
+      ],
+      "mgd": [
+        "Passed",
+        2.15
+      ],
+      "gpu": [
+        "Passed",
+        3.02
+      ],
+      "windows_archive": [
+        "Passed",
+        1.31
+      ],
+      "windows_studio": [
+        "Passed",
+        7.36
+      ],
+      "commands": [
+        "Passed",
+        0.4
+      ],
+      "convert": [
+        "Passed",
+        9.75
+      ],
+      "parity": [
+        "Passed",
+        6.67
+      ],
+      "menu": [
+        "Passed",
+        8.93
+      ],
+      "nested": [
+        "Passed",
+        0.49
+      ],
+      "optimize": [
+        "Passed",
+        2.83
+      ],
+      "archive_edges": [
+        "Passed",
+        7.28
+      ],
+      "shc": [
+        "Passed",
+        3.85
+      ]
+    }
+  }
+}

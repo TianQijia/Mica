@@ -1,0 +1,16 @@
+{
+  "historical_writer": "Apple M4",
+  "reader": "mac-metal",
+  "reader_backend": "metal",
+  "bundle_sha256": "89ffedaf333c544ec24fd5599a8100868d3a67ab5b75b4e61a9befa264c0f3ac",
+  "pixel_frames": 10,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}

@@ -107,10 +107,16 @@ struct Features {
     U rough;
 
     template<class Ptr> GSC_FN int sum(Ptr coeff) const {
+#ifdef GSC_HOST_SIMD
+        return ::mica::gsc::cpu::simd::dot12(f,coeff+group*taps);
+#else
         int result=0;
+#if defined(__METAL_VERSION__) || defined(__CUDACC__) || defined(__CUDACC_RTC__) || defined(__clang__)
         #pragma unroll
+#endif
         for (U j=0;j<taps;++j) result+=f[j]*int(coeff[group*taps+j]);
         return result;
+#endif
     }
 };
 // The fractional prediction and the previous channel's error select the
