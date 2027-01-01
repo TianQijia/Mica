@@ -9,6 +9,8 @@ constexpr size_t MCDefaultImageLimit=192u<<20;
 @interface MCJobs : NSObject
 @property(nonatomic,readonly) NSView *panel;
 @property(nonatomic,readonly) BOOL busy, interruptible;
+@property(nonatomic,readonly) NSTimeInterval elapsed;
+@property(nonatomic,readonly) NSString *durationText;
 @property(nonatomic) mica::gsc::Backend backend;
 @property(nonatomic) size_t imageLimit;
 @property(nonatomic,readonly) mica::gsc::Usage usage;

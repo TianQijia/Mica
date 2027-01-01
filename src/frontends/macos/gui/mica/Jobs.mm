@@ -39,6 +39,12 @@ static NSTextField *caption(CGFloat font,NSFontWeight weight) {
 static NSString *text(const std::string& s) {
     return [NSString stringWithUTF8String:s.c_str()]?:@"";
 }
+static NSString *elapsedClock(uint64_t tenths) {
+    const auto sec=tenths/10;
+    if(sec>=3600)
+        return [NSString stringWithFormat:@"%llu:%02llu:%02llu.%llu",sec/3600,sec/60%60,sec%60,tenths%10];
+    return [NSString stringWithFormat:@"%02llu:%02llu.%llu",sec/60,sec%60,tenths%10];
+}
 static NSString *stage(Phase p) {
     switch(p){
         case Phase::scanning:return @"扫描";
@@ -70,7 +76,9 @@ static void showLane(const LaneProgress& lane,NSTextField *label,NSTextField *co
     NSGlassEffectView *_glass;
     NSProgressIndicator *_bar,*_unknown;
     NSButton *_cancel;
-    NSTextField *_label,*_count,*_file;
+    NSTextField *_label,*_count,*_file,*_clock;
+    NSTimeInterval _elapsed;
+    uint64_t _shownTenths;
     NSTextField *_cpu,*_cpuCount,*_gpu,*_gpuCount;
     NSTimer *_timer;
     dispatch_queue_t _queue;
@@ -89,15 +97,19 @@ static void showLane(const LaneProgress& lane,NSTextField *label,NSTextField *co
         _label=caption(14,NSFontWeightSemibold);_label.frame=NSMakeRect(19,57,207,22);
         _count=caption(12,NSFontWeightMedium);_count.frame=NSMakeRect(223,59,107,18);
         _count.alignment=NSTextAlignmentRight;
-        _file=caption(12,NSFontWeightRegular);_file.frame=NSMakeRect(19,12,348,19);
+        _file=caption(12,NSFontWeightRegular);_file.frame=NSMakeRect(19,12,226,19);
         _file.textColor=NSColor.secondaryLabelColor;
+        _clock=caption(12,NSFontWeightRegular);_clock.frame=NSMakeRect(249,12,120,19);
+        _clock.font=[NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
+        _clock.alignment=NSTextAlignmentRight;_clock.textColor=NSColor.secondaryLabelColor;
+        _clock.identifier=@"taskElapsed";_clock.accessibilityLabel=@"已用时间";
         _label.identifier=@"taskStage";_file.identifier=@"taskFile";
         _unknown=[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(19,34,350,20)];
         _unknown.style=NSProgressIndicatorStyleBar;_unknown.indeterminate=YES;
         _cancel=[NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"xmark.circle.fill" accessibilityDescription:@"取消任务"] target:self action:@selector(cancel)];
         _cancel.frame=NSMakeRect(338,53,32,28);_cancel.bordered=NO;
         _cancel.toolTip=@"取消";_cancel.identifier=@"cancelTask";
-        for(NSView *s in @[_label,_file,_count,_unknown,_cancel]){
+        for(NSView *s in @[_label,_file,_clock,_count,_unknown,_cancel]){
             s.autoresizingMask=NSViewMinYMargin;
             [v addSubview:s];
         }
@@ -116,6 +128,19 @@ static void showLane(const LaneProgress& lane,NSTextField *label,NSTextField *co
 }
 - (NSView*)panel {return _glass;}
 - (BOOL)busy {return bool(_ticket);}
+- (NSTimeInterval)elapsed {return _elapsed;}
+- (NSString*)durationText {
+    if(_elapsed<0.01)return @"耗时 < 0.01 秒";
+    if(_elapsed<60)return [NSString stringWithFormat:@"耗时 %.2f 秒",_elapsed];
+    return [@"耗时 " stringByAppendingString:elapsedClock(uint64_t(_elapsed*10))];
+}
+- (void)showElapsed:(NSTimeInterval)elapsed {
+    _elapsed=elapsed;
+    const auto tenths=uint64_t(elapsed*10);
+    if(_shownTenths==tenths)return;
+    _shownTenths=tenths;
+    _clock.stringValue=[@"已用 " stringByAppendingString:elapsedClock(tenths)];
+}
 - (BOOL)interruptible {return _interruptible;}
 - (Usage)usage {return _usage;}
 - (ProgressEvent)lastEvent {return _lastEvent;}
@@ -166,6 +191,10 @@ static void showLane(const LaneProgress& lane,NSTextField *label,NSTextField *co
 }
 - (void)start:(NSString*)name preview:(BOOL)preview work:(MCWork)work done:(MCFinished)done {
     [self invalidate];
+    // Measure the user's wait, including the queue and publication. The
+    // clock can advance while the engine is still processing one batch.
+    const NSTimeInterval start=NSProcessInfo.processInfo.systemUptime;
+    _shownTenths=UINT64_MAX;[self showElapsed:0];
     const auto token=std::make_shared<Ticket>();
     _ticket=token;_interruptible=preview;_lastEvent={};_usage={};
     [self refreshLanes];
@@ -180,11 +209,11 @@ static void showLane(const LaneProgress& lane,NSTextField *label,NSTextField *co
     _cancel.enabled=YES;_bar.hidden=YES;_unknown.hidden=NO;[_unknown startAnimation:nil];
     _glass.hidden=preview;
     __weak MCJobs *weak=self;
-    CFTimeInterval start=NSProcessInfo.processInfo.systemUptime;
     _timer=[NSTimer timerWithTimeInterval:1.0/24 repeats:YES block:^(NSTimer* timer){
         MCJobs *job=weak;
         if(!job || job->_ticket!=token){[timer invalidate];return;}
-        if(NSProcessInfo.processInfo.systemUptime-start>0.14)job->_glass.hidden=NO;
+        [job showElapsed:NSProcessInfo.processInfo.systemUptime-start];
+        if(job.elapsed>0.14)job->_glass.hidden=NO;
         [job refresh];
     }];
     [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
@@ -217,6 +246,7 @@ static void showLane(const LaneProgress& lane,NSTextField *label,NSTextField *co
         dispatch_sync(dispatch_get_main_queue(),^{
             MCJobs *job=weak;
             if(!job || job->_ticket!=token)return;
+            [job showElapsed:NSProcessInfo.processInfo.systemUptime-start];
             [job refresh];
             job->_usage=token->usage;
             const bool dropped=cancelled || (preview && token->cancelled.load());

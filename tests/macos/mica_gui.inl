@@ -325,13 +325,18 @@
                     dispatch_semaphore_wait(resume,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC));
                 }
             };
+            const auto begin=NSProcessInfo.processInfo.systemUptime;
             [self publish:dest(@"progress.gsa") selection:@[]];
+            check([[self progressField:@"taskElapsed"].stringValue isEqual:@"已用 00:00.0"],"clock did not reset");
             _jobs.observeWorkerEvent=nil;
             unsigned ticks=0; BOOL captured=NO,lanes=NO;
+            NSTimeInterval previousTime=0;
             while(_jobs.busy && ticks++<4000){
                 [self tick:.004];
                 const auto event=_jobs.lastEvent;
                 if(_jobs.busy){
+                    check(_jobs.elapsed>=previousTime,"clock went backwards");
+                    previousTime=_jobs.elapsed;
                     [self checkLanes:event];
                     if(capture && !lanes && event.cpu.active && (cpuOnly || event.gpu.active)){
                         [self snapshot:@"progress-lanes"];
@@ -344,13 +349,24 @@
                 if(!captured && _jobs.busy && event.determinate && event.percent>0 && event.percent<100 &&
                    (!capture || verifying(event))) {
                     fprintf(stderr,"progress %u%% %llu/%llu %s\n",event.percent,event.completed,event.total,event.label.c_str());
-                    if(capture)[self tick:.3]; // let the native bar settle for the screenshot
+                    if(capture){
+                        const auto stamp=[self progressField:@"taskElapsed"].stringValue;
+                        [self tick:.3];
+                        check(![stamp isEqual:[self progressField:@"taskElapsed"].stringValue] &&
+                              event.percent==_jobs.lastEvent.percent,"elapsed time changed backend progress");
+                    }
                     [self snapshot:@"progress"];
                     if(capture)dispatch_semaphore_signal(resume);
                     captured=YES;
                 }
             }
             [self settle];check(_jobs.lastEvent.published && _jobs.lastEvent.percent==100,"progress final");
+            const auto finished=_jobs.elapsed;
+            check(finished>0 && fabs(NSProcessInfo.processInfo.systemUptime-begin-finished)<.25 &&
+                  [_footButton.title containsString:_jobs.durationText],"completion time");
+            [self snapshot:@"elapsed-done"];
+            check(finished==_jobs.elapsed,"elapsed clock running after success");
+            fprintf(stderr,"PASS measured clock %.3f s and final time label\n",finished);
             const auto final=_jobs.lastEvent;
             check(!final.cpu.active && !final.gpu.active && final.cpu.completed &&
                   (!cpuOnly || !final.gpu.total) && (!capture || lanes),"unexpected terminal lane state");
@@ -359,6 +375,7 @@
             check(ticks>1 && captured,"missing real progress");
             NSURL *abortURL=dest(@"cancel-during-work.gsa");
             [self publish:abortURL selection:@[]];
+            check(_jobs.elapsed==0 && !_duration,"new task retained old time");
             check([self progressField:@"cpuStage"].hidden && [self progressField:@"gpuStage"].hidden,
                   "new request retained previous lane state");
             NSDate *end=[NSDate dateWithTimeIntervalSinceNow:40];
@@ -369,6 +386,10 @@
                 if([v.identifier isEqual:@"cancelTask"])stop=(NSButton*)v;
             check(stop && stop.enabled,"missing cancellation control");
             [stop performClick:nil];[self settle];
+            const auto stopped=_jobs.elapsed;
+            [self tick:.11];
+            check(stopped>0 && stopped==_jobs.elapsed &&
+                  [_note.stringValue containsString:_jobs.durationText],"cancel time");
             check(!fs::exists(filePath(abortURL)) && _jobs.lastEvent.state==TaskState::cancelled &&
                   _jobs.lastEvent.percent<100 && !_jobs.lastEvent.published &&
                   !_jobs.lastEvent.cpu.active && !_jobs.lastEvent.gpu.active,"cancelled task published");
