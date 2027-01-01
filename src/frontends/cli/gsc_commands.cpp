@@ -1,4 +1,5 @@
 #include "gsc_commands.hpp"
+#include "gsc_backend.hpp"
 #ifndef MICA_ARCHIVE
 #include "gsc_batch.hpp"
 #include "../../engine/gpu/common/formats/gsc_source.hpp"
@@ -26,7 +27,7 @@ bool signature(const std::string& path, const char* magic) {
 int selfTest() {
     // Exercise the loaded binary in memory, including alpha and PNG
     // readback. No files or external codecs are required.
-    Codec codec;
+    Codec codec(Backend::cuda);
     const auto& ctx = codec.context();
     const auto& card = ctx.cards.at(ctx.selected);
     std::cout << card.ordinal << "  " << card.name << "  sm_" << card.sm()
@@ -66,8 +67,14 @@ Bytes read(const std::string& path, std::optional<uintmax_t> expected = {}) {
     return data;
 }
 
-void describe(const Frame& f, size_t size) {
-    std::cout << "GSC1 · " << backend << " · " << f.width << " × " << f.height <<
+void describe(const Frame& f,size_t size,const Codec& codec) {
+    std::cout << "GSC1 · " << codec.name() << " · mode=" << f.mode;
+#ifdef MICA_GSC_CPU
+    if (auto stats=codec.cpuStatistics()) {
+        std::cout<<" fits="<<stats->fits<<" samples="<<stats->samples<<" nonzero="<<stats->nonzero;
+    }
+#endif
+    std::cout << " · " << f.width << " × " << f.height <<
         (f.channels == 4 ? " RGBA8" : " RGB8") << " · " << size << " B · 校验通过\n";
 }
 // Retry only an allocation-budget failure. Old scratch from a previous
@@ -77,25 +84,21 @@ Bytes retryPixels(Codec& codec,Release release,Convert convert) {
     Bytes result;
     try {result=convert();}
     catch(const BudgetError&) {release();result=convert();}
-    const auto& ctx=codec.context();
-    if(ctx.limit&&ctx.allocated>ctx.limit-ctx.limit/4)release();
+    if (!codec.onCpu() && codec.deviceBytes()>codec.limit()-codec.limit()/4) release();
     return result;
 }
 void releasePixelScratch(Codec& codec) {
-#ifdef MICA_METAL
-    codec.device().discard();
-#endif
     codec.releaseScratch();
 }
 unsigned batchJobs(const std::string& value){
-    check(!value.empty()&&value.size()<=2,"Invalid GSC batch jobs");
+    check(!value.empty()&&value.size()<=2,"Invalid GSC jobs");
     unsigned jobs=0;
-    for(char c:value){check(c>='0'&&c<='9',"Invalid GSC batch jobs");jobs=jobs*10+unsigned(c-'0');}
-    check(jobs&&jobs<=shjobs::limit,"GSC batch jobs must be 1 to 8");return jobs;
+    for(char c:value){check(c>='0'&&c<='9',"Invalid GSC jobs");jobs=jobs*10+unsigned(c-'0');}
+    check(jobs&&jobs<=shjobs::limit,"GSC jobs must be 1 to 8");return jobs;
 }
 // Stage the entire output tree on the destination volume. Neither a
 // failed image nor a competing writer may publish a partial batch.
-int batchMain(const std::string& input, const std::string& output, bool packing, bool fast, bool pixelsOnly=false,unsigned jobs=shjobs::automatic()) {
+int batchMain(Backend selected,const std::string& input, const std::string& output, bool packing, bool fast, bool pixelsOnly=false,unsigned jobs=shjobs::automatic()) {
     const auto root = shfile::inputPath(fs::u8path(input));
     auto items = batch::plan(root, [](const fs::path& path) {
         (void)shfile::inputPath(path);
@@ -126,7 +129,7 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
     shfile::Stage stage(fs::u8path(output));
     std::unique_ptr<Codec> device;
     std::unique_ptr<source::Session> session;
-    auto gpu=[&]() -> Codec& {if(!device)device=std::make_unique<Codec>();return *device;};
+    auto gpu=[&]() -> Codec& {if(!device)device=std::make_unique<Codec>(selected,jobs);return *device;};
     auto original=[&]() -> source::Session& {
         if(!session)session=std::make_unique<source::Session>(gpu(),fast);
         return *session;
@@ -297,17 +300,17 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
                     check(packet.data.size()==g.end-g.begin,"Invalid GSC TIFF batch count");
                     for(size_t j=g.begin;j<g.end;++j)save(items[j],packet.data[j-g.begin]);
                 });
-            mixed::report(packing?"gsc-pack":"gsc-unpack",stats);
+            mixed::report(packing?"gsc-pack":"gsc-unpack",stats,selected==Backend::cpu);
         }else if(std::any_of(items.begin(),items.end(),[](const batch::Item& item){return item.cpuOnly;})){
             const auto stats=batch::runGroupedMixed(items,source::maxBatch,source::maxRows,jobs,
                 mixed::budget(shlimit::budgetBytes()),load,cpuConvert,deviceConvert,save);
-            mixed::report(packing?"gsc-pack":"gsc-unpack",stats);
+            mixed::report(packing?"gsc-pack":"gsc-unpack",stats,selected==Backend::cpu);
         }else batch::runGrouped(items,source::maxBatch,source::maxRows,jobs,load,deviceConvert,save);
     }
     stage.commit(stage.dir);
     std::cout << "GSC1 · " << items.size()
               << (packing ? " images packed" : " images unpacked");
-    if(packing&&!pixelsOnly)std::cout<<" · GPU recipes/bytes "<<(methods[source::recipe]+methods[source::bytes]+methods[source::bmpRaster]+methods[source::tiffRaster])
+    if(packing&&!pixelsOnly)std::cout<<(selected==Backend::cpu?" · SPD2 CPU recipes/bytes ":" · GPU recipes/bytes ")<<(methods[source::recipe]+methods[source::bytes]+methods[source::bmpRaster]+methods[source::tiffRaster])
         <<" · JER1-CPU "<<methods[source::jpegCpu]<<" · store-original "<<methods[source::raw];
     std::cout<<'\n';
     return 0;
@@ -315,7 +318,6 @@ int batchMain(const std::string& input, const std::string& output, bool packing,
 #endif
 }
 
-#ifdef MICA_METAL
 std::optional<int> route(int argc, const char* const* argv) {
     try {
         return route({argv, argv + argc});
@@ -324,11 +326,25 @@ std::optional<int> route(int argc, const char* const* argv) {
         return 1;
     }
 }
-#endif
 
-std::optional<int> route(const std::vector<std::string>& args) {
-    if (args.size() < 2) return {};
-    const auto& op = args[1];
+std::optional<int> route(const std::vector<std::string>& input) {
+    if (input.size()<2) return {};
+    const auto& op=input[1];
+    auto args=input;
+#ifdef MICA_ARCHIVE
+    constexpr bool archive=true;
+#else
+    constexpr bool archive=false;
+#endif
+    cli::Selection selection(args,archive);
+#if defined(_WIN32) && !defined(MICA_ARCHIVE)
+    // Keep the original shc --devices Direct3D inventory.
+    if (op=="--devices") return {};
+#endif
+    if (op=="devices" || op=="--devices") {
+        check(args.size()==2,"Usage: devices [--backend auto|cpu|metal|cuda]");
+        return cli::devices(selection.request());
+    }
 #ifdef MICA_CUDA
     if (args.size() == 2 && op == "--cuda-check") return selfTest();
     if (args.size() == 2 && op == "--cuda-devices") {
@@ -348,46 +364,47 @@ std::optional<int> route(const std::vector<std::string>& args) {
 #ifdef MICA_CUDA
         std::cout << "NVIDIA CUDA · 试验版 · 需计算能力 7.5+，MICA_CUDA_DEVICE 指定设备序号\n"
 #ifdef MICA_ARCHIVE
-                     "  shpack --cuda-devices | --cuda-check\n";
+                     "  shpack --cuda-devices | --cuda-check\n"
+                     "  shpack pack --cuda [--fast|--cpu-jpeg] OUT.gsa PATH...\n";
 #else
                      "  shc --cuda-devices | --cuda-check\n";
 #endif
-#else
+#elif defined(MICA_METAL)
         std::cout << "Apple silicon · Metal · 试验版\n";
-#endif
 #ifdef MICA_ARCHIVE
-        std::cout << "  shpack pack " << packFlag << " [--fast|--cpu-jpeg] [--jobs N] [--progress] OUT.gsa PATH...\n"
+        std::cout << "  shpack pack --metal [--fast|--cpu-jpeg] OUT.gsa PATH...\n";
+#endif
+#endif
+        std::cout << "  devices · GSC1/GSA1 · --backend auto|cpu|metal|cuda · MICA_GPU\n";
+#ifdef MICA_ARCHIVE
+        std::cout << "  shpack pack --backend auto [--fast|--cpu-jpeg] [--jobs N] [--progress] OUT.gsa PATH...\n"
                      "  --fast 减少低收益图片试压，可能稍大，仍逐文件校验。--cpu-jpeg 可选 CPU 深度 JPEG 压缩。\n"
                      "  shpack list|info|verify IN.gsa\n"
                      "  shpack unpack IN.gsa NEWDIR [条目]\n"
                      "  GSA1 按字节还原文件。旧 SHPACK1 命令不变。\n\n";
 #else
-        std::cout << "  shc pack gsc1 [--fast] [--pixels] INPUT_IMAGE OUT.gsc\n"
-                     "  shc pack gsc1 [--fast] [--pixels] --batch [--jobs N] INPUTDIR NEWDIR\n"
-                     "  shc info|verify IN.gsc\n"
-                     "  shc unpack IN.gsc OUT_IMAGE\n"
+        std::cout << "  shc pack gsc1 [--backend auto|cpu|metal|cuda] [--jobs N] [--fast] [--pixels] INPUT_IMAGE OUT.gsc\n"
+                     "  shc pack gsc1 [--backend auto|cpu|metal|cuda] [--fast] [--pixels] --batch [--jobs N] INPUTDIR NEWDIR\n"
+                     "  shc info|verify [--backend NAME] [--jobs N] IN.gsc\n"
+                     "  shc unpack [--backend NAME] [--jobs N] IN.gsc OUT_IMAGE\n"
                      "  shc unpack --batch [--jobs N] INPUTDIR NEWDIR\n"
-                     "  GSC1 默认逐字节恢复原件：PNG/BMP/TIFF GPU（支持的原件），JPEG JER1-CPU 或 store-original；其他常见图片 store-original。--pixels 仅 PNG。多文件归档请用 shpack pack "
-                  << packFlag << "。\n\n";
+                     "  GSC1 默认逐字节恢复原件：PNG/BMP/TIFF（支持的原件），JPEG JER1-CPU 或 store-original；其他常见图片 store-original。--pixels 仅 PNG。多文件归档请用 shpack pack --backend auto。\n\n";
 #endif
         return {};
     }
 #ifdef MICA_ARCHIVE
     if (args.size() < 3) return {};
     if (op == "info" || op == "list") {
-        if (signature(args.back(), "GSA1")) return archiveMain(args);
-    } else if (op == "pack" || op == "unpack" || op == "verify") {
-        size_t i = 2;
-        while (i < args.size() && args[i].rfind("--", 0) == 0) {
-            const auto& flag = args[i++];
-            if (flag == "--") break;
-            if (flag == packFlag) return archiveMain(args);
-            if (flag == "--jobs" || flag == "--codec" || flag == "--budget") ++i;
-        }
-        if (op != "pack" && i < args.size() && signature(args[i], "GSA1")) return archiveMain(args);
+        if (signature(args.back(),"GSA1")) return archiveMain(args,Backend::automatic);
+    } else if (op=="pack" || op=="unpack" || op=="verify") {
+        const auto i=selection.firstPath;
+        if (selection.explicitBackend ||
+            (op!="pack" && i<args.size() && signature(args[i],"GSA1")))
+            return archiveMain(args,selection.select());
     }
 #else
     if (op == "pack" && args.size() >= 3 && args[2] == "gsc1") {
+        const Backend selected=selection.select();
         size_t i = 3;
         bool fast = false, many = false, pixelsOnly = false,explicitJobs=false;
         unsigned jobs=shjobs::automatic();
@@ -400,27 +417,28 @@ std::optional<int> route(const std::vector<std::string>& args) {
             else if(flag=="--jobs"&&!explicitJobs&&i<args.size()){jobs=batchJobs(args[i++]);explicitJobs=true;}
             else throw Error("Unknown or repeated GSC1 option: " + flag);
         }
-        check(args.size() == i + 2, "Usage: shc pack gsc1 [--fast] [--pixels] [--batch] INPUT OUTPUT");
-        if (many) return batchMain(args[i], args[i+1], true, fast,pixelsOnly,jobs);
-        check(!explicitJobs,"--jobs applies to batch mode only");
+        check(args.size() == i + 2, "Usage: shc pack gsc1 [--fast] [--pixels] [--batch] [--jobs N] INPUT OUTPUT");
+        if (many) return batchMain(selected,args[i], args[i+1], true, fast,pixelsOnly,jobs);
+
         auto file = read(args[i]);
         Bytes stream;
+        std::unique_ptr<Codec> pixelCodec;
         if(pixelsOnly){
-            Codec codec;
+            pixelCodec=std::make_unique<Codec>(selected,jobs);
             check(!bmp::signature(file.data(),file.size())&&image_source::detect(file.data(),file.size())==image_source::unknown,"--pixels applies to PNG only");
-            stream=codec.encodePng(file,fast?Preset::fast:Preset::normal);
+            stream=pixelCodec->encodePng(file,fast?Preset::fast:Preset::normal);
         }
         else {
             if(tiff::signature(file.data(),file.size())){
                 if(auto prepared=source::prepareTiff(file)){
-                    Codec codec;source::Session original(codec,fast);
+                    Codec codec(selected,jobs);source::Session original(codec,fast);
                     auto frame=original.encodeTiff(file,*prepared);
                     stream=frame.empty()?source::storeTiffFallback(file,*prepared):source::finishTiffRecipe(*prepared,frame);
                 }
             }
             if(stream.empty())stream=source::encodeCommonImage(file,fast);
             if(stream.empty()){
-            Codec codec;source::Session original(codec,fast);
+            Codec codec(selected,jobs);source::Session original(codec,fast);
             std::vector<Bytes> files;files.push_back(std::move(file));
             auto encoded=original.encode(files);stream=std::move(encoded.front());
             }
@@ -428,27 +446,35 @@ std::optional<int> route(const std::vector<std::string>& args) {
         shfile::writeNew(fs::u8path(args.back()),stream);
         if(source::exact(stream.data(),stream.size())){
             const auto h=source::Header::read(stream.data(),stream.size(),stream.size());
-            std::cout<<"GSC1 · "<<source::methodName(h)<<" · "<<source::sourceExtension(h)
+            std::cout<<"GSC1 · "<<source::methodName(h,selected==Backend::cpu)<<" · "<<source::sourceExtension(h)
                      <<" · 原件 SHA-256 校验通过 · "<<h.original<<" → "<<stream.size()<<" B\n";
-        }else describe(Frame::readImageFile(stream.data(),stream.size()),stream.size());
+        }else describe(Frame::readImageFile(stream.data(),stream.size()),stream.size(),*pixelCodec);
         return 0;
     }
     const bool unpack = op == "unpack";
-    if (unpack) {
-        const size_t i = args.size() > 2 && args[2] == "gsc1" ? 3 : 2;
-        if (i < args.size() && args[i] == "--batch") {
-            size_t pos=i+1;unsigned jobs=shjobs::automatic();
-            if(pos<args.size()&&args[pos]=="--jobs"){
-                check(pos+1<args.size(),"Missing batch jobs");jobs=batchJobs(args[pos+1]);pos+=2;
-            }
-            check(args.size()==pos+2,"Usage: shc unpack --batch [--jobs N] INPUTDIR NEWDIR");
-            return batchMain(args[pos],args[pos+1],false,false,false,jobs);
-        }
-    }
     if (unpack || op == "info" || op == "verify") {
-        const size_t pos = args.size() == size_t(unpack ? 5 : 4) && args[2] == "gsc1" ? 3 : 2;
-        if (args.size() != pos + (unpack ? 2 : 1)) return {};
-        if (pos == 2 && !signature(args[2], "GSC1")) return {};
+        const bool explicitFormat=args.size()>2 && args[2]=="gsc1";
+        size_t pos=explicitFormat?3:2;
+        bool many=false,explicitJobs=false;
+        unsigned jobs=shjobs::automatic();
+        while (pos<args.size() && args[pos].rfind("--",0)==0) {
+            const auto& flag=args[pos++];
+            if (flag=="--") break;
+            if (flag=="--batch" && unpack && !many) many=true;
+            else if (flag=="--jobs" && !explicitJobs && pos<args.size()) {
+                jobs=batchJobs(args[pos++]);explicitJobs=true;
+            } else {
+                if (!many && !explicitFormat && !selection.explicitBackend) return {};
+                throw Error("Unknown or repeated GSC1 option: "+flag);
+            }
+        }
+        if (many) {
+            check(args.size()==pos+2,"Usage: shc unpack --batch [--jobs N] INPUTDIR NEWDIR");
+            return batchMain(selection.select(),args[pos],args[pos+1],false,false,false,jobs);
+        }
+        if (args.size()!=pos+(unpack?2:1)) return {};
+        if (!explicitFormat && !signature(args[pos],"GSC1")) return {};
+        const Backend selected=selection.select();
         auto stream = read(args[pos]);
         if(source::exact(stream.data(),stream.size())){
             const auto h=source::Header::read(stream.data(),stream.size(),stream.size());
@@ -456,27 +482,27 @@ std::optional<int> route(const std::vector<std::string>& args) {
             if(h.sourceMarker==source::imageMarker)data=source::decodeCommonImage(stream);
             else if(h.sourceMarker==source::tiffMarker){
                 const auto plan=source::inspectTiffRecipe(stream);
-                Codec codec;source::Session original(codec);
+                Codec codec(selected,jobs);source::Session original(codec);
                 data=original.decodeTiff(stream,plan);
                 source::validateTiffOriginal(data,plan);
             }else{
-                Codec codec;source::Session original(codec);
+                Codec codec(selected,jobs);source::Session original(codec);
                 std::vector<Bytes> frames;frames.push_back(std::move(stream));
                 auto decoded=original.decode(frames);data=std::move(decoded.front());
             }
             if(unpack)shfile::writeNew(fs::u8path(args[pos+1]),data);
-            std::cout<<"GSC1 · "<<source::methodName(h)<<" · "<<source::sourceExtension(h)
+            std::cout<<"GSC1 · "<<source::methodName(h,selected==Backend::cpu)<<" · "<<source::sourceExtension(h)
                      <<" · 原件 SHA-256 校验通过 · "<<h.original<<" B\n";
             return 0;
         }
         auto f = Frame::readImageFile(stream.data(), stream.size());
         check(f.mode != Frame::bytes, "Expected a GSC1 pixel stream");
-        Codec codec;
+        Codec codec(selected,jobs);
         if (unpack) {
             auto image = codec.decodePng(stream);
             shfile::writeNew(fs::u8path(args[pos+1]), image);
         } else codec.verify(stream.data(), stream.size());
-        describe(f, stream.size());
+        describe(f,stream.size(),codec);
         return 0;
     }
 #endif

@@ -1,6 +1,7 @@
 """Run synthetic GSC1/GSA1 interchange checks and optionally read the two hardware ZIPs."""
 import argparse
 from base64 import b64decode
+from functools import partial
 from hashlib import sha256
 import json
 import os
@@ -112,7 +113,12 @@ def digest(data):
     return sha256(data).hexdigest() if data is not None else None
 
 
-def check(shc, shpack, work, bundle=None):
+def check(shc, shpack, work, bundle=None, backend=DEVICE, reader=None):
+    # A separate reader also exercises pure CPU builds without any GPU code.
+    read_shc, read_shpack, read_backend = reader or (shc, shpack, backend)
+    write = partial(run, device=backend)
+    read = partial(run, device=read_backend)
+    selection = ("--backend", "cpu") if backend == "cpu" else (PACK,)
     images = {"tiled": raster(35, 17, 3), "palette": raster(11, 17, 4, 7),
               "indexed": raster(513, 33, 4, 23), "adaptive": raster(129, 128),
               "rgba": raster(517, 199, ramp=True)}
@@ -135,15 +141,15 @@ def check(shc, shpack, work, bundle=None):
             if bundle:
                 frame.write_bytes(bundle.read("gsc/" + frame.name))
             else:
-                run(shc, "pack", "gsc1", "--pixels", *flags, src, frame)
+                write(shc, "pack", "gsc1", "--pixels", *flags, src, frame)
             data = frame.read_bytes()
             mode = unpack_from("<I", data, 4)[0]
             modes.add(mode)
             if mode >= 3:
                 assert decode_image(data) == image
-            run(shc, "verify", frame)
+            read(read_shc, "verify", frame)
             out = frame.with_suffix(".png")
-            run(shc, "unpack", frame, out)
+            read(read_shc, "unpack", frame, out)
             exported = out.read_bytes()
             assert read_png(exported, *image[:3]) == image[3]
             if name in ("palette", "indexed", "adaptive") and not bundle:
@@ -158,13 +164,14 @@ def check(shc, shpack, work, bundle=None):
                 assert metadata_chunks(out.read_bytes()) == metadata_chunks(src.read_bytes())
                 bad = work / "bad-metadata.gsc"
                 bad.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
-                run(shc, "verify", bad, reject=True)
-                run(shc, "unpack", bad, work / "bad-output.png", reject=True)
+                read(read_shc, "verify", bad, reject=True)
+                read(read_shc, "unpack", bad, work / "bad-output.png", reject=True)
                 assert not (work / "bad-output.png").exists()
     assert modes == {1, 2, 3, 4, 5}
+    unavailable = "cuda" if DEVICE == "metal" else "metal"
     blocked = work / "blocked.gsc"
-    run(shc, "pack", "gsc1", "--pixels", work / "adaptive.png", blocked, device="cpu", reject=True)
-    run(shc, "unpack", work / "adaptive-default.gsc", blocked, device="cpu", reject=True)
+    run(shc, "pack", "gsc1", "--pixels", work / "adaptive.png", blocked, device=unavailable, reject=True)
+    run(shc, "unpack", work / "adaptive-default.gsc", blocked, device=unavailable, reject=True)
     assert not blocked.exists()
 
     src = work / "originals"
@@ -183,19 +190,19 @@ def check(shc, shpack, work, bundle=None):
         if bundle:
             archive.write_bytes(bundle.read("gsa/" + archive.name))
         else:
-            run(shpack, "pack", PACK, *flags, archive, src)
+            write(shpack, "pack", *selection, *flags, archive, src)
         info = json.loads(run(shpack, "info", archive, device="cpu"))
         assert info["format"] == "GSA1"
         assert {e["path"]: e["sha256"] for e in info["entries"] if e["kind"] != "dir"} == {
             name: digest(data) for name, data in files.items() if data is not None}
-        run(shpack, "verify", archive)
+        read(read_shpack, "verify", archive)
         out = work / preset
-        run(shpack, "unpack", archive, out)
+        read(read_shpack, "unpack", archive, out)
         assert {p.relative_to(out).as_posix(): p.read_bytes() if p.is_file() else None
                 for p in out.rglob("*")} == files
         member = "nested/原件/透明.png"
         selected = work / (preset + "-selected")
-        run(shpack, "unpack", archive, selected, member)
+        read(read_shpack, "unpack", archive, selected, member)
         assert (selected / member).read_bytes() == files[member]
         assert sum(p.is_file() for p in selected.rglob("*")) == 1
 
@@ -205,14 +212,16 @@ if __name__ == "__main__":
     parser.add_argument("shc", type=Path)
     parser.add_argument("shpack", type=Path)
     parser.add_argument("exchange", type=Path, nargs="*", help="hardware ZIPs listed in INTEROP.md")
+    parser.add_argument("--cpu", action="store_true", help="use native CPU encoding and decoding")
     args = parser.parse_args()
+    target = "cpu" if args.cpu else DEVICE
     for path in args.exchange or [None]:
         with tempfile.TemporaryDirectory(prefix="mica-gsc-interop-") as temp:
             if path:
                 device = HARDWARE[digest(path.read_bytes())]
                 with ZipFile(path) as z:
-                    check(args.shc.resolve(), args.shpack.resolve(), Path(temp), z)
+                    check(args.shc.resolve(), args.shpack.resolve(), Path(temp), z, backend=target)
             else:
-                device = DEVICE
-                check(args.shc.resolve(), args.shpack.resolve(), Path(temp))
-            print(f"PASS {device} to {DEVICE}, 10 GSC1 images, 2 GSA1 archives and single-file extraction")
+                device = target
+                check(args.shc.resolve(), args.shpack.resolve(), Path(temp), backend=target)
+            print(f"PASS {device} to {target}, 10 GSC1 images, 2 GSA1 archives and single-file extraction")

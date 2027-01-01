@@ -50,7 +50,7 @@ Bytes encodeBmp(Codec& codec,PngBatches& batches,const Bytes& input,Header h,con
             if(raster.size()+headerBytes+8<b.raster){
                 const auto restored=codec.decode(raster.data(),raster.size());
                 check(restored.size()==b.raster&&std::memcmp(restored.data(),input.data()+b.offset,b.raster)==0,
-                      "GSC BMP GPU raster readback changed source bytes");
+                      "GSC BMP raster readback changed source bytes");
                 Bytes payload(8);put(payload.data(),b.offset);put(payload.data()+4,U(raster.size()));
                 payload.insert(payload.end(),input.begin(),input.begin()+b.offset);
                 payload.insert(payload.end(),raster.begin(),raster.end());
@@ -58,9 +58,6 @@ Bytes encodeBmp(Codec& codec,PngBatches& batches,const Bytes& input,Header h,con
                 h.method=bmpRaster;h.payload=U(payload.size());return h.write(payload);
             }
         } catch(const BudgetError&) {
-#ifdef MICA_METAL
-            codec.device().discard();
-#endif
             codec.releaseScratch();
         }
     }
@@ -82,7 +79,7 @@ Bytes decodeBmp(Codec& codec,PngBatches& batches,const Byte* p,const Header& h) 
     Bytes decoded;
     try{decoded=codec.decode(raster,frame);}
     catch(const BudgetError&){
-        batches.makeRoom(codec.context().limit);
+        batches.makeRoom(codec.limit());
         decoded=codec.decode(raster,frame);
     }
     check(decoded.size()==h.rows,"Invalid GSC BMP decoded length");
@@ -125,7 +122,7 @@ Bytes restoreBmpSource(Codec& codec,PngBatches& scratch,const Bytes& stream,U or
 
 Session::Session(Codec& frames,bool quick):codec(frames),fast(quick),batches(new PngBatches(frames,quick)){}
 Session::~Session()=default;
-void Session::release(){batches->makeRoom(codec.context().limit);}
+void Session::release(){batches->makeRoom(codec.limit());}
 Bytes Session::encodeTiff(const Bytes& input,const TiffPrepared& prepared){
     return tryTiffRaster(codec,*batches,input,prepared,fast);
 }
@@ -185,9 +182,6 @@ vector<Bytes> Session::encode(const vector<Bytes>& input) {
             } catch(const BudgetError&) {
                 // A raw source is still exact; only a device allocation
                 // failure may select this fallback, never a failed check.
-#ifdef MICA_METAL
-                codec.device().discard();
-#endif
                 codec.releaseScratch();
             }
         }
@@ -218,7 +212,7 @@ vector<Bytes> Session::decode(const vector<Bytes>& streams) {
             batches->makeRoom(h.original);
             try {result[i]=codec.decode(p,h.payload);}
             catch(const BudgetError&){
-                batches->makeRoom(codec.context().limit);
+                batches->makeRoom(codec.limit());
                 result[i]=codec.decode(p,h.payload);
             }
             validate(h,result[i]);

@@ -15,7 +15,7 @@
 #include <chrono>
 #include <cstdio>
 #include "standards.hpp"
-#if defined(MICA_CUDA) || defined(MICA_METAL)
+#if defined(MICA_CUDA) || defined(MICA_METAL) || defined(MICA_GSC_CPU)
 #include "../../src/engine/gpu/common/formats/gsc1.hpp"
 #endif
 #include <array>
@@ -85,7 +85,7 @@ void measure(const Raster& src,const std::string& name,int round){
     Tick start,encoded,decoded;
     uint64_t squaredError=0;
     std::string route=name;
-#if defined(MICA_CUDA) || defined(MICA_METAL)
+#if defined(MICA_CUDA) || defined(MICA_METAL) || defined(MICA_GSC_CPU)
     if(name=="gsc1"||name=="gsc1-fast"){
         // Keep context initialization outside the same boundaries as prepare().
         // Both timers include transfers, framing, checksums and synchronization.

@@ -344,7 +344,7 @@ struct BatchLimits {
     }
 };
 
-void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_ptr<Codec>& device,bool fast,bool cpuJpeg) {
+void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_ptr<Codec>& device,bool fast,bool cpuJpeg,Backend backend) {
     struct Node { fs::path path; string name; };
     vector<Node> pending;
     for (const auto& arg : sources) {
@@ -393,12 +393,12 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_
         e.jpeg=cpuJpeg&&!fast&&e.size<=cpuBytes&&jpegCandidate(e);
     });
     if(std::any_of(c.entries.begin(),c.entries.end(),[](const Entry& e){return e.pngRows||e.bmpRows;}))
-        device=std::make_unique<Codec>();
-    const BatchLimits limits(device?device->context().limit:0);
+        device=std::make_unique<Codec>(backend,jobs);
+    const BatchLimits limits(device?device->limit():0);
     for(auto& e:c.entries){
         const U rows=e.pngRows;
         e.pngRows=e.size<=limits.bytes&&rows<=limits.rows?rows:0;
-        if(fast&&PngBatches::fastByteBatch(e.size,rows))e.pngRows=0;
+        if(fast && (!device || !device->onCpu()) && PngBatches::fastByteBatch(e.size,rows))e.pngRows=0;
         const bool fitsBmp=e.size<=limits.bytes||(e.size>maxBatch&&e.size<=limits.bmpBytes);
         e.bmp=fitsBmp&&e.bmpRows!=0;
         // TIFF is an independent whole-file image record, not an ordinary
@@ -499,10 +499,10 @@ struct Input {
     }
 };
 
-void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsigned jobs,bool fast){
+void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsigned jobs,bool fast,Backend backend){
     std::unique_ptr<PngBatches> scratch;
     auto gpuScratch=[&]() -> PngBatches& {
-        check(bool(device),"GSA1 GPU recipe not admitted");
+        check(bool(device),"GSA1 image recipe not admitted");
         if(!scratch)scratch=std::make_unique<PngBatches>(*device,fast);
         return *scratch;
     };
@@ -623,8 +623,8 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
         // The CPU producer may reject its layout without opening any GPU.
         if(b.kind==tiffRecipe){
             if(!result.packet.tiff){result.needsCpu=true;return result;}
-            if(!device)device=std::make_unique<Codec>();
-            if(b.raw>std::min<U>(maxBatch,BatchLimits(device->context().limit).bmpBytes)){
+            if(!device)device=std::make_unique<Codec>(backend,jobs);
+            if(b.raw>std::min<U>(maxBatch,BatchLimits(device->limit()).bmpBytes)){
                 result.needsCpu=true;return result;
             }
         }
@@ -636,7 +636,7 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
             if(result.packet.tiff)result.bytes=source::tryTiffRaster(codec,png,result.packet.raw,*result.packet.tiff,fast);
         }else if(b.kind==pictures){
             if(!png.encode(result.packet.images,result.bytes))result.bytes.clear();
-        }else throw Error("CPU GSA1 block dispatched on GPU owner");
+        }else throw Error("Ordinary GSA1 block dispatched to image codec");
         result.needsCpu=result.bytes.empty();
         if(!result.needsCpu){
             Bytes{}.swap(result.packet.raw);vector<Bytes>{}.swap(result.packet.images);
@@ -671,7 +671,7 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
         [&](size_t index){const auto kind=c.batches[index].kind;return kind==jpegRecipe||kind==cpuZstd||kind==cpuStore;},
         charge,cpu,prepareGpu,gpu,[](const Encoded&){return false;},write,cpuCompress,
         [](const Encoded& result){return result.needsCpu;});
-    mixed::report("gsa-pack",stats);
+    mixed::report("gsa-pack",stats,backend==Backend::cpu);
     for(const auto& state:hashes)check(!state,"Incomplete GSA1 CPU original hash");
     const auto index = c.serialize();
     Bytes footerData;
@@ -767,10 +767,10 @@ struct Archive : Catalog {
 
     }
 
-    void restore(std::unique_ptr<Codec>& device,const fs::path& destination,string selection,unsigned jobs,bool pipeline=true){
+    void restore(std::unique_ptr<Codec>& device,const fs::path& destination,string selection,unsigned jobs,Backend backend,bool pipeline=true){
         std::unique_ptr<PngBatches> scratch;
         auto gpuScratch=[&]() -> PngBatches&{
-            if(!device)device=std::make_unique<Codec>();
+            if(!device)device=std::make_unique<Codec>(backend,jobs);
             if(!scratch)scratch=std::make_unique<PngBatches>(*device);
             return *scratch;
         };
@@ -879,7 +879,7 @@ struct Archive : Catalog {
             const auto& b=batches[packet.index];
             const auto& data=packet.data;const auto& ranges=packet.ranges;
             const bool large=b.raw>maxBatch;
-            check(!cpuKind(b),"CPU GSA1 block dispatched on GPU owner");
+            check(!cpuKind(b),"Ordinary GSA1 block dispatched to image codec");
             auto& png=gpuScratch();auto& codec=*device;
             if (b.kind == ordinary) {
                 const auto frame = Frame::read(data.data(), data.size());
@@ -962,7 +962,7 @@ struct Archive : Catalog {
                     return b.raw>maxBatch?std::max(weight,cap+1):weight;
                 },cpu,prepareGpu,gpu,[](const Decoded&){return false;},
                 [&](size_t,Decoded result){save(std::move(result.ranges),std::move(result.raw),std::move(result.images),1,std::move(result.tiff));});
-            mixed::report(verify?"gsa-verify":"gsa-unpack",stats);
+            mixed::report(verify?"gsa-verify":"gsa-unpack",stats,backend==Backend::cpu);
         }else{
         std::future<Ready> pending;
         std::future<void> finished;
@@ -1012,18 +1012,18 @@ Summary visit(const fs::path& path, const std::function<void(const Summary&)>& b
     return info;
 }
 
-Summary pack(const fs::path& output, const vector<string>& sources, unsigned jobs, bool fast,bool cpuJpeg) {
+Summary pack(const fs::path& output, const vector<string>& sources, unsigned jobs, bool fast,bool cpuJpeg,Backend backend) {
     progress.phase(0, "扫描目录");
     std::unique_ptr<Codec> codec;
     Catalog c;
-    scan(c,sources,jobs,codec,fast,cpuJpeg);
+    scan(c,sources,jobs,codec,fast,cpuJpeg,backend);
     Stage stage(output);
     auto path = stage.dir / "bundle";
     Output file(path, 0644);
     progress.interval(0, 65);
     beginProgress(c);
-    progress.phase(1, "混合编码 (CPU Zstd / STORE / GPU 图像)");
-    writeArchive(c, codec, file, jobs, fast);
+    progress.phase(1, "混合编码 (CPU Zstd / STORE / GSC1 图像)");
+    writeArchive(c, codec, file, jobs, fast,backend);
     progress.interval(65, 99);
     progress.phase(0, "复核归档");
     Archive saved(path);
@@ -1035,22 +1035,24 @@ Summary pack(const fs::path& output, const vector<string>& sources, unsigned job
         check(a.name == b.name && a.mode == b.mode && a.directory == b.directory &&
               a.size == b.size && a.hash == b.hash, "GSA1 member readback mismatch");
     }
-    saved.restore(codec, {}, {}, jobs, PngBatches::pipeline(fast));
+    saved.restore(codec, {}, {}, jobs, backend,PngBatches::pipeline(fast));
     saved.file.close();
     stage.commit(path);
     progress.interval(0, 100);
     progress.phase(100, "打包并校验完成");
     return {c.entries.size(), c.batches.size(), saved.original, saved.packed,
-            codec?codec->context().peak:0, codec?codec->context().limit:0};
+            codec?codec->devicePeak():0, codec&&!codec->onCpu()?codec->limit():0,
+            codec?codec->backend():Backend::automatic};
 }
 
-Summary restore(const fs::path& path, const fs::path& destination, const string& selection, unsigned jobs) {
+Summary restore(const fs::path& path, const fs::path& destination, const string& selection, unsigned jobs,Backend backend) {
     progress.phase(0, "读取归档目录");
     Archive archive(path);
     std::unique_ptr<Codec> codec;
-    archive.restore(codec, destination, selection, jobs);
+    archive.restore(codec, destination, selection, jobs,backend);
     progress.phase(100, destination.empty() ? "校验通过" : "解压完成");
     return {archive.entries.size(), archive.batches.size(), archive.original, archive.packed,
-            codec?codec->context().peak:0, codec?codec->context().limit:0};
+            codec?codec->devicePeak():0, codec&&!codec->onCpu()?codec->limit():0,
+            codec?codec->backend():Backend::automatic};
 }
 } // namespace mica::gsc::gsa1

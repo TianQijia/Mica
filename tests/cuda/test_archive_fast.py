@@ -91,7 +91,8 @@ def exercise(root, reader):
     assert archive.read_bytes() == packets[-1]
     for flags in ((PACK, "--fast", "--fast"), (PACK, "--fast", "--cpu"), (PACK, "--fast", "--jobs", "0")):
         run("pack", *flags, root / "wrong", src, ok=False)
-    run("pack", PACK, "--fast", root / "wrong", src, gpu="cpu", ok=False)
+    unavailable = "cuda" if DEVICE == "metal" else "metal"
+    run("pack", "--backend", unavailable, "--fast", root / "wrong", src, gpu="cpu", ok=False)
     run("verify", PACK, "--fast", archive, ok=False)
     assert not (root / "wrong").exists()
     damaged = bytearray(packets[-1])

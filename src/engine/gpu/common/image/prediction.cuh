@@ -108,7 +108,9 @@ struct Features {
 
     template<class Ptr> GSC_FN int sum(Ptr coeff) const {
         int result=0;
+#if defined(__METAL_VERSION__) || defined(__CUDACC__) || defined(__CUDACC_RTC__) || defined(__clang__)
         #pragma unroll
+#endif
         for (U j=0;j<taps;++j) result+=f[j]*int(coeff[group*taps+j]);
         return result;
     }

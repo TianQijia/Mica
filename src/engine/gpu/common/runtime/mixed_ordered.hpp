@@ -19,9 +19,16 @@ struct Stats {
     size_t peakBytes=0,peakItems=0,peakCpu=0,cpuTasks=0,gpuTasks=0,gpuWhileCpu=0,waits=0;
     size_t prepTasks=0,writerTasks=0,peakWorkers=0,gpuWhilePrep=0,gpuWhileWriter=0;
 };
-inline void report(const char* label,const Stats& s){
-    if(const auto flag=std::getenv("MICA_MIXED_STATS");flag&&*flag=='1')
-        std::cerr<<"MICA_MIXED_STATS "<<label<<" cpu="<<s.cpuTasks<<" gpu="<<s.gpuTasks
+inline void report(const char* label,Stats s,bool cpuCodec=false){
+    const auto flag=std::getenv("MICA_MIXED_STATS");
+    if(!flag || *flag!='1')return;
+    // The ordered owner executes image tasks on the selected backend.
+    // CPU image tasks must not count as GPU work or device overlap.
+    if(cpuCodec){
+        s.cpuTasks+=s.gpuTasks;
+        s.gpuTasks=s.gpuWhileCpu=s.gpuWhilePrep=s.gpuWhileWriter=0;
+    }
+    std::cerr<<"MICA_MIXED_STATS "<<label<<" cpu="<<s.cpuTasks<<" gpu="<<s.gpuTasks
                  <<" gpu_while_cpu_pending="<<s.gpuWhileCpu<<" peak_cpu="<<s.peakCpu
                  <<" peak_reserved_bytes="<<s.peakBytes<<" peak_items="<<s.peakItems
                  <<" prep="<<s.prepTasks<<" writer="<<s.writerTasks<<" peak_workers="<<s.peakWorkers

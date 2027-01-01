@@ -1,7 +1,7 @@
 // Linux argv and archived names are UTF-8. The GSC router leaves legacy
 // commands untouched, including on machines without an NVIDIA driver.
 #include "../../cli/commands.hpp"
-#ifdef MICA_CUDA
+#if defined(MICA_GSC_CPU) || defined(MICA_CUDA)
 #include "../../cli/gsc_commands.hpp"
 #endif
 #include <cstdio>
@@ -10,7 +10,7 @@
 
 int main(int argc, char** argv) {
     try {
-#ifdef MICA_CUDA
+#if defined(MICA_GSC_CPU) || defined(MICA_CUDA)
         const std::vector<std::string> args(argv, argv + argc);
         if (auto status = mica::gsc::route(args)) return *status;
 #endif

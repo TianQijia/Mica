@@ -4,7 +4,6 @@ endif()
 
 set(gsc "${CMAKE_CURRENT_LIST_DIR}")
 set(gsc_out "${CMAKE_BINARY_DIR}/cuda")
-set(gsc_cli "${CMAKE_SOURCE_DIR}/src/frontends/cli")
 set(gsc_tests "${CMAKE_SOURCE_DIR}/tests/cuda")
 # NVRTC compiles one translation unit. Order the supporting kernels ahead
 # of their consumers. Header names are virtual includes, unique per module.
@@ -56,34 +55,15 @@ else()
     add_library(mica_cuda_resources OBJECT "${gsc}/runtime/linux_images.S" "${gsc}/runtime/linux_images.cpp")
     target_include_directories(mica_cuda_resources PRIVATE "${gsc_out}")
 endif()
-add_library(mica_cuda STATIC
-    "${gsc}/../common/formats/gsc1.cpp" "${gsc}/../common/formats/png.cpp" "${gsc}/../common/formats/mpr1.cpp"
-    "${gsc}/../common/formats/gpb1.cpp" "${gsc}/../common/formats/gsc_source.cpp"
-    "${gsc}/../common/formats/gsc_common_source.cpp" "${gsc}/../common/formats/gsc_tiff_source.cpp")
-target_compile_definitions(mica_cuda PUBLIC MICA_CUDA)
-target_link_libraries(mica_cuda PRIVATE mica_codecs mica_jpeg_exact ${mica_hash} ${CMAKE_DL_LIBS})
-function(mica_cuda_cli target)
-    target_link_libraries(${target} PRIVATE mica_cuda)
-    target_sources(${target} PRIVATE $<TARGET_OBJECTS:mica_cuda_resources>)
-endfunction()
-mica_cuda_cli(shc)
-mica_cuda_cli(shpack)
-target_sources(shc PRIVATE "${gsc_cli}/gsc_commands.cpp")
-target_sources(shpack PRIVATE
-    "${gsc_cli}/gsc_commands.cpp" "${gsc_cli}/gsa_commands.cpp"
-    "${gsc}/../common/formats/gsa1.cpp")
-target_link_libraries(shpack PRIVATE mica_zstd)
-if(NOT WIN32)
-    find_package(ICU REQUIRED COMPONENTS uc)
-    target_link_libraries(shpack PRIVATE ICU::uc)
-endif()
-if(TARGET mica-bench)
-    mica_cuda_cli(mica-bench)
-endif()
+target_sources(mica_gsc PRIVATE "${gsc}/../common/formats/mpr1.cpp")
+target_compile_definitions(mica_gsc PUBLIC MICA_CUDA)
+target_link_libraries(mica_gsc PRIVATE ${CMAKE_DL_LIBS})
+# Each consumer needs the native images in its executable, including the
+# driver self-test and benchmark worker. Keep resource loading out of CPU builds.
+target_sources(mica_gsc INTERFACE $<TARGET_OBJECTS:mica_cuda_resources>)
 if(BUILD_TESTING AND (WIN32 OR MICA_TEST_CUDA))
     add_executable(test_cuda "${gsc_tests}/roundtrip.cpp")
-    mica_cuda_cli(test_cuda)
-    target_link_libraries(test_cuda PRIVATE mica_zlib)
+    target_link_libraries(test_cuda PRIVATE mica_gsc mica_zlib)
     add_test(NAME cuda_native COMMAND "$<TARGET_FILE:test_cuda>")
     add_test(NAME cuda_device_check COMMAND "$<TARGET_FILE:shc>" --cuda-check)
     add_test(NAME cuda_archive_check COMMAND "$<TARGET_FILE:shpack>" --cuda-check)

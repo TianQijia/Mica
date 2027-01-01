@@ -15,16 +15,20 @@ case "${SHPACK_BACKEND:-metal}" in
   metal) backend=(src/engine/gpu/metal/{gpu_metal,learn,metal}.mm -DSH_METAL -framework Metal)
     source scripts/macos/gsc-metal.sh
     embed_gsc_metal "$tmp"
-    backend+=(-DMICA_ARCHIVE -DMICA_METAL src/frontends/cli/gsc_commands.cpp "${gsc_core[@]}" "${gsc_archive[@]}")
+    backend+=(-DMICA_METAL)
     if [[ "${SHPACK_METAL_ZSTD:-1}" == 1 ]]; then
       # Metal compiles a single source string at runtime. Embed the same
       # match finder that the Windows compiler includes directly.
       { printf 'R"match(\n'; cat src/engine/gpu/common/gpu_zstd_match.inc; printf '\n)match"\n'; } > "$tmp/gpu_zstd_match_string.inc"
       backend+=(-DSHP_ZSTD_METAL -I"$tmp" src/engine/gpu/common/gpu_zstd.cpp src/engine/gpu/metal/zstd_metal.mm)
     fi ;;
-  cpu)   backend=(src/engine/gpu/common/gpu_none.cpp) ;;
+  cpu) backend=(src/engine/gpu/common/gpu_none.cpp)
+    source scripts/macos/gsc-common.sh ;;
+
   *) echo 'SHPACK_BACKEND should be metal or cpu' >&2; exit 2 ;;
 esac
+backend+=(-DMICA_ARCHIVE -DMICA_GSC_CPU src/frontends/cli/gsc_commands.cpp
+          "${gsc_core[@]}" "${gsc_spd2[@]}" "${gsc_archive[@]}")
 clang++ -std=c++17 -Os -DNDEBUG -ffp-contract=off -fvisibility=hidden -fvisibility-inlines-hidden \
   -mmacosx-version-min=26.0 -Wall -Wextra -I"$webp/include" -I"$zst/include" \
   -fobjc-arc -framework CoreFoundation -framework Foundation -framework CoreGraphics -framework ImageIO \

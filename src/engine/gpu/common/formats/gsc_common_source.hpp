@@ -13,14 +13,14 @@ inline const char* sourceExtension(const Header& h){
     if(h.sourceMarker==tiffMarker)return ".tiff";
     return h.sourceMarker==bmpMarker?".bmp":".png";
 }
-inline const char* methodName(const Header& h){
+inline const char* methodName(const Header& h,bool cpu=false){
     switch(h.method){
         case raw:return "store-original";
-        case recipe:return "GPB1-GPU";
-        case bytes:return "GSC1-bytes-GPU";
-        case bmpRaster:return "BMP1-GPU";
+        case recipe:return cpu?"GPB1-CPU":"GPB1-GPU";
+        case bytes:return cpu?"GSC1-bytes-CPU":"GSC1-bytes-GPU";
+        case bmpRaster:return cpu?"BMP1-CPU":"BMP1-GPU";
         case jpegCpu:return "JER1-CPU";
-        case tiffRaster:return "TIF1-GPU";
+        case tiffRaster:return cpu?"TIF1-CPU":"TIF1-GPU";
         default:return "unknown";
     }
 }

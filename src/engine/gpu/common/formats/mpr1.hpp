@@ -9,6 +9,7 @@ namespace mica::gsc::png {
 struct Image { U offset, bytes, width, height, channels; };
 using mica_png::Slice;
 
+#ifdef MICA_GSC_DEVICE
 class Codec {
     Context& ctx;
     Buffer descriptors{ctx}, canvas{ctx}, recipe{ctx}, stream{ctx};
@@ -36,4 +37,5 @@ public:
     Device idat() const { return stream.data(); }
     void release();
 };
+#endif
 }

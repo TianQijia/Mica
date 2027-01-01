@@ -87,6 +87,7 @@ File::File(const Byte* input, size_t bytes, Layout layout) {
 }
 }
 
+#ifdef MICA_GSC_DEVICE
 namespace mica::gsc {
 namespace {
 using mica_png::Pass;
@@ -140,7 +141,7 @@ void interlaced(Context& ctx, const png::File& f, Device input, Buffer& source,
 }
 }
 
-Bytes Codec::encodePng(const Bytes& file, Preset preset) {
+Bytes DeviceCodec::encodePng(const Bytes& file, Preset preset) {
     png::File f(file);
     U w=f.width, h=f.height, c=f.output(), n=w*h*c;
     auto metadata=pngmeta::collect(file,f.type,c);
@@ -199,7 +200,7 @@ Bytes Codec::encodePng(const Bytes& file, Preset preset) {
     return result;
 }
 
-Bytes Codec::decodePng(const Bytes& stream) {
+Bytes DeviceCodec::decodePng(const Bytes& stream) {
     size_t rasterLength=0;
     pngmeta::Trailer metadata;
     auto f=Frame::readImageFile(stream.data(),stream.size(),&rasterLength,&metadata);
@@ -217,3 +218,4 @@ Bytes Codec::decodePng(const Bytes& stream) {
     return bytes;
 }
 }
+#endif

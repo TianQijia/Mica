@@ -6,7 +6,7 @@ if(MICA_BUILD_CUDA)
     list(APPEND linux_cli_args --cuda)
     if(NOT MICA_TEST_CUDA)
         add_test(NAME cuda_cpu_ordinary COMMAND "${Python3_EXECUTABLE}" -B -X utf8
-                 "${cuda_tests}/test_cpu_ordinary.py" "$<TARGET_FILE:shpack>")
+                 "${cuda_tests}/test_cpu_ordinary.py" "$<TARGET_FILE:shpack>" --cpu)
         set_tests_properties(cuda_cpu_ordinary PROPERTIES TIMEOUT 300)
     endif()
 endif()

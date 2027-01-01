@@ -1,91 +1,12 @@
 #include "gsc1.hpp"
+#include <thread>
 #include "../../../common/image_limits.hpp"
 
+#ifdef MICA_GSC_DEVICE
 namespace mica::gsc {
-namespace {
-constexpr U page = gsc_layout::chunkBytes;
-constexpr U pitch = page + 4;
-constexpr U contexts = gsc_layout::models, tokens = gsc_layout::alphabet;
-constexpr U modelSize = contexts * tokens * sizeof(uint16_t);
-constexpr U coefficientSize = gsc_layout::coefficientBytes;
-constexpr U predWidth(U mode) { return mode == Frame::predictive ? gsc_layout::medWidth : gsc_layout::fitWidth; }
-constexpr U predPitch(U mode) { return predWidth(mode) * gsc_layout::rows * 4 + 4; }
-constexpr U maxBytes = 64u << 20;
-constexpr U maxFrame = 512u << 20;
-constexpr U groups(U n, U width = page) { return n / width + (n % width != 0); }
-U tiles(U w, U h) { return groups(w, 64) * groups(h, 64); }
-U regions(U w, U h, U mode) {
-    return groups(w, predWidth(mode)) * groups(h, gsc_layout::rows);
-}
-U palGrid(U count) { return std::min(groups(count, 256), 256u); }
-void validateImage(U w, U h, U c, U stride, size_t source) {
-    check((c == 3 || c == 4) && shlimit::dimensions(w, h) &&
-          stride >= w * c && stride <= w * c + 3, "Invalid GSC1 raster");
-    check(shlimit::fits(w, h, source), "GSC1 image exceeds the host memory budget");
-}
-}
+using namespace wire;
 
-U Frame::bits() const {
-    const U colors = aux / 4;
-    return colors == 1 ? 0 : colors <= 2 ? 1 : colors <= 4 ? 2 : colors <= 16 ? 4 : 8;
-}
-
-U Frame::symbols() const {
-    if (mode == indexed) return width * height;
-    return mode == palette ? U((Wide(width) * height * bits() + 7) / 8) : size;
-}
-
-Frame Frame::read(const Byte* data, size_t length) {
-    check(data && length >= sizeof(Frame) + 8 && length <= maxFrame, "Invalid GSC1 length");
-    Frame f;
-    std::memcpy(&f, data, sizeof(f));
-    check(f.magic == signature && f.mode <= regression, "Unknown GSC1 version or mode");
-    if (f.mode == bytes) {
-        check(!(f.width | f.height | f.stride | f.channels | f.aux) && f.size <= maxBytes,
-              "Invalid GSC1 byte block");
-    } else {
-        validateImage(f.width, f.height, f.channels, f.stride, length);
-        check(Wide(f.stride) * f.height == f.size, "Inconsistent GSC1 dimensions");
-        if (f.mode == palette)
-            check(f.aux >= 4 && f.aux <= 1024 && !(f.aux % 4) &&
-                  f.stride == f.width * f.channels, "Invalid GSC1 palette");
-        else if (f.mode == predictive || f.mode == regression) {
-            const U fixed = f.mode == regression ? coefficientSize : 0;
-            check(f.aux >= fixed + contexts && f.aux <= fixed + modelSize && !(f.aux % 4) &&
-                  f.stride == f.width * f.channels, "Invalid GSC1 predictor");
-        } else if (f.mode == indexed)
-            check(f.aux >= 16 && f.aux <= 2048 && !(f.aux % 8) &&
-                  f.stride == f.width * f.channels, "Invalid GSC1 indexed image");
-        else check(!f.aux, "Unexpected GSC1 model");
-    }
-    const U symbols = f.symbols();
-    U expected = f.mode >= predictive ? regions(f.width, f.height, f.mode) : groups(symbols);
-    check(f.blocks == expected && f.payload <= symbols + f.blocks &&
-          f.payload >= 2 * f.blocks && f.body() + f.payload + 4 == length,
-          "Invalid GSC1 payload size");
-    check(data[f.offset()] == 0 && data[f.offset() + 1] == 0 &&
-          data[f.offset() + 2] == 0 && data[f.offset() + 3] == 0,
-          "Invalid first GSC1 offset");
-    return f;
-}
-
-Frame Frame::readImageFile(const Byte* data, size_t length, size_t* rasterLength,
-                           pngmeta::Trailer* metadata) {
-    check(data && length >= sizeof(Frame)+8 && length <= maxFrame,"Invalid GSC1 image file length");
-    Frame header;
-    std::memcpy(&header,data,sizeof(header));
-    const Wide body=sizeof(Frame)+Wide(header.aux)+4*(Wide(header.blocks)+1)+header.payload+4;
-    check(body<=length,"Invalid GSC1 image frame length");
-    auto f=Frame::read(data,size_t(body));
-    if(body!=length && f.mode!=Frame::bytes)
-        validateImage(f.width,f.height,f.channels,f.stride,length);
-    const auto m=pngmeta::read(data,length,size_t(body),f.channels);
-    if(rasterLength) *rasterLength=size_t(body);
-    if(metadata) *metadata=m;
-    return f;
-}
-
-Codec::Codec() {
+DeviceCodec::DeviceCodec() {
     ctx.open();
     ctx.run("gsc_crc_table", 4, 256, crcTable.reserve(32 * 1024 * sizeof(U)));
 #ifdef MICA_METAL
@@ -96,7 +17,7 @@ Codec::Codec() {
     status.reserve(std::max(size_t(8), Context::rasterBatch * sizeof(U)));
 }
 
-void Codec::releaseScratch() noexcept {
+void DeviceCodec::releaseScratch() noexcept {
     encodedHost.reset();
     decodedHost.reset();
     for (auto* buffer : {&sums, &raw, &transformed, &slots, &sizes, &packet,
@@ -104,14 +25,14 @@ void Codec::releaseScratch() noexcept {
         buffer->reset();
 }
 
-void Codec::crc(Device src, U n, Device length, Device dest, Device error) {
+void DeviceCodec::crc(Device src, U n, Device length, Device dest, Device error) {
     auto count = groups(n);
     sums.reserve(4 * count);
     ctx.run("gsc_crc", count, 256, src, n, length, crcTable.data(), sums.data());
     ctx.run("gsc_crc_finish", 1, 256, n, length, crcTable.data(), sums.data(), dest, error);
 }
 
-View Codec::encodeImage(const Byte* data, U w, U h, U c, U stride, Preset preset) {
+View DeviceCodec::encodeImage(const Byte* data, U w, U h, U c, U stride, Preset preset) {
     if (!stride) stride = w * c;
     validateImage(w, h, c, stride, 0);
     U n = stride * h;
@@ -120,13 +41,13 @@ View Codec::encodeImage(const Byte* data, U w, U h, U c, U stride, Preset preset
     return encode(n, w, h, c, stride, preset);
 }
 
-Bytes Codec::encodeBytes(const Byte* data, size_t n) {
+Bytes DeviceCodec::encodeBytes(const Byte* data, size_t n) {
     check(n <= maxBytes && (data || !n), "GSC1 expects a byte batch up to 64 MiB");
     ctx.upload(raw.reserve(n), data, n);
     return encode(U(n), 0, 0, 0, 0).copy();
 }
 
-Bytes Codec::encodeRaster(Device input, U w, U h, U c, bool allowFit) {
+Bytes DeviceCodec::encodeRaster(Device input, U w, U h, U c, bool allowFit) {
     check(input && c >= 1 && c <= 4 && shlimit::dimensions(w, h), "Invalid GPU archive raster");
     const U n = w * h * c;
     if (c >= 3) validateImage(w, h, c, w*c, 0);
@@ -138,7 +59,7 @@ Bytes Codec::encodeRaster(Device input, U w, U h, U c, bool allowFit) {
     return encode(n, w, h, c, w*c, preset, input).copy();
 }
 
-void Codec::decodeRasters(const std::vector<Raster>& rasters) {
+void DeviceCodec::decodeRasters(const std::vector<Raster>& rasters) {
     // Realign GPB1 packets before submission. Kernels run in order and
     // reuse scratch, but each frame retains its own destination and error
     // word so one readback can check the complete group.
@@ -177,7 +98,7 @@ void Codec::decodeRasters(const std::vector<Raster>& rasters) {
     }
 }
 
-void Codec::fit(Device src, U w, U h, U c, Device coeff, Device records, Device hist) {
+void DeviceCodec::fit(Device src, U w, U h, U c, Device coeff, Device records, Device hist) {
     // Sample only the current image. Bound the gather and the normal
     // equations independently of the maximum image dimensions.
     const U pixels = w * h;
@@ -204,7 +125,7 @@ void Codec::fit(Device src, U w, U h, U c, Device coeff, Device records, Device 
     ctx.run("gsc_fit_histogram", groups(pixels, 256), 256, predWidth(Frame::regression), w, h, c, samples, records, hist);
 }
 
-View Codec::encode(U n, U w, U h, U c, U stride, Preset preset, Device raster) {
+View DeviceCodec::encode(U n, U w, U h, U c, U stride, Preset preset, Device raster) {
     U aux = 0, mode = Frame::bytes, symbols = n;
     const bool archive = raster != 0;
     const Device input = archive ? raster : raw.data();
@@ -359,7 +280,7 @@ View Codec::encode(U n, U w, U h, U c, U stride, Preset preset, Device raster) {
     return encodedHost.read(packet,total);
 }
 
-void Codec::restoreFrame(const Frame& f, Device in, U length, Device dst, Device error) {
+void DeviceCodec::restoreFrame(const Frame& f, Device in, U length, Device dst, Device error) {
     crc(in, length - 4, 0, in + length - 4, error);
     const U n = f.symbols();
     bool predictive = f.mode == Frame::predictive || f.mode == Frame::regression;
@@ -394,7 +315,7 @@ void Codec::restoreFrame(const Frame& f, Device in, U length, Device dst, Device
     crc(dst, f.size, 0, in + offsetof(Frame, checksum), error);
 }
 
-Device Codec::restore(const Frame& f, const Byte* data, size_t length, View* result) {
+Device DeviceCodec::restore(const Frame& f, const Byte* data, size_t length, View* result) {
     const auto in = encodedHost.upload(packet, data, length);
     const auto error = status.data();
     ctx.zero(error, 4);
@@ -407,11 +328,11 @@ Device Codec::restore(const Frame& f, const Byte* data, size_t length, View* res
     return dst;
 }
 
-Bytes Codec::decode(const Byte* data, size_t length) {
+Bytes DeviceCodec::decode(const Byte* data, size_t length) {
     return decodeImage(data,length).copy();
 }
 
-View Codec::decodeImage(const Byte* data, size_t length) {
+View DeviceCodec::decodeImage(const Byte* data, size_t length) {
     size_t rasterLength=0;
     auto f = Frame::readImageFile(data,length,&rasterLength);
     View result{};
@@ -419,9 +340,130 @@ View Codec::decodeImage(const Byte* data, size_t length) {
     return result;
 }
 
-void Codec::verify(const Byte* data, size_t length) {
+void DeviceCodec::verify(const Byte* data, size_t length) {
     size_t rasterLength=0;
     auto f=Frame::readImageFile(data,length,&rasterLength);
     restore(f,data,rasterLength);
 }
 }
+#endif
+
+namespace mica::gsc {
+#ifdef MICA_METAL
+std::string metalDeviceName();
+#endif
+
+Capability capability(Backend kind) {
+    Capability result{kind,backendKey(kind),backendName(kind),false,false,"not compiled"};
+#ifdef MICA_GSC_CPU
+    if (kind==Backend::cpu) {
+        result.compiled=result.available=true;
+        result.reason.clear();
+    }
+#endif
+#ifdef MICA_METAL
+    if (kind==Backend::metal) {
+        result.compiled=true;
+        auto name=metalDeviceName();
+        result.available=!name.empty();
+        if (result.available) { result.name=std::move(name); result.reason.clear(); }
+        else result.reason="no compatible Metal device";
+    }
+#endif
+#ifdef MICA_CUDA
+    if (kind==Backend::cuda) {
+        result.compiled=true;
+        result.reason="no compatible CUDA device or driver";
+        try {
+            Context inventory;
+            const int index=inventory.findDevice();
+            if (index>=0) {
+                result.name=inventory.cards.at(size_t(index)).name;
+                result.available=true;
+                result.reason.clear();
+            }
+        } catch (const Error& e) {
+            // Driver enumeration only. Module loading happens in DeviceCodec.
+            result.reason=e.what();
+        }
+    }
+#endif
+    return result;
+}
+
+Backend resolveBackend(Backend request) {
+    if (request==Backend::automatic) {
+#ifdef MICA_METAL
+        if (capability(Backend::metal).available) return Backend::metal;
+#elif defined(MICA_CUDA)
+        if (capability(Backend::cuda).available) return Backend::cuda;
+#endif
+#ifdef MICA_GSC_CPU
+        return Backend::cpu;
+#else
+        throw Error("No compatible GSC1/GSA1 backend");
+#endif
+    }
+    auto c=capability(request);
+    if (!c.available) throw Error(std::string(c.key)+" backend unavailable: "+c.reason);
+    return request;
+}
+Codec::Codec(Backend request,[[maybe_unused]] unsigned jobs):selected(resolveBackend(request)) {
+#ifdef MICA_GSC_CPU
+    if (onCpu()) {
+        if (!jobs) jobs=std::clamp(std::thread::hardware_concurrency()/2,1u,8u);
+        host=std::make_unique<cpu::Codec>(jobs);
+        return;
+    }
+#endif
+#ifdef MICA_GSC_DEVICE
+    native=std::make_unique<DeviceCodec>();
+#endif
+}
+size_t Codec::limit() const {
+#ifdef MICA_GSC_DEVICE
+    if (native) return native->context().limit;
+#endif
+    return size_t(shlimit::budgetBytes());
+}
+size_t Codec::devicePeak() const {
+#ifdef MICA_GSC_DEVICE
+    if (native) return native->context().peak;
+#endif
+    return 0;
+}
+size_t Codec::deviceBytes() const {
+#ifdef MICA_GSC_DEVICE
+    if (native) return native->context().allocated;
+#endif
+    return 0;
+}
+void Codec::releaseScratch() noexcept {
+#ifdef MICA_METAL
+    if (native) native->device().discard();
+#endif
+    visit([](auto& c){ c.releaseScratch(); });
+}
+Bytes Codec::encodePng(const Bytes& file,Preset preset) {
+    return visit([&](auto& c){return c.encodePng(file,preset);});
+}
+Bytes Codec::decodePng(const Bytes& stream) {
+    return visit([&](auto& c){return c.decodePng(stream);});
+}
+View Codec::encodeImage(const Byte* pixels,U w,U h,U channels,U stride,Preset preset) {
+    return visit([&](auto& c){return c.encodeImage(pixels,w,h,channels,stride,preset);});
+}
+View Codec::decodeImage(const Byte* data,size_t length) {
+    return visit([&](auto& c){return c.decodeImage(data,length);});
+}
+Bytes Codec::encodeBytes(const Byte* data,size_t length) {
+    return visit([&](auto& c){return c.encodeBytes(data,length);});
+}
+Bytes Codec::decode(const Byte* data,size_t length) { return decodeImage(data,length).copy(); }
+void Codec::verify(const Byte* data,size_t length) {
+#ifdef MICA_GSC_DEVICE
+    if (native) return native->verify(data,length);
+#endif
+    (void)decodeImage(data,length);
+}
+} // namespace mica::gsc

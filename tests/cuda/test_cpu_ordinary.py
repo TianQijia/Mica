@@ -10,6 +10,8 @@ import tempfile
 from struct import pack, unpack_from
 from backend import PACK, DEVICE
 
+SELECTION = (PACK,)
+
 
 def run(cli,*args,reject=False):
     env={**os.environ,"MICA_GPU":DEVICE,"MICA_MIXED_STATS":"1"}
@@ -43,7 +45,7 @@ def check(cli,work):
     }
     for key,body in files.items():(src/key).write_bytes(body)
     archive=work/"cpu.gsa";dest=work/"restored"
-    run(cli,"pack",PACK,"--jobs","4",archive,src)
+    run(cli,"pack",*SELECTION,"--jobs","4",archive,src)
     info=json.loads(run(cli,"info",archive))
     rows={e["path"]:e for e in info["entries"]}
     for name,data in files.items():
@@ -57,11 +59,11 @@ def check(cli,work):
     for name,data in files.items():assert (dest/name).read_bytes()==data
     selected=work/"selected";run(cli,"unpack",archive,selected,"large.txt")
     assert (selected/"large.txt").read_bytes()==files["large.txt"]
-    second=work/"serial.gsa";run(cli,"pack",PACK,"--jobs","1",second,src)
+    second=work/"serial.gsa";run(cli,"pack",*SELECTION,"--jobs","1",second,src)
     assert second.read_bytes()==archive.read_bytes(),"CPU archive must be deterministic across worker counts"
     # Random single source must not select Zstd with no meaningful savings.
     source=work/"random.bin";source.write_bytes(random.Random(17).randbytes(1<<20))
-    randomPack=work/"random.gsa";run(cli,"pack",PACK,randomPack,source)
+    randomPack=work/"random.gsa";run(cli,"pack",*SELECTION,randomPack,source)
     row=json.loads(run(cli,"info",randomPack))["entries"][0]
     assert row["kind"]=="CPU-STORE" and row["stored"]==row["size"],row
     # Rehash a damaged Zstd frame and index: its inner content still fails.
@@ -87,5 +89,8 @@ def check(cli,work):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("shpack",type=Path)
+    p.add_argument("--cpu",action="store_true",help="exercise the CPU backend without a device")
     args=p.parse_args()
+    if args.cpu:
+        DEVICE, SELECTION = "cpu", ("--backend", "cpu")
     with tempfile.TemporaryDirectory(prefix="mica-cpu-ordinary-") as tmp:check(args.shpack.resolve(),Path(tmp))

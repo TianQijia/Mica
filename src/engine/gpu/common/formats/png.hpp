@@ -1,5 +1,5 @@
 #pragma once
-#include "../runtime/driver.hpp"
+#include "../runtime/types.hpp"
 #include "../runtime/png_layout.cuh"
 
 namespace mica::gsc::png {

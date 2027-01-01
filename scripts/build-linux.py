@@ -2,8 +2,8 @@
 """Build native Linux x86-64 command lines.
 
 Ubuntu 24.04 prerequisites: build-essential cmake ninja-build nasm curl
-ca-certificates pkg-config libssl-dev python3. Add libicu-dev for CUDA
-archives and python3-pil for tests. A Toolkit is not required at build time.
+ca-certificates pkg-config libssl-dev libicu-dev python3. Add python3-pil for
+tests. A Toolkit is not required at build time.
 """
 import argparse
 import os
