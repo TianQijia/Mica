@@ -1,10 +1,38 @@
 # Mica for Windows · Windows 使用与构建
 
-[Windows x64 NVIDIA CLI 预览版](CUDA.md)单独构建，包含 GSC1 单图和 GSA1 原件归档。以下安装与兼容性说明针对 v1.3.0 标准版。
+**首次使用请解压整个 ZIP，打开 `Mica Viewer.exe`。** 请保留同目录中的其他程序和 decoder 子目录。版本号见随包的 VERSION。下载后可在 PowerShell 中运行 `Get-FileHash .\Mica-*.zip -Algorithm SHA256`，将文件名和散列值与发布目录的 SHA256SUMS.txt 逐项核对。
 
-**日常使用选 x64。** 64 位 Windows 请解压 `Mica-1.3.0-Windows-x64.zip`。需要运行 32 位程序或接入 32 位应用时选 `Mica-1.3.0-Windows-x86.zip`。两版使用同一套 SHC、SRA1 和 SHPACK1 格式，可以互相读写。
+| 文件名结尾 | 使用场景 |
+|---|---|
+| Windows-x64.zip | 64 位 Windows，Viewer 和新版 CLI 使用 CPU。 |
+| Windows-x86.zip | 32 位 Windows 或需要 32 位解码 SDK 的应用，处理器须支持 SSE2。 |
+| Windows-x64-CUDA.zip | 64 位 Windows 和兼容的 NVIDIA 显卡。Viewer 和新版 CLI 可选 CUDA 或 CPU。 |
 
-目标系统为 Windows 10 1903 及以上或 Windows 11。x86 需要支持 SSE2 的处理器。运行时无需安装 Python、CUDA、oneAPI 或编译工具。压缩包没有签名，解压整个文件夹后使用。校验文件 `SHA256SUMS.txt` 与 ZIP 放在同一发布目录。
+目标系统为 Windows 10 1903 及以上或 Windows 11。便携包无需安装 Python、编译工具或 CUDA Toolkit。CUDA 计算需要能加载内嵌程序的 NVIDIA 驱动和计算能力至少为 7.5 的设备。程序未签名。所有版本均保留兼容应用和同位宽的 SHC 解码 SDK。
+
+## Viewer 与统一命令行
+
+在 Viewer 中打开 GSA 可浏览、搜索和勾选多个文件或文件夹，双击图片可预览。需要原件时选择提取或导出。打开 GSC 后可查看头部信息、校验并导出。预览成功不等同于完整校验。创建归档时可选择标准或快速，两个档位都保留原件。图片编码默认保留原件，选择“仅保留像素”后导出的 PNG 文件字节和元数据可能改变。
+
+在程序目录中打开 PowerShell。下面的命令分别演示单图和归档操作，请把路径换成自己的文件，并为输出选择尚不存在的新位置。
+
+~~~powershell
+.\mica.exe --version
+.\mica.exe devices --backend cpu
+.\mica.exe pack .\photo.gsc .\photo.png
+.\mica.exe inspect --json .\photo.gsc
+.\mica.exe unpack .\photo.gsc .\copy.png
+.\mica.exe pack --jobs 4 .\backup.gsa .\pictures
+.\mica.exe list --json .\backup.gsa
+.\mica.exe verify .\backup.gsa
+.\mica.exe unpack .\backup.gsa .\selected album/ cover.jpg
+~~~
+
+归档内的路径以清单为准。省略成员名会提取全部文件。只读 inspect 和 list 不需要打开 GPU，也不会校验整个内容。更多参数见 [Mica CLI](MICA-CLI.md)。
+
+使用 CUDA 包时，可先在 PowerShell 中运行 `.\mica.exe devices --backend cuda`，再用 `.\mica.exe pack --backend cuda --fast .\quick.gsa .\pictures` 测试。自动模式可在没有可用 CUDA 设备时选择 CPU，明确选择 CUDA 后设备不可用会报错。普通文件可能全程使用 CPU。界面中的“已调度”是截至当前提交的工作数，完成数和已处理字节只统计成功的工作。总进度由后台报告，已用时间独立刷新。
+
+## 兼容程序和 SHC SDK
 
 | 使用场景 | 打开的程序 | 操作 |
 |---|---|---|
@@ -26,11 +54,11 @@ Studio 保留解码后的 RGB 或非预乘 RGBA 像素，包括透明处的 RGB�
 
 ## 选择归档并发数
 
-Archive 1.7 的“并发”控制打包、优化、校验和提取任务数。自动取逻辑处理器数的一半，向下取整并限制在 1–6。可以手选 1–8，对应命令行的 `--jobs N`。编码器还可能使用内部线程。内存紧张时可降低并发数。
+兼容版 Archive 的“并发”控制打包、优化、校验和提取任务数。自动取逻辑处理器数的一半，向下取整并限制在 1–6。可以手选 1–8，对应命令行的 `--jobs N`。编码器还可能使用内部线程。内存紧张时可降低并发数。
 
 智能均衡默认会寻找跨图引用。勾选“独立 CPU”可让图片分开处理。命令行支持分两步完成，先执行 `shpack pack --cpu --independent --jobs 4 first.shpack pictures`，需要进一步减小体积时再执行 `shpack optimize --cpu --cross-image --jobs 4 first.shpack second.shpack`。原包保持不变。
 
-## 选择显卡
+## Studio 和 Archive 的 Direct3D 选项
 
 Studio 自动选优使用 CPU。在“压缩方式”中选带 GPU 标记的选项后即可指定设备。Archive 支持相同的 26 项，含自动选优和 5 个 GPU 选项。仅 CPU 时有 21 项。两款应用的 x86 和 x64 版均采用 [Windows x64 实测](https://github.com/TianQijia/Mica/blob/v1.2.0/benchmark/2026-12-30-windows-x64-rtx5060/menu.md)。更换显卡不会切换参考分。◆ 按 Windows 全量结果计算，\* 代表 13 张抽样，— 代表自动选优或缺少 Windows 数据。
 
@@ -68,7 +96,7 @@ Remove-Item Env:MICA_GPU
 
 把示例路径换成自己的文件和目录，输出路径必须尚不存在。无 GPU 时使用 `shc pack auto` 和 `shpack pack --cpu`。`shpack info` 输出 JSON，`shpack list --tsv` 输出制表符分隔的清单。`shc --help` 和 `shpack --help` 显示全部选项。
 
-## 图片与路径限制
+## 兼容应用的图片与路径限制
 
 - `shc --formats` 和 `shpack --formats` 列出相同的候选扩展名。PNG、JPEG、WebP、JPEG XL 和常见 BMP 使用共用读取器。GIF、TIFF、部分 BMP、HEIC、HEIF 和 AVIF 通过 Windows Imaging Component 读取。HEIF 系列是否可用取决于系统安装的 HEIF、HEVC 或 AV1 扩展及图片特性。
 - Studio 可读取单帧 8 位 HEIC、HEIF 和 AVIF 的独立透明通道。对于非预乘的透明图，程序向系统分别请求颜色和透明度，合并后再编码。若系统未提供所需的透明平面，Studio 会明确报错，避免把半透明或透明区域保存成不透明。
@@ -84,9 +112,22 @@ Remove-Item Env:MICA_GPU
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r scripts\windows-requirements.txt
 .\.venv\Scripts\python.exe scripts\build-windows.py --arch both --test --package
+.\.venv\Scripts\python.exe scripts\build-windows.py --arch x64 --cuda --package
 ~~~
 
 首次运行会在 `build` 下下载并校验 LLVM-MinGW、NASM 和静态编解码库源码。构建期用系统的 D3DCompiler 将 HLSL 编译为内嵌字节码。`-j 4` 可降低构建并行度。各架构在 `build/windows-x64/bin` 或 `build/windows-x86/bin` 输出程序。`--package` 在 `dist/windows` 中生成便携目录、ZIP 和校验文件。无需全局安装工具链。
+
+CUDA 构建会用项目锁定的 NVRTC 编译器嵌入 PTX 和 75、80、86、89、90、100、120 七种目标架构的原生模块。程序在 `build/cuda-x64/bin`，便携目录、ZIP 和校验文件在 `dist/cuda`。构建 CUDA 包可以使用没有 NVIDIA 显卡的 Windows 主机，只有 CUDA 版的 `--test` 和 `--backend cuda` 运行测试需要真机。
+
+打包程序会从临时解压目录核对架构、版本、图标、动态库依赖和各个命令行入口。保留构建目录，使用下面的命令复验 SDK、兼容程序、两档归档以及 Viewer。实际使用 NVIDIA 的测试请将最后一行的 `cpu` 改成 `cuda`。
+
+~~~powershell
+$v = (Get-Content VERSION -Raw).Trim()
+foreach ($arch in 'x86','x64') {
+    .\.venv\Scripts\python.exe -B -X utf8 tests\windows\test_package.py "dist/windows/Mica-$v-Windows-$arch.zip" --backend cpu
+}
+.\.venv\Scripts\python.exe -B -X utf8 tests\windows\test_package.py "dist/cuda/Mica-$v-Windows-x64-CUDA.zip" --backend cpu
+~~~
 
 `--test` 会检查图像与原件回读、损坏输入、中文路径、大文件偏移、CPU 回退和可用的显卡。图形测试在独立的临时桌面运行，不可用时跳过。`--arch both --test` 还会验证两种位宽之间的交叉读取。要覆盖可选的 HEIC 和 AVIF 测试，请先在测试环境安装 `pillow-heif` 和所需 Windows 图像扩展，再设置 `$env:MICA_TEST_WIC_EXTENSIONS = '1'`。大图压力测试可在有足够内存和 GPU 的 x64 主机上另行运行。
 
@@ -98,6 +139,8 @@ $env:SHPACK_CLI = "$PWD\build\windows-x64\bin\shpack.exe"
 
 ## English quick start
 
-Use Windows 10 (1903+) or 11. Choose the **x64** ZIP on 64-bit Windows, or **x86** for a 32-bit process with SSE2. Extract the whole folder. Keep `shc.exe` beside Studio and `shpack.exe` beside Archive. Studio stores decoded pixels and exports PNG. Archive preserves original bytes and relative paths. The separate `decoder` directory contains a CPU-only C SDK for the matching architecture.
+Use Windows 10 (1903+) or 11. Choose the **x64** ZIP on 64-bit Windows, or **x86** for a 32-bit process with SSE2. For a supported NVIDIA GPU, choose the x64 CUDA ZIP. Extract the whole folder and open `Mica Viewer.exe`. Use `.\mica.exe --version` and `.\mica.exe devices --backend cpu` to check the CLI. Viewer and the unified CLI preserve original image and archive bytes by default. See [Mica CLI](MICA-CLI.md) for examples.
+
+Keep `shc.exe` beside Studio and `shpack.exe` beside Archive. Studio stores decoded pixels and exports PNG. Archive preserves original bytes and relative paths. The separate `decoder` directory contains a CPU-only C SDK for the matching architecture.
 
 Choose a GPU-labelled Studio mode or enable GPU trials in Archive. For the CLI, run `.\shc.exe --devices` and set `MICA_GPU` to `auto`, `nvidia`, `amd`, `intel`, `cpu` or a listed index. HEIC, HEIF and AVIF depend on the installed Windows codecs. Studio reads a separate 8-bit straight alpha plane when present. It refuses conversion if Windows cannot supply that plane. Archive can still preserve the original file. The PowerShell commands above build, test and package both architectures locally.

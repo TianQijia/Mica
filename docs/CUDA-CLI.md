@@ -1,8 +1,8 @@
-# Mica GPU 2 预览版 · Windows x64 NVIDIA CLI
+# Mica 2 · Windows x64 CUDA
 
 [English](#english) · [项目主页](https://github.com/TianQijia/Mica)
 
-解压到可写目录，用 PowerShell 进入含 `shc.exe` 和 `shpack.exe` 的文件夹。仅需 Windows x64 和支持 CUDA 的 NVIDIA 驱动。使用前先确认计算能力至少为 7.5、驱动能载入内嵌程序，并通过实际编解码自检。
+完整解压 CUDA 版 ZIP，双击 `Mica Viewer.exe`。使用命令行时，请在同一目录用 PowerShell 执行 `.\mica.exe --version` 和 `.\mica.exe devices`。以下保留 `shc.exe` 和 `shpack.exe` 的兼容用法。仅需 Windows x64 和支持 CUDA 的 NVIDIA 驱动。使用前先确认计算能力至少为 7.5、驱动能载入内嵌程序，并通过实际编解码自检。
 
 ~~~powershell
 .\shc.exe --cuda-devices
@@ -44,11 +44,11 @@ GTX 1650 属于这一代支持目标。开发机实测 RTX 5060。固件版本�
 .\shc.exe unpack --batch .\frames .\restored
 ~~~
 
-输出必须使用尚不存在的文件名或目录名。预览格式可能变化，旧版、GUI 和 SHC 解码 SDK 无法读取 GSC1 或 GSA1。请保留原件和本次程序。无需安装 CUDA Toolkit。其他旧命令继续使用原来的编解码路径。
+输出必须使用尚不存在的文件名或目录名。Mica Viewer 与统一命令行均支持 GSC1 和 GSA1。第一代应用和 SHC 解码 SDK 仅适用于其原有格式。请保留原件和本次程序。无需安装 CUDA Toolkit。其他旧命令继续使用原来的编解码路径。
 
 ## English
 
-Extract the ZIP and open PowerShell in the directory containing both executables. The commands above use an NVIDIA GPU of compute capability 7.5 or later on x64 Windows. Run the device list and both self-tests first. The installed NVIDIA driver must support one of the embedded CUDA binaries or the PTX fallback. The CUDA Toolkit is only used during development. Tests on an RTX 5060 do not establish the speed of other devices.
+Extract the ZIP and open PowerShell in the folder containing `Mica Viewer.exe`, `mica.exe`, `shc.exe` and `shpack.exe`. Check `mica --version` and `mica devices`. The commands above use an NVIDIA GPU of compute capability 7.5 or later on x64 Windows. Run the device list and both self-tests first. The installed NVIDIA driver must support one of the embedded CUDA binaries or the PTX fallback. The CUDA Toolkit is only used during development. Tests on an RTX 5060 do not establish the speed of other devices.
 
 - Use `shpack pack --cuda` for byte-exact file recovery. Use `--cuda --fast` to reduce PNG trials at the cost of some space. Both presets use the same GSA1 reader. Verify the archive and check its inventory. The archiver skips `.DS_Store` and omits timestamps and access control lists.
 - Default `shc pack gsc1` saves an exact original PNG using GPU replay when profitable; see [SRC1](GSC1-SOURCE.md). Select `--pixels` for lossless pixels in supported static PNG images. Hidden RGB under zero alpha is preserved. Compatible PNG metadata is preserved as original chunks. GPU adaptive row filters and host zlib fast compression produce ordinary compressed PNG files; file bytes change. If metadata cannot be safely copied to RGB(A), the encoder rejects the input; use GSA instead. See [the metadata contract](GSC1-METADATA.md). The encoder rejects 16-bit and animated inputs. Input and exported PNG files each have a 512 MiB limit.

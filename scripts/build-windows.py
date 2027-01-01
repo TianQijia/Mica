@@ -14,6 +14,7 @@ TOOLS = BUILD / "tools"
 SRC = BUILD / "deps"
 LLVM = "llvm-mingw-20261215-ucrt-x86_64"
 NASM = "nasm-3.01"
+PACKAGE_FLAGS = ()
 
 
 def setup():
@@ -50,7 +51,7 @@ def build(arch, jobs, test, benchmark=False, cuda=False):
         "-DMICA_BUILD_TOOLS=ON", "-DMICA_BUILD_GUI=" + ("OFF" if cuda else "ON"),
         "-DMICA_BUILD_CUDA=" + ("ON" if cuda else "OFF"), f"-DPython3_EXECUTABLE={sys.executable}",
         *(["-DMICA_BUILD_BENCHMARK=ON"] if benchmark else []),
-        "-DBUILD_TESTING=" + ("ON" if test else "OFF"))
+        "-DBUILD_TESTING=" + ("ON" if test else "OFF"), *PACKAGE_FLAGS)
     run("cmake", "--build", out, "--parallel", jobs)
     if test:
         run("ctest", "--test-dir", out, "--output-on-failure")
@@ -83,6 +84,12 @@ if __name__ == "__main__":
         # Check the saved results without downloading or timing the corpus.
         for report in ("menu_scores.py", "summary.py"):
             run(sys.executable, "-B", ROOT / "scripts/benchmarks" / report, "--check")
+    if args.package:
+        # Override CLI-only configurations and single-architecture CUDA caches.
+        PACKAGE_FLAGS = ("-DMICA_BUILD_GUI=ON", "-DMICA_BUILD_VIEWER=ON")
+        if args.cuda:
+            from package_cuda import TARGETS
+            PACKAGE_FLAGS += ("-DMICA_CUDA_ARCHS=" + ";".join(map(str, TARGETS)),)
     setup()
     arches = ("x64", "x86") if args.arch == "both" else [args.arch]
     for arch in arches:
