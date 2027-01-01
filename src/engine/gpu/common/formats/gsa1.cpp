@@ -397,6 +397,20 @@ bool storeCandidate(const Entry& e){
     return cpu_block::compressedSource(head,size_t(input.gcount()));
 }
 
+// Only probe PNGs displaced by the device budget. A stored DEFLATE stream
+// can still be very compressible as bytes. The normal CPU block writer
+// validates the actual saving and retains its STORE fallback.
+bool compressiblePrefix(const Entry& e) {
+    constexpr size_t sample = 64u << 10;
+    if (e.size < sample) return false;
+    std::ifstream input(e.source, std::ios::binary);
+    Bytes bytes(sample);
+    if (!input.read(reinterpret_cast<char*>(bytes.data()), sample)) return false;
+    Bytes output(ZSTD_compressBound(sample));
+    const size_t n = ZSTD_compress(output.data(),output.size(),bytes.data(),bytes.size(),1);
+    return !ZSTD_isError(n) && n <= sample*3/4;
+}
+
 // Only new archives use these working-set limits. Older archives retain the
 // full wire limits. Reserve room for the PNG block index, token decisions,
 // predictor workspace and raster frame processing alongside the upload.
@@ -473,6 +487,10 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_
     for(auto& e:c.entries){
         const U rows=e.pngRows;
         e.pngRows=e.size<=limits.bytes&&rows<=limits.rows?rows:0;
+        if (!fast && rows && !e.pngRows && e.storeOnly) {
+            options.checkpoint();
+            if (compressiblePrefix(e)) e.storeOnly=false;
+        }
         if(fast && (!device || !device->onCpu()) && PngBatches::fastByteBatch(e.size,rows))e.pngRows=0;
         const bool fitsBmp=e.size<=limits.bytes||(e.size>maxBatch&&e.size<=limits.bmpBytes);
         e.bmp=fitsBmp&&e.bmpRows!=0;
