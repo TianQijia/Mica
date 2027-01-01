@@ -35,12 +35,13 @@ static NSString *text(const std::string& s) {
 @implementation MCJobs {
     std::shared_ptr<Ticket> _ticket;
     NSGlassEffectView *_glass;
-    NSProgressIndicator *_bar;
+    NSProgressIndicator *_bar,*_unknown;
     NSButton *_cancel;
     NSTextField *_label,*_count,*_file;
     NSTimer *_timer;
     dispatch_queue_t _queue;
     BOOL _interruptible;
+    NSString *_subject;
     Usage _usage;
     ProgressEvent _lastEvent;
 }
@@ -58,10 +59,13 @@ static NSString *text(const std::string& s) {
         _file.textColor=NSColor.secondaryLabelColor;
         _bar=[[NSProgressIndicator alloc]initWithFrame:NSMakeRect(19,34,350,20)];
         _bar.style=NSProgressIndicatorStyleBar;_bar.minValue=0;_bar.maxValue=100;
+        _bar.indeterminate=NO;
+        _unknown=[[NSProgressIndicator alloc] initWithFrame:_bar.frame];
+        _unknown.style=NSProgressIndicatorStyleBar;_unknown.indeterminate=YES;
         _cancel=[NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"xmark.circle.fill" accessibilityDescription:@"取消任务"] target:self action:@selector(cancel)];
         _cancel.frame=NSMakeRect(338,53,32,28);_cancel.bordered=NO;
         _cancel.toolTip=@"取消";_cancel.identifier=@"cancelTask";
-        for(NSView *s in @[_label,_file,_count,_bar,_cancel])[v addSubview:s];
+        for(NSView *s in @[_label,_file,_count,_bar,_unknown,_cancel])[v addSubview:s];
     }
     return self;
 }
@@ -78,7 +82,7 @@ static NSString *text(const std::string& s) {
 - (void)invalidate {
     if(_ticket)_ticket->cancelled=true;
     _ticket.reset(); [_timer invalidate];_timer=nil;
-    [_bar stopAnimation:nil];_glass.hidden=YES;
+    [_unknown stopAnimation:nil];_glass.hidden=YES;
 }
 - (void)refresh {
     if(!_ticket)return;
@@ -87,23 +91,29 @@ static NSString *text(const std::string& s) {
     _lastEvent=*update;
     const auto& e=*update;
     _label.stringValue=text(e.label);
-    if(!_ticket->cancelled && !e.name.empty())_file.stringValue=text(e.name);
-    _bar.indeterminate=!e.determinate;
+    if(!_ticket->cancelled)_file.stringValue=e.name.empty()?_subject:text(e.name);
+    _bar.hidden=!e.determinate;_unknown.hidden=e.determinate;
     if(e.determinate) {
-        [_bar stopAnimation:nil];_bar.doubleValue=e.percent;
+        [_unknown stopAnimation:nil];
+        [NSAnimationContext beginGrouping];
+        NSAnimationContext.currentContext.duration=0;
+        NSAnimationContext.currentContext.allowsImplicitAnimation=NO;
+        _bar.doubleValue=e.percent;
+        [NSAnimationContext endGrouping];
         _count.stringValue=e.unit==Unit::items && e.total ?
             [NSString stringWithFormat:@"%llu/%llu  ·  %u%%",e.completed,e.total,e.percent] :
             [NSString stringWithFormat:@"%u%%",e.percent];
     } else {
-        [_bar startAnimation:nil];_count.stringValue=@"";
+        [_unknown startAnimation:nil];_count.stringValue=@"";
     }
 }
 - (void)start:(NSString*)name preview:(BOOL)preview work:(MCWork)work done:(MCFinished)done {
     [self invalidate];
     const auto token=std::make_shared<Ticket>();
     _ticket=token;_interruptible=preview;_lastEvent={};_usage={};
-    _label.stringValue=@"正在准备…";_count.stringValue=@"";_file.stringValue=name?:@"";
-    _cancel.enabled=YES;_bar.indeterminate=YES;[_bar startAnimation:nil];
+    _subject=name?:@"";
+    _label.stringValue=@"正在准备…";_count.stringValue=@"";_file.stringValue=_subject;
+    _cancel.enabled=YES;_bar.hidden=YES;_unknown.hidden=NO;[_unknown startAnimation:nil];
     _glass.hidden=preview;
     __weak MCJobs *weak=self;
     CFTimeInterval start=NSProcessInfo.processInfo.systemUptime;
@@ -122,7 +132,8 @@ static NSString *text(const std::string& s) {
         opt.cancelled=[token]{return token->cancelled.load();};
         id result=nil;NSString *error=nil;BOOL cancelled=NO;
         try {
-            opt.checkpoint(); result=work(opt);
+            if(preview)opt.checkpoint();
+            result=work(opt);
             if(preview)opt.checkpoint();
         }catch(const Cancelled&){cancelled=YES;}
         catch(const BudgetError&){error=@"超出内存预算，已停止本次操作。";}
@@ -135,8 +146,9 @@ static NSString *text(const std::string& s) {
             if(!job || job->_ticket!=token)return;
             [job refresh];
             job->_usage=token->usage;
+            const bool dropped=cancelled || (preview && token->cancelled.load());
             [job invalidate];
-            if(done)done(result,error,cancelled);
+            if(done)done(dropped?nil:result,dropped?nil:error,dropped);
         });
     }});
 }

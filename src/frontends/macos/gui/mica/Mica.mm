@@ -53,7 +53,11 @@ static NSButton *button(id target,SEL action,NSString *name,NSString *icon,BOOL 
     b.imagePosition=primary?NSImageLeading:NSImageOnly;
     b.symbolConfiguration=[NSImageSymbolConfiguration configurationWithPointSize:primary?14:15 weight:NSFontWeightMedium];
     b.accessibilityLabel=name;b.toolTip=name;b.font=[NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
-    if(primary){b.bezelStyle=NSBezelStyleFlexiblePush;b.borderShape=NSControlBorderShapeCapsule;b.imageHugsTitle=YES;b.bezelColor=[NSColor colorWithSRGBRed:0 green:.416 blue:.933 alpha:1];b.contentTintColor=NSColor.whiteColor;}
+    if(primary){
+        b.bezelStyle=NSBezelStyleFlexiblePush;
+        b.borderShape=NSControlBorderShapeCapsule;
+        b.imageHugsTitle=YES;
+    }
     return b;
 }
 static NSMenuItem *item(NSMenu *m,NSString *title,id target,SEL action,NSString *key=@"") {
@@ -154,6 +158,7 @@ static NSString *message(NSString *raw){
     item(file,@"打开…",self,@selector(open:),@"o");
     item(file,@"新建归档",self,@selector(newPack:),@"n");
     item(file,@"转换图片",self,@selector(newImages:),@"N");
+    item(file,@"批量导出 GSC 文件夹…",self,@selector(batchExport:));
     item(file,@"添加…",self,@selector(add:),@"+");
     [file addItem:NSMenuItem.separatorItem];
     item(file,@"提取、导出或创建…",self,@selector(primary:),@"e");
@@ -363,7 +368,7 @@ static NSString *message(NSString *raw){
     _footButton.enabled=!busy;
     _footButton.toolTip=_published?_published.path:@"复核已选项目";
     _note.hidden=!_footButton.hidden;
-    _note.stringValue=_status?:status;_note.toolTip=_note.stringValue;
+    _note.stringValue=_status?:(image?@"":status);_note.toolTip=_note.stringValue;
     NSArray *list=archive?(NSArray*)_pictures:image?_documents:_composer.sources;
     id current=archive?(id)_member:image?_url:_composer.focused;
     NSUInteger i=current?[list indexOfObject:current]:NSNotFound;
@@ -465,6 +470,7 @@ static NSString *message(NSString *raw){
 - (void)more:(id)sender {
     NSMenu *m=[NSMenu new];
     item(m,@"打开…",self,@selector(open:));item(m,@"新建归档",self,@selector(newPack:));item(m,@"转换图片",self,@selector(newImages:));
+    item(m,@"批量导出 GSC 文件夹…",self,@selector(batchExport:));
     if(_mode!=Mode::home)[m addItem:NSMenuItem.separatorItem];
     if(_url)item(m,@"校验",self,@selector(verify:));
     if(_mode==Mode::archive){
@@ -688,8 +694,32 @@ static NSString *message(NSString *raw){
         self->_verified=YES;self->_status=archive?@"整包校验通过":@"校验通过";
     }];
 }
-- (void)primary:(id)sender {
+- (void)exportDirectory:(NSURL*)folder to:(NSURL*)target {
+    [self run:folder.lastPathComponent preview:NO work:^id(const ReadOptions& opt){
+        unpackDirectory(filePath(folder),filePath(target),opt);
+        return nil;
+    } done:^(id){self->_published=target;}];
+}
+- (void)batchExport:(id)sender {
     if(self.busy)return;
+    if(_immersive)[self closePreview];
+    NSOpenPanel *from=[NSOpenPanel openPanel];
+    from.canChooseDirectories=YES;from.canChooseFiles=NO;
+    from.title=@"批量导出 GSC";from.prompt=@"选择源文件夹";
+    [from beginSheetModalForWindow:_window completionHandler:^(NSModalResponse picked){
+        if(picked!=NSModalResponseOK)return;
+        NSURL *folder=from.URL;
+        NSSavePanel *to=[NSSavePanel savePanel];
+        to.title=@"批量导出原件";to.nameFieldLabel=@"新文件夹名称";
+        to.nameFieldStringValue=[folder.lastPathComponent stringByAppendingString:@" - 导出"];
+        to.directoryURL=folder.URLByDeletingLastPathComponent;
+        [to beginSheetModalForWindow:self->_window completionHandler:^(NSModalResponse saved){
+            if(saved==NSModalResponseOK)[self exportDirectory:folder to:to.URL];
+        }];
+    }];
+}
+- (void)primary:(id)sender {
+    if(self.busy || (_immersive&&_mode==Mode::images))return;
     if(_mode==Mode::home){[self open:nil];return;}
     if(self.composing&&!_composer.sources.count)return;
     NSString *name=_url.lastPathComponent.stringByDeletingPathExtension?:@"";
@@ -703,7 +733,10 @@ static NSString *message(NSString *raw){
     if(_mode==Mode::archive)name=[name stringByAppendingString:@" - 提取"];
     NSArray *paths=_mode==Mode::archive&&_member?@[_member.path]:_browser.selection;
     if(_legacy&&paths.count>1){[self error:@"旧版归档只支持提取单项或整包。"];return;}
-    if(_jobs.interruptible)[_jobs invalidate];
+    if(_jobs.interruptible){
+        [_jobs invalidate];
+        if(_mode==Mode::images)_sourceFocus=nil;
+    }
 #ifdef MC_GUI_TEST
     if(_testDestination){
         NSURL *choice=_testDestination;_testDestination=nil;

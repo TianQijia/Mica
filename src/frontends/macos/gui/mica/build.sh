@@ -67,6 +67,11 @@ if [[ "${1:-}" == --test ]]; then flags+=(-DMC_GUI_TEST=1 -Itests/macos); bundle
 app="$scratch/$bundle"; res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res"
 cp "$ui/Info.plist" "$app/Contents/Info.plist"
+if [[ "$bundle" == MicaTest.app ]]; then
+    plutil -replace CFBundleIdentifier -string io.github.tianqijia.mica.desktop.tests "$app/Contents/Info.plist"
+    plutil -remove CFBundleDocumentTypes "$app/Contents/Info.plist"
+    plutil -remove UTExportedTypeDeclarations "$app/Contents/Info.plist"
+fi
 plutil -lint "$app/Contents/Info.plist"
 ./scripts/bundle-notices.sh "$res" "$outdir/THIRD-PARTY.txt"
 ./scripts/mac-icon.sh assets/mica-archive.svg "$scratch/Mica.iconset" "$res/Mica.icns"
@@ -75,7 +80,9 @@ codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
 dest="$outdir/$bundle"
 if [[ -e "$dest" || -L "$dest" ]]; then
-    [[ ! -L "$dest" && $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist") == io.github.tianqijia.mica.desktop ]] || exit 3
+    [[ ! -L "$dest" ]] || exit 3
+    previousID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist")
+    [[ "$previousID" == io.github.tianqijia.mica.desktop || ( "$bundle" == MicaTest.app && "$previousID" == io.github.tianqijia.mica.desktop.tests ) ]] || exit 3
     mv "$dest" "$scratch/previous.app"
 fi
 if ! mv "$app" "$dest"; then [[ ! -d "$scratch/previous.app" ]] || mv "$scratch/previous.app" "$dest"; exit 1; fi

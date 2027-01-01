@@ -13,6 +13,30 @@
     if(_testError)throw Error(_testError.UTF8String);
     [_root layoutSubtreeIfNeeded];
 }
+// Inspect rendered pixels, including a dynamic title update. A white symbol
+// alone must not let a dark label on a dark toolbar pass this test.
+- (void)checkPrimaryContrast:(NSString*)title {
+    [self tick:.05];[_root layoutSubtreeIfNeeded];[_window displayIfNeeded];
+    check([_primary.title isEqual:title],"wrong primary scope");
+    NSRect frame=[_primary convertRect:_primary.bounds toView:_root];
+    NSBitmapImageRep *rep=[_root bitmapImageRepForCachingDisplayInRect:frame];
+    [_root cacheDisplayInRect:frame toBitmapImageRep:rep];
+    NSInteger w=rep.pixelsWide,h=rep.pixelsHigh;
+    NSUInteger blue=0,white=0;
+    for(NSInteger y=h/5;y<4*h/5;++y) for(NSInteger x=w*2/5;x<9*w/10;++x){
+        NSColor *c=[[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        if(c.alphaComponent<.9)continue;
+        if(c.redComponent>.9 && c.greenComponent>.9 && c.blueComponent>.9)++white;
+        if(c.blueComponent-c.redComponent>.40 && c.blueComponent-c.greenComponent>.25)++blue;
+    }
+    if(white<=10 || blue<=NSUInteger(w*h/10)) {
+        fprintf(stderr,"contrast failure title=%s w=%ld h=%ld white=%lu blue=%lu\n",title.UTF8String,w,h,white,blue);
+        [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:
+             [NSProcessInfo.processInfo.arguments[2] stringByAppendingPathComponent:@"contrast.png"] atomically:YES];
+        throw Error("primary text must stay white on blue");
+    }
+    fprintf(stderr,"PASS primary title=%s white=%lu blue=%lu key=%d\n",title.UTF8String,(unsigned long)white,(unsigned long)blue,_window.keyWindow);
+}
 - (void)snapshot:(NSString*)name { @autoreleasepool {
     [self tick:.10];[_root layoutSubtreeIfNeeded];[_window displayIfNeeded];
 
@@ -58,10 +82,12 @@
         [self openURLs:@[input(@"legacy.gsa")]];[self settle];
         check(_mode==Mode::archive && _index.has_value(),"GSA list");
         [_browser enterDirectory:@"images"];
-        [self snapshot:@"A1-all"];
-        [_browser togglePath:@"images/a.png"];[self snapshot:@"A1-one"];[_browser togglePath:@"images/rgb.tiff"];
+        [self checkPrimaryContrast:@"全部提取"];[self snapshot:@"A1-all"];
+        [_browser togglePath:@"images/a.png"];[self checkPrimaryContrast:@"提取 1 项"];[self snapshot:@"A1-one"];[_browser togglePath:@"images/rgb.tiff"];
         check(_browser.selection.count==2,"selection");
-        [self snapshot:@"A1"];
+        [self checkPrimaryContrast:@"提取 2 项"];[self snapshot:@"A1"];
+        [_window setContentSize:NSMakeSize(560,428)];[self snapshot:@"A1-small"];
+        [_window setContentSize:NSMakeSize(884,552)];[self tick:.03];
         _viewMode.selectedSegment=1;[self changeView:nil];[self snapshot:@"A1-gallery"];
         _viewMode.selectedSegment=2;[self changeView:nil];[self snapshot:@"A1-compact"];
         _viewMode.selectedSegment=0;[self changeView:nil];
@@ -93,7 +119,7 @@
         [self openURLs:@[input(@"pixels.gsc")]];[self settle];
         check(!_info.hasOriginal(),"pixel-only frame");publish(@"pixels.png");
         [self newPack:nil];[self dropped:@[input(@"input/docs"),input(@"input/images"),input(@"input/other.txt")]];
-        [self snapshot:@"A3"];publish(@"created.gsa");
+        [self checkPrimaryContrast:@"创建 GSA"];[self snapshot:@"A3"];publish(@"created.gsa");
         [self openURLs:@[dest(@"created.gsa")]];[self settle];publish(@"restored");
         same(input(@"input/images/rgb.tiff"),dest(@"restored/images/rgb.tiff"));
         [self newImages:nil];[self dropped:@[input(@"input/images/a.png")]];[self settle];
@@ -101,8 +127,12 @@
         [self snapshot:@"C4"];publish(@"single.gsc");
         [self addURLs:@[input(@"input/images/b.png"),input(@"input/images/photo.jpg")]];[self settle];
         [self forward:nil];[self settle];check(!self.compact && _composer.image,"source navigation");
-        [self snapshot:@"A4"];publish(@"queued");
+        [self checkPrimaryContrast:@"创建 3 个 GSC"];[self snapshot:@"A4"];publish(@"queued");
         check(fs::exists(filePath(dest(@"queued/b.gsc"))),"batch output");
+        [self exportDirectory:dest(@"queued") to:dest(@"batch-out")];[self settle];
+        check(_jobs.lastEvent.kind==TaskKind::decodeBatch && _jobs.lastEvent.published,"batch export status");
+        for(NSString *file in @[@"a.png",@"b.png",@"photo.jpg"])
+            same(input([@"input/images" stringByAppendingPathComponent:file]),dest([@"batch-out" stringByAppendingPathComponent:file]));
         [self openURLs:@[dest(@"single.gsc")]];[self settle];publish(@"source.png");
         same(input(@"input/images/a.png"),dest(@"source.png"));
         if(fs::exists(filePath(input(@"old.shc")))){
@@ -111,6 +141,20 @@
             [self openURLs:@[input(@"old.shpack")]];[self settle];check(_legacy,"legacy archive");publish(@"old");
             same(input(@"input/images/a.png"),dest(@"old/images/a.png"));
         }
+        [self openURLs:@[input(@"input/images/a.png")]];[self settle];_composer.pixelMode=YES;
+        publish(@"only-pixels.gsc");check(!inspect(filePath(dest(@"only-pixels.gsc"))).hasOriginal(),"unexpected original");
+        [self openURLs:@[dest(@"only-pixels.gsc")]];[self settle];[self look:nil];[self settle];
+        check(_preview.image && [_preview.exportTitle isEqual:@"导出 PNG"],"pixel-only preview/export");
+        [self closePreview];
+        NSMutableData *broken=[[NSData dataWithContentsOfURL:dest(@"single.gsc")] mutableCopy];
+        ((uint8_t*)broken.mutableBytes)[broken.length-1]^=1;
+        check([broken writeToURL:dest(@"broken.gsc") atomically:YES],"damage fixture");
+        [self openURLs:@[dest(@"broken.gsc")]];[self settle];[self look:nil];
+        NSDate *timeout=[NSDate dateWithTimeIntervalSinceNow:30];
+        while(_jobs.busy && timeout.timeIntervalSinceNow>0)[self tick:.003];
+        check(_testError && !_preview.image && !_verified && !_immersive && !_displayBytes &&
+              _jobs.lastEvent.state==TaskState::failed && _jobs.lastEvent.percent<100,"broken preview reached success");
+        _testError=nil;
         fprintf(stderr,"PASS GUI actions, current and legacy exports, single and batch publication\n");
         if(fs::exists(filePath(input(@"Kodak.gsc")))){
             [self openURLs:@[input(@"Kodak.gsc")]];[self settle];
@@ -128,14 +172,44 @@
                 [self tick:.004];
                 const auto event=_jobs.lastEvent;
                 if(!captured && _jobs.busy && event.determinate && event.percent>0 && event.percent<100) {
+                    BOOL matches=NO;
+                    for(NSView *v in ((NSGlassEffectView*)_jobs.panel).contentView.subviews){
+                        if([v isKindOfClass:NSProgressIndicator.class] && !v.hidden){
+                            auto bar=(NSProgressIndicator*)v;
+                            matches=!bar.indeterminate && bar.doubleValue==event.percent;
+                        }
+                    }
+                    check(matches,"visible progress diverged from core event");
                     fprintf(stderr,"progress %u%% %llu/%llu %s\n",event.percent,event.completed,event.total,event.label.c_str());
-                    [self snapshot:@"progress"];captured=YES;
+                    // Let AppKit finish the transition from an unknown total.
+                    [self tick:.35];
+                    if(_jobs.busy)[self snapshot:@"progress"];
+                    captured=YES;
                 }
             }
             [self settle];check(_jobs.lastEvent.published && _jobs.lastEvent.percent==100,"progress final");
+            check(ticks>1 && captured,"missing real progress");
+            NSURL *abortURL=dest(@"cancel-during-work.gsa");
+            [self publish:abortURL selection:@[]];
+            NSDate *end=[NSDate dateWithTimeIntervalSinceNow:40];
+            while (_jobs.busy && (!_jobs.lastEvent.determinate || !_jobs.lastEvent.percent) && end.timeIntervalSinceNow>0)[self tick:.003];
+            check(_jobs.busy && !_jobs.panel.hidden,"job should still be cancellable");
+            NSButton *stop=nil;
+            for(NSView *v in ((NSGlassEffectView*)_jobs.panel).contentView.subviews)
+                if([v.identifier isEqual:@"cancelTask"])stop=(NSButton*)v;
+            check(stop && stop.enabled,"missing cancellation control");
+            [stop performClick:nil];[self settle];
+            check(!fs::exists(filePath(abortURL)) && _jobs.lastEvent.state==TaskState::cancelled &&
+                  _jobs.lastEvent.percent<100 && !_jobs.lastEvent.published,"cancelled task published");
+            fprintf(stderr,"PASS user cancellation during active work at %u%%, no output\n",_jobs.lastEvent.percent);
             fprintf(stderr,"PASS progress ticks=%u visible=%d\n",ticks,captured);
         }
         [self exerciseLifetime:root output:out];
+        [self openURLs:@[input(@"pixels.gsc")]];[self settle];[self look:nil];[self settle];
+        check(_preview.image && _displayBytes>0,"missing image before close");
+        [_window close];
+        check(!_jobs.busy && !_cache.totalBytes && !_preview.image && !_displayBytes,"window retained preview");
+        fprintf(stderr,"PASS window close released previews and cache\n");
         fprintf(stderr,"PASS GUI %s\n",backendKey(_jobs.backend));
         fflush(nullptr);exit(0);
     }catch(const std::exception& error){
