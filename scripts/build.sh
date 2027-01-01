@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compile both applications, the three standalone CLIs and the C decoder.
+# Keep the legacy tools for compatibility tests. Version 2 embeds the unified CLI in Mica.app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
@@ -28,3 +28,7 @@ done
 cmp <(build/bin/shc --formats) <(build/bin/shpack --formats)
 build/bin/shc --version
 build/bin/shpack --version
+if [[ $(cat VERSION) == 2.* ]]; then
+    MICA_RELEASE_CLI="$MICA_BINDIR/mica" ./src/frontends/macos/gui/mica/build.sh
+    cmp "$MICA_BINDIR/mica" build/macos/mica/Mica.app/Contents/Helpers/mica
+fi

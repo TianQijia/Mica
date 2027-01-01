@@ -2,7 +2,7 @@
 
 Apple silicon · macOS 26+ · AppKit / Objective-C++ · [构建依赖](../../../../../docs/BUILD.md) · [图片接口](../../../../../docs/MICA-IMAGE-API.md) · [查看器与任务事件](../../../../../docs/MICA-VIEWER.md)
 
-从仓库根目录构建独立第二代桌面应用。首轮会构建旧版解码器及其依赖，可复用仓库已经支持的 MICA_JXL_DIR 和 SHPACK_ZNG_DIR。第一代应用与原有打包入口保留。
+从仓库根目录构建独立第二代桌面应用。首轮会构建旧版解码器及其依赖，可复用仓库已经支持的 MICA_JXL_DIR 和 SHPACK_ZNG_DIR。单独编译的应用不依赖外部 CLI。
 
 ```sh
 src/frontends/macos/gui/mica/build.sh
@@ -27,6 +27,12 @@ open build/macos/mica/Mica.app
 归档与独立 GSC 的预览不创建临时解压文件。「显示 → 预览内存上限」可选择 64、128 或 192 MiB，默认为 192 MiB。应用把同一预算交给内存读取和图像转换。更改上限时先撤销旧预览、释放画布及队列缓存，再接收新请求。底层工作区与系统分配另计。切图、关闭、取消或失败时丢弃旧结果。本地图片队列只缓存独立缩略图，最长边 1440 像素，按行距计费，最多使用所选上限的八分之一（8、16 或 24 MiB），最多 128 项，按最近使用顺序淘汰。关闭文档、内存压力或闲置 60 秒清理缓存。
 
 校验状态绑定当前文件的设备号、inode、长度和纳秒级修改及状态变更时间。监听原文件的写入、替换和移除事件，并在窗口再次激活、请求开始及结果返回时核对快照。源文件变化时清除旧图和校验结论，重新读取可用文件的头部或目录。
+
+## Mac 发行包
+
+仓库根目录的 VERSION 指定 2.x 版本时，运行 `make build`、`make test` 和 `make package`。构建保留第一代组件用于兼容测试。发行物包含单应用 ZIP、CLI ZIP（主命令 mica 和兼容命令 shc、shpack） 和仅安装 Mica.app 的 PKG。包和校验清单位于 `dist/<版本>/`。构建脚本使用本地 ad hoc 签名，未配置 Developer ID 或公证。
+
+应用内的 `Contents/Helpers/mica` 与独立 CLI 包中的 `mica` 逐字节相同。两个可执行文件分目录放置，以支持不区分大小写的卷。安装应用后可按需执行 `./scripts/install-cli.sh mica` 创建命令入口。安装包不会修改 PATH。第一代文件仍由统一入口读取。
 
 ## AppKit 回归
 

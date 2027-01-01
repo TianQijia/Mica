@@ -15,7 +15,9 @@ if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-(?:alpha|be
     raise ValueError("Expected X.Y.Z or X.Y.Z-{alpha,beta,rc}.N in VERSION")
 DIST = ROOT / "dist" / VERSION
 NOTICES = {"LICENSE.txt": ROOT / "LICENSE", "PROVENANCE.md": ROOT / "docs/PROVENANCE.md"}
-APPS = {
+UNIFIED = VERSION.startswith("2.")
+COMMANDS = ("mica", "shc", "shpack")
+APPS = {"Mica": ROOT / "build/macos/mica/Mica.app"} if UNIFIED else {
     "Studio": ROOT / "build/macos/studio/Mica Studio.app",
     "Archive": ROOT / "build/macos/archive/Mica Archive.app",
 }
@@ -45,7 +47,7 @@ def zip_tree(folder, output, target):
 
 
 def installer(scratch, output):
-    """Use a component package so Installer copies just the two complete apps."""
+    """Use a component package so Installer copies only the expected app bundles."""
     root = scratch / "applications"
     root.mkdir()
     for app in APPS.values():
@@ -53,8 +55,8 @@ def installer(scratch, output):
     components = scratch / "components.plist"
     run("pkgbuild", "--analyze", "--root", root, components)
     items = plistlib.loads(components.read_bytes())
-    if len(items) != 2:
-        raise RuntimeError("Expected exactly two app bundles")
+    if len(items) != len(APPS):
+        raise RuntimeError("Unexpected number of app bundles")
     for item in items:
         item["BundleIsRelocatable"] = False
     components.write_bytes(plistlib.dumps(items))
@@ -62,14 +64,15 @@ def installer(scratch, output):
         "--component-plist", components, "--identifier", "io.github.tianqijia.mica.apps",
         "--ownership", "recommended", "--version", VERSION, scratch / "Apps.pkg")
     distribution = scratch / "Distribution.xml"
-    distribution.write_text('''<?xml version="1.0" encoding="utf-8"?>
+    title = "Mica" if UNIFIED else "Mica Studio and Mica Archive"
+    distribution.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
   <title>Mica</title>
   <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
   <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
   <volume-check><allowed-os-versions><os-version min="26.0"/></allowed-os-versions></volume-check>
   <choices-outline><line choice="apps"/></choices-outline>
-  <choice id="apps" visible="false" title="Mica Studio and Mica Archive">
+  <choice id="apps" visible="false" title="{title}">
     <pkg-ref id="io.github.tianqijia.mica.apps"/>
   </choice>
   <pkg-ref id="io.github.tianqijia.mica.apps">Apps.pkg</pkg-ref>
@@ -102,7 +105,7 @@ def main():
             notices = (resources / "THIRD-PARTY.txt").read_bytes()
             required = [b"libjpeg-turbo ", b"libpng ", b"WebP ", b"Independent JPEG Group",
                         b"libjxl ", b"Highway ", b"Brotli ", b"skcms "]
-            if label == "Archive":
+            if UNIFIED or label == "Archive":
                 required.extend([b"Zstandard ", b"zlib-ng "])
             if not all(marker in notices for marker in required):
                 raise ValueError(f"Incomplete third-party notices in {app.name}. Run make build.")
@@ -111,19 +114,32 @@ def main():
             run("iconutil", "-c", "iconset", icon, "-o", scratch / f"{label}.iconset")
             icons.add(icon.read_bytes())
             version = meta["CFBundleShortVersionString"]
-            name = f"Mica-{label}-{version}-{ARCH}.zip"
+            if UNIFIED:
+                if (meta.get("MicaVersion") != VERSION or version != VERSION.split("-")[0] or
+                        meta.get("CFBundleVersion") != version or meta.get("CFBundleExecutable") != "Mica" or
+                        meta.get("CFBundleIdentifier") != "io.github.tianqijia.mica.desktop" or
+                        meta.get("LSMinimumSystemVersion") != "26.0"):
+                    raise ValueError("Mica.app metadata does not match this release. Run make build.")
+                helper = app / "Contents/Helpers/mica"
+                verify(helper)
+                run("cmp", helper, ROOT / "build/bin/mica")
+                name = f"Mica-{VERSION}-{ARCH}.zip"
+            else:
+                name = f"Mica-{label}-{version}-{ARCH}.zip"
             recovered = zip_tree(app, outputs / name, scratch / "unpacked")
             verify(recovered)
-        if len(icons) != len(APPS):
+        if not UNIFIED and len(icons) != len(APPS):
             raise ValueError("Studio and Archive must use distinct icons")
         cli = scratch / "Mica-CLI"
         cli.mkdir()
+        if UNIFIED:
+            shutil.copy2(ROOT / "VERSION", cli)
         shutil.copy2(ROOT / "docs/MICA-CLI.md", cli)
-        for command in ("mica", "shc", "shpack"):
+        for command in COMMANDS:
             shutil.copy2(ROOT / "build/bin" / command, cli)
         for filename, original in NOTICES.items():
             shutil.copyfile(original, cli / filename)
-        notices = APPS["Archive"] / "Contents/Resources/THIRD-PARTY.txt"
+        notices = APPS["Mica" if UNIFIED else "Archive"] / "Contents/Resources/THIRD-PARTY.txt"
         shutil.copyfile(notices, cli / "THIRD-PARTY.txt")
         (cli / "README.txt").write_text(
             "Mica CLI for macOS 26+ on Apple silicon. Run ./mica --help.\n"
@@ -131,9 +147,16 @@ def main():
             "English / 中文  https://github.com/TianQijia/Mica\n"
             "This software is based in part on the work of the Independent JPEG Group.\n")
         recovered = zip_tree(cli, outputs / f"Mica-CLI-{VERSION}-{ARCH}.zip", scratch / "unpacked")
-        for command in ("mica", "shc", "shpack"):
+        for command in COMMANDS:
             verify(recovered / command)
-            run(recovered / command, "--help" if command == "mica" else "--version")
+            if UNIFIED:
+                expected = {"mica": f"Mica {VERSION}", "shc": f"Mica Studio {VERSION} (SHC)",
+                            "shpack": f"Mica Archive {VERSION}"}
+                actual = subprocess.check_output([recovered / command, "--version"], text=True).strip()
+                if actual != expected[command]:
+                    raise ValueError(f"Unexpected version for {command}: {actual!r}")
+            else:
+                run(recovered / command, "--help" if command == "mica" else "--version")
         installer(scratch, outputs / f"Mica-{VERSION}-{ARCH}.pkg")
         checksums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
                             for p in sorted(outputs.iterdir()))
