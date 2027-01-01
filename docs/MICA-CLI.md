@@ -55,7 +55,7 @@ Choose a new output path. Existing files and directories are never replaced.
   `--cpu-jpeg` for CPU JPEG recipes, mutually exclusive with `--fast`.
 * `--progress` shows progress on standard error for GSC1 and GSA1
   pack, unpack and verify, including GSC1 batch pack and unpack.
-  A terminal shows the meter automatically. Use the flag to keep it
+  Supply the flag at most once. A terminal shows the meter automatically. Use the flag to keep it
   when redirecting standard error.
 * `inspect` and `list` do not select a backend or consult `MICA_GPU`.
   Use `--json` for machine-readable output. The default is readable text.
@@ -77,6 +77,14 @@ an empty final field.
 | 4 | Total units for the phase, or zero if unknown |
 | 5 | Stage or final status for display |
 | 6 | Member name when available |
+
+Split the record into six fields **before** unescaping fields 5 and 6.
+Read escapes once from left to right. A literal backslash becomes `\\`.
+Tab, carriage return and line feed become `\t`, `\r` and `\n`.
+Other ASCII controls, DEL and the Unicode line breaks U+0085, U+2028
+and U+2029 use `\uHHHH` with four uppercase hex digits. All other UTF-8
+text is unchanged. This escaping applies only to machine progress output.
+File names and C++ progress events keep their original text.
 
 The CLI reports the same backend events available to GUI callers. Counts can change units at
 phase boundaries. For example, GSC1 reads and writes count bytes, while

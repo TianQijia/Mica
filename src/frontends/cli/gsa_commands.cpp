@@ -85,8 +85,10 @@ int archiveMain(const vector<string>& args,Backend selection) {
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
-            if (flag == "--progress") showProgress=true;
-            else if (flag == "--fast") {
+            if (flag == "--progress") {
+                check(!showProgress,"Repeated GSA1 option: --progress");
+                showProgress=true;
+            } else if (flag == "--fast") {
                 check(writing && !fast, "Use --fast once when packing GSA1");
                 fast = true;
             } else if(flag=="--cpu-jpeg"){
