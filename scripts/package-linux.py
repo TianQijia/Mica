@@ -13,8 +13,8 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-BINS = ("shc", "shpack")
-DOCS = ("CROSS_PLATFORM_VALIDATION.md", "GSC1-SOURCE.md", "GSC1-METADATA.md", "GSA1.md", "PROVENANCE.md")
+BINS = ("mica", "shc", "shpack")
+DOCS = ("MICA-CLI.md", "CROSS_PLATFORM_VALIDATION.md", "GSC1-SOURCE.md", "GSC1-METADATA.md", "GSA1.md", "PROVENANCE.md")
 LICENSES = {
     "zlib": ("LICENSE",), "png": ("LICENSE",), "jpeg": ("LICENSE.md", "README.ijg"),
     "webp": ("COPYING", "PATENTS"), "zstd": ("LICENSE", "COPYING"),
@@ -116,7 +116,7 @@ def main():
         for binary in BINS:
             shutil.copy2(build/"bin"/binary,stage/binary)
             inspect(stage/binary,a.cuda,modules)
-            run(stage/binary,"--version",env=env)
+            run(stage/binary,"--help" if binary=="mica" else "--version",env=env)
             inspect_backend(stage/binary,a.cuda,env)
         shutil.copy2(ROOT/"LICENSE",stage/"LICENSE.txt")
         shutil.copy2(ROOT/"THIRD-PARTY.md",stage/"THIRD-PARTY.md")
@@ -135,7 +135,7 @@ def main():
             restored = verified/name/binary
             assert restored.read_bytes() == (stage/binary).read_bytes()
             inspect(restored,a.cuda,modules)
-            run(restored,"--version",env=env)
+            run(restored,"--help" if binary=="mica" else "--version",env=env)
             inspect_backend(restored,a.cuda,env)
         with draft.open("rb") as stream:
             digest = hashlib.file_digest(stream,"sha256").hexdigest()

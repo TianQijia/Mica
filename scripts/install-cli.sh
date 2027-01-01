@@ -6,13 +6,14 @@ set -euo pipefail
 usage() {
     cat <<'HELP'
 Usage / 用法
-  ./install-cli.sh [--apps-dir DIR] [--bin-dir DIR] [shc | shpack]
+  ./install-cli.sh [--apps-dir DIR] [--bin-dir DIR] [mica | shc | shpack]
 
 Keep the apps in their final location. Re-run this script if they move.
 先把应用放到固定位置。移动应用后重新运行本脚本。
 
   --apps-dir DIR    Search only this folder for .app bundles / 只搜索该目录
   --bin-dir DIR     Install launchers here / 安装位置，默认 ~/.local/bin
+  mica              Unified CLI only / 只装统一命令
   shc               Image tool only / 只装单图命令
   shpack            Archive tool only / 只装归档命令
 
@@ -40,8 +41,8 @@ while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] && [ -n "$2" ] || fail "Missing directory / 缺少目录 $1"
             if [ "$1" = --apps-dir ]; then apps=$2; else bin=$2; fi
             shift 2 ;;
-        shc|shpack)
-            [ -z "$only" ] || fail "Choose one tool or omit both names / 只选一个命令，或省略名称安装全部"
+        mica|shc|shpack)
+            [ -z "$only" ] || fail "Choose one tool or omit names / 只选一个命令，或省略名称安装全部"
             only=$1
             shift ;;
         -h|--help) usage; exit 0 ;;
@@ -67,15 +68,19 @@ find_binary() {
 
 shc=$(find_binary 'Mica Studio.app/Contents/MacOS/Mica Studio') || shc=
 shpack=$(find_binary 'Mica Archive.app/Contents/MacOS/shpack') || shpack=
-if [ "$only" = shc ]; then shpack=; fi
-if [ "$only" = shpack ]; then shc=; fi
-[ -n "$shc$shpack" ] || fail 'App not found. Use --apps-dir DIR / 未找到对应应用，请用 --apps-dir 指定应用所在目录。'
+mica=$(find_binary 'Mica Archive.app/Contents/MacOS/mica') || mica=
+case "$only" in
+    shc) shpack=; mica= ;;
+    shpack) shc=; mica= ;;
+    mica) shc=; shpack= ;;
+esac
+[ -n "$shc$shpack$mica" ] || fail 'App not found. Use --apps-dir DIR / 未找到对应应用，请用 --apps-dir 指定应用所在目录。'
 
 mkdir -p -- "$bin"
 bin=$(cd -P -- "$bin" && pwd -P)
 marker='# Mica CLI launcher'
 # Check every requested name before installing anything.
-for name in shc shpack; do
+for name in mica shc shpack; do
     [ -n "${!name}" ] || continue
     dest="$bin/$name"
     if [ -L "$dest" ] || { [ -e "$dest" ] && {
@@ -87,7 +92,7 @@ done
 
 tmp=
 trap 'if [ -n "$tmp" ]; then rm -f -- "$tmp"; fi' EXIT
-for name in shc shpack; do
+for name in mica shc shpack; do
     [ -n "${!name}" ] || continue
     dest="$bin/$name"
     tmp=$(mktemp "$bin/.mica.XXXXXXXX")

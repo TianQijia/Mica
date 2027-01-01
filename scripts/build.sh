@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compile both applications, both standalone CLIs and the C decoder.
+# Compile both applications, the three standalone CLIs and the C decoder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
@@ -22,7 +22,7 @@ export MICA_JXL_DIR="${MICA_JXL_DIR:-$PWD/build/jxl}"
 ./scripts/macos/build-studio.sh
 ./scripts/macos/package-archive.sh
 cp 'build/macos/archive/Mica Archive.app/Contents/MacOS/shpack' "$MICA_BINDIR/shpack"
-for product in 'build/macos/studio/Mica Studio.app' 'build/macos/archive/Mica Archive.app' build/bin/shc build/bin/shpack; do
+for product in 'build/macos/studio/Mica Studio.app' 'build/macos/archive/Mica Archive.app' build/bin/mica build/bin/shc build/bin/shpack; do
     codesign --verify --strict --deep "$product"
 done
 cmp <(build/bin/shc --formats) <(build/bin/shpack --formats)

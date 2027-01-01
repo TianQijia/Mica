@@ -1,5 +1,5 @@
 #pragma once
-#include "../../engine/gpu/common/runtime/mixed_prepared.hpp"
+#include "../runtime/mixed_prepared.hpp"
 // Host-only batch orchestration shared by CUDA and Metal. GPU work remains
 // on the invoking thread, so a single device context and its scratch buffers
 // can be reused without cross-thread driver calls.

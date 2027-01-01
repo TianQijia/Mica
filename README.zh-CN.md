@@ -2,6 +2,9 @@
 
 # Mica · 云母
 
+源码构建提供[统一命令行 `mica`](docs/MICA-CLI.md) 和 [C++ 预览接口](docs/MICA-VIEWER.md)。
+用 `mica pack photo.gsc photo.png` 保留图片原件，用 `mica pack photos.gsa photos/` 创建归档。
+
 [English](README.md) · [下载最新稳定版](https://github.com/TianQijia/Mica/releases/latest) · [从源码构建](docs/BUILD.md) · [QOI 基准](benchmark/)
 
 Mica 是一组适用于 macOS 和 Windows 的离线工具，并提供 Linux x86-64 源码构建的独立命令行工具。**Mica Studio** 用于压缩和浏览单张图片，**Mica Archive** 用于打包文件夹并逐字节恢复原件。两款应用均有独立的命令行工具。

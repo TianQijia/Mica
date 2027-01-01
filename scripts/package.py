@@ -118,21 +118,22 @@ def main():
             raise ValueError("Studio and Archive must use distinct icons")
         cli = scratch / "Mica-CLI"
         cli.mkdir()
-        for command in ("shc", "shpack"):
+        shutil.copy2(ROOT / "docs/MICA-CLI.md", cli)
+        for command in ("mica", "shc", "shpack"):
             shutil.copy2(ROOT / "build/bin" / command, cli)
         for filename, original in NOTICES.items():
             shutil.copyfile(original, cli / filename)
         notices = APPS["Archive"] / "Contents/Resources/THIRD-PARTY.txt"
         shutil.copyfile(notices, cli / "THIRD-PARTY.txt")
         (cli / "README.txt").write_text(
-            "Mica CLI for macOS 26+ on Apple silicon. Run ./shc --help or ./shpack --help.\n"
-            "适用于配备 Apple 芯片的 macOS 26 或更高版本。运行 ./shc --help 或 ./shpack --help。\n"
+            "Mica CLI for macOS 26+ on Apple silicon. Run ./mica --help.\n"
+            "适用于配备 Apple 芯片的 macOS 26 或更高版本。运行 ./mica --help。\n"
             "English / 中文  https://github.com/TianQijia/Mica\n"
             "This software is based in part on the work of the Independent JPEG Group.\n")
         recovered = zip_tree(cli, outputs / f"Mica-CLI-{VERSION}-{ARCH}.zip", scratch / "unpacked")
-        for command in ("shc", "shpack"):
+        for command in ("mica", "shc", "shpack"):
             verify(recovered / command)
-            run(recovered / command, "--version")
+            run(recovered / command, "--help" if command == "mica" else "--version")
         installer(scratch, outputs / f"Mica-{VERSION}-{ARCH}.pkg")
         checksums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
                             for p in sorted(outputs.iterdir()))

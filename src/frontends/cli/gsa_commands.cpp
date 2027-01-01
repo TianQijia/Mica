@@ -1,4 +1,5 @@
 #include "gsc_commands.hpp"
+#include "viewer_terminal.hpp"
 #include "archive_output.hpp"
 #include "../../engine/archive/container/jobs.hpp"
 #include "../../engine/archive/container/progress.hpp"
@@ -23,7 +24,11 @@ void list(const fs::path& path, bool json, bool tsv) {
     auto& out=std::cout;
     auto begin=[&](const gsa1::Summary& info) {
         if (tsv) out << info.original << '\t' << info.packed << '\t' << info.entries << '\n';
-        if (json) out << "{\"version\":1,\"format\":\"GSA1\",\"original\":" << info.original
+        if (json) out << "{\"version\":1,\"format\":\"GSA1\","
+#ifdef MICA_UNIFIED
+                      << "\"contentVerified\":false,\"indexSha256\":\"" << shp::hex(info.indexSha256) << "\","
+#endif
+                      << "\"original\":" << info.original
                       << ",\"packed\":" << info.packed << ",\"blocks\":" << info.blocks
                       << ",\"storedAccounting\":\"proportional\",\"entries\":[";
     };
@@ -54,7 +59,11 @@ void list(const fs::path& path, bool json, bool tsv) {
     const auto info=gsa1::visit(path,begin,entry);
     if (json) out << "]}\n";
     else if (!tsv) out << "GSA1 · " << info.entries << " 项 · " << info.original
-                       << " → " << info.packed << " B\n";
+                       << " → " << info.packed << " B"
+#ifdef MICA_UNIFIED
+                       << " · 未校验内容"
+#endif
+                       << '\n';
 }
 } // namespace
 
@@ -72,34 +81,46 @@ int archiveMain(const vector<string>& args,Backend selection) {
         check(writing || verify || op == "unpack", "Unsupported GSA1 operation");
         size_t i = 2;
         unsigned jobs = shjobs::automatic();
-        bool fast = false,cpuJpeg=false;
+        bool fast = false,cpuJpeg=false,explicitJobs=false,showProgress=false;
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
-            if (flag == "--progress") progress.enable();
-            else if (flag == "--fast") {
+            if (flag == "--progress") {
+                check(!showProgress,"Repeated GSA1 option: --progress");
+                showProgress=true;
+            } else if (flag == "--fast") {
                 check(writing && !fast, "Use --fast once when packing GSA1");
                 fast = true;
             } else if(flag=="--cpu-jpeg"){
                 check(writing&&!cpuJpeg,"Use --cpu-jpeg once when packing GSA1");cpuJpeg=true;
-            } else if (flag == "--jobs" && i < args.size()) jobs = shp::number(args[i++], shjobs::limit);
+            } else if (flag == "--jobs" && !explicitJobs && i < args.size()) {
+                explicitJobs=true;
+                jobs=shp::number(args[i++],shjobs::limit);
+            }
             else throw Error("Unknown or incomplete GSA1 option: " + flag);
         }
+        ReadOptions options;
+        options.jobs=jobs;
+        options.backend=selection;
+        subscribeProgress(options,showProgress);
         const size_t count = args.size() - i;
         if (writing) {
             check(count >= 2 && !(fast&&cpuJpeg), "Expected GSA1 pack [--fast|--cpu-jpeg] OUT PATH...");
             const auto start = args.begin() + vector<string>::difference_type(i + 1);
-            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast,cpuJpeg,selection);
+            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),options,fast,cpuJpeg);
             std::cout << "GSA1 · " << info.entries << " 项 · " << info.blocks
                       << " 个批次 · " << info.original << " → " << info.packed << " B";
             reportBuffers(info);
             return 0;
         }
-        check(verify ? count == 1 : (count == 2 || count == 3), "Invalid GSA1 arguments");
-        if (!verify) check(!args[i + 1].empty() && (count == 2 || !args[i + 2].empty()),
-                           "Empty GSA1 destination or selector");
-        const auto info=gsa1::restore(fs::u8path(args[i]),verify ? fs::path{} : fs::u8path(args[i+1]),
-                                      count==3 ? args[i+2] : "",jobs,selection);
+        check(verify ? count == 1 : count >= 2, "Invalid GSA1 arguments");
+        vector<string> members;
+        if (!verify) {
+            check(!args[i+1].empty(), "Empty GSA1 destination");
+            members.assign(args.begin()+i+2,args.end());
+        }
+        const auto info=gsa1::restoreSelected(fs::u8path(args[i]),verify ? fs::path{} : fs::u8path(args[i+1]),
+                                              members,options);
         std::cout << (verify ? "GSA1 · 全部内容校验通过" : "GSA1 · 解压并校验通过");
         reportBuffers(info);
         return 0;

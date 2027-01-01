@@ -1,4 +1,5 @@
 #include "gsc1.hpp"
+#include "viewer.hpp"
 #include <thread>
 #include "../../../common/image_limits.hpp"
 
@@ -448,6 +449,14 @@ size_t Codec::deviceBytes() const {
     if (native) return native->context().allocated;
 #endif
     return 0;
+}
+DeviceUsage::~DeviceUsage() {
+    const Codec* active=owner ? owner->get() : codec;
+    if (output && active) {
+        output->backend=active->backend();
+        output->peakDeviceBytes=std::max(output->peakDeviceBytes,active->devicePeak());
+        output->deviceBudget=active->onCpu()?0:active->limit();
+    }
 }
 void Codec::releaseScratch() noexcept {
 #ifdef MICA_METAL

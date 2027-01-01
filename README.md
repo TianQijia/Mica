@@ -2,6 +2,10 @@
 
 # Mica
 
+Source builds include the [unified `mica` CLI](docs/MICA-CLI.md) and
+[C++ viewer API](docs/MICA-VIEWER.md). Use `mica pack photo.gsc photo.png`
+to preserve an original, or `mica pack photos.gsa photos/` for an archive.
+
 [中文安装与使用](README.zh-CN.md) · [Download latest release](https://github.com/TianQijia/Mica/releases/latest) · [Build from source](docs/BUILD.md) · [QOI benchmark](benchmark/)
 
 Mica is a pair of offline tools for lossless images and archives on macOS and Windows, with source-built command lines also available on Linux x86-64. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Both have command-line tools.

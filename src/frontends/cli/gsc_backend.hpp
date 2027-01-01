@@ -4,23 +4,26 @@
 #include <optional>
 
 namespace mica::gsc::cli {
+enum class Tool { studio, archive, unified };
+
 // Consume only the option prefix. A member name or path after "--" may
 // legally have the same spelling as a selection flag.
 struct Selection {
     std::optional<Backend> explicitBackend;
     size_t firstPath=2;
-    Selection(std::vector<std::string>& args,bool archive) {
-        size_t i=args.size()>2 && args[2]=="gsc1" && !archive ? 3 : 2;
+    Selection(std::vector<std::string>& args, Tool tool) {
+        size_t i=args.size()>2 && args[2]=="gsc1" && tool==Tool::studio ? 3 : 2;
         while (i<args.size() && args[i].rfind("--",0)==0) {
             const std::string flag=args[i];
             if (flag=="--") {++i;break;}
-            if (flag=="--backend" || (archive && (flag=="--cuda" || flag=="--metal"))) {
+            if (flag=="--backend" || (tool!=Tool::studio && (flag=="--cuda" || flag=="--metal")) ||
+                (tool==Tool::unified && flag=="--cpu")) {
                 check(!explicitBackend,"Repeated GSC1/GSA1 backend selection");
                 size_t end=i+1;
                 if (flag=="--backend") {
                     check(end<args.size(),"Missing --backend value");
                     explicitBackend=parseBackend(args[end++]);
-                } else explicitBackend=flag=="--metal"?Backend::metal:Backend::cuda;
+                } else explicitBackend=parseBackend(flag.substr(2));
                 args.erase(args.begin()+i,args.begin()+end);
                 continue;
             }

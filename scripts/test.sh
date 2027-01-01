@@ -34,7 +34,8 @@ clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_bmp_layout.cpp -o "$w
 clang++ -std=c++17 -O2 -Wall -Wextra -Werror tests/gpu/gsc_tiff_layout.cpp -o "$work/gsc_tiff_layout"
 python3 -B tests/cuda/test_tiff_native.py --host-parser "$work/gsc_tiff_layout"
 HOME="$work" ./scripts/install-cli.sh --bin-dir "$work/cli" >/dev/null
-[[ -x "$work/cli/shc" && -x "$work/cli/shpack" ]]
+[[ -x "$work/cli/shc" && -x "$work/cli/shpack" && -x "$work/cli/mica" ]]
+"$work/cli/mica" --help
 HOME="$work" ./scripts/install-cli.sh --apps-dir "$PWD/build/macos/studio" --bin-dir "$work/studio" >/dev/null
 [[ -x "$work/studio/shc" && ! -e "$work/studio/shpack" ]]
 if [[ "$*" != *--gui* ]]; then exit 0; fi

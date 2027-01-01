@@ -28,6 +28,10 @@ elif [[ "${1:-}" != --test || $# -gt 1 ]]; then
     echo "请先构建 shpack" >&2
     exit 2
 fi
+if [[ -n "${MICA_CLI:-}" ]]; then
+    cp -L "$MICA_CLI" "$mac/mica"
+    codesign -f -s - "$mac/mica"
+fi
 codesign -f -s - "$app"
 codesign --verify --strict --deep "$app"
 if [[ "${1:-}" == --test ]]; then

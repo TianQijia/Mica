@@ -2,6 +2,7 @@
 #include "gsc_source_layout.hpp"
 #include "gsc1.hpp"
 #include "gsc_tiff_source.hpp"
+#include "viewer.hpp"
 #include <memory>
 
 namespace mica::gsc {
@@ -15,6 +16,9 @@ Bytes storeBmpSource(const Bytes& input);
 Bytes restoreStoredBmpSource(const Bytes& stream,U original,const std::array<Byte,32>& digest);
 Bytes restoreBmpSource(Codec& codec,PngBatches& scratch,const Bytes& stream,U original,
                        const std::array<Byte,32>& digest);
+Preview previewBmp(Codec& codec, const Bytes& stream, U original,
+                   const std::array<Byte,32>& digest, const ReadOptions& options);
+void validateOriginal(const Header& expected, const Bytes& original);
 
 // One session per CLI batch; GPU recipe construction and replay are the same
 // implementation used by GSA1. The returned frames never depend on neighbours.
