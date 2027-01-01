@@ -410,7 +410,7 @@ struct BatchLimits {
         bmpBytes=U(std::min<size_t>(maxBmpBatch,std::max<size_t>(1,units/12)*mib));
     }
 };
-void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_ptr<Codec>& device,bool fast,bool cpuJpeg,Backend backend,unsigned codecJobs,const ReadOptions& options) {
+void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_ptr<Codec>& device,bool fast,bool cpuJpeg,Backend backend,const ReadOptions& options) {
     struct Node { fs::path path; string name; };
     vector<Node> pending;
     for (const auto& arg : sources) {
@@ -468,7 +468,7 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_
         e.jpeg=cpuJpeg&&!fast&&e.size<=cpuBytes&&jpegCandidate(e);
     });
     if(std::any_of(c.entries.begin(),c.entries.end(),[](const Entry& e){return e.pngRows||e.bmpRows;}))
-        device=std::make_unique<Codec>(backend,codecJobs);
+        device=std::make_unique<Codec>(backend,workBudget(jobs,backend).inner);
     const BatchLimits limits(device?device->limit():0);
     for(auto& e:c.entries){
         const U rows=e.pngRows;
@@ -1421,15 +1421,16 @@ Summary packImpl(const fs::path& output, const vector<string>& sources, bool fas
     std::unique_ptr<Codec> codec;
     DeviceUsage usage(op.options,codec);
     Catalog c;
-    auto schedule=workBudget(jobs,backend);
-    scan(c,sources,jobs,codec,fast,cpuJpeg,backend,schedule.inner,op.options);
+    // Choosing the automatic device can load a driver. Defer it until
+    // the scan has found a candidate that actually needs an image codec.
+    scan(c,sources,jobs,codec,fast,cpuJpeg,backend,op.options);
     op.options.checkpoint();
     op.total=c.batches.size()*2;
     const bool imageWork=std::any_of(c.batches.begin(),c.batches.end(),[](const Batch& b){
         return b.kind==ordinary || b.kind==pictures || b.kind==bitmap || b.kind==tiffRecipe;
     });
-    if (!imageWork) schedule={jobs,1};
-    else if (codec) schedule=budgetForInner(jobs,codec->cpuJobs());
+    const auto schedule=imageWork && codec ? budgetForInner(jobs,codec->cpuJobs())
+                                           : workBudget(jobs,backend,imageWork);
     Stage stage(output);
     auto path = stage.dir / "bundle";
     Output file(path, 0644);
