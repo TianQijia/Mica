@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Mica</string>
+<key>CFBundleDisplayName</key><string>Mica</string>
+<key>CFBundleExecutable</key><string>Mica</string>
+<key>CFBundleIconFile</key><string>Mica.icns</string>
+<key>CFBundleIdentifier</key><string>io.github.tianqijia.mica.desktop</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>CFBundleLocalizations</key><array><string>zh-Hans</string></array>
+<key>CFBundleShortVersionString</key><string>2.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDocumentTypes</key><array>
+<dict><key>CFBundleTypeName</key><string>Mica 归档</string><key>CFBundleTypeRole</key><string>Viewer</string>
+<key>LSHandlerRank</key><string>Default</string><key>LSItemContentTypes</key><array><string>io.github.tianqijia.mica.gsa</string><string>com.shihui.shpack.archive</string></array></dict>
+<dict><key>CFBundleTypeName</key><string>Mica 图像</string><key>CFBundleTypeRole</key><string>Viewer</string>
+<key>LSHandlerRank</key><string>Default</string><key>LSItemContentTypes</key><array><string>io.github.tianqijia.mica.gsc</string><string>com.shihui.shc</string></array></dict>
+<dict><key>CFBundleTypeName</key><string>图片</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.image</string></array></dict>
+</array>
+<key>UTExportedTypeDeclarations</key><array>
+<dict><key>UTTypeIdentifier</key><string>io.github.tianqijia.mica.gsa</string><key>UTTypeDescription</key><string>Mica GSA</string>
+<key>UTTypeConformsTo</key><array><string>public.archive</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>gsa</string></array></dict></dict>
+<dict><key>UTTypeIdentifier</key><string>io.github.tianqijia.mica.gsc</string><key>UTTypeDescription</key><string>Mica GSC</string>
+<key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>gsc</string></array></dict></dict>
+</array></dict></plist>
