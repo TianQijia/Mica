@@ -48,6 +48,12 @@ relative paths under a new directory. GSC export restores the original or
 a PNG for a pixel-only frame. The active image and queue selection are
 independent of the set being encoded.
 
+Opening a GSC reads its fixed header. Each subsequent preview, verification
+or export checks the file identity, size, write time and declared header
+under a read share. Reopen a file after replacing it. A GSA operation checks
+the index digest captured on open. These checks keep the document selection
+bound to its source. Only a successful content check verifies the data.
+
 `--archive` and `--images` preload input paths in a new task. `--output PATH`
 preselects a new destination for the next save. Creating output still requires
 a user action. Use a new directory for archive extraction or multiple images
@@ -75,3 +81,5 @@ stale results and keeps at most one queued replacement. There is no preview
 file or retained image cache. WIC displays the first frame of multi-frame
 sources. An unsupported system image decoder does not prevent exporting
 a recoverable original.
+Changing the preview budget invalidates any decode in flight. A device
+operation already submitted can continue until its next cancellation point.

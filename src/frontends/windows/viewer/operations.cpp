@@ -3,6 +3,7 @@
 #include "../../../engine/platform/windows/gsa_paths.hpp"
 #include <shellapi.h>
 #include <algorithm>
+#include <memory>
 #include <set>
 #include <utility>
 
@@ -10,6 +11,32 @@ namespace mica::win2 {
 namespace {
 using gsc::ReadOptions;
 namespace native = shfile::native;
+
+// Leave the input unlocked while idle. During each GSC operation keep
+// a read-only share open across the core's own opens and publication.
+class ImageRead {
+    std::unique_ptr<void, decltype(&CloseHandle)> handle{nullptr, CloseHandle};
+public:
+    BY_HANDLE_FILE_INFORMATION info{};
+    explicit ImageRead(const Path& path) {
+        auto file = CreateFileW(native::inputPath(path).c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        gsc::check(file != INVALID_HANDLE_VALUE, "无法读取图片，请重新打开文件。");
+        handle.reset(file);
+        gsc::check(GetFileInformationByHandle(file, &info), "无法读取文件信息，请重新打开文件。");
+    }
+    ImageRead(const Path& path, const BY_HANDLE_FILE_INFORMATION& opened,
+              const gsc::Inspection& header) : ImageRead(path) {
+        gsc::check(info.dwVolumeSerialNumber == opened.dwVolumeSerialNumber &&
+                   info.nFileIndexHigh == opened.nFileIndexHigh &&
+                   info.nFileIndexLow == opened.nFileIndexLow &&
+                   info.nFileSizeHigh == opened.nFileSizeHigh &&
+                   info.nFileSizeLow == opened.nFileSizeLow &&
+                   !CompareFileTime(&info.ftLastWriteTime, &opened.ftLastWriteTime) &&
+                   gsc::inspectJson(gsc::inspect(path)) == gsc::inspectJson(header),
+                   "文件已更改，请重新打开。");
+    }
+};
 
 bool suffix(const Path& path, const wchar_t* extension) {
     return !_wcsicmp(path.extension().c_str(), extension);
@@ -123,11 +150,13 @@ void App::openFile(Path file) {
                 setMessage(L"就绪 · " + summary());
             };
         }
+        const ImageRead source(file);
         auto metadata = gsc::inspect(file);
         options.checkpoint();
-        return [this, file, metadata = std::move(metadata)]() mutable {
+        return [this, file, metadata = std::move(metadata), opened = source.info]() mutable {
             doc = file;
             page = Page::image;
+            imageFileInfo = opened;
             header = std::move(metadata);
             refresh();
             setMessage(L"内容未校验");
@@ -181,12 +210,15 @@ void App::openPreview() {
     previewing = !source;
     touched = Clock::now();
     adjustControls();
-    queue(Work::image, L"读取图片", [this, input, member, name, source](const ReadOptions& task) {
+    queue(Work::image, L"读取图片", [this, input, member, name, source, opened = imageFileInfo,
+                                   expected = header](const ReadOptions& task) {
         bool exact = false;
         Surface image;
         if (source) {
             image = decodeFile(input, task);
         } else {
+            std::optional<ImageRead> lock;
+            if (member.empty()) lock.emplace(input, opened, expected);
             auto data = member.empty() ? gsc::preview(input, task) : gsc::gsa1::preview(input, member, task);
             exact = data.originalVerified;
             image = decodePreview(std::move(data), task);
@@ -287,12 +319,14 @@ void App::createOutput(bool exportOne) {
     lastSaved.clear();
     const auto imageMode = pixels ? gsc::ImageMode::pixels : gsc::ImageMode::original;
     queue(Work::save, L"准备保存", [this, mode, selected, dest, input = doc, imageMode, quick = fast,
+                                   opened = imageFileInfo, expected = header,
                                    files = std::move(files), names = std::move(names)](const ReadOptions& task) {
         if (mode == Page::archive) {
             auto options = task;
             options.requireSelection = selected;
             gsc::gsa1::restoreSelected(input, dest, names, options);
         } else if (mode == Page::image) {
+            const ImageRead lock(input, opened, expected);
             gsc::unpackImage(input, dest, task);
         } else if (mode == Page::create) {
             std::vector<std::string> utf8;
@@ -318,12 +352,16 @@ void App::verify() {
     const bool selected = bundle && index.selectedCount();
     auto names = bundle ? index.selection() : gsc::gsa1::Selection{};
     verified = false;
-    queue(Work::verify, L"正在校验", [this, input = doc, bundle, selected, names = std::move(names)](const ReadOptions& task) {
+    queue(Work::verify, L"正在校验", [this, input = doc, bundle, selected, opened = imageFileInfo,
+                                     expected = header, names = std::move(names)](const ReadOptions& task) {
         if (bundle) {
             auto options = task;
             options.requireSelection = selected;
             gsc::gsa1::restoreSelected(input, {}, names, options);
-        } else gsc::verifyImage(input, task);
+        } else {
+            const ImageRead lock(input, opened, expected);
+            gsc::verifyImage(input, task);
+        }
         return [this, selected] {
             verified = !selected;
             setMessage(selected ? L"所选项目校验通过" : L"校验通过");

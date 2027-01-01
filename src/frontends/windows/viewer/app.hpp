@@ -71,6 +71,7 @@ class App {
     Path doc,output,lastSaved;
     Catalog index;
     gsc::Inspection header;
+    BY_HANDLE_FILE_INFORMATION imageFileInfo{};
     bool verified=false,previewing=false,originalVerified=false;
     bool fast=false,pixels=false,filtering=false,review=false;
     std::vector<Source> sources;

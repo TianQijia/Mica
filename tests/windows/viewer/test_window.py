@@ -28,6 +28,7 @@ from test_source_exact import make_bmp
 # WM_COMMAND identifiers shared with the ordinary menus and accelerators.
 BACK, FORWARD, PRIMARY, VERIFY, CANCEL, PREVIEW, EXIT_PREVIEW, SEARCH = range(101, 109)
 CLOSE, GALLERY, LIST, COMPACT, CLEAR, PREV, NEXT, TOGGLE, SELECT_ALL, ENTER = range(109, 119)
+EXPORT, BUDGET_SMALL, BUDGET_NORMAL = 129, 154, 155
 STATUS, PROGRESS, FILTER = 501, 502, 503
 HOME, DOWN = 0x24, 0x28
 
@@ -248,7 +249,8 @@ class Run:
         samples = [row for row in events if row["event"] == "state"]
         cycles = [row for row in samples if (row["checkpoint"] or "").startswith("cycle-")]
         released = [row for row in samples if row["checkpoint"] in
-                    ("exit-preview", "closed-document", "cancelled-preview", "failed-preview")]
+                    ("exit-preview", "closed-document", "cancelled-preview", "failed-preview",
+                     "budget-failed", "source-changed", "A4-cancelled")]
         assert cycles and all(row["previewBytes"] == 257*129*4 for row in cycles), cycles
         assert all((row["peakDeviceBytes"] > 0) == (self.backend == "cuda") for row in cycles)
         assert released and all(row["previewBytes"] == 0 for row in released), released
@@ -415,6 +417,27 @@ def single_test(run, root):
     print("PASS GSC header, raster, verification, preview, exact export and corruption", flush=True)
 
 
+def replaced_input_test(run, root):
+    source = root / "changed.gsc"
+    target = root / "wrong-original.png"
+    source.write_bytes((root / "a.png.gsc").read_bytes())
+    with Viewer(run, "--output", target, "--", source) as ui:
+        ui.command(VERIFY)
+        ui.expect("校验通过")
+        ui.command(PREVIEW)
+        ui.preview(source.name)
+        replacement = root / "new-file.gsc"
+        replacement.write_bytes((root / "pixels.gsc").read_bytes())
+        replacement.replace(source)
+        for action in (VERIFY, PREVIEW, EXPORT):
+            ui.command(action)
+            ui.expect("失败", name="重新打开")
+            ui.sample("source-changed")
+            assert ui.last[1] < 100 and not target.exists()
+        ui.shot("B2-source-changed")
+    print("PASS changed GSC source invalidates preview, verification and export", flush=True)
+
+
 def writing_test(run, root):
     source, archive = root / "input", root / "新归档.gsa"
     with Viewer(run, "--archive", "--output", archive, "--", *sorted(source.iterdir())) as ui:
@@ -469,6 +492,25 @@ def cancelled_preview_test(run, root):
         ui.shot("A4-broken-image")
         ui.command(NEXT)
         ui.preview(a.name)
+        ui.command(NEXT)
+        assert win.visible(ui.item(PROGRESS))
+        # Lower the limit while the previous 256 MiB request is still in flight.
+        ui.command(BUDGET_SMALL)
+        ui.expect("失败", name="预算")
+        ui.sample("budget-failed")
+        ui.shot("A4-budget")
+        ui.command(BUDGET_NORMAL)
+        ui.command(PREVIEW)
+        ui.preview(large.name)
+        ui.command(PREV)
+        ui.preview(a.name)
+        for _ in range(12):
+            ui.command(NEXT)
+            ui.command(CANCEL)
+            ui.expect("已取消")
+            ui.sample("cancelled-preview")
+            ui.command(PREV)
+            ui.preview(a.name)
     print("PASS cancellation and decode failure release the surface, then recover", flush=True)
 
 
@@ -511,6 +553,7 @@ def exercise(run, root, cycles):
     with isolated_desktop():
         archive_test(run, root, cycles)
         single_test(run, root)
+        replaced_input_test(run, root)
         writing_test(run, root)
         cancelled_preview_test(run, root)
         cancellation_test(run, root)

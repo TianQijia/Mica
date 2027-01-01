@@ -130,7 +130,8 @@ void App::poll(){
                 event.reset();
                 setMessage(L"已取消");
             } else if(update.error){
-                if(previous==Work::image) {
+                if(page==Page::image) verified=false;
+                if(previous==Work::image || active.width) {
                     if(event && event->state==gsc::TaskState::succeeded) event.reset();
                     const auto id=pictureId;
                     resetImage();
@@ -189,7 +190,7 @@ void App::reset(Page next){
     stopping=false;
     resetImage();
     event.reset();
-    index={};header={};doc.clear();lastSaved.clear();
+    index={};header={};imageFileInfo={};doc.clear();lastSaved.clear();
     sources.clear();marked.clear();
     page=next; focus=0;
     verified=review=previewing=filtering=pixels=false;
@@ -371,7 +372,7 @@ void App::command(int cmd,size_t id){
             setMessage(L"设备  ·  "+wide(gsc::backendName(backend)));break;
         case BudgetSmall: case BudgetNormal: case BudgetLarge:
             limit=size_t(cmd==BudgetSmall?64:cmd==BudgetNormal?256:512)<<20;
-            if (previewing || active.width) openPreview();
+            if (job==Work::image || previewing || active.width) openPreview();
             break;
         case Primary:
             if(page==Page::image&&!previewing)openPreview();
