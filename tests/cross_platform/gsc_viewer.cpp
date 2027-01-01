@@ -186,6 +186,10 @@ void diskOperations(const fs::path& root, Backend backend, const Bytes& png, con
           "Wrong raster pack result");
     expect(TaskKind::encodeImage,TaskState::succeeded,true);
     check(verifyImage(pixels,opt).mode==ImageMode::pixels,"Wrong raster verify");
+    check(std::any_of(events.begin(),events.end(),[&](const ProgressEvent& event){
+        const auto& lane=backend==Backend::cpu?event.cpu:event.gpu;
+        return lane.backend==backend && lane.phase==Phase::verifying && lane.active;
+    }),"Raster CRC verification ran without a matching backend activity");
     expect(TaskKind::verifyImage,TaskState::succeeded);
     const auto exported=unpackImage(pixels,generated,opt);
     check(exported.outputBytes==fs::file_size(generated) && exported.extension==".png",
@@ -240,6 +244,52 @@ void diskOperations(const fs::path& root, Backend backend, const Bytes& png, con
     expect(TaskKind::encodeBatch,TaskState::succeeded,true);
     check(readOriginal(queue/"source.gsc")==png && readOriginal(queue/"restored.gsc")==png,
           "Queue originals differ");
+}
+
+void verification(const fs::path& root, Backend backend, const Bytes& png,
+                  const Bytes& transparent, const Bytes& bmp, const Bytes& gif) {
+    shfile::Stage scratch(root/"verification");
+    const auto raw=scratch.dir/"stored";
+    fs::create_directory(raw);
+    save(raw/"opaque.gif.gsc",source::encodeCommonImage(gif));
+    save(raw/"bitmap.gsc",source::storeBmpSource(bmp));
+    ReadOptions task;
+    task.backend=backend;
+    task.jobs=3;
+    ProgressEvent last;
+    task.onProgress=[&](const ProgressEvent& event) { last=event; };
+    check(readOriginal(raw/"opaque.gif.gsc",task)==gif && !last.gpu.total &&
+          last.cpu.completed && last.cpu.bytes>=gif.size(),"Raw IMG1 reported device work");
+    const auto output=scratch.dir/"originals";
+    const auto summary=unpackDirectory(raw,output,task);
+    check(summary.backend==Backend::cpu && !last.gpu.total && last.cpu.completed &&
+          last.published && bytes(output/"opaque.gif")==gif && bytes(output/"bitmap.bmp")==bmp,
+          "Stored original batch used a device or changed data");
+    auto damaged=bytes(raw/"opaque.gif.gsc");
+    damaged.back()^=1;
+    save(raw/"opaque.gif.gsc",damaged);
+    reject([&]{unpackDirectory(raw,scratch.dir/"bad-raw",task);},"Corrupted raw batch published");
+    check(last.state==TaskState::failed && !last.published && !fs::exists(scratch.dir/"bad-raw"),
+          "Raw batch verification did not roll back");
+
+    const auto src=scratch.dir/"pngs", packed=scratch.dir/"records", restored=scratch.dir/"restored";
+    fs::create_directory(src);
+    save(src/"b.png",transparent);
+    save(src/"a.png",png);
+    task.digests=backend==Backend::cpu?DigestPolicy::cpu:DigestPolicy::gpu;
+    packDirectory(src,packed,task);
+    check(readOriginal(packed/"a.gsc",task)==png && readOriginal(packed/"b.gsc",task)==transparent,
+          "Incorrect independent GSC digest order");
+    unpackDirectory(packed,restored,task);
+    check(last.published && bytes(restored/"a.png")==png && bytes(restored/"b.png")==transparent,
+          "PNG batch replay changed original data");
+    damaged=bytes(packed/"b.gsc");
+    damaged[36]^=1; // Valid frame, wrong source digest.
+    save(packed/"b.gsc",damaged);
+    reject([&]{unpackDirectory(packed,scratch.dir/"bad-group",task);},"Bad grouped digest accepted");
+    check(last.state==TaskState::failed && !last.published && !fs::exists(scratch.dir/"bad-group"),
+          "Grouped verification did not roll back");
+    std::cout<<"PASS raw CPU path, grouped SHA-256 order and rollback\n";
 }
 
 void run(const fs::path& root, Backend backend) {
@@ -345,6 +395,7 @@ void run(const fs::path& root, Backend backend) {
     reject<BudgetError>([&]{batch.preview(encoded,sizes,{true,false,true},opt);},"GPB1 exceeded cumulative limit");
     for(const auto& entry:fs::directory_iterator(root)) check(entry.path()==path,"Unexpected preview output");
     diskOperations(root,backend,png,rgb);
+    verification(root,backend,png,transparent,bmp,gif);
 }
 
 // Read-only mode accepts viewer_fixtures.py output from an older binary.
