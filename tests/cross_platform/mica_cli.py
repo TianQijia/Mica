@@ -125,9 +125,9 @@ def exercise(opt, work):
         unusual.mkdir()
         for stem in names:
             (unusual / (stem + ".png")).write_bytes(raw)
-        for op, src, dst, suffix in (("pack", "unusual", "escaped", ".gsc"),
-                                     ("unpack", "escaped", "unescaped", ".png")):
-            invoke(op, "--batch", "--progress", src, dst, progress=True,
+        for op, first, second, suffix in (("pack", "escaped", "unusual", ".gsc"),
+                                          ("unpack", "escaped", "unescaped", ".png")):
+            invoke(op, "--batch", "--progress", first, second, progress=True,
                    expected_names={stem + suffix for stem in names.values()})
         assert tree(unusual) == tree(work / "unescaped")
     invoke("pack", "--pixels", "--batch", "--jobs", "6", "pixel-frames", source / "images",
