@@ -1,6 +1,9 @@
 // GPB1 preserves the PNG shell (including original chunk sizes, order and
 // CRCs). Only IDAT data bytes are replaced. GPU rasters stay on device. CPU rasters stay in host memory.
 #include "gpb1.hpp"
+#ifdef MICA_METAL
+#include "../../metal/png/archive_policy.hpp"
+#endif
 #include "mpr1.hpp"
 #include "png.hpp"
 #ifdef MICA_GSC_CPU
@@ -57,6 +60,9 @@ struct Member {
     const Byte* frame = nullptr;
     U frameSize = 0, recipeBytes = 0;
     ReplayPolicy selection{};
+#ifdef MICA_METAL
+    bool fitArchive=false;
+#endif
 
     void selectPolicy(bool fast, [[maybe_unused]] const Bytes& src) {
         bool longest = false;
@@ -70,6 +76,11 @@ struct Member {
         }
 #endif
         selection = policy(fast, longest);
+#ifdef MICA_METAL
+        fitArchive=gsc_metal::fitArchiveRaster(image.channels,image.bytes,pixels(),fast,longest);
+        // The final saving must still be >=2% of the raster and >=4% of IDAT.
+        if(fitArchive)selection={128,8,2,true,true};
+#endif
     }
     U pixels() const { return image.width * image.height * image.channels; }
     bool worthReplay(U saving) const {
@@ -80,6 +91,9 @@ struct Member {
                Wide(saving) * 50 >= Wide(image.bytes) * minimum;
     }
     bool fit() const {
+#ifdef MICA_METAL
+        if(fitArchive)return true;
+#endif
         return selection.fit && image.channels >= 3 && image.bytes >= (128u << 10) &&
                image.bytes < pixels() && Wide(image.bytes) * 10 >= Wide(pixels()) * 3;
     }
