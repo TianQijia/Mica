@@ -8,7 +8,7 @@
 #include <exception>
 
 extern "C" int sh_cli(int argc,const char** argv){
-    const char* help=R"(Mica Studio 1.6
+    const char* help="Mica Studio " MICA_VERSION R"(
   shc pack   [模式] 图片 输出.shc
   shc unpack [cpu|gpu] 输入.shc 输出.png
   shc verify [cpu|gpu] 输入.shc
@@ -64,7 +64,7 @@ info 仅检查 SHC 档案结构和文件校验值。完整像素校验请用 ver
         }
         puts("");return 0;
     }
-    if(argc==2&&!strcmp(argv[1],"--version")){puts("Mica Studio 1.6 (SHC)");return 0;}
+    if(argc==2&&!strcmp(argv[1],"--version")){puts("Mica Studio " MICA_VERSION " (SHC)");return 0;}
     if(argc<=1||(argc==2&&(!strcmp(argv[1],"--help")||!strcmp(argv[1],"-h")))){fputs(help,stdout);return 0;}
     bool pack=!strcmp(argv[1],"pack"), unpack=!strcmp(argv[1],"unpack"), verify=!strcmp(argv[1],"verify"), inspect=!strcmp(argv[1],"info");
     int minArgs=verify||inspect?3:4;

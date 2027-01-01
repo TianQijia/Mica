@@ -35,7 +35,7 @@ shmode::Id pixelMode(const std::string& name){
 }
 
 void usage(){
-    std::cout<<"Mica Archive 1.7 · .shpack\n"
+    std::cout<<"Mica Archive " MICA_VERSION " · .shpack\n"
           "  shpack --formats | --codecs | --limits | --gpu-features\n"
 #ifdef _WIN32
           "  shpack --devices   列出 Direct3D 设备。可设置 MICA_GPU=auto|nvidia|amd|intel|cpu|设备编号\n"
@@ -102,7 +102,7 @@ int shpack_main(int argc,char** argv){
             for(size_t i=0;i<names.size();i++)std::cout<<(i?" ":"")<<names[i];
             std::cout<<"\n";return 0;
         }
-        if(op=="--version"&&argc==2){std::cout<<"Mica Archive 1.7\n";return 0;}
+        if(op=="--version"&&argc==2){std::cout<<"Mica Archive " MICA_VERSION "\n";return 0;}
         if(op=="pack"||op=="optimize"){
             Options opts;
             bool flags=true,budgetSet=false;

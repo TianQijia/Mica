@@ -34,6 +34,7 @@ esac
 # Build the shared archive and GSC objects once. Keep the launcher and CLI
 # defines out of the objects linked by the viewer tests.
 flags=(-std=c++17 -Os -DNDEBUG -ffp-contract=off -fvisibility=hidden -fvisibility-inlines-hidden
+       "-DMICA_VERSION=\"$(<VERSION)\""
        -mmacosx-version-min=26.0 -Wall -Wextra -fobjc-arc -I"$webp/include" -I"$zst/include"
        -DSHP_PNG_NG -DMICA_GSC_CPU -I"$ng" -I"$png/include" -I"$jpg/include" -I"$tmp"
        ${backend_flags[@]+"${backend_flags[@]}"} ${gsc_simd_flags[@]+"${gsc_simd_flags[@]}"})

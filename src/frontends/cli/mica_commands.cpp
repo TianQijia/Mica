@@ -17,7 +17,8 @@ using Args = std::vector<std::string>;
 
 void usage() {
     std::cout <<
-        "Mica · GSC1 / GSA1\n"
+        "Mica " MICA_VERSION " · GSC1 / GSA1\n"
+        "  mica --version\n"
         "  mica inspect [--json] FILE\n"
         "  mica list [--json] ARCHIVE\n"
         "  mica pack [--fast] [--pixels] OUT.gsc IMAGE\n"
@@ -154,6 +155,10 @@ int operate(Args& args) {
 
 int unifiedMain(Args args) {
     try {
+        if (args.size() == 2 && args[1] == "--version") {
+            std::cout << "Mica " MICA_VERSION "\n";
+            return 0;
+        }
         if (args.size() < 2 || (args.size() == 2 && (args[1] == "--help" || args[1] == "-h"))) {
             usage();
             return 0;
