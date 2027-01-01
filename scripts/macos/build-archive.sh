@@ -27,7 +27,7 @@ case "${SHPACK_BACKEND:-metal}" in
 
   *) echo 'SHPACK_BACKEND should be metal or cpu' >&2; exit 2 ;;
 esac
-backend+=(-DMICA_ARCHIVE -DMICA_GSC_CPU src/frontends/cli/gsc_commands.cpp
+backend+=(${gsc_simd_flags[@]+"${gsc_simd_flags[@]}"} -DMICA_ARCHIVE -DMICA_GSC_CPU src/frontends/cli/gsc_commands.cpp
           "${gsc_core[@]}" "${gsc_spd2[@]}" "${gsc_archive[@]}")
 clang++ -std=c++17 -Os -DNDEBUG -ffp-contract=off -fvisibility=hidden -fvisibility-inlines-hidden \
   -mmacosx-version-min=26.0 -Wall -Wextra -I"$webp/include" -I"$zst/include" \

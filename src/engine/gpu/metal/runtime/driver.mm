@@ -108,8 +108,9 @@ void Context::open() {
     @autoreleasepool {
         check(!impl->device, "Metal context already open");
         auto device = MTLCreateSystemDefaultDevice();
-        check(device && device.hasUnifiedMemory && device.argumentBuffersSupport == MTLArgumentBuffersTier2 &&
-              [device supportsFamily:MTLGPUFamilyApple7], "GSC1 requires Apple silicon and Metal");
+        if (!device || !device.hasUnifiedMemory || device.argumentBuffersSupport != MTLArgumentBuffersTier2 ||
+            ![device supportsFamily:MTLGPUFamilyApple7])
+            throw BackendUnavailable("GSC1 requires Apple silicon and compatible Metal");
         name = device.name.UTF8String;
         impl->device = device;
         impl->queue = [device newCommandQueue];

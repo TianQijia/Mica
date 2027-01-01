@@ -2,6 +2,7 @@
 // Studio and Archive both write complete, verified outputs to an exclusive
 // staging directory on the target volume. Publication must never replace
 // an existing file or directory, even if another writer wins the race.
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <stdexcept>
@@ -101,6 +102,11 @@ class Stage {
     // Apply read-only attributes only after every file has been restored.
     // Reset them if publication fails so a partial tree can be removed.
     std::vector<fs::path> readOnly;
+#else
+    // Staged directories initially permit all owner operations. Track
+    // restrictive final modes before chmod so failed publication can remove
+    // the private tree even if allocation fails during later restoration.
+    std::vector<fs::path> restrictedDirs;
 #endif
 public:
     fs::path dir;
@@ -112,8 +118,17 @@ public:
     Stage(const Stage&)=delete;
     Stage& operator=(const Stage&)=delete;
     ~Stage(){
-        try{if(!dir.empty())native::removeStage(dir);}
-        catch(...){ /* best effort, including during allocation failures */ }
+        try{
+            if(!dir.empty()){
+#ifndef _WIN32
+                // Path component ordering puts parents before their descendants.
+                // Only touch private staged paths, never paths after publication.
+                std::sort(restrictedDirs.begin(),restrictedDirs.end());
+                for(const auto& path:restrictedDirs)::chmod(path.c_str(),0700);
+#endif
+                native::removeStage(dir);
+            }
+        }catch(...){ /* best effort, including during allocation failures */ }
     }
     fs::path child(const std::string& name)const{return native::child(dir,name);}
     void makeDirectory(const std::string& name)const{
@@ -132,7 +147,12 @@ public:
         if(!(mode&0222))readOnly.push_back(child(name));
         return true;
 #else
-        return ::chmod(child(name).c_str(),mode_t(mode&0777))==0;
+        auto path=child(name);
+        const bool restricted=(mode&0700)!=0700;
+        if(restricted)restrictedDirs.push_back(path);
+        if(::chmod(path.c_str(),mode_t(mode&0777))==0)return true;
+        if(restricted)restrictedDirs.pop_back();
+        return false;
 #endif
     }
     void commit(const fs::path& source){

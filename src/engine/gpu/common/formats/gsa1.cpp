@@ -344,11 +344,16 @@ struct BatchLimits {
     }
 };
 
-void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_ptr<Codec>& device,bool fast,bool cpuJpeg,Backend backend) {
+void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_ptr<Codec>& device,bool fast,bool cpuJpeg,Backend backend,unsigned codecJobs) {
     struct Node { fs::path path; string name; };
     vector<Node> pending;
     for (const auto& arg : sources) {
-        const auto absolute = shfile::absolutePath(fs::u8path(arg));
+        auto absolute = shfile::absolutePath(fs::u8path(arg));
+        // A trailing separator leaves an empty filename on POSIX and can
+        // cause symlink_status to follow a directory link. Normalize it before
+        // deriving the archive root name or checking the source type.
+        if (absolute.filename().empty() && absolute != absolute.root_path())
+            absolute = absolute.parent_path();
         check(absolute != absolute.root_path(), "Choose a file or folder below the volume root");
         auto path = shfile::inputPath(absolute);
         const bool omit = sources.size() == 1 && fs::is_directory(fs::symlink_status(path));
@@ -393,7 +398,7 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_
         e.jpeg=cpuJpeg&&!fast&&e.size<=cpuBytes&&jpegCandidate(e);
     });
     if(std::any_of(c.entries.begin(),c.entries.end(),[](const Entry& e){return e.pngRows||e.bmpRows;}))
-        device=std::make_unique<Codec>(backend,jobs);
+        device=std::make_unique<Codec>(backend,codecJobs);
     const BatchLimits limits(device?device->limit():0);
     for(auto& e:c.entries){
         const U rows=e.pngRows;
@@ -499,7 +504,8 @@ struct Input {
     }
 };
 
-void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsigned jobs,bool fast,Backend backend){
+void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsigned jobs,bool fast,Backend backend,WorkBudget schedule){
+    const unsigned codecJobs=schedule.inner;
     std::unique_ptr<PngBatches> scratch;
     auto gpuScratch=[&]() -> PngBatches& {
         check(bool(device),"GSA1 image recipe not admitted");
@@ -623,7 +629,7 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
         // The CPU producer may reject its layout without opening any GPU.
         if(b.kind==tiffRecipe){
             if(!result.packet.tiff){result.needsCpu=true;return result;}
-            if(!device)device=std::make_unique<Codec>(backend,jobs);
+            if(!device)device=std::make_unique<Codec>(backend,codecJobs);
             if(b.raw>std::min<U>(maxBatch,BatchLimits(device->limit()).bmpBytes)){
                 result.needsCpu=true;return result;
             }
@@ -663,15 +669,15 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
             const auto& e=c.entries[p.id];
             progress.step(p.id,e.name,b.kind==jpegRecipe?"CPU JPEG 编码":
                 b.kind==cpuZstd?"CPU Zstd":b.kind==cpuStore?"CPU STORE":
-                b.kind==bitmap&&b.stored==b.raw+source::headerBytes?"CPU STORE BMP":"GPU 图像编码",
+                b.kind==bitmap&&b.stored==b.raw+source::headerBytes?"CPU STORE BMP":"GSC1 图像编码",
                 double(p.offset+p.size)/double(e.size));
         }
     };
-    const auto stats=mixed::runPreparedWithFallback(c.batches.size(),jobs,cap,
+    const auto stats=mixed::runPreparedWithFallback(c.batches.size(),schedule.outer,cap,
         [&](size_t index){const auto kind=c.batches[index].kind;return kind==jpegRecipe||kind==cpuZstd||kind==cpuStore;},
         charge,cpu,prepareGpu,gpu,[](const Encoded&){return false;},write,cpuCompress,
         [](const Encoded& result){return result.needsCpu;});
-    mixed::report("gsa-pack",stats,backend==Backend::cpu);
+    mixed::report("gsa-pack",stats,device&&device->onCpu(),schedule.outer,device?device->cpuJobs():1);
     for(const auto& state:hashes)check(!state,"Incomplete GSA1 CPU original hash");
     const auto index = c.serialize();
     Bytes footerData;
@@ -769,8 +775,9 @@ struct Archive : Catalog {
 
     void restore(std::unique_ptr<Codec>& device,const fs::path& destination,string selection,unsigned jobs,Backend backend,bool pipeline=true){
         std::unique_ptr<PngBatches> scratch;
+        WorkBudget schedule{jobs,1};
         auto gpuScratch=[&]() -> PngBatches&{
-            if(!device)device=std::make_unique<Codec>(backend,jobs);
+            if(!device)device=std::make_unique<Codec>(backend,schedule.inner);
             if(!scratch)scratch=std::make_unique<PngBatches>(*device);
             return *scratch;
         };
@@ -793,6 +800,15 @@ struct Archive : Catalog {
         auto selected = [&](const Entry& e) {
             return selection.empty() || e.name == selection || e.name.rfind(prefix, 0) == 0;
         };
+        const bool imageWork=std::any_of(batches.begin(),batches.end(),[&](const Batch& batch){
+            if (cpuKind(batch)) return false;
+            const auto ranges=pieces(batch);
+            return std::any_of(ranges.begin(),ranges.end(),[&](Piece p){return selected(entries[p.id]);});
+        });
+        if (imageWork) {
+            if (device) schedule=budgetForInner(jobs,device->cpuJobs());
+            else schedule=workBudget(jobs,backend);
+        }
         beginProgress(*this, selection);
         progress.phase(1, verify ? "开始校验" : "开始解压");
         std::unique_ptr<Stage> stage;
@@ -864,7 +880,7 @@ struct Archive : Catalog {
         // Selective load may skip ahead to a large batch; avoid overlapping it.
         const bool selectionLarge=!selection.empty()&&std::any_of(batches.begin(),batches.end(),
             [](const Batch& b){return b.raw>maxBatch;});
-        const bool overlap = !selectionLarge&&pipeline && jobs >= 3 && batches.size() > 1;
+        const bool overlap = !selectionLarge&&pipeline && schedule.outer >= 3 && batches.size() > 1;
         auto save = [&](vector<Piece> ranges, Bytes raw, vector<Bytes> images, unsigned workers,
                         std::optional<source::TiffReplay> tiff={}) {
             if(tiff)source::validateTiffOriginal(raw,*tiff,false);
@@ -954,7 +970,7 @@ struct Archive : Catalog {
                 return Decoded{std::move(packet.ranges),std::move(raw),std::move(images),{},std::move(packet.tiff)};
             };
             const size_t cap=mixed::budget(shlimit::budgetBytes());
-            const auto stats=mixed::runPrepared(work.size(),jobs,cap,
+            const auto stats=mixed::runPrepared(work.size(),schedule.outer,cap,
                 [&](size_t i){return cpuKind(batches[work[i]]);},
                 [&](size_t i){
                     const auto& b=batches[work[i]];
@@ -962,7 +978,7 @@ struct Archive : Catalog {
                     return b.raw>maxBatch?std::max(weight,cap+1):weight;
                 },cpu,prepareGpu,gpu,[](const Decoded&){return false;},
                 [&](size_t,Decoded result){save(std::move(result.ranges),std::move(result.raw),std::move(result.images),1,std::move(result.tiff));});
-            mixed::report(verify?"gsa-verify":"gsa-unpack",stats,backend==Backend::cpu);
+            mixed::report(verify?"gsa-verify":"gsa-unpack",stats,device&&device->onCpu(),schedule.outer,device?device->cpuJobs():1);
         }else{
         std::future<Ready> pending;
         std::future<void> finished;
@@ -973,9 +989,9 @@ struct Archive : Catalog {
             next = packet.index + 1;
             const auto& b = batches[packet.index];
             const bool large=b.raw>maxBatch;
-            if (!large&&!selectionLarge&&jobs > 1 && next < batches.size()&&batches[next].raw<=maxBatch)
+            if (!large&&!selectionLarge&&schedule.outer > 1 && next < batches.size()&&batches[next].raw<=maxBatch)
                 pending = std::async(std::launch::async, load, next);
-            const auto workers = jobs - unsigned(pending.valid());
+            const auto workers = schedule.outer - unsigned(pending.valid());
             Bytes raw;vector<Bytes> images;
             decodeDevice(packet,raw,images);
             if (overlap&&!large) {
@@ -1016,14 +1032,20 @@ Summary pack(const fs::path& output, const vector<string>& sources, unsigned job
     progress.phase(0, "扫描目录");
     std::unique_ptr<Codec> codec;
     Catalog c;
-    scan(c,sources,jobs,codec,fast,cpuJpeg,backend);
+    auto schedule=workBudget(jobs,backend);
+    scan(c,sources,jobs,codec,fast,cpuJpeg,backend,schedule.inner);
+    const bool imageWork=std::any_of(c.batches.begin(),c.batches.end(),[](const Batch& b){
+        return b.kind==ordinary || b.kind==pictures || b.kind==bitmap || b.kind==tiffRecipe;
+    });
+    if (!imageWork) schedule={jobs,1};
+    else if (codec) schedule=budgetForInner(jobs,codec->cpuJobs());
     Stage stage(output);
     auto path = stage.dir / "bundle";
     Output file(path, 0644);
     progress.interval(0, 65);
     beginProgress(c);
     progress.phase(1, "混合编码 (CPU Zstd / STORE / GSC1 图像)");
-    writeArchive(c, codec, file, jobs, fast,backend);
+    writeArchive(c, codec, file, jobs, fast,backend,schedule);
     progress.interval(65, 99);
     progress.phase(0, "复核归档");
     Archive saved(path);

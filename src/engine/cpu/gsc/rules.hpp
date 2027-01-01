@@ -26,7 +26,10 @@ namespace gsc_pal_ans { using std::min; using std::max; using std::abs; }
 #define GSC_LOCAL
 #define GSC_GLOBAL
 #include "../../gpu/common/entropy/bytes.cuh"
+#include "simd.hpp"
+#define GSC_HOST_SIMD
 #include "../../gpu/common/image/prediction.cuh"
+#undef GSC_HOST_SIMD
 #include "../../gpu/common/image/palette.cuh"
 #undef GSC_FN
 #undef GSC_CONST

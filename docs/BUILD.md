@@ -64,8 +64,18 @@ Mica 1.3.0 包含 Studio 1.6、Archive 1.7 和原生 SHC 解码库 1.3。开发�
 
 [Tests](../.github/workflows/test.yml) run on pushes and pull requests to `main`. The [shared build](../.github/workflows/build.yml) runs on a GitHub-hosted macOS 26 arm64 runner with Python 3.13 and Pillow 11.3.0. It logs the SDK and Homebrew versions, builds all desktop targets, runs `make test`, expands the ZIPs and PKG, checks the notices and validates SHA-256 sums. Homebrew versions can change between runs. Compare the toolchain logs when results differ.
 
-If Metal is unavailable, the legacy GPU test checks that CPU fallback leaves its inputs intact. The separate GSC1 and GSA1 tests require a GPU. A green check does not establish hardware performance. Use `make test-gui` and `make test-large` locally for GUI or memory changes. See [release procedure](RELEASING.md) and [benchmark protocol](BENCHMARK.md).
+If Metal is unavailable, the legacy GPU test checks that CPU fallback leaves its inputs intact. Native SPD2 CPU tests do not require a GPU. Device-specific Metal/CUDA execution tests still require real hardware; a compile or green hosted check does not establish GPU runtime or performance. See the [cross-platform CLI build, package and interchange instructions](CROSS_PLATFORM_VALIDATION.md). Use `make test-gui` and `make test-large` locally for GUI or memory changes. See [release procedure](RELEASING.md) and [benchmark protocol](BENCHMARK.md).
 
 推送到 `main` 或向它提交 PR 都会触发[测试](../.github/workflows/test.yml)。[共用构建流程](../.github/workflows/build.yml)使用 GitHub 托管的 macOS 26 arm64 环境、Python 3.13 和 Pillow 11.3.0。流程记录 SDK 和 Homebrew 依赖版本，构建全部桌面目标，执行 `make test`，展开 ZIP 和 PKG，核对声明与 SHA-256。Homebrew 版本会变化，遇到差异时请对比工具链日志。
 
-没有 Metal 设备时，旧格式 GPU 测试会验证回退路径保留输入。GSC1 和 GSA1 的独立测试需要真机 GPU。通过自动测试无法证明实际硬件的性能。改动界面或内存管理时，请在本机补充 `make test-gui` 或 `make test-large`。详见[发布流程](RELEASING.md)和[基准测试](BENCHMARK.md)。
+没有 Metal 设备时，旧格式 GPU 测试会验证回退路径保留输入。原生 SPD2 CPU 测试无 GPU 依赖。Metal/CUDA 实机测试仍需真实 GPU；仅编译或托管 CI 通过不代表 GPU 运行或性能已经验证。详见[跨平台 CLI 构建、分发与互操作](CROSS_PLATFORM_VALIDATION.md)。改动界面或内存管理时，请在本机补充 `make test-gui` 或 `make test-large`。详见[发布流程](RELEASING.md)和[基准测试](BENCHMARK.md)。
+
+## Linux x86-64 CLI / Linux x86-64 命令行
+
+Use Ubuntu 24.04 LTS or an ABI-compatible Linux distribution with Python 3.12+, C++17, CMake, Ninja, NASM, Curl, OpenSSL development files and ICU development files. Build with `python3 scripts/build-linux.py` (CPU-only) or `python3 scripts/build-linux.py --cuda` (CPU fallback plus embedded CUDA modules); add `--test` for no-device tests or `--gpu-tests` only on a real CUDA device. The generated outputs are `build/linux-x64/bin` and `build/linux-cuda-x64/bin`. See [packaging and validation](CROSS_PLATFORM_VALIDATION.md).
+
+建议 Ubuntu 24.04 LTS 或 ABI 兼容系统。安装 Python 3.12+、C++17 编译器、CMake、Ninja、NASM、Curl、OpenSSL/ICU 开发库。CPU-only 使用 `python3 scripts/build-linux.py`，CPU+CUDA 使用 `python3 scripts/build-linux.py --cuda`；`--test` 不要求 GPU，`--gpu-tests` 仅在真实 CUDA 设备上运行。输出分别位于 `build/linux-x64/bin` 与 `build/linux-cuda-x64/bin`。详见[打包与验证](CROSS_PLATFORM_VALIDATION.md)。
+
+The Linux legacy Studio pixel path does not have the OS image decoders provided by macOS/Windows, so consult `shc --formats` for its subset (not legacy HEIF/GIF/AVIF/TIFF pixel import). GSC/GSA exact-source support for these original files is a distinct path. No previous macOS/Windows SHC/SHPACK reader is removed.
+
+Linux 第一代 Studio 像素导入不具备 Mac/Windows 的 OS 解码器；请用 `shc --formats` 查询实际支持子集（第一代 HEIF/GIF/AVIF/TIFF 像素导入暂不支持）。GSC/GSA 原件归档是独立路径。原有 Mac/Windows SHC/SHPACK 读取能力不移除。

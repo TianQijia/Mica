@@ -1,0 +1,12 @@
+{
+  "base": "7e22e2ca81caa354c8632d9d08c307265f115f5f",
+  "patch_sha256": "07b5689a8d77d680f94e5332b7963e89d409e1d166f37cb0586fa3f7f9280228",
+  "binary_sha256": {
+    "metal/shc": "dc8d0dcc8e2d6859a1d3705ba0e47db387eb2fa96978ff4c3d4d32cb7278a4fa",
+    "metal/shpack": "3b26895c3e1a175e653cede643bc34794d0d95de474992e9aa5aede06b573baa",
+    "cpu/shc": "ae56104468ad3b64b19fb129bc1efe1af0744c6f5744ac51b88c73270930c15b",
+    "cpu/shpack": "019106da03cb7e7e83f798729289a3b8794fcb9585d42c5812e1551b0139c07f"
+  },
+  "hardware": "Apple M4, macOS 26.5.2, arm64 Apple clang 17",
+  "notes": "isolated F1; no SIMD or later validation patches"
+}

@@ -1,0 +1,266 @@
+tests/cross_platform/test_backends.py: OK
+C-linux-cpu-interchange.zip: OK
+$STATE/build/integrated/cpu/shc: OK
+$STATE/build/integrated/cpu/shpack: OK
+$STATE/build/integrated/metal/shc: OK
+$STATE/build/integrated/metal/shpack: OK
+OK read-linux-cpu-cpu
+da",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "bundle_sha256": "623f652d5010f027046565adc80f49461ae7769a25ad1ee866bc7e226c1af797",
+  "pixel_frames": 14,
+  "exact_sources": 22,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "methods": [
+    0,
+    1,
+    3,
+    4,
+    5
+  ],
+  "independent_legacy_modes": [
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}
+OK write-mac-cpu-cpu
+WROTE C-mac-cpu-interchange.zip sha256 941337e22c117ec3274fd652e5847f9231886b53f9514c8bedf6a0b0e588d8fe
+OK read-linux-cpu-metal
+da",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "bundle_sha256": "623f652d5010f027046565adc80f49461ae7769a25ad1ee866bc7e226c1af797",
+  "pixel_frames": 14,
+  "exact_sources": 22,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "methods": [
+    0,
+    1,
+    3,
+    4,
+    5
+  ],
+  "independent_legacy_modes": [
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}
+OK write-mac-metal-metal
+WROTE C-mac-metal-interchange.zip sha256 99a47b0355890840c2365a4a2c4ffbbcd0afb9a2afd0fa0cb59417661d4146d8
+OK read-mac-cpu-metal
+da",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "bundle_sha256": "941337e22c117ec3274fd652e5847f9231886b53f9514c8bedf6a0b0e588d8fe",
+  "pixel_frames": 14,
+  "exact_sources": 22,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "methods": [
+    0,
+    1,
+    3,
+    4,
+    5
+  ],
+  "independent_legacy_modes": [
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}
+OK read-mac-metal-cpu
+da",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "bundle_sha256": "99a47b0355890840c2365a4a2c4ffbbcd0afb9a2afd0fa0cb59417661d4146d8",
+  "pixel_frames": 14,
+  "exact_sources": 22,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "methods": [
+    0,
+    1,
+    3,
+    4,
+    5
+  ],
+  "independent_legacy_modes": [
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}
+OK read-mac-cpu-cpu
+da",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "bundle_sha256": "941337e22c117ec3274fd652e5847f9231886b53f9514c8bedf6a0b0e588d8fe",
+  "pixel_frames": 14,
+  "exact_sources": 22,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "methods": [
+    0,
+    1,
+    3,
+    4,
+    5
+  ],
+  "independent_legacy_modes": [
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}
+OK read-mac-metal-metal
+da",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "bundle_sha256": "99a47b0355890840c2365a4a2c4ffbbcd0afb9a2afd0fa0cb59417661d4146d8",
+  "pixel_frames": 14,
+  "exact_sources": 22,
+  "gsa_archives": 2,
+  "modes": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "methods": [
+    0,
+    1,
+    3,
+    4,
+    5
+  ],
+  "independent_legacy_modes": [
+    3,
+    4,
+    5
+  ],
+  "result": "pass"
+}
+623f652d5010f027046565adc80f49461ae7769a25ad1ee866bc7e226c1af797  C-linux-cpu-interchange.zip
+941337e22c117ec3274fd652e5847f9231886b53f9514c8bedf6a0b0e588d8fe  C-mac-cpu-interchange.zip
+99a47b0355890840c2365a4a2c4ffbbcd0afb9a2afd0fa0cb59417661d4146d8  C-mac-metal-interchange.zip
+6428579656a908aa7136aaf2326cae30dc8a7cb182a5da1762ac892b7a5cf69e  tests/cross_platform/test_backends.py

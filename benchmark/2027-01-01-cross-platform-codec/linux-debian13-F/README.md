@@ -1,0 +1,11 @@
+# Integrated Linux validation (pre-commit F candidate)
+
+Base `7e22e2ca81caa354c8632d9d08c307265f115f5f`, with the POSIX path/publication fixes, native SIMD selection, typed backend availability, budget, test and CI changes in this commit. Actual Debian 13 x86-64 / GCC 14.2 Release / Xeon Platinum 8573C, no GPU driver or device.
+
+- CPU-only build/CTest: 12/12 passed, including policy, MPR1, SIMD equivalence, vectors, frames, CLI, POSIX path canonicalization/source slash/root and rollback, first-generation CLI, mixed ordered work and CPU block.
+- CUDA-linked Linux build: actual embedded `compute_75` PTX and `sm_120` cubin compiled, no CUDA driver present; CTest 13/13 passed. The additional ordinary/CPU route test passed. This is CUDA compile and no-driver fallback verification, not GPU kernel execution.
+- Both assembled packages independently extracted: 14 pixel records, 22 source-exact images, 2 GSA archives, independent historical modes 3/4/5, legacy regression, explicit unavailable backend rejection and auto CPU GSC pack/verify passed. Separate explicit `--backend auto` GSA pack/verify/unpack restored ordinary bytes exactly on both. See JSON and tarball hashes; the tarballs are not checked into Git.
+- The integrated Debian CPU reader successfully read all seven immutable C writer ZIPs (including Win CUDA, WSL CUDA and Metal), 98 pixel frames,154 source-exact images and14 GSA archives. See `../interop/linux-debian13-F/` read JSON and bundle SHA-256.
+- `readelf -d` on both extracted builds: shc directly needs `libcrypto.so.3`, `libstdc++.so.6`, `libm.so.6`, `libgcc_s.so.1`, `libc.so.6`; shpack additionally needs `libicuuc.so.76`. Neither directly needs CUDA, NVRTC or Toolkit runtime libraries. `readelf --version-info`: both require GLIBC_2.38, GLIBCXX_3.4.30; shc CXXABI_1.3.13 and shpack CXXABI_1.3.15. These Debian-linked archives are ABI-specific (including ICU 76); build Ubuntu24.04 separately against its ICU/system libraries instead of assuming portable binaries. Actual Ubuntu24.04 WSL2 CUDA execution is separately recorded by the Windows/WSL workstream. Bare-metal Linux CUDA and Ubuntu22.04 are not tested.
+
+The unmodified C benchmark and isolated Mac fallback/budget measurement are separate reports; no final full QOI performance measurement is claimed here. No GPU was simulated.

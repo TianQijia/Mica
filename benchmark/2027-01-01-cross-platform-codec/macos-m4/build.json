@@ -1,0 +1,24 @@
+{
+  "commit": "7e22e2ca81caa354c8632d9d08c307265f115f5f",
+  "cpu": "Apple M4 4P+6E",
+  "gpu": "Apple M4 10 cores",
+  "memory_gib": 32,
+  "os": "macOS 26.5.2 25F84",
+  "arch": "arm64",
+  "compiler": "Apple clang 17.0.0 clang-1700.6.3.2",
+  "flags": {
+    "common": "-std=c++17 -DNDEBUG -ffp-contract=off -mmacosx-version-min=26.0",
+    "shc": "-O3",
+    "shpack": "-Os",
+    "mica-bench": "-O3"
+  },
+  "binary_sha256": {
+    "cpu/shc": "edd95594361b57b81922f3309a3bfec028aa5270b861de9e8449e116bf43e42d",
+    "cpu/shpack": "214ff5d08175d31d36e94b47f339645c9f14b5b29ef56ef383dc5f8ac12d37b1",
+    "metal/shc": "fe21dbce7a446148d59782300f72c26922584a7104cd147cbfe9d93ffdc6d316",
+    "metal/shpack": "135d6899cf6fbb8d02fe114be64f8c171b4f18385ee95097d11dbfab0fe33e4a",
+    "cpu/mica-bench": "8d165fbb187e1140a47eca399e5933f57458ac6273ed1d5b2a74cb629fc20fc9",
+    "cpu-trials/mica-bench": "8c25209b655d4584f218c7fd503c5613e391f68155fdbf16d6266d20816e652d",
+    "metal/mica-bench": "9e8fe9eb13427c3794ee0de9db184a03da5e53b0d6d5f1d8504c03659b7908d6"
+  }
+}

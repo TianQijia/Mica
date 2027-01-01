@@ -1,6 +1,8 @@
 """Native CPU CLI checks, optionally crossing two builds on a physical GPU."""
 import argparse
 import json
+import os
+import subprocess
 from pathlib import Path
 import re
 from struct import unpack_from
@@ -77,6 +79,40 @@ def native(shc, shpack, root):
         run(shc, "pack", "gsc1", "--pixels", source, blocked, device=name, reject=True)
         run(shpack, "pack", "--backend", name, blocked, source, device="cpu", reject=True)
     assert not blocked.exists()
+
+    # Metadata is index-only by default, but an explicit unavailable
+    # backend option must not be silently ignored. Invalid env is irrelevant
+    # for default metadata reads. Preserve legacy D3D --devices on Windows.
+    folder=root/"budget-source"
+    folder.mkdir()
+    (folder/"image.png").write_bytes(original_png(image,level=0))
+    (folder/"ordinary.txt").write_bytes(b"Mica ordinary text\n"*4096)
+    archive=root/"budget-mixed.gsa"
+    for jobs in (1,4):
+        if jobs!=1: archive=root/"budget-mixed4.gsa"
+        result=subprocess.run([shpack,"pack","--backend","cpu","--jobs",str(jobs),archive,folder],
+            env={**os.environ,"MICA_GPU":"auto","MICA_MIXED_STATS":"1"},capture_output=True,timeout=120)
+        assert result.returncode==0,result.stderr
+        lines=[line.decode() for line in result.stderr.splitlines() if line.startswith(b"MICA_MIXED_STATS")]
+        assert len(lines)>=2,lines
+        for line in lines:
+            counters=dict(x.split("=") for x in line.split()[2:])
+            outer,inner=int(counters["pipeline_jobs"]),int(counters["codec_jobs"])
+            assert outer+inner-1==int(counters["job_budget"])<=jobs,(jobs,counters)
+            assert counters["gpu"]=="0",counters
+            assert int(counters["peak_workers"])<=max(1,outer-(2 if outer>=3 else 1)),counters
+        print("CPU mixed bounded",jobs,"jobs",flush=True)
+        run(shpack,"verify","--backend","cpu",archive)
+    run(shpack,"info",archive,device="invalid")
+    run(shpack,"list",archive,device="invalid")
+    for name in ("metal","cuda"):
+        if not devices[name]["available"]:
+            for op in ("info","list"):
+                run(shpack,op,"--backend",name,archive,device="cpu",reject=True)
+    if os.name=="nt":
+        for tool in (shc,shpack):
+            legacy=run(tool,"--devices",device="cpu")
+            assert legacy.strip() and b'"schema":1' not in legacy,legacy
 
 
 def originals(writer, reader, work):

@@ -1,0 +1,18 @@
+win-cpu 1004340 ee455abb183d64bb3cb14371f1a1e92c05d74f0bc40faf303c47326853212736 win-cpu Windows-11-10.0.26200-SP0 AMD64 cpu
+win-cuda 1087545 d66ed62a47b5522d12fab14d59c2fa5ce5d4dad06978de015281a01ffdc96354 win-cuda Windows-11-10.0.26200-SP0 AMD64 cuda
+wsl-cpu 1004361 a0e091c057d0ef554837e3a3eedf84f8ed667e98dd2a56e82aa15b9f3c981c73 wsl-cpu Linux-6.18.40.1-microsoft-standard-WSL2-x86_64-with-glibc2.39 x86_64 cpu
+wsl-cuda 1087565 83d9d26525b4d946727dc3c4b3135a7287a9c8149c08c5488b34dea71b8b434c wsl-cuda Linux-6.18.40.1-microsoft-standard-WSL2-x86_64-with-glibc2.39 x86_64 cuda
+PASS win-cuda-to-mac-cpu 14 22 2
+PASS wsl-cuda-to-mac-cpu 14 22 2
+PASS win-cuda-to-mac-metal 14 22 2
+PASS win-cpu-to-mac-cpu 14 22 2
+PASS wsl-cpu-to-mac-cpu 14 22 2
+PASS history-cuda-to-mac-cpu 10 0 2
+PASS wsl-cuda-to-mac-metal 14 22 2
+PASS history-metal-to-mac-cpu 10 0 2
+PASS win-cpu-to-mac-metal 14 22 2
+PASS wsl-cpu-to-mac-metal 14 22 2
+PASS history-cuda-to-mac-metal 10 0 2
+PASS history-metal-to-mac-metal 10 0 2
+7e22e2c groups 8 counts 112 176 16
+history groups 4 counts 40 0 8

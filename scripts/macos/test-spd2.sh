@@ -13,7 +13,8 @@ for tool in "$cpu/shc" "$cpu/shpack"; do
 done
 work=$(mktemp -d -t mica-spd2)
 trap 'rm -r "$work"' EXIT
-flags=(-std=c++17 -O3 -Wall -Wextra -Werror -ffp-contract=off)
+source scripts/macos/gsc-common.sh
+flags=(${gsc_simd_flags[@]+"${gsc_simd_flags[@]}"} -std=c++17 -O3 -Wall -Wextra -Werror -ffp-contract=off)
 for name in bytes packet codec palette fit predict mpr1; do
     clang++ "${flags[@]}" -c "src/engine/cpu/gsc/$name.cpp" -o "$work/$name.o"
 done
@@ -21,6 +22,10 @@ for name in vectors frames; do
     clang++ "${flags[@]}" "tests/spd2/$name.cpp" "$work"/*.o -lz -o "$work/$name"
 done
 clang++ "${flags[@]}" tests/cpu/test_mpr1.cpp "$work/mpr1.o" -lz -o "$work/test_mpr1"
+clang++ "${flags[@]}" tests/spd2/backend_policy.cpp -o "$work/backend_policy"
+clang++ "${flags[@]}" tests/cpu/test_gsc_simd.cpp "$work"/*.o -lz -o "$work/test_gsc_simd"
+"$work/backend_policy"
+"$work/test_gsc_simd"
 "$work/test_mpr1"
 python3 -B tests/cuda/byte_reference.py "$work/vectors"
 python3 -B tests/spd2/test_frames.py "$work/frames" "$@"

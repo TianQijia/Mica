@@ -36,11 +36,11 @@ class Library {
 public:
     Library() {
 #ifdef _WIN32
-        check(handle != nullptr, "NVIDIA CUDA driver unavailable (nvcuda.dll)");
+        if (!handle) throw BackendUnavailable("NVIDIA CUDA driver unavailable (nvcuda.dll)");
 #else
         if (!handle) {
             const char* why = dlerror();
-            throw Error(std::string("NVIDIA CUDA driver unavailable (libcuda.so.1). "
+            throw BackendUnavailable(std::string("NVIDIA CUDA driver unavailable (libcuda.so.1). "
                         "Check the NVIDIA driver and GPU access. ") + (why ? why : ""));
         }
 #endif
@@ -60,7 +60,7 @@ public:
 #else
         auto address = dlsym(handle, name);
 #endif
-        if (!address) throw Error(std::string("CUDA driver entry point unavailable: ") + name);
+        if (!address) throw BackendUnavailable(std::string("CUDA driver entry point unavailable: ") + name);
         return reinterpret_cast<Fn>(address);
     }
 };

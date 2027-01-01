@@ -111,28 +111,41 @@ public:
     size_t allocated = 0;
     size_t peak = 0;
     size_t limit = 0;
-    void call(int rc, const char* what) const {
-        if (!rc) return;
+    std::string errorText(int rc,const char* what) const {
         const char* reason = nullptr;
         api.error(rc, &reason);
-        throw Error(std::string("CUDA ") + what + " (" + std::to_string(rc) + ") " +
-                    (reason ? reason : "unknown error"));
+        return std::string("CUDA ") + what + " (" + std::to_string(rc) + ") " +
+                    (reason ? reason : "unknown error");
+    }
+    void call(int rc, const char* what) const {
+        if (rc) throw Error(errorText(rc,what));
+    }
+    // CUDA Driver API CUresult availability statuses. Only call these
+    // wrappers in the named setup phase, before any module kernel runs.
+    // Invalid image/PTX, allocations, source and execution failures remain Error.
+    void callSetup(int rc,const char* what,bool moduleCompatibility=false) const {
+        if (!rc) return;
+        const bool unavailable = moduleCompatibility ?
+            (rc==209 || rc==221 || rc==222 || rc==223 || rc==227) :
+            (rc==34 || rc==36 || rc==46 || rc==100 || rc==802 || rc==803 || rc==804);
+        if (unavailable) throw BackendUnavailable(errorText(rc,what));
+        call(rc,what);
     }
     Context() {
         static_assert(sizeof(void*) == 8);
         const int status = api.init(0);
-        if (status == 100) throw Error("No NVIDIA CUDA device visible. Check the driver and GPU access.");
-        call(status, "driver initialization");
-        call(api.version(&version), "driver version");
+        if (status == 100) throw BackendUnavailable("No NVIDIA CUDA device visible. Check the driver and GPU access.");
+        callSetup(status, "driver initialization");
+        callSetup(api.version(&version), "driver version");
         int count = 0;
-        call(api.count(&count), "device count");
-        check(count > 0, "No NVIDIA CUDA device visible. Check the driver and GPU access.");
+        callSetup(api.count(&count), "device count");
+        if (count<=0) throw BackendUnavailable("No NVIDIA CUDA device visible. Check the driver and GPU access.");
         for (int i = 0; i < count; ++i) {
             Card card{i, 0, 0, 0, {}};
             char name[256]{};
-            call(api.get(&card.device, i), "device");
-            call(api.name(name, sizeof(name), card.device), "device name");
-            call(api.capability(&card.major, &card.minor, card.device), "compute capability");
+            callSetup(api.get(&card.device, i), "device");
+            callSetup(api.name(name, sizeof(name), card.device), "device name");
+            callSetup(api.capability(&card.major, &card.minor, card.device), "compute capability");
             card.name = name;
             cards.push_back(card);
         }
@@ -142,8 +155,15 @@ public:
     // or allocating device memory. The unified selector can use this too.
     int findDevice() const {
         const auto* ord = std::getenv("MICA_CUDA_DEVICE");
+        int requested=-1;
+        if (ord && *ord) {
+            const auto* end=ord+std::strlen(ord);
+            const auto parsed=std::from_chars(ord,end,requested);
+            check(parsed.ec==std::errc{} && parsed.ptr==end && requested>=0,
+                  "MICA_CUDA_DEVICE requires a nonnegative device ordinal");
+        }
         for (const auto& card : cards)
-            if (card.supported() && (!ord || !*ord || std::to_string(card.ordinal) == ord))
+            if (card.supported() && (requested<0 || card.ordinal==requested))
                 return card.ordinal;
         return -1;
     }
@@ -156,35 +176,35 @@ public:
                   "CUDA requires MICA_GPU=nvidia or auto. Use MICA_CUDA_DEVICE for a CUDA ordinal.");
         }
 #endif
-        selected = findDevice();
-        check(selected >= 0, "No matching NVIDIA CUDA device with compute capability 7.5 or later");
-        const auto& card = cards[selected];
-        call(api.create(&context, 0, card.device), "context creation");
         const char* request = std::getenv("MICA_CUDA_CODE");
         const std::string code = request && *request ? request : "auto";
         check(code=="auto" || code=="ptx", "MICA_CUDA_CODE accepts auto or ptx");
-        native = code == "auto" ? card.binary() : 0;
-        if (native) {
-            auto rc = api.module(&module, resource(400 + native));
-            if (rc == 200 || rc == 209) native = 0; // Invalid image or no compatible binary.
-            else call(rc, "native kernel load (check NVIDIA driver version)");
-        }
-        if (!native) {
-            ptx = 75;
-            call(api.module(&module, resource(301)),
-                 "PTX 8.8 load (check NVIDIA driver version)");
-        }
-        size_t free = 0;
-        call(api.memory(&free, &totalBytes), "memory information");
-        limit = std::min(free * 3 / 4, totalBytes / 2);
+        U mib=0;
         if (const char* s = std::getenv("MICA_CUDA_MEMORY_MIB"); s && *s) {
-            U mib = 0;
             const auto* end = s + std::strlen(s);
             const auto parsed = std::from_chars(s, end, mib);
             check(parsed.ec == std::errc{} && parsed.ptr == end && mib,
                   "MICA_CUDA_MEMORY_MIB requires a positive integer");
-            limit = std::min(limit, size_t(mib) << 20);
         }
+        selected = findDevice();
+        if (selected<0) throw BackendUnavailable("No matching NVIDIA CUDA device with compute capability 7.5 or later");
+        const auto& card = cards[selected];
+        callSetup(api.create(&context, 0, card.device), "context creation");
+        native = code == "auto" ? card.binary() : 0;
+        if (native) {
+            auto rc = api.module(&module, resource(400 + native));
+            if (rc == 200 || rc == 209) native = 0; // Invalid image or no compatible binary.
+            else callSetup(rc, "native kernel load (check NVIDIA driver version)",true);
+        }
+        if (!native) {
+            ptx = 75;
+            callSetup(api.module(&module, resource(301)),
+                 "PTX 8.8 load (check NVIDIA driver version)",true);
+        }
+        size_t free = 0;
+        call(api.memory(&free, &totalBytes), "memory information");
+        limit = std::min(free * 3 / 4, totalBytes / 2);
+        if (mib) limit = std::min(limit, size_t(mib) << 20);
     }
     template<typename... Args> void run(const char* name, U grid, U threads, Args... args) {
         if (!grid) return;

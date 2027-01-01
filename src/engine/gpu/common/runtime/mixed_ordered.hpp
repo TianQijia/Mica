@@ -19,7 +19,7 @@ struct Stats {
     size_t peakBytes=0,peakItems=0,peakCpu=0,cpuTasks=0,gpuTasks=0,gpuWhileCpu=0,waits=0;
     size_t prepTasks=0,writerTasks=0,peakWorkers=0,gpuWhilePrep=0,gpuWhileWriter=0;
 };
-inline void report(const char* label,Stats s,bool cpuCodec=false){
+inline void report(const char* label,Stats s,bool cpuCodec=false,unsigned outerJobs=0,unsigned codecJobs=1){
     const auto flag=std::getenv("MICA_MIXED_STATS");
     if(!flag || *flag!='1')return;
     // The ordered owner executes image tasks on the selected backend.
@@ -33,7 +33,10 @@ inline void report(const char* label,Stats s,bool cpuCodec=false){
                  <<" peak_reserved_bytes="<<s.peakBytes<<" peak_items="<<s.peakItems
                  <<" prep="<<s.prepTasks<<" writer="<<s.writerTasks<<" peak_workers="<<s.peakWorkers
                  <<" gpu_while_prep_pending="<<s.gpuWhilePrep<<" gpu_while_writer_pending="<<s.gpuWhileWriter
-                 <<" waits="<<s.waits<<'\n';
+                 <<" waits="<<s.waits;
+    if(outerJobs) std::cerr<<" pipeline_jobs="<<outerJobs<<" codec_jobs="<<codecJobs
+                           <<" job_budget="<<(outerJobs+codecJobs-1);
+    std::cerr<<'\n';
 }
 inline size_t budget(size_t hostBudget){
     return std::max(size_t(1),std::min(size_t(256u<<20),hostBudget/4));

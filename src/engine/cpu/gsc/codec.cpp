@@ -52,6 +52,7 @@ View Codec::decodeImage(const Byte* data,size_t length) {
 // Right and bottom remnants keep their exact width, including stride bytes.
 void transform(const Frame& f,const Byte* src,Byte* dst,bool inverse,unsigned workers) {
     const U w=f.width,h=f.height,c=f.channels,full=(w/64)*(h/64),cols=(w+63)/64;
+    check(c==3 || c==4,"Invalid GSC1 tile channels");
     parallel(wire::tiles(w,h),workers,[&](size_t job) {
         const U x0=U(job%cols)*64,y0=U(job/cols)*64;
         U tw=std::min(w-x0,64u),th=std::min(h-y0,64u),base=0,plane=tw*th;
@@ -68,7 +69,7 @@ void transform(const Frame& f,const Byte* src,Byte* dst,bool inverse,unsigned wo
             for (U x=0;x<tw;++x) {
                 auto pos=(y0+y)*f.stride+(x0+x)*c;
                 auto i=base+y*tw+x;
-                for (U k=0;k<c;++k) {
+                for (U k=0;k<4 && k<c;++k) {
                     if (inverse) {
                         delta[k]+=src[i+k*plane];
                         prev[x][k]+=delta[k];

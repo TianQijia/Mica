@@ -42,8 +42,48 @@ inline const char* backendName(Backend backend) {
         default:return "auto";
     }
 }
-// Probe inventory only. Once a backend is selected, every error from
-// initialization, kernel execution or data validation propagates as-is.
-Capability capability(Backend backend);
+// Inventory is sufficient for the ordinary selector; the devices command
+// additionally checks context/module readiness without processing user data.
+Capability capability(Backend backend,bool checkSetup=false);
 Backend resolveBackend(Backend request);
+
+// Testable policy boundary: only typed setup-unavailability can select the
+// available CPU in auto mode. The real backend operation runs after this
+// function, so a codec/data/checksum error is never intercepted.
+template<class OpenDevice,class OpenCpu>
+Backend initializeBackend(Backend request,Backend candidate,bool cpuCompiled,
+                          OpenDevice openDevice,OpenCpu openCpu) {
+    if (candidate==Backend::cpu) {
+        check(cpuCompiled,"CPU backend not compiled");
+        openCpu();
+        return candidate;
+    }
+    check(candidate==Backend::metal||candidate==Backend::cuda,"Invalid backend candidate");
+    try { openDevice(); }
+    catch (const BackendUnavailable&) {
+        if (request!=Backend::automatic || !cpuCompiled) throw;
+        openCpu();
+        return Backend::cpu;
+    }
+    return candidate;
+}
+
+// The pipeline budget includes its invoking codec owner. Parallel region
+// workers created by the CPU codec must be charged separately; a GPU
+// relies only on its outer host pipeline. Rare GPU -> CPU initialization
+// fallback takes one inner worker under the original pipeline budget.
+struct WorkBudget { unsigned outer,inner; };
+inline constexpr WorkBudget budgetForInner(unsigned total,unsigned inner) {
+    return {total-inner+1,inner};
+}
+inline constexpr WorkBudget workBudget(unsigned total,bool cpuExpected,bool imageWork=true) {
+    if (!cpuExpected || !imageWork) return {total,1};
+    const unsigned inner=total==2 ? 2u : (total+1)/2;
+    return budgetForInner(total,inner);
+}
+inline WorkBudget workBudget(unsigned total,Backend request,bool imageWork=true) {
+    check(total>0,"Invalid codec job budget");
+    if (!imageWork) return {total,1};
+    return workBudget(total,resolveBackend(request)==Backend::cpu,true);
+}
 } // namespace mica::gsc

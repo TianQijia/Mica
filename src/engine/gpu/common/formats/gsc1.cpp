@@ -353,7 +353,7 @@ namespace mica::gsc {
 std::string metalDeviceName();
 #endif
 
-Capability capability(Backend kind) {
+Capability capability(Backend kind,[[maybe_unused]] bool checkSetup) {
     Capability result{kind,backendKey(kind),backendName(kind),false,false,"not compiled"};
 #ifdef MICA_GSC_CPU
     if (kind==Backend::cpu) {
@@ -366,8 +366,12 @@ Capability capability(Backend kind) {
         result.compiled=true;
         auto name=metalDeviceName();
         result.available=!name.empty();
-        if (result.available) { result.name=std::move(name); result.reason.clear(); }
-        else result.reason="no compatible Metal device";
+        if (result.available) {
+            result.name=std::move(name);
+            result.reason.clear();
+            if (checkSetup) try { Context probe; probe.open(); }
+            catch (const BackendUnavailable& e) { result.available=false; result.reason=e.what(); }
+        } else result.reason="no compatible Metal device";
     }
 #endif
 #ifdef MICA_CUDA
@@ -379,11 +383,14 @@ Capability capability(Backend kind) {
             const int index=inventory.findDevice();
             if (index>=0) {
                 result.name=inventory.cards.at(size_t(index)).name;
+                if (checkSetup) inventory.open();
                 result.available=true;
                 result.reason.clear();
             }
-        } catch (const Error& e) {
-            // Driver enumeration only. Module loading happens in DeviceCodec.
+        } catch (const BackendUnavailable& e) {
+            // Strict positive availability diagnosis. Invalid configuration
+            // and internal errors must not become a silent CPU preference.
+            result.available=false;
             result.reason=e.what();
         }
     }
@@ -410,13 +417,17 @@ Backend resolveBackend(Backend request) {
 }
 Codec::Codec(Backend request,[[maybe_unused]] unsigned jobs):selected(resolveBackend(request)) {
 #ifdef MICA_GSC_CPU
-    if (onCpu()) {
+    auto openCpu=[&] {
         if (!jobs) jobs=std::clamp(std::thread::hardware_concurrency()/2,1u,8u);
         host=std::make_unique<cpu::Codec>(jobs);
-        return;
-    }
+    };
 #endif
-#ifdef MICA_GSC_DEVICE
+#if defined(MICA_GSC_CPU) && defined(MICA_GSC_DEVICE)
+    selected=initializeBackend(request,selected,true,
+        [&]{native=std::make_unique<DeviceCodec>();},openCpu);
+#elif defined(MICA_GSC_CPU)
+    openCpu();
+#else
     native=std::make_unique<DeviceCodec>();
 #endif
 }

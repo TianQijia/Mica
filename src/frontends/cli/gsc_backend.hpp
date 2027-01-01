@@ -32,7 +32,13 @@ struct Selection {
     Backend request() const {
         return explicitBackend?*explicitBackend:environmentBackend();
     }
-    Backend select() const { return resolveBackend(request()); }
+    Backend select() const {
+        const auto backend=request();
+        if (backend!=Backend::automatic) (void)resolveBackend(backend);
+        // Preserve auto until the one real codec initialization. Otherwise
+        // enumerated-but-unusable hardware becomes an implicit explicit GPU.
+        return backend;
+    }
 };
 inline void stringValue(const std::string& value) {
     auto& out=std::cout;
@@ -48,7 +54,7 @@ inline void stringValue(const std::string& value) {
 }
 inline int devices(Backend requested) {
     const auto list=std::array<Capability,3>{
-        capability(Backend::metal),capability(Backend::cuda),capability(Backend::cpu)};
+        capability(Backend::metal,true),capability(Backend::cuda,true),capability(Backend::cpu)};
     Backend selected=Backend::automatic;
     for (auto& device:list)
         if (device.available && (requested==Backend::automatic || requested==device.backend)) {

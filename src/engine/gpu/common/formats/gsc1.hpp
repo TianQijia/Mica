@@ -34,6 +34,12 @@ public:
     explicit Codec(Backend backend=environmentBackend(),unsigned jobs=0);
     Backend backend() const { return selected; }
     bool onCpu() const { return selected==Backend::cpu; }
+    unsigned cpuJobs() const {
+#ifdef MICA_GSC_CPU
+        if (host) return host->jobs();
+#endif
+        return 1;
+    }
     const char* name() const { return backendName(selected); }
 #ifdef MICA_GSC_DEVICE
     DeviceCodec& gpu() const { check(bool(native),"No active GSC1 GPU context");return *native; }

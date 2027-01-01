@@ -4,7 +4,7 @@
 
 [English](README.md) · [下载最新稳定版](https://github.com/TianQijia/Mica/releases/latest) · [从源码构建](docs/BUILD.md) · [QOI 基准](benchmark/)
 
-Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用于压缩和浏览单张图片，**Mica Archive** 用于打包文件夹并逐字节恢复原件。两款应用均有独立的命令行工具。
+Mica 是一组适用于 macOS 和 Windows 的离线工具，并提供 Linux x86-64 源码构建的独立命令行工具。**Mica Studio** 用于压缩和浏览单张图片，**Mica Archive** 用于打包文件夹并逐字节恢复原件。两款应用均有独立的命令行工具。
 
 | 需求 | 推荐工具 | 还原内容 |
 |---|---|---|
@@ -14,7 +14,7 @@ Mica 是一组适用于 macOS 和 Windows 的离线工具。**Mica Studio** 用�
 
 **需要保留原始文件时请选择 Archive。** Studio 生成的 .shc 保存解码后的像素，省略源文件容器、色彩配置及元数据。JPEG 先前已损失的画面细节无法恢复。重要文件建议保留原件和兼容的解码工具，先实际解压并校验。
 
-**原生 GPU 命令行预览版**支持 [Apple 芯片 Mac 的 Metal](docs/METAL.md) 和 [Windows x64 的 NVIDIA CUDA](docs/CUDA.md)。GSC1 保留单图像素，GSA1 保留文件原件和相对路径。两端能互相解包，打包时可加 `--fast`。请从源码构建并保留原件，v1.3.0 稳定包仍使用旧格式。
+**第二代原生命令行（源码构建）**支持 Apple 芯片 macOS（CPU、[Metal](docs/METAL.md)）、Windows x64（CPU、[CUDA](docs/CUDA.md)）与 Linux x86-64（CPU、CUDA），共享 GSC1/GSA1 格式。原生 SPD2 CPU 实现相同预测和熵编码；CUDA 运行时只需兼容 NVIDIA 驱动，无需安装 CUDA Toolkit。用 `shc devices` / `shpack devices` 查询可用后端，用 `--backend auto|cpu|metal|cuda` 或 `MICA_GPU` 明确选择。GSC1 默认逐字节还原原件，`--pixels` 指定 PNG 逐像素模式；`shpack pack --backend cpu out.gsa folder` 创建无损归档；`--fast` 偏重速度。[三平台构建、打包与验收](docs/CROSS_PLATFORM_VALIDATION.md)。已发布 v1.3.0 稳定包及第一代 SHC/SHPACK 命令语义不变；本次 Linux 仅 CLI。
 
 ## 下载与安装
 

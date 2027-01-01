@@ -1,0 +1,132 @@
+[
+  {
+    "group": "icon_512",
+    "path": "icon_512/actions-address-book-new.png",
+    "sha256": "670d7e6d35cb6d69fad2a073d90f6947d5a66f19180f916dc4b130155968fc1d",
+    "width": 512,
+    "height": 512,
+    "png_bytes": 73450,
+    "pixel_sha256": "3784e5befe04e964130d08b568f8e666b894e1532302c7b46c8992be11ed1e63",
+    "source_mode": "RGBA"
+  },
+  {
+    "group": "icon_64",
+    "path": "icon_64/actions-address-book-new.png",
+    "sha256": "8f5788e6620128b9441012fd3d875974f6fefcf0d97f165e58c698b8472e648c",
+    "width": 64,
+    "height": 64,
+    "png_bytes": 5087,
+    "pixel_sha256": "b18fb58bd3e84495943c8d2dbaeecbb9e572709d1c27ad26b3b4a07caffe442b",
+    "source_mode": "RGBA"
+  },
+  {
+    "group": "photo_kodak",
+    "path": "photo_kodak/kodim01.png",
+    "sha256": "a56e27cbf5f843c048b6af1d6e090760e9c92fadba88b7dee0205918a37523bd",
+    "width": 768,
+    "height": 512,
+    "png_bytes": 736501,
+    "pixel_sha256": "cdc8b05c880f536af799b10f92dfeef484683f43e30dfed6111222395f39e628",
+    "source_mode": "RGB"
+  },
+  {
+    "group": "photo_tecnick",
+    "path": "photo_tecnick/RGB_OR_1200x1200_001.png",
+    "sha256": "bfe1b3af0363f4cb6186f4138bc6d4e2008f288c865dadfc7040b9620bae33bd",
+    "width": 1200,
+    "height": 1200,
+    "png_bytes": 1946630,
+    "pixel_sha256": "00868ce79775f05bc12ac8979c06d8dd5f9e4b489d5d515141cf923b32ef9b2d",
+    "source_mode": "RGB"
+  },
+  {
+    "group": "photo_wikipedia",
+    "path": "photo_wikipedia/001.png",
+    "sha256": "16a6fbdd5de73d8d591b928a72dd6721a75d71aa40b1c2a1b4cd229ff4cce729",
+    "width": 1276,
+    "height": 850,
+    "png_bytes": 1616664,
+    "pixel_sha256": "1c93ce37831cef3dbf61caf3ae42635c6fc3932f8178d2fce613e7bf651c8c5e",
+    "source_mode": "RGB"
+  },
+  {
+    "group": "pngimg",
+    "path": "pngimg/Number 2 PNG images free download_PNG14940.png",
+    "sha256": "69690d41535555c816f91170612e261d04f6a3e4f08128cd684c26295937c201",
+    "width": 600,
+    "height": 600,
+    "png_bytes": 22188,
+    "pixel_sha256": "6adaf2f6969c46224ffa425b345aab8becc30cc4872ef696da97a30a53d896f1",
+    "source_mode": "RGBA"
+  },
+  {
+    "group": "screenshot_game",
+    "path": "screenshot_game/20XX_Menu_picture.png",
+    "sha256": "148a7a9078f389e318d3f7b8a7a0316d58da1ede3e2eeb60914bbee4f8aed928",
+    "width": 634,
+    "height": 406,
+    "png_bytes": 175090,
+    "pixel_sha256": "f58d9b45e4157d1c3a695ec595cc572e95b9c63cc11863ad7bdddac0f12c105f",
+    "source_mode": "RGBA"
+  },
+  {
+    "group": "screenshot_web",
+    "path": "screenshot_web/amazon.com.png",
+    "sha256": "a9d8a383928d44b4977a5b915001aa3e496d4fd9c646a12b6b33c64d18c30f54",
+    "width": 1313,
+    "height": 6097,
+    "png_bytes": 6381202,
+    "pixel_sha256": "1eeb3ba0a2f5514fef042da6ec555ef41c05224bb5775fa7bf70fa382a447286",
+    "source_mode": "RGBA"
+  },
+  {
+    "group": "textures_photo",
+    "path": "textures_photo/IMGP5480_seamless.png",
+    "sha256": "21d96a4534fe23d05e1c302bd9c4fe1bfe8a5e9cf0808d232a74f93ece3e5a3d",
+    "width": 1024,
+    "height": 1024,
+    "png_bytes": 2015771,
+    "pixel_sha256": "dd0d95697f358296c5c6afef8223f4e1be1c43b6ebbff9f660f616785bffb762",
+    "source_mode": "RGB"
+  },
+  {
+    "group": "textures_pk",
+    "path": "textures_pk/!pkf_water1.png",
+    "sha256": "30d47aaa2e732b449388fc147dead3b9df03df50fe06c3d416413cc0173e3b50",
+    "width": 128,
+    "height": 128,
+    "png_bytes": 14967,
+    "pixel_sha256": "fa01ac4263b0f4bda0313ea0886bdfbf45853f880a90e4ec534db88ca3c7a069",
+    "source_mode": "P"
+  },
+  {
+    "group": "textures_pk01",
+    "path": "textures_pk01/pk01_door01_add.png",
+    "sha256": "46400d72f72e39045a031b75463940ba531d3475800158892c7b7294523a5baf",
+    "width": 256,
+    "height": 512,
+    "png_bytes": 8754,
+    "pixel_sha256": "25581b5440ef974d66db79577833fef558992db249ae876eed32262a23478469",
+    "source_mode": "RGBA"
+  },
+  {
+    "group": "textures_pk02",
+    "path": "textures_pk02/pk02_ceiling02_C.png",
+    "sha256": "64808b8069e9ceb199583c7923fbee445ed056a258154b49218a41d8cec93033",
+    "width": 256,
+    "height": 512,
+    "png_bytes": 229869,
+    "pixel_sha256": "4f423a6a79abe89ebd6f5ad12f7a76155a2895df0398e9a5ce04a808c5746a03",
+    "source_mode": "RGBA"
+  },
+  {
+    "group": "textures_plants",
+    "path": "textures_plants/plant_01.png",
+    "sha256": "db2c99bcfd9c6cbfdcf3877d3ed49827e34014704ff0014c2d996155c48ad306",
+    "width": 166,
+    "height": 1022,
+    "png_bytes": 54660,
+    "pixel_sha256": "62879d8e67a3b2f5d5743b885f92436895fd53462f3416c45cb7272cb0a7a8e3",
+    "source_mode": "RGBA"
+  }
+]

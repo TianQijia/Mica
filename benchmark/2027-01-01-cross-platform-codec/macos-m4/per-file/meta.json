@@ -1,0 +1,11 @@
+{
+  "executables": {
+    "build/integrated/cpu/shc": "edd95594361b57b81922f3309a3bfec028aa5270b861de9e8449e116bf43e42d",
+    "build/integrated/metal/shc": "fe21dbce7a446148d59782300f72c26922584a7104cd147cbfe9d93ffdc6d316"
+  },
+  "source_count": 13,
+  "source_bytes": 13280833,
+  "sample_scope": "13 selected PNG only; one warmup per profile on smallest image; one measured run incl process startup and disk, pack includes built-in validation; separate verify, pixel SHA independently checked. Sequential profile order rotated by file. No full QOI.",
+  "start": "2027-01-01T13:22:28+0800",
+  "python": "3.13.3 (v3.13.3:6280bb54784, Apr  8 2025, 10:47:54) [Clang 15.0.0 (clang-1500.3.9.4)]"
+}

@@ -5,3 +5,11 @@ gsc_core=("$gsc"/{gsc1,png,gpb1,gsc_source,gsc_common_source,gsc_tiff_source}.cp
 gsc_archive=("$gsc"/gsa1.cpp src/frontends/cli/gsa_commands.cpp)
 gsc_cpu_source=(src/engine/archive/formats/jpeg_exact.cpp)
 gsc_spd2=(src/engine/cpu/gsc/{bytes,packet,codec,palette,fit,predict,png,mpr1}.cpp)
+# Keep the same choice as the CMake host-side SPD2 target.
+gsc_simd_flags=()
+case "${MICA_SPD2_SIMD:-AUTO}" in
+  AUTO) ;;
+  SCALAR) gsc_simd_flags=(-DMICA_GSC_FORCE_SCALAR=1) ;;
+  NATIVE) gsc_simd_flags=(-DMICA_GSC_FORCE_NATIVE=1) ;;
+  *) echo 'MICA_SPD2_SIMD must be AUTO, SCALAR or NATIVE' >&2; return 2 ;;
+esac
