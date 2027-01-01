@@ -16,7 +16,7 @@ constexpr size_t MCDefaultImageLimit=192u<<20;
 @property(nonatomic,copy) void (^onCancel)(void);
 - (void)start:(NSString *)name preview:(BOOL)preview work:(MCWork)work done:(MCFinished)done;
 #ifdef MC_GUI_TEST
-@property(nonatomic,copy) void (^observeWorkerEvent)(mica::gsc::Phase phase);
+@property(nonatomic,copy) void (^observeWorkerEvent)(const mica::gsc::ProgressEvent& event);
 #endif
 - (void)cancel;
 - (void)invalidate;

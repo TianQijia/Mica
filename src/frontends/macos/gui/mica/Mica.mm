@@ -270,7 +270,8 @@ static NSString *message(NSString *raw){
 - (void)arrange {
     CGFloat w=NSWidth(_root.bounds),h=NSHeight(_root.bounds);
     _workspace.frame=_preview.frame=_root.bounds;
-    _jobs.panel.frame=NSMakeRect(round((w-388)/2),round((h-94)/2),388,94);
+    NSSize panel=_jobs.panel.frame.size;
+    [_jobs.panel setFrameOrigin:NSMakePoint(round((w-panel.width)/2),round((h-panel.height)/2))];
     BOOL canSide=(_mode==Mode::archive||[self composing])&&![self compact];
     CGFloat s=canSide&&!_collapsed&&w>=666?MIN(236,MAX(160,round(w*.221))):0;
     CGFloat c=w-s;
