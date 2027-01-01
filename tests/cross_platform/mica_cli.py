@@ -8,6 +8,7 @@ from subprocess import run
 from tempfile import TemporaryDirectory
 
 from viewer_fixtures import create
+from image_reference import read_png
 
 
 def tree(root):
@@ -39,16 +40,18 @@ def exercise(opt, work):
     (source / "目录/记录").write_bytes(b"unicode")
     png = source / "images/a.png"
     raw = png.read_bytes()
+    shape = (int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big"), 3)
+    pixels = read_png(raw, *shape)
     invoke("pack", "--jobs", "2", "--backend", opt.backend, "--", "--exact.GSC",
            png, device="invalid")
+    before_rename = json.loads(invoke("inspect", "--json", "--", "--exact.GSC", device="invalid"))
     image = work / "image.bin"
     (work / "--exact.GSC").rename(image)
     info = metadata(image)
     assert info["format"] == "GSC1" and info["record"] == "SRC1" and info["headerBytes"] == 68
     assert info["original"] == len(raw) and info["packed"] == image.stat().st_size
     assert info["sha256"] == sha256(raw).hexdigest()
-    assert (info["width"], info["height"]) == (int.from_bytes(raw[16:20], "big"),
-                                              int.from_bytes(raw[20:24], "big"))
+    assert (info["width"], info["height"]) == shape[:2] and info == before_rename
     invoke("inspect", image, device="invalid")
     invoke("list", image, fail=True)
     invoke("verify", image)
@@ -60,7 +63,7 @@ def exercise(opt, work):
     frame = metadata("frame.gsc")
     assert frame["record"] == "FRAME" and frame["headerBytes"] == 44 and frame["sha256"] is None
     invoke("unpack", "frame.gsc", "pixels.png")
-    assert (work / "pixels.png").read_bytes().startswith(b"\x89PNG")
+    assert read_png((work / "pixels.png").read_bytes(), *shape) == pixels
     invoke("pack", "photo.gsc", source / "images/photo.jpg")
     jpeg = metadata("photo.gsc")
     assert jpeg["record"] == "IMG1" and jpeg["width"] is None and jpeg["height"] is None
@@ -116,7 +119,7 @@ def exercise(opt, work):
     assert metadata("old.shc")["format"] == "SHC"
     invoke("verify", "old.shc")
     invoke("unpack", "old.shc", "old.png")
-    assert (work / "old.png").read_bytes().startswith(b"\x89PNG")
+    assert read_png((work / "old.png").read_bytes(), *shape) == pixels
     invoke("pack", "--fast", "old.shpack", source, tool=opt.shpack, device="cpu")
     assert metadata("old.shpack", "list")["format"] == "SHPACK1"
     invoke("verify", "old.shpack")

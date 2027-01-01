@@ -23,7 +23,11 @@ void list(const fs::path& path, bool json, bool tsv) {
     auto& out=std::cout;
     auto begin=[&](const gsa1::Summary& info) {
         if (tsv) out << info.original << '\t' << info.packed << '\t' << info.entries << '\n';
-        if (json) out << "{\"version\":1,\"format\":\"GSA1\",\"original\":" << info.original
+        if (json) out << "{\"version\":1,\"format\":\"GSA1\","
+#ifdef MICA_UNIFIED
+                      << "\"contentVerified\":false,\"indexSha256\":\"" << shp::hex(info.indexSha256) << "\","
+#endif
+                      << "\"original\":" << info.original
                       << ",\"packed\":" << info.packed << ",\"blocks\":" << info.blocks
                       << ",\"storedAccounting\":\"proportional\",\"entries\":[";
     };
@@ -54,7 +58,11 @@ void list(const fs::path& path, bool json, bool tsv) {
     const auto info=gsa1::visit(path,begin,entry);
     if (json) out << "]}\n";
     else if (!tsv) out << "GSA1 · " << info.entries << " 项 · " << info.original
-                       << " → " << info.packed << " B\n";
+                       << " → " << info.packed << " B"
+#ifdef MICA_UNIFIED
+                       << " · 未校验内容"
+#endif
+                       << '\n';
 }
 } // namespace
 
@@ -95,11 +103,14 @@ int archiveMain(const vector<string>& args,Backend selection) {
             reportBuffers(info);
             return 0;
         }
-        check(verify ? count == 1 : (count == 2 || count == 3), "Invalid GSA1 arguments");
-        if (!verify) check(!args[i + 1].empty() && (count == 2 || !args[i + 2].empty()),
-                           "Empty GSA1 destination or selector");
-        const auto info=gsa1::restore(fs::u8path(args[i]),verify ? fs::path{} : fs::u8path(args[i+1]),
-                                      count==3 ? args[i+2] : "",jobs,selection);
+        check(verify ? count == 1 : count >= 2, "Invalid GSA1 arguments");
+        vector<string> members;
+        if (!verify) {
+            check(!args[i+1].empty(), "Empty GSA1 destination");
+            members.assign(args.begin()+i+2,args.end());
+        }
+        const auto info=gsa1::restoreSelected(fs::u8path(args[i]),verify ? fs::path{} : fs::u8path(args[i+1]),
+                                              members,jobs,selection);
         std::cout << (verify ? "GSA1 · 全部内容校验通过" : "GSA1 · 解压并校验通过");
         reportBuffers(info);
         return 0;

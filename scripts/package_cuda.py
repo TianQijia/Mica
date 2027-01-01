@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from package_windows import notices, verify
 
 
-CLI = ("shc.exe", "shpack.exe")
+CLI = ("mica.exe", "shc.exe", "shpack.exe")
 TARGETS = (75, 80, 86, 89, 90, 100, 120)
 
 
@@ -25,6 +25,10 @@ def check_modules(folder, build, test):
             if not code or code not in binary:
                 raise ValueError(f"{name}: missing CUDA module {module}")
         help_text = subprocess.check_output([path, "--help"], cwd=folder, env=env)
+        if name == "mica.exe":
+            if test:
+                subprocess.run([path, "devices", "--cuda"], check=True, cwd=folder, env=env)
+            continue
         if b"--cuda-check" not in help_text:
             raise ValueError(f"Expected a CUDA build of {name}")
         if test:
@@ -44,7 +48,7 @@ def package(root, llvm, versions, *, test):
         for binary in CLI:
             shutil.copy2(build / "bin" / binary, folder)
         shutil.copy2(root / "docs/PROVENANCE.md", folder)
-        for doc in ("GSA1.md", "MPR1.md", "GSC1-METADATA.md", "GSC1-SOURCE.md"):
+        for doc in ("MICA-CLI.md", "GSA1.md", "MPR1.md", "GSC1-METADATA.md", "GSC1-SOURCE.md"):
             text = (root / "docs" / doc).read_text(encoding="utf-8")
             for ref in ("ARCHITECTURE.md", "BUILD.md"):
                 text = text.replace(f"]({ref})", f"](https://github.com/TianQijia/Mica/blob/main/docs/{ref})")

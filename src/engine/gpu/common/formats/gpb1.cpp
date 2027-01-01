@@ -332,18 +332,53 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
     return true;
 }
 
+struct PngBatches::Request {
+    const vector<bool>& selected;
+    const ReadOptions& options;
+    vector<Preview>& results;
+    Wide bytes = 0;
+    void reserve(U size) {
+        bytes += size;
+        options.requireBytes(bytes);
+        options.checkpoint();
+    }
+};
+
+vector<Preview> PngBatches::preview(View encoded, const vector<U>& expectedSizes,
+                                    const vector<bool>& selected, const ReadOptions& options) {
+    options.checkpoint();
+    check(encoded.data && selected.size() == expectedSizes.size() && selected.size() <= maxFiles,
+          "Invalid GPB1 preview selection");
+    vector<Preview> results(selected.size());
+    Request request{selected, options, results};
+    auto originals = restore(encoded, expectedSizes, &request);
+    for (size_t i = 0; i < selected.size(); ++i) {
+        if (!selected[i] || results[i].pixels()) continue;
+        check(originals[i].size() == expectedSizes[i], "Incomplete GPB1 original");
+        results[i].data = std::move(originals[i]);
+    }
+    options.checkpoint();
+    return results;
+}
+
 vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expectedSizes) {
-    const auto lengths = pngBatchLengths(encoded.data(), encoded.size(), encoded.size(), expectedSizes);
+    return restore({encoded.data(), encoded.size()}, expectedSizes, nullptr);
+}
+
+vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, Request* request) {
+    const auto lengths = pngBatchLengths(encoded.data, encoded.size, encoded.size, expectedSizes);
     size_t pos = directory(expectedSizes.size());
     vector<Bytes> result(lengths.size());
     vector<Member> members;
     U rows = 0;
     for (size_t i = 0; i < lengths.size(); ++i) {
-        const auto* src = encoded.data() + pos;
+        const auto* src = encoded.data + pos;
         const U n = lengths[i];
+        pos += n ? n : expectedSizes[i];
+        if (request && !request->selected[i]) continue;
         if (!n) {
+            if (request) request->reserve(expectedSizes[i]);
             result[i].assign(src, src + expectedSizes[i]);
-            pos += expectedSizes[i];
             continue;
         }
         const U shell = little(src), recipe = little(src + 4);
@@ -351,7 +386,15 @@ vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expected
               n - 8 - shell - recipe >= 52, "Invalid GPB1 recipe layout");
         Member m(i);
         m.shell = src + 8;
-        check(m.parse(png::File(m.shell, shell, png::File::Layout::shell), 0) &&
+        png::File image(m.shell, shell, png::File::Layout::shell);
+        // Keep orientation and colour management with the native decoder.
+        const bool rgb = image.components() >= 3 && !image.trns && (!request ||
+            std::none_of(image.chunks.begin(),image.chunks.end(),[&](const auto& chunk) {
+                const auto* tag=m.shell+chunk.offset;
+                return pngmeta::tag(tag,"eXIf") || pngmeta::tag(tag,"iCCP") ||
+                       pngmeta::tag(tag,"gAMA") || pngmeta::tag(tag,"cHRM") || pngmeta::tag(tag,"cICP");
+            }));
+        check(m.parse(std::move(image), 0) &&
               m.image.bytes == expectedSizes[i] - shell,
               "Invalid GPB1 image geometry");
         const U cost = m.pixels() + m.image.height;
@@ -361,14 +404,39 @@ vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expected
         m.frameSize = n - 8 - shell - recipe;
         m.recipeBytes = recipe;
         check(little(m.frame + 8) == m.pixels(), "GPB1 pixel length mismatch");
+        // RGB(A)8 can be presented directly. Indexed, grayscale and tRNS
+        // originals need palette/alpha conversion by the platform decoder.
+        if (request && rgb) {
+            request->reserve(m.pixels());
+            const auto& j = m.image;
+            const auto f = Frame::read(m.frame,m.frameSize);
+            check(f.width == j.width && f.height == j.height && f.channels == j.channels &&
+                  f.stride == j.width*j.channels, "Invalid GPB1 preview geometry");
+            const auto* r = m.frame - recipe;
+            check(recipe >= 48 + j.height && little(r) == 0x3152504d &&
+                  little(r+4) == j.bytes && little(r+8) == cost && little(r+12) &&
+                  little(r+12) <= (recipe-32-j.height)/16, "Invalid GPB1 replay header");
+            for (const auto& c : m.chunks) if (c.idat == UINT32_MAX) {
+                const auto* p = m.shell + c.offset;
+                check(pngmeta::crc(p,c.size+4) == pngmeta::big(p+c.size+4),
+                      "Invalid GPB1 shell checksum");
+            }
+            makeRoom(m.pixels());
+            auto pixels = codec.decode(m.frame,m.frameSize);
+            check(pixels.size() == m.pixels(), "Invalid GPB1 preview length");
+            request->results[i] = {std::move(pixels), j.width, j.height, j.channels, f.stride, false};
+            continue;
+        }
+        if (request) request->reserve(expectedSizes[i]);
         members.push_back(std::move(m));
-        pos += n;
     }
-    check(pos == encoded.size() && !members.empty(), "Invalid GPB1 member count");
+    check(pos == encoded.size && (request || !members.empty()), "Invalid GPB1 member count");
+    if (members.empty()) return result;
 
 #ifdef MICA_GSC_CPU
     if (codec.onCpu()) {
         for (const auto& m:members) {
+            if (request) request->options.checkpoint();
             auto f=Frame::read(m.frame,m.frameSize);
             const auto& j=m.image;
             check(j.channels<3 ? f.mode==Frame::bytes :
@@ -507,6 +575,7 @@ vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expected
         }
     };
     for (size_t first = 0; first < members.size();) {
+        if (request) request->options.checkpoint();
         // Estimate predictor and row scratch, two compressed streams and
         // per-image tables. A single large image may use the smaller replay
         // workspace in the PNG codec. The actual allocation limit is final.

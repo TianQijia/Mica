@@ -1,6 +1,7 @@
 #pragma once
 #include "gsc1.hpp"
 #include "mpr1.hpp"
+#include "viewer.hpp"
 
 namespace mica::gsc {
 // GPB1 groups whole original files. A zero directory word denotes the original
@@ -24,6 +25,9 @@ class PngBatches {
     Bytes idat, recipes;
     void release();
     bool tryEncode(const std::vector<Bytes>& inputs, Bytes& encoded);
+    struct Request;
+    std::vector<Bytes> restore(View encoded, const std::vector<U>& expectedSizes,
+                               Request* request);
 public:
     explicit PngBatches(Codec& frames, bool quick = false)
         : codec(frames), fast(quick) {
@@ -36,5 +40,13 @@ public:
     void makeRoom(size_t required);
     bool encode(const std::vector<Bytes>& inputs, Bytes& encoded);
     std::vector<Bytes> decode(const Bytes& encoded, const std::vector<U>& expectedSizes);
+    // One slot per member. Only selected slots are decoded. The caller
+    // validates the original SHA-256 of every non-pixel result.
+    std::vector<Preview> preview(const Bytes& encoded, const std::vector<U>& expectedSizes,
+                                 const std::vector<bool>& selected, const ReadOptions& options) {
+        return preview(View{encoded.data(),encoded.size()}, expectedSizes, selected, options);
+    }
+    std::vector<Preview> preview(View encoded, const std::vector<U>& expectedSizes,
+                                 const std::vector<bool>& selected, const ReadOptions& options);
 };
 }

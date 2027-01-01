@@ -9,9 +9,9 @@ namespace {
 namespace fs = std::filesystem;
 using namespace mica::gsc;
 
-template<class Operation> void reject(Operation fn, const char* why) {
+template<class Expected = Error, class Operation> void reject(Operation fn, const char* why) {
     try { fn(); }
-    catch (const Error&) { return; }
+    catch (const Expected&) { return; }
     throw Error(why);
 }
 
@@ -139,17 +139,17 @@ void run(const fs::path& root, Backend backend) {
         check(view.pixels()&&!view.originalVerified&&view.width==w&&view.height==h&&
               view.channels==3&&view.stride==w*3&&view.data==rgb,"Wrong direct preview");
         opt.maxBytes=rgb.size()-1;
-        reject([&]{preview(path,opt);},"Preview exceeded limit");
+        reject<BudgetError>([&]{preview(path,opt);},"Preview exceeded limit");
         opt.maxBytes=file->size()-1;
-        reject([&]{readOriginal(path,opt);},"Original exceeded limit");
+        reject<BudgetError>([&]{readOriginal(path,opt);},"Original exceeded limit");
         opt.maxBytes=file->size();
         check(readOriginal(path,opt)==*file,"Source changed");
         opt.cancelled=[] { return true; };
-        reject([&]{preview(path,opt);},"Cancelled preview succeeded");
-        reject([&]{readOriginal(path,opt);},"Cancelled original succeeded");
+        reject<Cancelled>([&]{preview(path,opt);},"Cancelled preview succeeded");
+        reject<Cancelled>([&]{readOriginal(path,opt);},"Cancelled original succeeded");
         unsigned checks=0;
         opt.cancelled=[&] { return ++checks>=2; };
-        reject([&]{preview(path,opt);},"Stale preview published");
+        reject<Cancelled>([&]{preview(path,opt);},"Stale preview published");
         opt.cancelled={};
         packet[36]^=1; // Only the declared original digest is damaged.
         save(path,packet);
@@ -176,15 +176,52 @@ void run(const fs::path& root, Backend backend) {
     check(results.size()==3&&results[0].data==rgb&&results[1].data.empty()&&results[2].data==rgb,
           "Incorrect GPB1 subset");
     --opt.maxBytes;
-    reject([&]{batch.preview(encoded,sizes,{true,false,true},opt);},"GPB1 exceeded cumulative limit");
+    reject<BudgetError>([&]{batch.preview(encoded,sizes,{true,false,true},opt);},"GPB1 exceeded cumulative limit");
     for(const auto& entry:fs::directory_iterator(root)) check(entry.path()==path,"Unexpected preview output");
+}
+
+// Read-only mode accepts viewer_fixtures.py output from an older binary.
+void compatibility(const fs::path& root, Backend backend) {
+    ReadOptions opt;
+    opt.backend=backend;
+    const auto oldFrame=preview(root/"pixels.gsc",opt);
+    check(oldFrame.pixels()&&!oldFrame.originalVerified,"Legacy frame preview");
+    for (const std::string name : {"a.png","b.png","rgb.bmp","rgb.tiff","photo.jpg"}) {
+        const auto packed=root/(name+".gsc");
+        const auto source=root/"input"/"images"/name;
+        std::ifstream input(source,std::ios::binary);
+        Bytes expected(fs::file_size(source));
+        check(bool(input.read(reinterpret_cast<char*>(expected.data()),expected.size())),"Missing fixture");
+        check(inspect(packed).original==expected.size() && readOriginal(packed,opt)==expected,
+              "Legacy original mismatch");
+        auto view=preview(packed,opt);
+        if (name=="photo.jpg" || name=="rgb.tiff") {
+            check(!view.pixels() && view.originalVerified && view.data==expected,"Legacy native preview");
+            continue;
+        }
+        check(view.channels==3 && !view.originalVerified && view.stride==view.width*3 &&
+              view.data.size()==view.stride*view.height,"Legacy raster layout");
+        if (name=="a.png") check(view.data==oldFrame.data,"Legacy raster/recipe disagreement");
+        for (U y=0;y<view.height;++y) for (U x=0;x<view.width;++x) {
+            const auto p=view.data.data()+view.stride*y+x*3;
+            if (name=="rgb.bmp") {
+                check(p[0]==47 && p[1]==91 && p[2]==(view.height-1-y)%4,"Legacy BMP pixel");
+            } else {
+                const U i=(x+3*y)%(name=="a.png"?7:13);
+                check(p[0]==i && p[1]==5*i+11 && p[2]==3*i+7,"Legacy PNG pixel");
+            }
+        }
+    }
+    std::cout<<"PASS legacy GSC viewer PNG/BMP/TIFF/JPEG and pixel frame\n";
 }
 } // namespace
 
 int main(int argc,char** argv) {
     try {
-        mica::gsc::check(argc==3,"Expected scratch directory and backend");
-        run(fs::u8path(argv[1]),mica::gsc::parseBackend(argv[2]));
+        mica::gsc::check(argc==3 || argc==4,"Expected scratch directory and backend [legacy fixture root]");
+        const auto backend=mica::gsc::parseBackend(argv[2]);
+        if (argc==4) compatibility(fs::u8path(argv[3]),backend);
+        if (argc!=4 || std::string(argv[1])!="--memory-only") run(fs::u8path(argv[1]),backend);
         std::cout<<"PASS GSC viewer "<<argv[2]<<"\n";
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';

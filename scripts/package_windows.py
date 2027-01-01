@@ -63,6 +63,7 @@ def verify(folder, arch, build, *, cli_only=False):
         formats.append(subprocess.check_output([folder / cli, "--formats"], cwd=folder, env=env))
     if formats[0] != formats[1] or b"jxl" not in formats[0]:
         raise ValueError("The two readers disagree on image formats.")
+    subprocess.run([folder / "mica.exe", "--help"], cwd=folder, env=env, check=True)
 
 
 def package(root, llvm, versions, arches):
@@ -81,13 +82,14 @@ def package(root, llvm, versions, arches):
             stage = Path(temp) / name
             sdk = stage / "decoder"
             sdk.mkdir(parents=True)
-            for file in ("Mica Archive.exe", "Mica Studio.exe", "shpack.exe", "shc.exe"):
+            for file in ("Mica Archive.exe", "Mica Studio.exe", "mica.exe", "shpack.exe", "shc.exe"):
                 shutil.copy2(build / "bin" / file, stage)
             for file in (build / "bin/shc.dll", build / "lib/shc.lib", root / "src/decoder/shc.h",
                          root / "src/decoder/example.c"):
                 shutil.copy2(file, sdk)
             shutil.copy2(root / "LICENSE", stage / "LICENSE.txt")
             shutil.copy2(root / "docs/PROVENANCE.md", stage)
+            shutil.copy2(root / "docs/MICA-CLI.md", stage)
             shutil.copy2(root / "docs/WINDOWS.md", stage / "README.md")
             (stage / "THIRD-PARTY.txt").write_text(credits, encoding="utf-8", newline="\n")
             draft = Path(temp) / archive.name

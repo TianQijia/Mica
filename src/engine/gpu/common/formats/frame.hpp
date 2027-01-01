@@ -15,6 +15,9 @@ struct Frame {
         bytes = gsc_layout::bytes, tiled = gsc_layout::tiled, palette = gsc_layout::palette,
         predictive = gsc_layout::predictive, indexed = gsc_layout::indexed, regression = gsc_layout::regression
     };
+    // Structural validation uses the fixed header only. Codec memory and
+    // the first block offset are checked separately when loading a frame.
+    static Frame readHeader(const Byte* data, size_t available, size_t length);
     static Frame read(const Byte* data, size_t length);
     // Standalone image files may carry an optional host-only metadata trailer.
     static Frame readImageFile(const Byte* data, size_t length, size_t* rasterLength = nullptr,
@@ -44,9 +47,12 @@ inline U regions(U w, U h, U mode) {
     return groups(w, predWidth(mode)) * groups(h, gsc_layout::rows);
 }
 inline U palGrid(U count) { return std::min(groups(count, 256), 256u); }
-inline void validateImage(U w, U h, U c, U stride, size_t source) {
+inline void validateShape(U w, U h, U c, U stride) {
     check((c == 3 || c == 4) && shlimit::dimensions(w, h) &&
           stride >= w * c && stride <= w * c + 3, "Invalid GSC1 raster");
+}
+inline void validateImage(U w, U h, U c, U stride, size_t source) {
+    validateShape(w,h,c,stride);
     check(shlimit::fits(w, h, source), "GSC1 image exceeds the host memory budget");
 }
 }
@@ -61,9 +67,10 @@ inline U Frame::symbols() const {
     return mode == palette ? U((Wide(width) * height * bits() + 7) / 8) : size;
 }
 
-inline Frame Frame::read(const Byte* data, size_t length) {
+inline Frame Frame::readHeader(const Byte* data, size_t available, size_t length) {
     using namespace wire;
-    check(data && length >= sizeof(Frame) + 8 && length <= maxFrame, "Invalid GSC1 length");
+    check(data && available >= sizeof(Frame) && length >= sizeof(Frame) + 8 && length <= maxFrame,
+          "Invalid GSC1 length");
     Frame f;
     std::memcpy(&f, data, sizeof(f));
     check(f.magic == signature && f.mode <= regression, "Unknown GSC1 version or mode");
@@ -71,7 +78,7 @@ inline Frame Frame::read(const Byte* data, size_t length) {
         check(!(f.width | f.height | f.stride | f.channels | f.aux) && f.size <= maxBytes,
               "Invalid GSC1 byte block");
     } else {
-        validateImage(f.width, f.height, f.channels, f.stride, length);
+        validateShape(f.width, f.height, f.channels, f.stride);
         check(Wide(f.stride) * f.height == f.size, "Inconsistent GSC1 dimensions");
         if (f.mode == palette)
             check(f.aux >= 4 && f.aux <= 1024 && !(f.aux % 4) &&
@@ -87,9 +94,19 @@ inline Frame Frame::read(const Byte* data, size_t length) {
     }
     const U symbols = f.symbols();
     U expected = f.mode >= predictive ? regions(f.width, f.height, f.mode) : groups(symbols);
+    const Wide total = sizeof(Frame) + Wide(f.aux) + 4 * (Wide(f.blocks) + 1) + f.payload + 4;
     check(f.blocks == expected && f.payload <= symbols + f.blocks &&
-          f.payload >= 2 * f.blocks && f.body() + f.payload + 4 == length,
+          f.payload >= 2 * f.blocks &&
+          (total == length || (f.mode != bytes && total + pngmeta::overhead + 12 <= length)),
           "Invalid GSC1 payload size");
+    return f;
+}
+
+inline Frame Frame::read(const Byte* data, size_t length) {
+    auto f = readHeader(data, length, length);
+    check(f.body() + f.payload + 4 == length, "Invalid GSC1 payload size");
+    if (f.mode != bytes)
+        check(shlimit::fits(f.width, f.height, length), "GSC1 image exceeds the host memory budget");
     check(data[f.offset()] == 0 && data[f.offset() + 1] == 0 &&
           data[f.offset() + 2] == 0 && data[f.offset() + 3] == 0,
           "Invalid first GSC1 offset");

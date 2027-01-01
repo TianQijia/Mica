@@ -41,6 +41,11 @@ gsa1::restoreSelected(archivePath, newDirectory, paths, options);
 
 ## Selection and resources
 
+For actions on highlighted rows, set `options.expectedIndex` to the
+`indexSha256` in the Summary from `gsa1::visit` and set
+`options.requireSelection = true`. A changed index or an empty selection
+then fails before staging. Use separate options for an explicit all action.
+
 Use exact case-sensitive UTF-8 paths. Backslashes are normalized and trailing
 separators stripped. An empty vector selects everything. Empty names,
 traversal, invalid or missing paths fail before staging or decoding, even
@@ -64,3 +69,21 @@ GSA `progress(completed, total)` counts ordered batches including the pack
 verification pass. Wait for the call to succeed before reporting publication.
 Dispatch UI updates onto the UI thread. Errors throw exceptions, including
 `BudgetError` for output limits.
+
+## Build and test
+
+On Windows and Linux link the CMake target `mica_viewer`. Enable
+`BUILD_TESTING` and run `ctest -R '^(viewer_|mica_cli_)' --output-on-failure`
+in the build tree. A Linux CUDA runner also sets `MICA_TEST_CUDA=ON`.
+
+On Apple silicon use the normal macOS prerequisites. Run the two CPU
+tests below. For Metal use `MICA_VIEWER_TESTS=1 make build`, change the
+binary directory to `build/bin` and replace the final `cpu` argument
+in each command with `metal`.
+
+```sh
+MICA_VIEWER_TESTS=1 make build-cpu
+bin=build/cpu/bin
+python3 -B tests/cross_platform/test_viewer.py "$bin/shc" "$bin/test_gsa_viewer" "$bin/test_gsc_viewer" cpu
+python3 -B tests/cross_platform/mica_cli.py "$bin/mica" "$bin/shc" "$bin/shpack" --backend cpu
+```

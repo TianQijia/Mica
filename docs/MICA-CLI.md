@@ -72,7 +72,7 @@ digest. A digest from a header is only a declaration.
 GSA1 inspect and list check the index and read the batch directories and
 source headers needed to describe the entries. Both return the same JSON
 structure with `version: 1`, `format: "GSA1"`, `contentVerified: false`,
-`original`, `packed`, `blocks`, `storedAccounting` and `entries`.
+`indexSha256`, `original`, `packed`, `blocks`, `storedAccounting` and `entries`.
 Entry paths and kinds follow `shpack info`. A shared batch can have
 proportional stored sizes. Use `verify` for full content validation.
 

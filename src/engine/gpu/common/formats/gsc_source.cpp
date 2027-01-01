@@ -63,7 +63,7 @@ Bytes encodeBmp(Codec& codec,PngBatches& batches,const Bytes& input,Header h,con
     }
     return {};
 }
-Bytes decodeBmp(Codec& codec,PngBatches& batches,const Byte* p,const Header& h) {
+View bmpFrame(const Byte* p,const Header& h) {
     check(h.payload>=8,"Invalid GSC BMP replay lengths");
     const size_t prefix=word(p),frame=word(p+4);
     check(prefix>=54&&prefix<=h.payload-8&&frame<=h.payload-8-prefix,
@@ -75,6 +75,11 @@ Bytes decodeBmp(Codec& codec,PngBatches& batches,const Byte* p,const Header& h) 
     const U channels=h.format&0xffu;
     check(f.mode!=Frame::bytes&&f.width==h.width&&f.height==h.height&&f.channels==channels&&
           f.stride==((h.width*channels+3)&~U(3))&&f.size==h.rows,"Invalid GSC BMP raster geometry");
+    return {raster,frame};
+}
+Bytes decodeBmp(Codec& codec,PngBatches& batches,const Byte* p,const Header& h) {
+    const auto [raster,frame] = bmpFrame(p,h);
+    const size_t prefix=word(p),suffix=h.payload-8-prefix-frame;
     batches.makeRoom(h.rows);
     Bytes decoded;
     try{decoded=codec.decode(raster,frame);}
@@ -91,6 +96,40 @@ Bytes member(const Byte* p,U n) {
     Bytes out(12+size_t(n));put(out.data(),gpb);put(out.data()+4,1);put(out.data()+8,n);
     std::memcpy(out.data()+12,p,n);return out;
 }
+}
+
+void validateOriginal(const Header& expected, const Bytes& original) {
+    validate(expected, original);
+}
+
+Preview previewBmp(Codec& codec, const Bytes& stream, U original,
+                   const std::array<Byte,32>& digest, const ReadOptions& options) {
+    options.checkpoint();
+    const auto h=Header::read(stream.data(),stream.size(),stream.size());
+    check(h.sourceMarker==bmpMarker && h.method==bmpRaster && h.original==original &&
+          h.digest==digest, "Invalid GSC BMP preview header");
+    const auto* p=stream.data()+headerBytes;
+    const auto frame=bmpFrame(p,h);
+    const auto b=bmp::Layout::readHeader(p+8,word(p),h.original);
+    check(b.width==h.width && b.height==h.height && b.offset==word(p) &&
+          (b.channels|(b.topDown?256u:0u))==h.format,"Invalid GSC BMP shell");
+    const U stride=b.width*3;
+    options.requireBytes(Wide(stride)*b.height);
+    const auto raster=codec.decodeImage(frame.data,frame.size);
+    check(raster.size==b.raster, "Invalid BMP preview length");
+    options.checkpoint();
+    Preview image{Bytes(stride*b.height),b.width,b.height,3,stride,false};
+    // BI_RGB stores BGR or BGRX, with up to three padding bytes per row.
+    for (U y=0; y<b.height; ++y) {
+        if (!(y%128)) options.checkpoint();
+        auto src=raster.data+(b.topDown?y:b.height-1-y)*b.stride;
+        auto dst=image.data.data()+y*stride;
+        for (U x=0; x<b.width; ++x,src+=b.channels,dst+=3) {
+            dst[0]=src[2]; dst[1]=src[1]; dst[2]=src[0];
+        }
+    }
+    options.checkpoint();
+    return image;
 }
 
 Bytes tryBmpRecipe(Codec& codec,PngBatches& scratch,const Bytes& input,bool fast){

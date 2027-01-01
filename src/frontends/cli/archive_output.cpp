@@ -27,7 +27,11 @@ void listArchive(const std::filesystem::path& source,Listing format){
     auto& o=std::cout;
     const auto summary=visitDirectory(source,[&](const DirectoryInfo& dir){
         if(tsv)o<<dir.original<<'\t'<<dir.packed<<'\t'<<dir.entries<<'\n';
-        if(json)o<<"{\"version\":1,\"original\":"<<dir.original<<",\"packed\":"<<dir.packed<<",\"blocks\":"<<dir.blocks<<",\"entries\":[";
+        if(json)o<<"{\"version\":1,"
+#ifdef MICA_UNIFIED
+                 <<"\"format\":\"SHPACK1\",\"contentVerified\":false,"
+#endif
+                 <<"\"original\":"<<dir.original<<",\"packed\":"<<dir.packed<<",\"blocks\":"<<dir.blocks<<",\"entries\":[";
     },[&](const EntryView& e,const Details& d){
         const auto i=e.id;
         if(tsv){

@@ -340,11 +340,11 @@ std::optional<int> route(const std::vector<std::string>& input) {
     const auto& op=input[1];
     auto args=input;
 #ifdef MICA_ARCHIVE
-    constexpr bool archive=true;
+    constexpr auto tool=cli::Tool::archive;
 #else
-    constexpr bool archive=false;
+    constexpr auto tool=cli::Tool::studio;
 #endif
-    cli::Selection selection(args,archive);
+    cli::Selection selection(args,tool);
 #ifdef _WIN32
     // Keep original shc and shpack --devices Direct3D inventory.
     if (op=="--devices") return {};
@@ -388,7 +388,7 @@ std::optional<int> route(const std::vector<std::string>& input) {
         std::cout << "  shpack pack --backend auto [--fast|--cpu-jpeg] [--jobs N] [--progress] OUT.gsa PATH...\n"
                      "  --fast 减少低收益图片试压，可能稍大，仍逐文件校验。--cpu-jpeg 可选 CPU 深度 JPEG 压缩。\n"
                      "  shpack list|info|verify IN.gsa\n"
-                     "  shpack unpack IN.gsa NEWDIR [条目]\n"
+                     "  shpack unpack IN.gsa NEWDIR [条目...]\n"
                      "  GSA1 按字节还原文件。旧 SHPACK1 命令不变。\n\n";
 #else
         std::cout << "  shc pack gsc1 [--backend auto|cpu|metal|cuda] [--jobs N] [--fast] [--pixels] INPUT_IMAGE OUT.gsc\n"

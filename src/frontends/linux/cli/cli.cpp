@@ -10,6 +10,9 @@
 
 int main(int argc, char** argv) {
     try {
+#ifdef MICA_UNIFIED
+        return mica::gsc::unifiedMain({argv, argv + argc});
+#else
 #if defined(MICA_GSC_CPU) || defined(MICA_CUDA)
         const std::vector<std::string> args(argv, argv + argc);
         if (auto status = mica::gsc::route(args)) return *status;
@@ -19,6 +22,7 @@ int main(int argc, char** argv) {
 #else
         std::vector<const char*> view(argv, argv + argc + 1);
         return sh_cli(argc, view.data());
+#endif
 #endif
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());

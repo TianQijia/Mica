@@ -1,6 +1,7 @@
 #pragma once
 #include "../runtime/backend.hpp"
 #include <functional>
+#include <optional>
 
 namespace mica::gsc {
 struct Cancelled : Error {
@@ -15,6 +16,10 @@ struct ReadOptions {
     Backend backend = Backend::automatic;
     std::function<bool()> cancelled;
     std::function<void(size_t completed, size_t total)> progress;
+    // Bind a GSA request to a previous visit. Set requireSelection for
+    // actions on highlighted rows so a cleared selection cannot expand.
+    std::optional<std::array<Byte,32>> expectedIndex;
+    bool requireSelection = false;
 
     void checkpoint() const {
         if (cancelled && cancelled()) throw Cancelled();

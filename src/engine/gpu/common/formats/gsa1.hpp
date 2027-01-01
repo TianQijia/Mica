@@ -13,6 +13,7 @@ struct Summary {
     std::uint64_t original, packed;
     std::size_t peak = 0, budget = 0;
     Backend images = Backend::automatic;
+    std::array<Byte,32> indexSha256{};
 };
 
 // Strings and hashes are borrowed only for the duration of the callback.
