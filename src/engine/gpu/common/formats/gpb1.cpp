@@ -291,7 +291,12 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded,const Che
                 if (!members[i].worthReplay(potential)) continue;
                 potentialSize -= j.bytes - 8 - minimum - j.height - frame.size();
                 frames[i] = std::move(frame);
+#ifdef MICA_METAL
+                keep[i] = gsc_metal::replayHint(members[i].fitArchive,j.bytes,
+                                                  members[i].pixels(),U(frames[i].size()));
+#else
                 keep[i] = 1;
+#endif
             }
             if (potentialSize >= original) return false;
             if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();

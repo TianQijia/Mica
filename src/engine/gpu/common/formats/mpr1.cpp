@@ -335,7 +335,12 @@ std::vector<Slice> Codec::finish(Device input, U total, const std::vector<Image>
         ctx.run("mica_png_select", (b.count + 255) / 256, 256, m.slices, b.status, b.count);
         ctx.zero(m.stats, 16ull * b.count);
         ctx.run("mica_png_profile", b.count * 128, 128, b.jobs, tokens, b.status, m.stats, b.count);
+#ifdef MICA_METAL
+        // Selection words remain in m.slices until mica_png_layout below.
+        ctx.run("mica_png_model", (b.count + 255) / 256, 256, input, b.jobs, m.stats, m.models, b.count, m.slices);
+#else
         ctx.run("mica_png_model", (b.count + 255) / 256, 256, input, b.jobs, m.stats, m.models, b.count);
+#endif
         m.run(ctx, b, filtered, tokens);
         ctx.run("mica_png_cost", b.count * 128, 256, input, b.jobs, filtered, tokens,
                 m.decisions, b.index, b.status, m.models, m.offsets, m.portions, b.count);

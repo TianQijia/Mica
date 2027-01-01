@@ -74,9 +74,10 @@ struct mica_png_modelArgs {
     device const mica_png::Profile* stats;
     device mica_png::Forecast* models;
     alignas(8) uint count;
+    device const uint* selection;
 };
 GSC_KERNEL(mica_png_model) {
-    auto [idat, jobs, stats, models, count] = args;
+    auto [idat, jobs, stats, models, count, selection] = args;
     using namespace mica_png;
     U id=gid*groupSize+tid;
     if(id>=count)return;
@@ -84,7 +85,11 @@ GSC_KERNEL(mica_png_model) {
     U flevel=idat[jobs[id].input+1]>>6;
     U kind=!s.matches?0:!s.nonRun?1:s.shorts*5>s.matches?3:6;
     U level=flevel==3?9:6;
-    models[id]={kind,level==9?32u:16u,kind<3||flevel==0?0u:level==9?259u:16u,level};
+    // Keep the existing model for literal, RLE, short and fast-preset jobs.
+    U hint=selection[id];
+    U depth=level==9?32u:16u;
+    if(kind==6 && flevel==2 && (hint==24 || hint==32))depth=hint;
+    models[id]={kind,depth,kind<3||flevel==0?0u:level==9?259u:16u,level};
 }
 struct mica_png_costArgs {
     device const uchar* idat;
