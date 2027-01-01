@@ -463,6 +463,8 @@ static NSString *message(NSString *raw){
         if([self reloadChangedDocument])return;
         if(problem||cancelled){
             [self purgeImages];self->_immersive=NO;
+            self->_member=nil;self->_pictures=nil;
+            [self->_window makeFirstResponder:self->_root];
             if(cancelled)self->_status=@"已取消";
             else if(self->_mode==Mode::images && isPreview) self->_status=message(problem);
             else [self error:problem];
@@ -808,7 +810,7 @@ static NSString *message(NSString *raw){
         if(![name.lowercaseString hasSuffix:suffix.lowercaseString])name=[name stringByAppendingString:suffix];
     }
     if(_mode==Mode::archive)name=[name stringByAppendingString:@" - 提取"];
-    NSArray *paths=_mode==Mode::archive&&_member?@[_member.path]:_browser.selection;
+    NSArray *paths=_mode==Mode::archive&&_immersive&&_member?@[_member.path]:_browser.selection;
     if(_legacy&&paths.count>1){[self error:@"旧版归档只支持提取单项或整包。"];return;}
     if(_jobs.interruptible){
         [_jobs invalidate];

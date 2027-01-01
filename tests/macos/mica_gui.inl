@@ -204,6 +204,13 @@
             if([record.path isEqual:@"images/b.png"])b=record;
         }
         check(a&&b,"preview pair");
+        [self previewMember:a];[_jobs cancel];[self settle];
+        [_browser togglePath:b.path];publish(@"after-cancel");
+        same(input(@"input/images/b.png"),dest(@"after-cancel/images/b.png"));
+        check(!_immersive && !_member && !_pictures && !_displayBytes &&
+              !fs::exists(filePath(dest(@"after-cancel/images/a.png"))),"cancelled preview overrode selection");
+        [_browser clearSelection];
+        fprintf(stderr,"PASS list selection after cancelled archive preview\n");
         [self previewMember:a];[self previewMember:b];[self previewMember:a];[self settle];
         check(_preview.image.size.width==257&&_member==a,"stale preview");
         [self snapshot:@"B2"];
@@ -213,7 +220,21 @@
         [self snapshot:@"GSC-info"];
         [_verify performClick:nil];[self settle];check(_verified,"image verify");
         [_look performClick:nil];[self settle];check(_preview.image!=nil,"image preview");
+        check(_jobs.lastEvent.state==TaskState::succeeded && _jobs.lastEvent.percent==100,"preview success lost");
         [self snapshot:@"B2-JPEG"];[self closePreview];publish(@"photo.jpg");
+
+        // The engine can verify a JPEG before ImageIO rejects its display budget.
+        auto jpeg=filePath(input(@"photo.jpg.gsc"));
+        __block BOOL rejected=NO;
+        [_jobs start:@"display" preview:YES work:^id(const ReadOptions& opt){
+            auto original=mica::gsc::preview(jpeg,opt);
+            [NSThread sleepForTimeInterval:.22]; // allow the progress panel to refresh
+            return MCDisplayImage(std::move(original),1,nullptr);
+        } done:^(id result,NSString *error,BOOL cancelled){rejected=!result && error && !cancelled;}];
+        [self settle];
+        check(rejected && _jobs.lastEvent.percent<100 && _jobs.lastEvent.state!=TaskState::succeeded,
+              "display budget failure reported success");
+        fprintf(stderr,"PASS preview completion waits for display decode\n");
         same(input(@"input/images/photo.jpg"),dest(@"photo.jpg"));
         [self openURLs:@[input(@"pixels.gsc")]];[self settle];
         check(!_info.hasOriginal(),"pixel-only frame");publish(@"pixels.png");
@@ -224,6 +245,14 @@
         [self checkPrimaryContrast:@"创建 GSA"];[self checkDropStack:@"A3"];publish(@"created.gsa");
         [self openURLs:@[dest(@"created.gsa")]];[self settle];publish(@"restored");
         same(input(@"input/images/rgb.tiff"),dest(@"restored/images/rgb.tiff"));
+        [self newPack:nil];[self dropped:@[input(@"input/images")]];
+        check(!_composer.fastMode && _options.indexOfSelectedItem==0,"archive default preset");
+        [_options selectItemAtIndex:1];[_options sendAction:_options.action to:_options.target];
+        check(_composer.fastMode && _options.indexOfSelectedItem==1,"fast preset not applied");
+        publish(@"quick.gsa");[self openURLs:@[dest(@"quick.gsa")]];[self settle];publish(@"quick-output");
+        same(input(@"input/images/a.png"),dest(@"quick-output/a.png"));
+        same(input(@"input/images/rgb.tiff"),dest(@"quick-output/rgb.tiff"));
+        fprintf(stderr,"PASS standard and fast archive controls and round trips\n");
         [self newImages:nil];[self checkDropStack:@"A4-empty"];
         [_window setContentSize:NSMakeSize(560,428)];[self checkDropStack:@"A4-empty-small"];
         [_window setContentSize:NSMakeSize(884,552)];

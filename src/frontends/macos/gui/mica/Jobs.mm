@@ -10,6 +10,9 @@ struct Ticket {
     std::atomic<bool> cancelled{false};
     std::mutex mutex;
     std::optional<ProgressEvent> pending;
+    // ImageIO still has to materialize the pixels after the engine returns.
+    // Only forward preview success when the display object is ready.
+    std::optional<ProgressEvent> previewSuccess;
     Usage usage{};
     void push(const ProgressEvent& e) {
         std::lock_guard<std::mutex> lock(mutex);
@@ -133,6 +136,11 @@ static NSString *text(const std::string& s) {
         ReadOptions opt;opt.backend=backend;opt.jobs=4;opt.usage=&token->usage;
         opt.maxBytes=limit;
         opt.onProgress=[=](const ProgressEvent& e){
+            if(preview && e.state==TaskState::succeeded){
+                std::lock_guard<std::mutex> lock(token->mutex);
+                token->previewSuccess=e;
+                return;
+            }
             token->push(e);
 #ifdef MC_GUI_TEST
             if(observer && e.state==TaskState::running)observer(e.phase);
@@ -153,9 +161,10 @@ static NSString *text(const std::string& s) {
         dispatch_sync(dispatch_get_main_queue(),^{
             MCJobs *job=weak;
             if(!job || job->_ticket!=token)return;
+            const bool dropped=cancelled || (preview && token->cancelled.load());
+            if(!dropped && !error && token->previewSuccess)token->push(*token->previewSuccess);
             [job refresh];
             job->_usage=token->usage;
-            const bool dropped=cancelled || (preview && token->cancelled.load());
             [job invalidate];
             if(done)done(dropped?nil:result,dropped?nil:error,dropped);
         });
