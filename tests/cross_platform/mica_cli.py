@@ -16,10 +16,12 @@ def tree(root):
             for p in root.rglob("*")}
 
 
-def check_progress(stderr, operation, fail, batch_size):
+def check_progress(stderr, operation, fail, batch_size, expected_names):
     events = [line.split("\t") for line in stderr.decode("utf-8").splitlines()
               if line.startswith("SHP_PROGRESS\t")]
     assert events and all(len(row) == 6 and row[4] for row in events), stderr
+    if expected_names is not None:
+        assert {row[5] for row in events if row[5]} == expected_names, stderr
     values = [int(row[1]) for row in events]
     assert values[0] == 0 and values == sorted(values), events
     assert all(0 <= percent < 100 for percent in values[:-1]), events
@@ -37,14 +39,14 @@ def check_progress(stderr, operation, fail, batch_size):
 
 def exercise(opt, work):
     def invoke(*args, tool=opt.mica, fail=False, device=opt.backend, progress=False,
-               batch_size=None, text_meter=False):
+               batch_size=None, text_meter=False, expected_names=None):
         result = run([tool, *args], cwd=work, capture_output=True, timeout=120,
                      env={**os.environ, "MICA_GPU": device, "SHPACK_PROGRESS": "1" if progress else "0"})
         assert result.returncode in ((1, 2) if fail else (0,)), (
             args, result.returncode, result.stdout, result.stderr)
         assert b"SHP_PROGRESS\t" not in result.stdout
         if progress:
-            check_progress(result.stderr, args[0], fail, batch_size)
+            check_progress(result.stderr, args[0], fail, batch_size, expected_names)
         elif b"SHP_PROGRESS\t" in result.stderr:
             raise AssertionError(("Unexpected machine progress", args, result.stderr))
         if text_meter:
@@ -114,6 +116,20 @@ def exercise(opt, work):
     invoke("unpack", "--progress", "--batch", "--jobs", "6", "frames", "restored",
            progress=True, batch_size=batch_size)
     assert tree(work / "restored") == tree(source / "images")
+    if os.name == "posix":
+        # A literal backslash and a real TAB must have distinct spellings.
+        names = {"plain 中文": "plain 中文", "a\tb": r"a\tb", r"a\tb": r"a\\tb",
+                 "c\nd": r"c\nd", "e\rf": r"e\rf", "g\x1bh": r"g\u001Bh",
+                 "i\u0085j": r"i\u0085j", "k\u2028l\u2029": r"k\u2028l\u2029"}
+        unusual = work / "unusual"
+        unusual.mkdir()
+        for stem in names:
+            (unusual / (stem + ".png")).write_bytes(raw)
+        for op, src, dst, suffix in (("pack", "unusual", "escaped", ".gsc"),
+                                     ("unpack", "escaped", "unescaped", ".png")):
+            invoke(op, "--batch", "--progress", src, dst, progress=True,
+                   expected_names={stem + suffix for stem in names.values()})
+        assert tree(unusual) == tree(work / "unescaped")
     invoke("pack", "--pixels", "--batch", "--jobs", "6", "pixel-frames", source / "images",
            progress=True, batch_size=2)
     invoke("unpack", "--batch", "--jobs", "6", "pixel-frames", "pixel-out",
@@ -156,6 +172,9 @@ def exercise(opt, work):
                  ("pack", "--jobs", "0", "wrong.gsa", source), ("verify", archive, "member"),
                  ("pack", "--jobs", "1", "--jobs", "2", "wrong.gsa", source),
                  ("pack", "--progress", "--progress", "wrong.gsc", png),
+                 ("pack", "--progress", "--progress", "wrong.gsa", source),
+                 ("unpack", "--progress", "--progress", archive, "wrong.dir"),
+                 ("verify", "--progress", "--progress", archive),
                  ("verify", "--progress", "--progress", image),
                  ("pack", "--pixels", "wrong.gsa", source), ("unpack", image, "wrong.png", "extra"),
                  ("list", "--backend", "cpu", archive), ("inspect", "--json", image, image)):

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <mutex>
 #include <string>
+#include <string_view>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -51,6 +52,33 @@ class Progress : private WeightedProgress {
 #endif
     std::mutex gate;
     Clock::time_point lastTime{};
+    // Escape only at the TSV boundary. POSIX image queues can contain
+    // line breaks, tabs and literal backslashes in a single filename.
+    static std::string machineField(std::string_view value) {
+        constexpr char hex[]="0123456789ABCDEF";
+        std::string out;
+        out.reserve(value.size());
+        for(size_t i=0;i<value.size();++i) {
+            unsigned char c=value[i];
+            if(c=='\\') out+="\\\\";
+            else if(c=='\t') out+="\\t";
+            else if(c=='\n') out+="\\n";
+            else if(c=='\r') out+="\\r";
+            else if(c<32 || c==127) {
+                out+="\\u00";
+                out+=hex[c>>4];
+                out+=hex[c&15];
+            } else if(c==0xC2 && value.substr(i,2)=="\xC2\x85") {
+                out+="\\u0085";
+                ++i;
+            } else if(c==0xE2 && (value.substr(i,3)=="\xE2\x80\xA8" ||
+                                  value.substr(i,3)=="\xE2\x80\xA9")) {
+                out+=value[i+2]=='\xA8'?"\\u2028":"\\u2029";
+                i+=2;
+            } else out+=value[i];
+        }
+        return out;
+    }
     void emit(int percent,const char* stage,const std::string& name,bool force){
         percent=std::max(last,low+(high-low)*percent/100);
         auto now=Clock::now();
@@ -58,7 +86,7 @@ class Progress : private WeightedProgress {
         lastTime=now;last=percent;
         if(machine){
             std::fprintf(stderr,"SHP_PROGRESS\t%d\t%zu\t%zu\t%s\t%s\n",
-                         percent,done,count,stage,name.c_str());
+                         percent,done,count,machineField(stage).c_str(),machineField(name).c_str());
         }else{
             std::string bar(percent/4,'#');bar.resize(25,'-');
 #ifdef _WIN32
