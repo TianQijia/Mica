@@ -1,5 +1,8 @@
 #if defined(MICA_METAL) || defined(MICA_CUDA)
 #include "mpr1.hpp"
+#ifdef MICA_METAL
+#include "../../metal/runtime/inflate_pages.hpp"
+#endif
 #include <array>
 
 namespace mica::gsc::png {
@@ -89,15 +92,26 @@ struct Layout {
 void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
              Device input, Device out, Device tokens) {
     const U maxCandidates = 100 + b.count * 8 + b.total / 32;
-    const U maxPages = 128 + b.count * 32 + b.total / 256;
+    U maxPages = 128 + b.count * 32 + b.total / 256;
     Pool arena;
     const auto hitOff = arena.add(8ull * maxCandidates);
     const auto acceptedOff = arena.add(8ull * b.blocks);
     const auto nodesOff = arena.add(32ull * b.blocks);
-    const auto pagesOff = arena.add(4ull * pageWords * maxPages);
     const auto bucketSize = 4ull * (b.total / 256 + 1);
+    const auto linkSize = 4ull * b.raw;
+#ifdef MICA_METAL
+    if (tokens) {
+        auto fixed = arena;
+        fixed.add(bucketSize);
+        fixed.add(linkSize);
+        const size_t available = ctx.limit - ctx.allocated + scratchBytes;
+        maxPages = gsc_metal::inflatePages(maxPages, b.total, b.raw, 4 * pageWords,
+                                           fixed.bytes, available);
+    }
+#endif
+    const auto pagesOff = arena.add(4ull * pageWords * maxPages);
     const auto bucketOff = arena.add(bucketSize);
-    const auto linksOff = arena.add(4ull * b.raw);
+    const auto linksOff = arena.add(linkSize);
     std::array<U, 8> counts{};
     bool direct = true;
     if (b.total > 4096 && arena.bytes <= ctx.limit - ctx.allocated + scratchBytes) {
