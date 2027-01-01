@@ -1,6 +1,10 @@
 #!/bin/bash
 # Build one standalone native window. No runtime CLI or source-tree dependency.
 set -euo pipefail
+if [[ "${1:-}" == --test && $# -ne 4 ]]; then
+    echo "Usage: $0 --test FIXTURES NEW_OUTPUT BACKEND" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/../../../../.."
 test "$(uname -sm)" = 'Darwin arm64'
 export MACOSX_DEPLOYMENT_TARGET=26.0
@@ -60,7 +64,7 @@ done
 if (( ${#jobs[@]} )); then flush; fi
 echo "$stamp" > "$tmp/stamp"
 if [[ "${1:-}" == --objects ]]; then exit 0; fi
-scratch=$(mktemp -d "$outdir/stage.XXXXXX")
+scratch=$(mktemp -d "$outdir/.stage.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 bundle="Mica.app"
 if [[ "${1:-}" == --test ]]; then flags+=(-DMC_GUI_TEST=1 -Itests/macos); bundle='MicaTest.app'; fi
@@ -68,6 +72,8 @@ app="$scratch/$bundle"; res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res"
 cp "$ui/Info.plist" "$app/Contents/Info.plist"
 if [[ "$bundle" == MicaTest.app ]]; then
+    plutil -replace CFBundleName -string MicaTest "$app/Contents/Info.plist"
+    plutil -replace CFBundleDisplayName -string "Mica UI Tests" "$app/Contents/Info.plist"
     plutil -replace CFBundleIdentifier -string io.github.tianqijia.mica.desktop.tests "$app/Contents/Info.plist"
     plutil -remove CFBundleDocumentTypes "$app/Contents/Info.plist"
     plutil -remove UTExportedTypeDeclarations "$app/Contents/Info.plist"
@@ -78,13 +84,19 @@ plutil -lint "$app/Contents/Info.plist"
 clang++ "${flags[@]}" "$ui"/*.mm "${objects[@]}" "${libs[@]}" -o "$app/Contents/MacOS/Mica"
 codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
+# The driver needs fixtures and exits on completion. Never publish it next to
+# the user-facing app. The EXIT trap removes it even after a failed test.
+if [[ "$bundle" == MicaTest.app ]]; then
+    shift
+    "$app/Contents/MacOS/Mica" "$@"
+    exit 0
+fi
 dest="$outdir/$bundle"
 if [[ -e "$dest" || -L "$dest" ]]; then
     [[ ! -L "$dest" ]] || exit 3
     previousID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist")
-    [[ "$previousID" == io.github.tianqijia.mica.desktop || ( "$bundle" == MicaTest.app && "$previousID" == io.github.tianqijia.mica.desktop.tests ) ]] || exit 3
+    [[ "$previousID" == io.github.tianqijia.mica.desktop ]] || exit 3
     mv "$dest" "$scratch/previous.app"
 fi
 if ! mv "$app" "$dest"; then [[ ! -d "$scratch/previous.app" ]] || mv "$scratch/previous.app" "$dest"; exit 1; fi
 echo "$dest"
-if [[ "${1:-}" == --test ]]; then shift; "$dest/Contents/MacOS/Mica" "$@"; fi

@@ -26,7 +26,7 @@ open build/macos/mica/Mica.app
 
 ## AppKit 回归
 
-在已登录的桌面执行。使用已有 CPU CLI，或先运行 make build-cpu。夹具目录和每次输出目录必须是新的路径。测试版本单独生成 MicaTest.app，使用独立 bundle ID，不注册文档类型。测试会打开应用窗口并在结束后关闭。默认通过 AppKit 记录视图，设置 MC_WINDOW_CAPTURE=1 可在允许屏幕录制的会话中仅捕获本应用窗口。
+在已登录的桌面执行。使用已有 CPU CLI，或先运行 make build-cpu。夹具目录和每次输出目录必须是新的路径。请通过下方脚本运行测试。脚本在临时目录生成 Mica UI Tests，使用独立 bundle ID，不注册文档类型，结束时自动清理。测试会打开应用窗口并在结束后关闭。默认通过 AppKit 记录视图，设置 MC_WINDOW_CAPTURE=1 可在允许屏幕录制的会话中仅捕获本应用窗口。
 
 ```sh
 work=$(mktemp -d -t mica-ui)
