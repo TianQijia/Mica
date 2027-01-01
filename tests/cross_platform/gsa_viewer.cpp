@@ -151,12 +151,28 @@ void run(const fs::path& root, Backend backend, bool memoryOnly) {
         check(!events.empty() && events.front().percent==0 && events.back().state==state &&
               events.back().published==published,"Invalid terminal state");
         unsigned previous=0;
+        LaneProgress cpu{}, gpu{};
         for (size_t i=0;i<events.size();++i) {
             const auto& e=events[i];
+            const auto checkLane=[&](LaneProgress& old,const LaneProgress& lane) {
+                check(lane.active+lane.completed<=lane.total && lane.completed>=old.completed &&
+                      lane.total>=old.total && lane.bytes>=old.bytes,"Invalid activity counters");
+                if(e.state!=TaskState::running) check(!lane.active,"Work left active at termination");
+                if(e.state==TaskState::succeeded) check(lane.completed==lane.total,"Missing completed work");
+                old=lane;
+            };
+            checkLane(cpu,e.cpu);
+            checkLane(gpu,e.gpu);
+            check(e.cpu.backend==Backend::cpu && (!gpu.total || e.gpu.backend==backend),
+                  "Incorrect work backend");
+            if(backend==Backend::cpu)check(!gpu.total,"CPU reported GPU work");
+            if(e.activityOnly)check(e.state==TaskState::running && e.percent==previous,
+                                    "Activity moved global progress");
             check(e.percent>=previous && (e.percent==100)==(e.state==TaskState::succeeded) &&
                   (i+1==events.size() || e.state==TaskState::running),"Invalid progress sequence");
             previous=e.percent;
         }
+        if(state==TaskState::succeeded) check(cpu.completed && cpu.bytes,"Missing CPU work");
         events.clear();
     };
     reject<Cancelled>([&]{gsa1::pack(root/"late.gsa",{input.u8string()},opt);});

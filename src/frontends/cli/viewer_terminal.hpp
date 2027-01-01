@@ -10,7 +10,8 @@ inline void subscribeProgress(ReadOptions& options, bool enabled) {
         if (event.activityOnly) return; // keep the six-field CLI stream stable
         shp::progress.present(int(event.percent),size_t(event.completed),size_t(event.total),
                               event.label.c_str(),event.name,
-                              !event.determinate || event.state!=TaskState::running);
+                              !event.determinate || event.state!=TaskState::running,
+                              event.kind==TaskKind::encodeBatch || event.kind==TaskKind::decodeBatch);
     };
 }
 } // namespace mica::gsc

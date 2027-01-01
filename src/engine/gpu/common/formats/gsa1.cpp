@@ -736,7 +736,13 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
     vector<std::unique_ptr<OrderedHash>> hashes(c.entries.size());
     const size_t cap=mixed::budget(shlimit::budgetBytes());
     auto charge=[&](size_t index){
-        const auto raw=c.batches[index].raw;const size_t weight=4ull*raw+(1u<<20);
+        const auto& batch=c.batches[index];
+        const size_t raw=batch.raw;
+        // STORE moves its only payload straight to the writer, even if a
+        // file spans packets. Zstd can retain the original plus a working
+        // copy and compressBound output. Keep image scratch conservative.
+        const size_t weight=batch.kind==cpuStore ? raw+(1u<<20) :
+            batch.kind==cpuZstd ? 3*raw+(2u<<20) : 4*raw+(1u<<20);
         return raw>maxBatch?std::max(weight,cap+1):weight;
     };
     auto cpuCompress=[&](size_t index,Encoded result){
@@ -776,20 +782,30 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
             });
             result.unhashed=!std::all_of(parts.begin(),parts.end(),complete);
         }
-        auto encoded=cpu_block::encode(result.unhashed?Bytes(raw):std::move(raw),b.kind==cpuStore,fast);
+        const bool retain=result.unhashed && b.kind!=cpuStore;
+        auto encoded=cpu_block::encode(retain?Bytes(raw):std::move(raw),b.kind==cpuStore,fast);
         b.kind=encoded.kind;result.bytes=std::move(encoded.payload);result.needsCpu=false;return result;
     };
     auto readPacket=[&](size_t index) {
         const unsigned workers=c.batches.size()==1?schedule.outer:1;
-        return op.options.tracked(Backend::cpu,Phase::reading,c.batches[index].raw,
-                                  [&] {return prepare(index,workers);});
+        auto packet=op.options.tracked(Backend::cpu,Phase::reading,c.batches[index].raw,
+                                       [&] {return prepare(index,workers);});
+        if (op.options.onProgress) for (const auto& p:packet.parts) {
+            const auto& e=c.entries[p.id];
+            // A split member must only advance through its ordered writer.
+            if (!p.offset && p.size==e.size)
+                op.step(p.id,e.name,"已读取",c.batches[index].kind==pictures?.25:.5);
+        }
+        return packet;
+    };
+    auto compress=[&](size_t index,Encoded packet){
+        return op.options.tracked(Backend::cpu,Phase::encoding,c.batches[index].raw,[&] {
+            return cpuCompress(index,std::move(packet));
+        });
     };
     auto cpu=[&](size_t index){
         const auto kind=c.batches[index].kind;
-        auto packet=readPacket(index);
-        return op.options.tracked(Backend::cpu,Phase::encoding,c.batches[index].raw,[&] {
-            return cpuCompress(index,Encoded{std::move(packet),{},kind==cpuZstd||kind==cpuStore,false});
-        });
+        return compress(index,Encoded{readPacket(index),{},kind==cpuZstd||kind==cpuStore,false});
     };
     auto prepareGpu=[&](size_t index){return Encoded{readPacket(index),{},false,false};};
     auto gpu=[&](size_t index,std::optional<Encoded> prior){
@@ -814,7 +830,17 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
                 return source::tryTiffRaster(codec,png,result.packet.raw,*result.packet.tiff,fast);
             });
         }else if(b.kind==pictures){
-            if(!png.encode(result.packet.images,result.bytes))result.bytes.clear();
+            PngBatches::Checkpoint step;
+            if (op.options.onProgress) step=[&](size_t slot,PngBatches::Encoded stage,double fraction) {
+                const auto id=result.packet.parts.at(slot).id;
+                if (stage==PngBatches::Encoded::inflating) {
+                    op.step(id,c.entries[id].name,"PNG 预解码",.25+.25*fraction);
+                    return;
+                }
+                const bool frame=stage==PngBatches::Encoded::frame;
+                op.step(id,c.entries[id].name,frame?"PNG 帧已编码":"PNG 像素已准备",frame?.75:.5);
+            };
+            if(!png.encode(result.packet.images,result.bytes,step))result.bytes.clear();
         }else throw Error("Ordinary GSA1 block dispatched to image codec");
         result.needsCpu=result.bytes.empty();
         if(!result.needsCpu){
@@ -830,11 +856,13 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
             result.bytes=source::finishTiffRecipe(*result.packet.tiff,result.bytes);
         }
         if(result.unhashed){
+            const auto& source=b.kind==cpuStore?result.bytes:result.packet.raw;
+            check(source.size()==b.raw,"Missing GSA1 split source bytes");
             for(const auto& p:result.packet.parts){
                 if(!p.offset && p.size==c.entries[p.id].size)continue;
                 auto& h=hashes[p.id];if(!h)h=std::make_unique<OrderedHash>();
                 check(h->consumed==p.offset,"GSA1 CPU original hash offset mismatch");
-                h->digest.add(result.packet.raw.data()+p.pos,p.size);h->consumed+=p.size;
+                h->digest.add(source.data()+p.pos,p.size);h->consumed+=p.size;
                 auto& e=c.entries[p.id];
                 if(h->consumed==e.size){e.hash=h->digest.end();h.reset();}
             }
@@ -855,9 +883,9 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
     };
     const auto stats=mixed::runPreparedWithFallback(c.batches.size(),schedule.outer,cap,
         [&](size_t index){const auto kind=c.batches[index].kind;return kind==jpegRecipe||kind==cpuZstd||kind==cpuStore;},
-        charge,cpu,prepareGpu,gpu,[](const Encoded&){return false;},write,cpuCompress,
+        charge,cpu,prepareGpu,gpu,[](const Encoded&){return false;},write,compress,
         [](const Encoded& result){return result.needsCpu;});
-    mixed::report("gsa-pack",stats,device&&device->onCpu(),schedule.outer,device?device->cpuJobs():1);
+    mixed::report("gsa-pack",stats,!device||device->onCpu(),schedule.outer,device?device->cpuJobs():1);
     for(const auto& state:hashes)check(!state,"Incomplete GSA1 CPU original hash");
     const auto index = c.serialize();
     Bytes footerData;
@@ -1117,7 +1145,7 @@ struct Archive : Catalog {
         auto save = [&](vector<Piece> ranges, Bytes raw, vector<Bytes> images, unsigned workers,
                         std::optional<source::TiffReplay> tiff={}) {
             if(tiff)source::validateTiffOriginal(raw,*tiff,false);
-            parallel(ranges.size(), workers, [&](size_t i) {
+            auto emit=[&](size_t i) {
                 auto p = ranges[i];
                 if (!images.empty()) check(images[i].size() == p.size, "GSA1 PNG length mismatch");
                 if (!plan.selected[p.id]) return;
@@ -1126,7 +1154,14 @@ struct Archive : Catalog {
                     return;
                 }
                 write(p, images.empty() ? raw.data() + p.pos : images[i].data());
-            });
+            };
+            if (stage) {
+                Wide outputBytes=0;
+                for (const auto& p:ranges) if (plan.selected[p.id]) outputBytes+=p.size;
+                options.tracked(Backend::cpu,Phase::writing,outputBytes,[&] {
+                    parallel(ranges.size(),workers,emit);
+                });
+            } else parallel(ranges.size(),workers,emit);
             op.advance();
         };
         auto acceptDigest=[&](Piece& p,const Hash& hash) {
@@ -1197,6 +1232,11 @@ struct Archive : Catalog {
             }
         };
         if(mixedCpu){
+            // Freeze eligibility before any producer starts. Initializing a
+            // device just for host-resident digests costs much more than the
+            // saved hash time. An explicit diagnostic request may force it.
+            const bool allowDeviceChecks=options.digests==DigestPolicy::gpu ||
+                (device ? !device->onCpu() : imageWork && backend!=Backend::cpu);
             struct Decoded{vector<Piece> ranges;Bytes raw;vector<Bytes> images;Bytes encoded;
                            std::optional<source::TiffReplay> tiff;bool hashOnOwner=false;};
             auto complete=[&](const Piece& p) {
@@ -1214,7 +1254,7 @@ struct Archive : Catalog {
                     bytes+=p.size;
                 }
                 if (!count) return;
-                if (deviceDigestCandidate(options,count,longest,bytes)) {
+                if (allowDeviceChecks && deviceDigestCandidate(options,count,longest,bytes)) {
                     result.hashOnOwner=true;
                     return;
                 }
@@ -1278,7 +1318,11 @@ struct Archive : Catalog {
                     const size_t weight=3ull*b.raw+b.stored+(1u<<20);
                     return b.raw>maxBatch?std::max(weight,cap+1):weight;
                 },cpu,prepareGpu,gpu,[](const Decoded& result){return result.hashOnOwner;},
-                [&](size_t,Decoded result){save(std::move(result.ranges),std::move(result.raw),std::move(result.images),1,std::move(result.tiff));});
+                [&](size_t,Decoded result){
+                    const auto writers=work.size()==1 && stage ? jobs : 1;
+                    save(std::move(result.ranges),std::move(result.raw),std::move(result.images),
+                         writers,std::move(result.tiff));
+                });
             // The pack's readback can reuse an initialized image codec even
             // when every selected batch is ordinary/stored. No inner worker
             // is invoked in that case; report the effective reservation.

@@ -203,7 +203,8 @@ vector<Bytes> Session::encode(const vector<Bytes>& input) {
     return encode(input,{});
 }
 
-vector<Bytes> Session::encode(const vector<Bytes>& input,const ReadOptions& task,const OriginalDigest* single) {
+vector<Bytes> Session::encode(const vector<Bytes>& input,const ReadOptions& task,
+                              const OriginalDigest* single,const EncodeStep& step) {
     BatchTracking tracking(*batches,task);
     check(!input.empty()&&input.size()<=512,"Invalid GSC source batch count");
     check(!single || input.size()==1,"Shared digest supplied for multiple GSC originals");
@@ -235,7 +236,15 @@ vector<Bytes> Session::encode(const vector<Bytes>& input,const ReadOptions& task
     for(const auto& h:headers)check(h.sourceMarker==marker,"Mixed BMP/PNG encode group");
     Bytes gpbPacket;
     vector<U> lengths(input.size(),0);
-    bool replay=total<=maxBatch&&batches->encode(input,gpbPacket);
+    PngBatches::Checkpoint checkpoint;
+    if(step)checkpoint=[&](size_t slot,PngBatches::Encoded stage,double fraction){
+        switch(stage){
+            case PngBatches::Encoded::inflating:step(slot,"PNG 预解码",.25+.25*fraction);break;
+            case PngBatches::Encoded::pixels:step(slot,"PNG 像素已准备",.5);break;
+            case PngBatches::Encoded::frame:step(slot,"PNG 帧已编码",.75);break;
+        }
+    };
+    bool replay=total<=maxBatch&&batches->encode(input,gpbPacket,checkpoint);
     if(replay){
         lengths=pngBatchLengths(gpbPacket.data(),gpbPacket.size(),gpbPacket.size(),sizes);
         auto restored=batches->decode(gpbPacket,sizes);
@@ -246,6 +255,7 @@ vector<Bytes> Session::encode(const vector<Bytes>& input,const ReadOptions& task
     size_t at=8+4*input.size();
     vector<Bytes> result;result.reserve(input.size());
     for(size_t i=0;i<input.size();++i){
+        task.checkpoint();
         auto h=headers[i];Bytes payload;
         if(replay&&lengths[i]&&size_t(lengths[i])+12+headerBytes<h.original){
             payload=member(gpbPacket.data()+at,lengths[i]);h.method=recipe;
@@ -275,6 +285,8 @@ vector<Bytes> Session::encode(const vector<Bytes>& input,const ReadOptions& task
                 codec.releaseScratch();
             }
         }
+        // Only retained recipes and byte frames passed an exact readback.
+        if(step&&!payload.empty())step(i,"PNG 回读已校验",.875);
         if(payload.empty()){h.method=raw;h.payload=h.original;result.push_back(h.write(input[i]));}
         else {h.payload=U(payload.size());result.push_back(h.write(payload));}
     }

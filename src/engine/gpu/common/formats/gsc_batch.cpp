@@ -7,7 +7,9 @@
 #include "../../../archive/container/jobs.hpp"
 #include "../../../archive/container/archive_hash.hpp"
 #include "../../../common/file_io.hpp"
+#include "../../../common/weighted_progress.hpp"
 #include <fstream>
+#include <mutex>
 
 namespace mica::gsc {
 namespace {
@@ -126,6 +128,35 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
         },extension);
     }
     shfile::Stage stage(output);
+    const auto phase=packing?Phase::encoding:Phase::decoding;
+    const bool weighted=packing&&!pixelsOnly&&task.onProgress;
+    shp::WeightedProgress files;
+    if(weighted)files.reset(items.size(),98);
+    // Create shared parent directories before any concurrent file opens.
+    fs::path lastParent;
+    for(size_t i=0;i<items.size();++i){
+        task.checkpoint();
+        if(weighted)files.include(i,double(items[i].size));
+        const auto parent=items[i].relative.parent_path();
+        if(!parent.empty()&&parent!=lastParent){
+            fs::create_directories(stage.dir/parent);
+            lastParent=parent;
+        }
+    }
+    size_t completedItems=0;
+    std::array<size_t,6> methods{};
+    std::mutex gate;
+    task.report(phase,0,items.size());
+    // Serialize progress and counts, never the I/O. A budget retry can
+    // revisit a PNG checkpoint while another group finishes writing.
+    auto step=[&](const batch::Item& item,double fraction,const char* label,std::optional<U> method={}){
+        std::lock_guard<std::mutex> lock(gate);
+        const int pct=weighted?files.advance(size_t(&item-items.data()),fraction):0;
+        if(pct<0)return;
+        if(method)++methods.at(*method);
+        if(fraction==1)++completedItems;
+        task.report(phase,completedItems,items.size(),unsigned(pct),label,item.relative.generic_u8string());
+    };
     std::unique_ptr<Codec> device;
     DeviceUsage usage(task,device);
     std::unique_ptr<source::Session> session;
@@ -145,6 +176,7 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
             auto data=task.tracked(Backend::cpu,Phase::reading,item.size,[&]{
                 return read(item,host?&h:nullptr);
             });
+            if(weighted)step(item,.25,"已读取");
             if (host) {
                 checkSourceType(item,h);
                 if (h.sourceMarker==source::imageMarker)
@@ -160,24 +192,16 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
             throw Error(item.source.u8string()+": "+e.what());
         }
     };
-    // Each scheduler serializes its output callbacks and joins the last
-    // writer before returning. Count only complete files in the staging tree.
-    const auto phase=packing?Phase::encoding:Phase::decoding;
-    size_t completedItems=0;
-    task.report(phase,completedItems,items.size());
-    std::array<size_t,6> methods{};
     auto save = [&](const batch::Item& item,const Bytes& data) {
-        if(packing&&source::exact(data.data(),data.size())){
-            const auto h=source::Header::read(data.data(),data.size(),data.size());
-            ++methods.at(h.method);
-        }
+        std::optional<U> method;
+        if(packing&&source::exact(data.data(),data.size()))
+            method=source::Header::read(data.data(),data.size(),data.size()).method;
         task.tracked(Backend::cpu,Phase::writing,data.size(),[&]{
             const auto path=stage.dir/item.relative;
-            fs::create_directories(path.parent_path());
             shfile::Output out(path,0644);
             out.write(data);out.finish();
         });
-        task.report(phase,++completedItems,items.size(),0,"",item.relative.generic_u8string());
+        step(item,1,"",method);
     };
     if(packing&&pixelsOnly){
         schedule=workBudget(jobs,selected);
@@ -227,7 +251,14 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
         auto deviceConvert=[&](batch::Group g,std::vector<Bytes>& data){
             try{
                 check(!items[g.begin].cpuOnly,"CPU image source dispatched on GPU owner");
-                if(packing)return original().encode(data,task);
+                if(packing){
+                    source::Session::EncodeStep progress;
+                    if(weighted)progress=[&](size_t slot,const char* label,double fraction){
+                        check(slot<g.end-g.begin,"Invalid GSC batch progress slot");
+                        step(items[g.begin+slot],fraction,label);
+                    };
+                    return original().encode(data,task,nullptr,progress);
+                }
                 if(source::exact(data.front().data(),data.front().size())){
                     for(size_t j=0;j<data.size();++j)checkSourceType(items[g.begin+j],data[j]);
                     return original().decode(data,task);
@@ -236,9 +267,7 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
                 auto& codec=gpu();
                 std::vector<Bytes> legacy;
                 legacy.push_back(retryPixels(codec,[&]{if(session)session->release();else releasePixelScratch(codec);},[&]{
-                    return task.tracked(codec.backend(),Phase::decoding,data.front().size(),[&]{
-                        return codec.decodePng(data.front());
-                    });
+                    return codec.decodePng(data.front(),task);
                 }));
                 return legacy;
             }catch(const Cancelled&){throw;}
@@ -320,7 +349,7 @@ BatchResult processBatch(const ReadOptions& task, const fs::path& input, const f
             const auto stats=batch::runGroupedMixed(items,source::maxBatch,source::maxRows,schedule.outer,
                 mixed::budget(shlimit::budgetBytes()),load,cpuConvert,deviceConvert,save);
             mixed::report(packing?"gsc-pack":"gsc-unpack",stats,device&&device->onCpu(),schedule.outer,device?device->cpuJobs():1);
-        }else batch::runGrouped(items,source::maxBatch,source::maxRows,schedule.outer,load,deviceConvert,save);
+        }else batch::runGrouped(items,source::maxBatch,source::maxRows,schedule.outer,load,deviceConvert,save,jobs);
     }
     check(completedItems==items.size(),"Incomplete GSC1 batch");
     task.report(Phase::publishing);

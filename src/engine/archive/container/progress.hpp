@@ -137,10 +137,11 @@ public:
     // A viewer operation has already computed its counts and percentage.
     // This adapter only handles the legacy terminal/machine presentation.
     void present(int percent,size_t finished,size_t files,const char* stage,
-                 const std::string& name,bool force) {
+                 const std::string& name,bool force,bool batch=false) {
         if (!enabled) return;
         std::lock_guard<std::mutex> l(gate);
         if (!percent && force) last=-1;
+        if (machine && batch && finished>done) force=true;
         done=finished;
         count=files;
         emit(percent,stage,name,force || percent>last);

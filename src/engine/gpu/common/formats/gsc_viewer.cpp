@@ -269,9 +269,9 @@ ImageResult restoreImage(const fs::path& path, const fs::path* output, const Rea
         options.report(output?Phase::decoding:Phase::verifying);
         Codec codec(options.backend,options.jobs);
         DeviceUsage usage(options,codec);
-        options.tracked(codec.backend(),output?Phase::decoding:Phase::verifying,stream.size(),[&]{
-            if (output) data=codec.decodePng(stream);
-            else codec.verify(stream.data(),stream.size());
+        if (output) data=codec.decodePng(stream,options);
+        else options.tracked(codec.backend(),Phase::verifying,stream.size(),[&]{
+            codec.verify(stream.data(),stream.size());
         });
         describeRaster(result,input.frame,input.length,codec);
     }

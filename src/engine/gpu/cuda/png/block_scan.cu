@@ -62,6 +62,9 @@ namespace mica_png {
 // packed tokens are written to pages before its true output offset is known.
 constexpr U pageSize=512;
 constexpr U staged=0xfffffff0u;
+// Describe a stored DEFLATE block with one page. Expand it only after
+// the full chain of block boundaries and output lengths is validated.
+constexpr U literalPage=0xffffffffu;
 struct Page {
     U node,position,count,unused;
     U token[pageSize];
@@ -127,11 +130,16 @@ extern "C" __global__ void mica_png_parse(const unsigned char* idat,const mica_p
             U f=s.word(bit/8);
             bit+=32;body=bit;nt=pos=f&65535;
             if((f>>16)!=(nt^65535u)||nt>j.size||s.limit()-bit<nt*8)return;
-            if(budget<=1+nt/8)return;
-            budget-=1+nt/8;
-            for(U start=0;start<nt;start+=32){
-                U off=start+lane;
-                if(writer.submit(start,off,U(off<nt),off<nt?s.in[bit/8+off]:0,0,0))return;
+            if(!budget)return;
+            --budget;
+            if(nt){
+                U page=from(!lane?atomicAdd(counts+2,1u):0,0);
+                if(page>=maxPages)return;
+                if(!lane){
+                    pages[page].node=node;
+                    pages[page].position=0;
+                    pages[page].count=literalPage;
+                }
             }
             bit+=8*nt;
         }else{
@@ -203,6 +211,16 @@ extern "C" __global__ void mica_png_expand(const unsigned char* idat,const mica_
     U* out=links+j.output;
     if(tokens)tokens+=j.output;
     U offset=node.offset+page.position;
+    if(page.count==literalPage){
+        // LEN/NLEN, alignment and the input and output ranges were checked
+        // by parse and chain. A zero token denotes a literal, as before.
+        const auto* src=idat+j.input+2+(node.body>>3);
+        for(U k=lane;k<node.bytes;k+=32){
+            if(tokens)tokens[offset+k]=0;
+            out[offset+k]=0x80000000u|src[k];
+        }
+        return;
+    }
     U window=256u<<(idat[j.input]>>4);
     for(U i=0;i<page.count;i+=32){
         U n=i+lane,word=n<page.count?page.token[n]:0;

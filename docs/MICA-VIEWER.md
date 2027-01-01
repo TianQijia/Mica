@@ -105,6 +105,13 @@ finish before the operation does. `publishing` is the last cancellable
 point. Only a successful terminal event has 100%. Failures also propagate
 as exceptions. Never derive percentages from the item counters.
 
+Grouped PNG encoding advances at input read, direct inflate restart
+positions, pixel preparation, frame encoding and completed replay. A skipped
+candidate only reports the steps it actually reached. Completed file counts
+advance at the ordered archive write or after closing each staged image.
+GSC batch writers may finish individual files out of input order. The
+output is still published as one directory.
+
 ### Verification and diagnostics
 
 Archive packing reopens the staged archive and verifies the index, each
@@ -114,7 +121,9 @@ single ordered SHA-256 state. Independent complete inputs can run in
 parallel using the system SHA provider or a CUDA or Metal kernel. The
 device assigns one complete message to each thread. A fully resident
 GPB1 group can reuse its original canvas. Small groups and long individual
-messages normally use the host. Device errors propagate to the operation.
+messages normally use the host. Automatic verification of an ordinary-only
+GSA selection avoids opening a device solely for SHA. Device errors
+propagate to the operation.
 
 `ReadOptions::digests` selects `DigestPolicy::automatic`, `cpu` or `gpu`
 for eligible groups. For diagnostics the `MICA_VERIFY_BACKEND` environment
@@ -134,6 +143,14 @@ counterparts are `Usage::gpuDigestBatches`, `gpuDigestMessages`,
 `gpuDigestBytes` and `residentDigestBytes`. `device_peak` reports the
 engine's peak device allocation in bytes. `overlap_starts` counts activity
 starts with work in flight on the other lane.
+
+`MICA_MIXED_STATS=1` includes the host time servicing the codec owner
+(`owner_us`, `max_owner_us`), waiting for workers or the writer and in the
+ordered sink. These times can overlap. `peak_reserved_bytes` measures
+the bounded packet window, separate from index memory, library workspaces
+and device allocations. `MICA_PNG_STATS=1` reports the DEFLATE scan, chain,
+resolve and direct-stream rounds at existing synchronization points.
+Diagnostic lines are opt-in and separate from the six TSV fields.
 
 Copy the borrowed event and dispatch to the main thread. Coalesce running
 updates and always deliver the latest ticket's terminal state. Each request needs its own

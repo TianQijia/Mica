@@ -3,8 +3,10 @@
 #include "../../src/engine/gpu/common/formats/gsc_common_source.hpp"
 #include "../../src/engine/gpu/common/formats/gpb1.hpp"
 #include "../../src/engine/common/file_io.hpp"
+#include <atomic>
 #include <fstream>
 #include <iostream>
+#include <set>
 
 namespace {
 namespace fs = std::filesystem;
@@ -95,12 +97,13 @@ void diskOperations(const fs::path& root, Backend backend, const Bytes& png, con
     opt.backend=backend;
     opt.maxBytes=0; // Disk and validation operations have no retained output.
     opt.usage=&usage;
-    bool stop=false;
-    opt.cancelled=[&]{return stop;};
+    std::atomic<bool> stop{false};
+    opt.cancelled=[&]{return stop.load();};
     std::vector<ProgressEvent> events;
     std::vector<Phase> phases;
     Wide read=0,written=0;
     std::optional<Phase> cancelAt;
+    bool cancelPng=false,cancelWriter=false;
     fs::path competing;
     opt.onProgress=[&](const ProgressEvent& event) {
         events.push_back(event);
@@ -110,6 +113,10 @@ void diskOperations(const fs::path& root, Backend backend, const Bytes& png, con
         if (event.phase==Phase::writing) written=event.completed;
         if (event.phase==Phase::publishing && !competing.empty()) save(competing,{42});
         if (cancelAt==event.phase) stop=true;
+        if (!event.activityOnly && event.kind==TaskKind::encodeBatch && event.phase==Phase::encoding) {
+            if (cancelPng && !event.completed && event.percent>25) stop=true;
+            if (cancelWriter && event.completed==1) stop=true;
+        }
     };
     auto expect=[&](TaskKind kind, TaskState state, bool published=false) {
         check(!events.empty() && events.back().state==state && events.back().published==published,
@@ -191,9 +198,20 @@ void diskOperations(const fs::path& root, Backend backend, const Bytes& png, con
         return lane.backend==backend && lane.phase==Phase::verifying && lane.active;
     }),"Raster CRC verification ran without a matching backend activity");
     expect(TaskKind::verifyImage,TaskState::succeeded);
+    auto checkPngExport=[&] {
+        if (backend==Backend::cpu) {
+            check(!events.back().gpu.total,"CPU PNG export reported device work");
+            return;
+        }
+        check(std::any_of(events.begin(),events.end(),[&](const ProgressEvent& e) {
+            return e.gpu.backend==backend && e.gpu.completed && !e.gpu.active &&
+                   e.cpu.active && e.cpu.phase==Phase::encoding;
+        }),"PNG compression did not run on the CPU after device download");
+    };
     const auto exported=unpackImage(pixels,generated,opt);
     check(exported.outputBytes==fs::file_size(generated) && exported.extension==".png",
           "Wrong PNG export size");
+    checkPngExport();
     expect(TaskKind::decodeImage,TaskState::succeeded,true);
     Codec checker(Backend::cpu,1);
     auto stream=checker.encodePng(bytes(generated));
@@ -227,6 +245,21 @@ void diskOperations(const fs::path& root, Backend backend, const Bytes& png, con
     reject([&]{packImages({source,source},queue,opt);},"Duplicate batch output");
     expect(TaskKind::encodeBatch,TaskState::failed);
     check(!fs::exists(queue),"Batch collision left a stage");
+    opt.jobs=3;
+    cancelPng=true;
+    reject<Cancelled>([&]{packImages({source,output},queue,opt);},"Missed PNG checkpoint cancellation");
+    check(!events.back().completed && !fs::exists(queue),"PNG checkpoint counted a saved file");
+    expect(TaskKind::encodeBatch,TaskState::cancelled);
+    clean();
+    stop=false;
+    cancelPng=false;
+    cancelWriter=true;
+    reject<Cancelled>([&]{packImages({source,output},queue,opt);},"Missed parallel writer cancellation");
+    check(events.back().completed==1 && !fs::exists(queue),"Cancelled writer published files");
+    expect(TaskKind::encodeBatch,TaskState::cancelled);
+    clean();
+    stop=false;
+    cancelWriter=false;
     cancelAt=Phase::publishing;
     reject<Cancelled>([&]{packImages({source,output},queue,opt);},"Cancelled queue published");
     expect(TaskKind::encodeBatch,TaskState::cancelled);
@@ -239,8 +272,32 @@ void diskOperations(const fs::path& root, Backend backend, const Bytes& png, con
     check(bytes(competing)==Bytes{42},"Competing file changed");
     clean();
     competing.clear();
+    const auto frames=scratch.dir/"frames", exports=scratch.dir/"exports";
+    fs::create_directory(frames);
+    save(frames/"pixels.gsc",bytes(pixels));
+    unpackDirectory(frames,exports,opt);
+    checkPngExport();
+    expect(TaskKind::decodeBatch,TaskState::succeeded,true);
+    check(bytes(exports/"pixels.png")==bytes(generated),"Single and batch PNG exports differ");
     auto batch=packImages({source,output},queue,opt);
-    check(batch.count==2 && events.back().completed==2 && events.back().total==2,"Queue progress");
+    check(batch.count==2 && batch.recipes==2 && events.back().completed==2 && events.back().total==2,
+          "Queue progress or saved method counts");
+    Wide finished=0;
+    unsigned percent=0;
+    std::set<std::string> checkpoints,saved;
+    bool sawReadback=false;
+    for(const auto& e:events) {
+        if(e.activityOnly || e.phase!=Phase::encoding)continue;
+        check(e.unit==Unit::items && e.total==2 && e.percent>=percent && e.percent<99 &&
+              e.completed>=finished && e.completed<=finished+1,"Non-monotonic batch progress");
+        if(!e.completed && e.percent>25)checkpoints.insert(e.name);
+        if(!e.completed && e.percent>75)sawReadback=true;
+        if(e.completed>finished)saved.insert(e.name);
+        percent=e.percent;
+        finished=e.completed;
+    }
+    check(sawReadback && finished==2 && saved==std::set<std::string>{"source.gsc","restored.gsc"} &&
+          checkpoints==saved,"Missing PNG checkpoints, readback progress or completed filenames");
     expect(TaskKind::encodeBatch,TaskState::succeeded,true);
     check(readOriginal(queue/"source.gsc")==png && readOriginal(queue/"restored.gsc")==png,
           "Queue originals differ");

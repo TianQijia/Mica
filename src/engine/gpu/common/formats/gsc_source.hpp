@@ -35,9 +35,12 @@ public:
     Bytes decodeTiff(const Bytes& stream,const TiffReplay& plan);
     std::vector<Bytes> encode(const std::vector<Bytes>& input);
     std::vector<Bytes> decode(const std::vector<Bytes>& streams);
+    // A trial can be retried or discarded. Only the caller can mark a
+    // file complete after its final packet has been saved.
+    using EncodeStep=std::function<void(size_t slot,const char* label,double fraction)>;
     // A precomputed digest is valid only for a single immutable input.
     std::vector<Bytes> encode(const std::vector<Bytes>& input,const ReadOptions& task,
-                              const OriginalDigest* single=nullptr);
+                              const OriginalDigest* single=nullptr,const EncodeStep& step={});
     std::vector<Bytes> decode(const std::vector<Bytes>& streams,const ReadOptions& task);
 };
 }

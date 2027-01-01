@@ -10,6 +10,7 @@
 #include <memory>
 
 namespace mica::gsc {
+struct ReadOptions;
 // A codec owns one backend for its entire lifetime. In a combined build,
 // constructing the CPU path does not instantiate a CUDA or Metal context.
 class Codec {
@@ -58,6 +59,7 @@ public:
     void releaseScratch() noexcept;
     Bytes encodePng(const Bytes& file,Preset preset=Preset::normal);
     Bytes decodePng(const Bytes& stream);
+    Bytes decodePng(const Bytes& stream,const ReadOptions& task);
     View encodeImage(const Byte* pixels,U w,U h,U channels,U stride=0,Preset preset=Preset::normal);
     View decodeImage(const Byte* data,size_t length);
     Bytes encodeBytes(const Byte* data,size_t length);
