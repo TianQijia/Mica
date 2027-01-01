@@ -37,6 +37,41 @@
     }
     fprintf(stderr,"PASS primary title=%s white=%lu blue=%lu key=%d\n",title.UTF8String,(unsigned long)white,(unsigned long)blue,_window.keyWindow);
 }
+// Measure actual symbol and caption ink inside the dashed drop target.
+- (void)checkDropStack:(NSString*)name { @autoreleasepool {
+    [self snapshot:name];
+    NSButton *drop=nil;
+    NSString *title=_mode==Mode::images?@"拖入图片":@"拖入文件或文件夹";
+    for(NSView *v in _composer.body.subviews)
+        if([v isKindOfClass:NSButton.class] && [((NSButton*)v).title isEqual:title])drop=(NSButton*)v;
+    check(drop && !drop.hidden && drop.imagePosition==NSImageAbove,"missing vertical drop target");
+    NSRect frame=[drop convertRect:drop.bounds toView:_root];
+    NSBitmapImageRep *rep=[_root bitmapImageRepForCachingDisplayInRect:frame];
+    [_root cacheDisplayInRect:frame toBitmapImageRep:rep];
+    NSInteger w=rep.pixelsWide,h=rep.pixelsHigh;
+    CGFloat scale=h/NSHeight(frame);
+    auto tone=[&](NSInteger x,NSInteger y){
+        return [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace].greenComponent;
+    };
+    CGFloat bg=tone(w/4,h/2);
+    NSRect ink[2]={};
+    int band=0;
+    for(NSInteger y=4*scale;y<h-4*scale;y++) @autoreleasepool {
+        NSInteger left=w,right=-1;
+        for(NSInteger x=w/2-90*scale;x<w/2+90*scale;x++)if(fabs(tone(x,y)-bg)>.18){
+            left=MIN(left,x);right=x;
+        }
+        if(right<left)continue;
+        if(!NSIsEmptyRect(ink[0]) && y-NSMaxY(ink[0])>=4*scale)band=1;
+        ink[band]=NSUnionRect(ink[band],NSMakeRect(left,y,right-left+1,1));
+    }
+    CGFloat gap=(NSMinY(ink[1])-NSMaxY(ink[0]))/scale;
+    CGFloat dx=MAX(fabs(NSMidX(ink[0])-w*.5),fabs(NSMidX(ink[1])-w*.5))/scale;
+    CGFloat dy=fabs(NSMidY(NSUnionRect(ink[0],ink[1]))-h*.5)/scale;
+    fprintf(stderr,"%s drop offsets=%.1f,%.1f gap=%.1f pt\n",name.UTF8String,dx,dy,gap);
+    check(NSHeight(ink[0])>25*scale && NSHeight(ink[1])>9*scale &&
+          dx<=3 && dy<=3 && gap>=5 && gap<=16,"drop icon and caption not centered together");
+}}
 - (void)snapshot:(NSString*)name { @autoreleasepool {
     [self tick:.10];[_root layoutSubtreeIfNeeded];[_window displayIfNeeded];
 
@@ -182,11 +217,17 @@
         same(input(@"input/images/photo.jpg"),dest(@"photo.jpg"));
         [self openURLs:@[input(@"pixels.gsc")]];[self settle];
         check(!_info.hasOriginal(),"pixel-only frame");publish(@"pixels.png");
-        [self newPack:nil];[self dropped:@[input(@"input/docs"),input(@"input/images"),input(@"input/other.txt")]];
-        [self checkPrimaryContrast:@"创建 GSA"];[self snapshot:@"A3"];publish(@"created.gsa");
+        [self newPack:nil];[self checkDropStack:@"A3-empty"];
+        [_window setContentSize:NSMakeSize(560,428)];[self checkDropStack:@"A3-empty-small"];
+        [_window setContentSize:NSMakeSize(884,552)];
+        [self dropped:@[input(@"input/docs"),input(@"input/images"),input(@"input/other.txt")]];
+        [self checkPrimaryContrast:@"创建 GSA"];[self checkDropStack:@"A3"];publish(@"created.gsa");
         [self openURLs:@[dest(@"created.gsa")]];[self settle];publish(@"restored");
         same(input(@"input/images/rgb.tiff"),dest(@"restored/images/rgb.tiff"));
-        [self newImages:nil];[self dropped:@[input(@"input/images/a.png")]];[self settle];
+        [self newImages:nil];[self checkDropStack:@"A4-empty"];
+        [_window setContentSize:NSMakeSize(560,428)];[self checkDropStack:@"A4-empty-small"];
+        [_window setContentSize:NSMakeSize(884,552)];
+        [self dropped:@[input(@"input/images/a.png")]];[self settle];
         check(self.compact && _composer.image && _cache.totalBytes,"source thumbnail");
         [self snapshot:@"C4"];publish(@"single.gsc");
         [self addURLs:@[input(@"input/images/b.png"),input(@"input/images/photo.jpg")]];[self settle];

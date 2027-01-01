@@ -169,7 +169,24 @@ CGFloat sizeColumn(CGFloat width) { return MIN(166, width * .37); }
     CGFloat dash[] = {5,4};
     [box setLineDash:dash count:2 phase:0];
     [box stroke];
-    [super drawRect:dirty];
+    if (self.imagePosition != NSImageAbove) {
+        [super drawRect:dirty];
+        return;
+    }
+    // NSButtonCell pins the symbol to the top of a tall button. Center the
+    // symbol and caption together without shrinking the clickable drop target.
+    NSImageSymbolConfiguration *tint = [NSImageSymbolConfiguration configurationWithPaletteColors:@[color]];
+    NSImage *icon = [self.image imageWithSymbolConfiguration:
+        [self.image.symbolConfiguration configurationByApplyingConfiguration:tint]];
+    NSDictionary *attrs = @{NSFontAttributeName:self.font, NSForegroundColorAttributeName:color};
+    NSSize text = [self.title sizeWithAttributes:attrs], image = icon.size;
+    CGFloat gap = 8, x = NSMidX(box.bounds);
+    CGFloat y = round(NSMidY(box.bounds) - (image.height + gap + text.height)/2);
+    CGFloat iconY = self.isFlipped ? y : y + text.height + gap;
+    CGFloat textY = self.isFlipped ? y + image.height + gap : y;
+    [icon drawInRect:NSMakeRect(round(x-image.width/2),round(iconY),image.width,image.height)
+             fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
+    [self.title drawAtPoint:NSMakePoint(round(x-text.width/2),round(textY)) withAttributes:attrs];
 }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
     self.highlightedDrop = self.owner.onDrop && (sender.draggingSourceOperationMask & NSDragOperationCopy);
