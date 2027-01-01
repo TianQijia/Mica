@@ -85,12 +85,68 @@ struct Reader {
         return h;
     }
 };
-Bytes readAt(std::ifstream& file, Wide position, U count) {
-    Bytes bytes(count);
-    file.seekg(std::streamoff(position));
-    check(bool(file.read(reinterpret_cast<char*>(bytes.data()), count)), "Truncated GSA1 data");
-    return bytes;
-}
+// Bypass unbuffered filebuf: some libc++ builds turn a bulk read into
+// one refill per byte. A positional read also avoids sharing a seek cursor
+// between the reader and the CPU workers. Never prefetch unselected data.
+class ArchiveInput {
+    using Handle=shfile::native::Handle;
+#ifdef _WIN32
+    Handle handle=INVALID_HANDLE_VALUE;
+#else
+    Handle handle=-1;
+#endif
+public:
+    ArchiveInput()=default;
+    ArchiveInput(const ArchiveInput&)=delete;
+    ArchiveInput& operator=(const ArchiveInput&)=delete;
+    ~ArchiveInput() { close(); }
+    void close() noexcept {
+#ifdef _WIN32
+        if (handle!=INVALID_HANDLE_VALUE) CloseHandle(std::exchange(handle,INVALID_HANDLE_VALUE));
+#else
+        if (handle>=0) ::close(std::exchange(handle,-1));
+#endif
+    }
+    Wide open(const fs::path& path) {
+        const auto name=shfile::inputPath(path);
+#ifdef _WIN32
+        handle=CreateFileW(name.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,
+                           nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+        LARGE_INTEGER length{};
+        check(handle!=INVALID_HANDLE_VALUE && GetFileType(handle)==FILE_TYPE_DISK &&
+              GetFileSizeEx(handle,&length) && length.QuadPart>=0,"Cannot open GSA1 archive");
+        return Wide(length.QuadPart);
+#else
+        static_assert(sizeof(off_t)>=8,"GSA1 requires large file support");
+        handle=::open(name.c_str(),O_RDONLY|O_CLOEXEC);
+        struct stat info{};
+        check(handle>=0 && !::fstat(handle,&info) && S_ISREG(info.st_mode) && info.st_size>=0,
+              "Cannot open GSA1 archive");
+        return Wide(info.st_size);
+#endif
+    }
+    Bytes read(Wide position,U count) const {
+        check(position<=maxFile-count,"Invalid GSA1 read range");
+        Bytes bytes(count);
+        for (size_t at=0;at<count;) {
+            const U request=std::min<U>(count-U(at),4u<<20);
+#ifdef _WIN32
+            // A synchronous file handle with an explicit 64-bit offset.
+            OVERLAPPED location{};
+            location.Offset=DWORD(position+at);
+            location.OffsetHigh=DWORD((position+at)>>32);
+            DWORD n=0;
+            check(ReadFile(handle,bytes.data()+at,request,&n,&location) && n,"Truncated GSA1 data");
+#else
+            const auto n=::pread(handle,bytes.data()+at,request,off_t(position+at));
+            if (n<0 && errno==EINTR) continue;
+            check(n>0,"Truncated GSA1 data");
+#endif
+            at+=size_t(n);
+        }
+        return bytes;
+    }
+};
 
 struct Entry {
     string name;
@@ -830,25 +886,22 @@ struct Sink {
 };
 
 struct Archive : Catalog {
-    std::ifstream file;
+    ArchiveInput file;
 
     explicit Archive(const fs::path& path, const ReadOptions& options) {
         options.checkpoint();
-        file.rdbuf()->pubsetbuf(nullptr,0);
-        file.open(shfile::inputPath(path), std::ios::binary | std::ios::ate);
-        const auto size = file.tellg();
-        check(size >= std::streamoff(8 + 8 + footer), "Missing or truncated GSA1 archive");
-        packed = Wide(size);
-        auto signature = readAt(file, 0, 8);
+        packed=file.open(path);
+        check(packed>=8+8+footer,"Missing or truncated GSA1 archive");
+        auto signature = file.read(0,8);
         check(!std::memcmp(signature.data(), magic, 8), "Unknown GSA1 signature");
-        const auto tail = readAt(file, packed - footer, footer);
+        const auto tail = file.read(packed-footer,footer);
         Reader r{tail};
         const Wide length = r.wide();
         const auto digest = r.digest();
         check(!std::memcmp(r.take(8), trailer, 8) && length >= 8 && length <= maxIndex &&
               length <= packed - footer - 8, "Invalid GSA1 footer");
         const Wide start = packed - footer - length;
-        const auto index = readAt(file, start, U(length));
+        const auto index = file.read(start,U(length));
         check(shp::sha(index) == digest, "GSA1 index checksum mismatch");
         indexSha256=digest;
         parse(index, start, options);
@@ -864,7 +917,7 @@ struct Archive : Catalog {
             for (const auto& range : ranges) expected.push_back(range.size);
             const U head = 8 + U(expected.size()) * 4;
             check(b.stored >= head, "Truncated GPB1 directory");
-            const auto bytes = readAt(file, b.wire, head);
+            const auto bytes = file.read(b.wire,head);
             const auto lengths = pngBatchLengths(bytes.data(), bytes.size(), b.stored, expected);
             for (size_t i = 0; i < ranges.size(); ++i) {
                 auto& e = entries[ranges[i].id];
@@ -877,7 +930,7 @@ struct Archive : Catalog {
         for(const Batch& b:batches)if(b.kind==bitmap){
             options.checkpoint();
             const auto ranges=pieces(b);
-            const auto hbytes=readAt(file,b.wire,U(source::headerBytes));
+            const auto hbytes=file.read(b.wire,U(source::headerBytes));
             const auto h=source::Header::read(hbytes.data(),hbytes.size(),b.stored);
             auto& e=entries[ranges.front().id];
             check(h.sourceMarker==source::bmpMarker&&h.original==b.raw&&h.digest==e.hash&&
@@ -889,7 +942,7 @@ struct Archive : Catalog {
         for(const Batch& b:batches)if(b.kind==jpegRecipe){
             options.checkpoint();
             const auto ranges=pieces(b);
-            const auto hbytes=readAt(file,b.wire,U(source::headerBytes));
+            const auto hbytes=file.read(b.wire,U(source::headerBytes));
             const auto h=source::Header::read(hbytes.data(),hbytes.size(),b.stored);
             check(h.sourceMarker==source::imageMarker&&h.method==source::jpegCpu&&h.format==image_source::jpeg&&
                   h.original==b.raw&&h.digest==entries[ranges.front().id].hash,
@@ -898,7 +951,7 @@ struct Archive : Catalog {
         for(const Batch& b:batches)if(b.kind==tiffRecipe){
             options.checkpoint();
             const auto ranges=pieces(b);
-            const auto hbytes=readAt(file,b.wire,U(source::headerBytes));
+            const auto hbytes=file.read(b.wire,U(source::headerBytes));
             const auto h=source::Header::read(hbytes.data(),hbytes.size(),b.stored);
             check(h.sourceMarker==source::tiffMarker&&h.method==source::tiffRaster&&
                   h.original==b.raw&&h.digest==entries[ranges.front().id].hash,
@@ -998,17 +1051,12 @@ struct Archive : Catalog {
             std::optional<source::TiffReplay> tiff;
         };
         // Every scheduler consumes the same ordered set of unique batch IDs.
-        std::mutex inputMutex;
         auto load=[&](size_t i){
             options.checkpoint();
             const auto index=work[i];
             const auto& b=batches[index];
             auto ranges=pieces(b);
-            Bytes data;
-            {
-                std::lock_guard<std::mutex> lock(inputMutex);
-                data=readAt(file,b.wire,b.stored);
-            }
+            auto data=file.read(b.wire,b.stored);
             check(shp::sha(data)==b.hash,"GSA1 batch checksum mismatch");
             options.checkpoint();
             std::optional<source::TiffReplay> tiff;
