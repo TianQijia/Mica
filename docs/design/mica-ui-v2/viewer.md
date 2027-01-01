@@ -10,6 +10,14 @@
 - [frame.hpp](../../../src/engine/gpu/common/formats/frame.hpp) 的完整帧读取还会访问偏移表。[gsc_source_layout.hpp](../../../src/engine/gpu/common/formats/gsc_source_layout.hpp) 定义了原件封装的头部。只读查询需要独立入口，旧版 `shc info` 会解码。
 - [后端选择](../../../src/engine/gpu/common/runtime/backend.hpp) 对显式设备请求和自动选择分别处理。读头、浏览、切换视图均不触发设备探测。
 
+## 公共接口草案与前端的对应关系
+
+按 [ce43fea 的 C++ 声明](https://github.com/TianQijia/Mica/blob/ce43feaff0cfa2bc8511d394b6f69a16165b438b/docs/MICA-VIEWER.md)和 [mica 命令约定](https://github.com/TianQijia/Mica/blob/ce43feaff0cfa2bc8511d394b6f69a16165b438b/docs/MICA-CLI.md) 对接。实现与验收以两端最终锁定的提交为准。
+
+- A1 用 `gsa1::visit` 复制目录数据。前端的条目 ID 绑定当前归档快照，再映射为精确区分大小写的 UTF-8 路径。`restoreSelected` 的空向量代表整包。只有明确触发「全部提取」才传空向量。选择解析失败或换包时停止。
+- GSC 信息用 `inspect`。原件读取用 `readOriginal` 或 GSA 的 `readFile`、`readSelected`。B2 如用 `preview`、`previewSelected`，按 `pixels()` 区分自顶向下 RGB8 / 非预乘 RGBA8 与原件字节。是否已校验原件只看 `originalVerified`。原件导出不能使用屏幕位图。
+- `ReadOptions.maxBytes` 仅约束本次返回数据之和。解码工作区、平台图像缓冲和缓存另计。每次调用独立设置 `cancelled` 与 `progress`，进度达到总数仍须等待成功返回。用[同一组小样本](https://github.com/TianQijia/Mica/blob/ce43feaff0cfa2bc8511d394b6f69a16165b438b/tests/cross_platform/viewer_fixtures.py)复核共享批次。
+
 ## 两端共用的行为
 
 | 动作 | 输入 | 结果及约束 |
