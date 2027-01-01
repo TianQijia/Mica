@@ -140,7 +140,7 @@ static NSString *message(NSString *raw){
     dispatch_source_t _pressure,_watch;
     std::optional<MCDocumentVersion> _documentVersion;
     BOOL _changed;
-    NSString *_status;
+    NSString *_status,*_duration;
 #ifdef MC_GUI_TEST
     NSString *_testError;
     NSURL *_testDestination;
@@ -270,7 +270,8 @@ static NSString *message(NSString *raw){
 - (void)arrange {
     CGFloat w=NSWidth(_root.bounds),h=NSHeight(_root.bounds);
     _workspace.frame=_preview.frame=_root.bounds;
-    _jobs.panel.frame=NSMakeRect(round((w-388)/2),round((h-94)/2),388,94);
+    NSSize panel=_jobs.panel.frame.size;
+    [_jobs.panel setFrameOrigin:NSMakePoint(round((w-panel.width)/2),round((h-panel.height)/2))];
     BOOL canSide=(_mode==Mode::archive||[self composing])&&![self compact];
     CGFloat s=canSide&&!_collapsed&&w>=666?MIN(236,MAX(160,round(w*.221))):0;
     CGFloat c=w-s;
@@ -371,10 +372,16 @@ static NSString *message(NSString *raw){
     BOOL review=archive&&marked&&!_published;
     _footButton.hidden=!review&&!_published;
     _footButton.title=_published?[NSString stringWithFormat:@"在访达中显示  %@",_published.lastPathComponent]:status;
+    if(_published && _duration)
+        _footButton.title=[NSString stringWithFormat:@"%@  ·  %@",_duration,_footButton.title];
+    else if(review && _duration && _status)
+        _footButton.title=[NSString stringWithFormat:@"%@  ·  %@  ·  %@",_status,_duration,status];
     _footButton.enabled=!busy;
     _footButton.toolTip=_published?_published.path:@"复核已选项目";
     _note.hidden=!_footButton.hidden;
     _note.stringValue=_status?:(image?@"":status);_note.toolTip=_note.stringValue;
+    if(_status && _duration && !_published)
+        _note.stringValue=[NSString stringWithFormat:@"%@  ·  %@",_status,_duration];
     NSArray *list=archive?(NSArray*)_pictures:image?_documents:_composer.sources;
     id current=archive?(id)_member:image?_url:_composer.focused;
     NSUInteger i=current?[list indexOfObject:current]:NSNotFound;
@@ -390,7 +397,7 @@ static NSString *message(NSString *raw){
 - (void)handlePressure {
     if(_jobs.interruptible)[_jobs invalidate];
     [self purgeImages];_immersive=NO;_member=nil;_pictures=nil;
-    _status=@"已释放预览内存";[self refresh];
+    _duration=nil;_status=@"已释放预览内存";[self refresh];
 }
 - (void)stopWatching {
     if(_watch){dispatch_source_cancel(_watch);_watch=nil;}
@@ -411,7 +418,7 @@ static NSString *message(NSString *raw){
 - (BOOL)reloadChangedDocument {
     if(!_url || !_documentVersion || _waitingClose || _pendingQuit)return NO;
     if(!_changed && MCDocumentVersion::read(_url)==_documentVersion)return NO;
-    _changed=YES;_verified=NO;_status=@"源文件已更改";_published=nil;
+    _changed=YES;_verified=NO;_status=@"源文件已更改";_published=nil;_duration=nil;
     _immersive=NO;[self purgeImages];
     if(self.busy){
         [_jobs cancel];[self refresh];
@@ -432,7 +439,7 @@ static NSString *message(NSString *raw){
     _resetting=YES;[self stopWatching];
     [_jobs invalidate];[self purgeImages];_index.reset();_url=nil;_published=nil;
     _mode=mode;_info={};_legacy=_verified=_immersive=_collapsed=_searching=NO;
-    _status=nil;_pictures=nil;_documents=nil;_member=nil;_search.stringValue=@"";
+    _status=nil;_duration=nil;_pictures=nil;_documents=nil;_member=nil;_search.stringValue=@"";
     [_browser loadMembers:@[] archiveName:@""];
     [_composer resetForImages:mode==Mode::images];_composer.compactMode=YES;
     fitView(_side,mode==Mode::archive?_browser.sidebar:self.composing?_composer.sidebar:nil);
@@ -454,13 +461,14 @@ static NSString *message(NSString *raw){
 - (void)run:(NSString*)name preview:(BOOL)isPreview work:(MCWork)work done:(void(^)(id))done {
     if(self.busy){NSBeep();return;}
     if([self reloadChangedDocument])return;
-    _status=nil;_published=nil;
+    _status=nil;_published=nil;_duration=nil;
     [_jobs start:name preview:isPreview work:work done:^(id result,NSString *problem,BOOL cancelled){
         if(self->_waitingClose||self->_pendingQuit){
             if(self->_pendingQuit)[NSApp replyToApplicationShouldTerminate:YES];else [self->_window close];
             return;
         }
         if([self reloadChangedDocument])return;
+        if(!isPreview)self->_duration=self->_jobs.durationText;
         if(problem||cancelled){
             [self purgeImages];self->_immersive=NO;
             self->_member=nil;self->_pictures=nil;
@@ -535,7 +543,7 @@ static NSString *message(NSString *raw){
     _sourceFocus=nil;_composer.image=nil;
     [_preview clear];_displayBytes=0;
     _immersive=NO;_member=nil;_pictures=nil;
-    _status=[NSString stringWithFormat:@"预览上限 %ld MiB",sender.tag];
+    _duration=nil;_status=[NSString stringWithFormat:@"预览上限 %ld MiB",sender.tag];
     [_window makeFirstResponder:_root];[self refresh];
     if(_mode==Mode::images && !self.busy)[self sourcesChanged];
 }
@@ -585,7 +593,7 @@ static NSString *message(NSString *raw){
     if(_mode==Mode::images)for(NSURL *url in urls)if(!sourceType(url.lastPathComponent)||url.hasDirectoryPath){
         [self error:@"请添加支持的图片文件。文件夹和文档可使用「新建归档」。"];return;
     }
-    _published=nil;_status=nil;[_composer addURLs:urls];
+    _published=nil;_status=nil;_duration=nil;[_composer addURLs:urls];
 }
 - (void)dropped:(NSArray<NSURL*>*)urls {
     if(self.composing&&!_immersive)[self addURLs:urls];else [self openURLs:urls];

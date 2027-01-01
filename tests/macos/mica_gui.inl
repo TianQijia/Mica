@@ -93,6 +93,39 @@
     check([png writeToFile:file atomically:YES],"snapshot");
     fprintf(stderr,"snapshot %s\n",name.UTF8String);
 }}
+- (NSTextField*)progressField:(NSString*)identifier {
+    for(NSView *v in ((NSGlassEffectView*)_jobs.panel).contentView.subviews)
+        if([v.identifier isEqual:identifier])return (NSTextField*)v;
+    throw Error("missing progress field");
+}
+- (void)checkLanes:(const ProgressEvent&)event {
+    auto checkLane=[&](const LaneProgress& lane,NSString *name,NSString *counts){
+        NSTextField *label=[self progressField:name],*amount=[self progressField:counts];
+        if(!lane.total){check(label.hidden && amount.hidden,"unused backend is visible");return;}
+        NSString *device=lane.backend==Backend::cpu?@"CPU":@"GPU · Metal";
+        NSArray *names=@[@"扫描",@"读取",@"编码",@"解码",@"校验",@"写入",@"保存"];
+        NSString *phase=lane.active?names[NSInteger(lane.phase)]:@"空闲";
+        NSString *done=[NSString stringWithFormat:@"已完成 %llu 项",lane.completed];
+        NSString *active=[NSString stringWithFormat:@"%llu 项进行中",lane.active];
+        check(!label.hidden && !amount.hidden && [label.stringValue hasPrefix:device] &&
+              [label.stringValue hasSuffix:phase] && [amount.stringValue hasSuffix:done] &&
+              (lane.active?[amount.stringValue hasPrefix:active]:[amount.stringValue isEqual:done]),
+              "CPU/GPU progress diverged from event");
+    };
+    checkLane(event.cpu,@"cpuStage",@"cpuCount");
+    checkLane(event.gpu,@"gpuStage",@"gpuCount");
+    NSString *stage=[self progressField:@"taskStage"].stringValue;
+    check(stage.length && (event.label.empty() || [stage isEqual:str(event.label)]),"lost overall stage");
+    if(!event.name.empty())check([[self progressField:@"taskFile"].stringValue isEqual:str(event.name)],"lost progress path");
+    BOOL matches=NO;
+    for(NSView *v in ((NSGlassEffectView*)_jobs.panel).contentView.subviews){
+        if([v isKindOfClass:NSProgressIndicator.class] && !v.hidden){
+            auto bar=(NSProgressIndicator*)v;
+            matches=event.determinate?(!bar.indeterminate && bar.doubleValue==event.percent):bar.indeterminate;
+        }
+    }
+    check(matches,"visible progress diverged from core event");
+}
 - (void)runUITests {
     try {
         NSArray *args=NSProcessInfo.processInfo.arguments;
@@ -149,8 +182,8 @@
             [self closePreview];
             __block BOOL changed=NO;
             __weak MCDesktop *owner=self;
-            _jobs.observeWorkerEvent=^(Phase phase){
-                if(phase!=Phase::decoding)return;
+            _jobs.observeWorkerEvent=^(const ProgressEvent& event){
+                if(event.activityOnly || event.phase!=Phase::decoding)return;
                 dispatch_async(dispatch_get_main_queue(),^{
                     MCDesktop *controller=owner;
                     if(!controller)return;
@@ -303,31 +336,77 @@
         }
         if(fs::exists(filePath(input(@"many")))){
             [self newPack:nil];[self addURLs:@[input(@"many")]];
+            // Optional screenshot barrier. Stop at the first real overlap
+            // so a sub-frame activity event is observable even on fast hosts.
+            BOOL capture=getenv("MC_CAPTURE_LANES")!=nullptr,cpuOnly=_jobs.backend==Backend::cpu;
+            dispatch_semaphore_t resume=dispatch_semaphore_create(0);
+            auto verifying=[](const ProgressEvent& e){
+                return e.phase==Phase::verifying && e.cpu.active && e.cpu.phase==Phase::verifying;
+            };
+            __block BOOL held=NO,heldVerify=NO;
+            if(capture)_jobs.observeWorkerEvent=^(const ProgressEvent& event){
+                if(!held && event.cpu.active && (cpuOnly || event.gpu.active)){
+                    held=YES;
+                    dispatch_semaphore_wait(resume,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC));
+                }
+                if(!heldVerify && verifying(event)){
+                    heldVerify=YES;
+                    dispatch_semaphore_wait(resume,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC));
+                }
+            };
+            const auto begin=NSProcessInfo.processInfo.systemUptime;
             [self publish:dest(@"progress.gsa") selection:@[]];
-            unsigned ticks=0; BOOL captured=NO;
+            check([[self progressField:@"taskElapsed"].stringValue isEqual:@"已用 00:00.0"],"clock did not reset");
+            _jobs.observeWorkerEvent=nil;
+            unsigned ticks=0; BOOL captured=NO,lanes=NO;
+            NSTimeInterval previousTime=0;
             while(_jobs.busy && ticks++<4000){
                 [self tick:.004];
                 const auto event=_jobs.lastEvent;
-                if(!captured && _jobs.busy && event.determinate && event.percent>0 && event.percent<100) {
-                    BOOL matches=NO;
-                    for(NSView *v in ((NSGlassEffectView*)_jobs.panel).contentView.subviews){
-                        if([v isKindOfClass:NSProgressIndicator.class] && !v.hidden){
-                            auto bar=(NSProgressIndicator*)v;
-                            matches=!bar.indeterminate && bar.doubleValue==event.percent;
-                        }
+                if(_jobs.busy){
+                    check(_jobs.elapsed>=previousTime,"clock went backwards");
+                    previousTime=_jobs.elapsed;
+                    [self checkLanes:event];
+                    if(capture && !lanes && event.cpu.active && (cpuOnly || event.gpu.active)){
+                        [self snapshot:@"progress-lanes"];
+                        lanes=YES;
+                        fprintf(stderr,"PASS active CPU=%llu GPU=%llu (%s) overall=%u%% %s\n",
+                            event.cpu.active,event.gpu.active,backendKey(event.gpu.backend),event.percent,event.label.c_str());
+                        dispatch_semaphore_signal(resume);
                     }
-                    check(matches,"visible progress diverged from core event");
+                }
+                if(!captured && _jobs.busy && event.determinate && event.percent>0 && event.percent<100 &&
+                   (!capture || verifying(event))) {
                     fprintf(stderr,"progress %u%% %llu/%llu %s\n",event.percent,event.completed,event.total,event.label.c_str());
-                    // Let AppKit finish the transition from an unknown total.
-                    [self tick:.35];
-                    if(_jobs.busy)[self snapshot:@"progress"];
+                    if(capture){
+                        const auto stamp=[self progressField:@"taskElapsed"].stringValue;
+                        [self tick:.3];
+                        check(![stamp isEqual:[self progressField:@"taskElapsed"].stringValue] &&
+                              event.percent==_jobs.lastEvent.percent,"elapsed time changed backend progress");
+                    }
+                    [self snapshot:@"progress"];
+                    if(capture)dispatch_semaphore_signal(resume);
                     captured=YES;
                 }
             }
             [self settle];check(_jobs.lastEvent.published && _jobs.lastEvent.percent==100,"progress final");
+            const auto finished=_jobs.elapsed;
+            check(finished>0 && fabs(NSProcessInfo.processInfo.systemUptime-begin-finished)<.25 &&
+                  [_footButton.title containsString:_jobs.durationText],"completion time");
+            [self snapshot:@"elapsed-done"];
+            check(finished==_jobs.elapsed,"elapsed clock running after success");
+            fprintf(stderr,"PASS measured clock %.3f s and final time label\n",finished);
+            const auto final=_jobs.lastEvent;
+            check(!final.cpu.active && !final.gpu.active && final.cpu.completed &&
+                  (!cpuOnly || !final.gpu.total) && (!capture || lanes),"unexpected terminal lane state");
+            fprintf(stderr,"PASS published %u%% CPU=%llu GPU=%llu GPU input=%llu B\n",
+                    final.percent,final.cpu.completed,final.gpu.completed,final.gpu.bytes);
             check(ticks>1 && captured,"missing real progress");
             NSURL *abortURL=dest(@"cancel-during-work.gsa");
             [self publish:abortURL selection:@[]];
+            check(_jobs.elapsed==0 && !_duration,"new task retained old time");
+            check([self progressField:@"cpuStage"].hidden && [self progressField:@"gpuStage"].hidden,
+                  "new request retained previous lane state");
             NSDate *end=[NSDate dateWithTimeIntervalSinceNow:40];
             while (_jobs.busy && (!_jobs.lastEvent.determinate || !_jobs.lastEvent.percent) && end.timeIntervalSinceNow>0)[self tick:.003];
             check(_jobs.busy && !_jobs.panel.hidden,"job should still be cancellable");
@@ -336,8 +415,13 @@
                 if([v.identifier isEqual:@"cancelTask"])stop=(NSButton*)v;
             check(stop && stop.enabled,"missing cancellation control");
             [stop performClick:nil];[self settle];
+            const auto stopped=_jobs.elapsed;
+            [self tick:.11];
+            check(stopped>0 && stopped==_jobs.elapsed &&
+                  [_note.stringValue containsString:_jobs.durationText],"cancel time");
             check(!fs::exists(filePath(abortURL)) && _jobs.lastEvent.state==TaskState::cancelled &&
-                  _jobs.lastEvent.percent<100 && !_jobs.lastEvent.published,"cancelled task published");
+                  _jobs.lastEvent.percent<100 && !_jobs.lastEvent.published &&
+                  !_jobs.lastEvent.cpu.active && !_jobs.lastEvent.gpu.active,"cancelled task published");
             fprintf(stderr,"PASS user cancellation during active work at %u%%, no output\n",_jobs.lastEvent.percent);
             fprintf(stderr,"PASS progress ticks=%u visible=%d\n",ticks,captured);
         }
