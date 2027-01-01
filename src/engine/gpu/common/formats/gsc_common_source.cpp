@@ -4,11 +4,11 @@
 
 namespace mica::gsc::source {
 namespace {
-Header describeCommon(const Bytes& input){
+Header describeCommon(const Bytes& input,const OriginalDigest* digest=nullptr){
     const auto kind=image_source::detect(input.data(),input.size());
     check(kind!=image_source::unknown&&input.size()<=maxOriginal,"Unrecognized or oversized image source");
     Header h;h.sourceMarker=imageMarker;h.format=kind;h.original=U(input.size());
-    h.digest=shp::sha(input.data(),input.size());return h;
+    h.digest=digest?*digest:shp::sha(input.data(),input.size());return h;
 }
 Bytes jpegRecord(const Bytes& input,Header h){
     if(h.format!=image_source::jpeg)return {};
@@ -22,32 +22,42 @@ Bytes jpegRecord(const Bytes& input,Header h){
 }
 Bytes encodeCommonImage(const Bytes& input,bool fast){
     if(image_source::detect(input.data(),input.size())==image_source::unknown)return {};
-    auto h=describeCommon(input);
+    check(input.size()<=maxOriginal,"Oversized image source");
+    return encodeCommonImage(input,fast,shp::sha(input.data(),input.size()));
+}
+Bytes encodeCommonImage(const Bytes& input,bool fast,const OriginalDigest& digest){
+    auto h=describeCommon(input,&digest);
     if(!fast){
         auto record=jpegRecord(input,h);
         if(!record.empty())return record;
     }
     h.method=raw;h.payload=h.original;return h.write(input);
 }
-Bytes tryJpegRecipe(const Bytes& input){
+Bytes tryJpegRecipe(const Bytes& input,const OriginalDigest* digest){
     if(image_source::detect(input.data(),input.size())!=image_source::jpeg)return {};
-    return jpegRecord(input,describeCommon(input));
+    return jpegRecord(input,describeCommon(input,digest));
 }
 Bytes decodeCommonImage(const Bytes& stream){
     const auto h=Header::read(stream.data(),stream.size(),stream.size());
-    check(h.sourceMarker==imageMarker,"Not a common-image source record");
-    Bytes payload(stream.begin()+headerBytes,stream.end());
+    return decodeCommonPayload(h,Bytes(stream.begin()+headerBytes,stream.end()),{});
+}
+Bytes decodeCommonPayload(const Header& h,Bytes payload,const ReadOptions& task){
+    check(h.sourceMarker==imageMarker && payload.size()==h.payload,"Invalid common-image payload");
     Bytes restored;
     if(h.method==jpegCpu){
-        check(stream.size()<h.original,"Unprofitable CPU JPEG recipe");
-        restored=shp::unpackJpeg(payload,h.original);
+        check(headerBytes+payload.size()<h.original,"Unprofitable CPU JPEG recipe");
+        restored=task.tracked(Backend::cpu,Phase::decoding,h.payload,[&]{
+            return shp::unpackJpeg(payload,h.original);
+        });
     }else{
         check(h.method==raw,"Invalid common-image source method");
         restored=std::move(payload);
     }
-    const auto got=describeCommon(restored);
-    check(got.original==h.original&&got.format==h.format&&got.digest==h.digest,
-          "Common image source type, length or SHA-256 mismatch");
+    task.tracked(Backend::cpu,Phase::verifying,restored.size(),[&]{
+        const auto got=describeCommon(restored);
+        check(got.original==h.original&&got.format==h.format&&got.digest==h.digest,
+              "Common image source type, length or SHA-256 mismatch");
+    });
     return restored;
 }
 Bytes restoreJpegRecipe(const Bytes& stream,U original,const std::array<Byte,32>& digest){

@@ -1,4 +1,5 @@
 #pragma once
+#include "../runtime/batch_workers.hpp"
 #include "../runtime/mixed_prepared.hpp"
 // Host-only batch orchestration shared by CUDA and Metal. GPU work remains
 // on the invoking thread, so a single device context and its scratch buffers
@@ -12,6 +13,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace mica::gsc::batch {
@@ -20,7 +22,7 @@ struct Item {
     fs::path source, relative;
     uintmax_t size;
     uintmax_t budget=0, rows=0;
-    bool solitary=false,cpuOnly=false;
+    bool solitary=false,cpuOnly=false,tiff=false;
 };
 
 inline std::string fold(std::string name) {
@@ -44,7 +46,14 @@ std::vector<Item> plan(const fs::path& root, Validate validate, OutputExtension 
         if (fs::is_directory(type)) continue;
         if (!fs::is_regular_file(type))
             throw std::runtime_error("Batch input contains a non-regular file: " + entry.path().u8string());
-        const auto ext=extension(entry);
+        Item item{entry.path(),{},entry.file_size()};
+        // A GSC header determines both the output suffix and scheduling
+        // metadata. Keep them together when sorting the output plan.
+        const auto ext=[&]{
+            if constexpr(std::is_invocable_v<OutputExtension,const fs::directory_entry&,Item&>)
+                return extension(entry,item);
+            else return extension(entry);
+        }();
         if(!ext)continue;
         auto relative = entry.path().lexically_relative(root);
         relative.replace_extension(*ext);
@@ -56,7 +65,8 @@ std::vector<Item> plan(const fs::path& root, Validate validate, OutputExtension 
             if (!inserted && it->second != exact)
                 throw std::runtime_error("Batch output directory collision: " + exact);
         }
-        items.push_back({entry.path(), std::move(relative), entry.file_size()});
+        item.relative=std::move(relative);
+        items.push_back(std::move(item));
     }
     for (const auto& dir : directories)
         if (names.count(dir.first))
@@ -136,7 +146,7 @@ inline std::vector<Group> groups(const std::vector<Item>& items,
 
 template<class Read,class Convert,class Write>
 void runGrouped(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxRows,
-                unsigned jobs,Read read,Convert convert,Write write){
+                unsigned jobs,Read read,Convert convert,Write write,unsigned singleGroupWriters=1){
     using Buffer=decltype(read(items.front()));
     using Buffers=std::vector<Buffer>;
     const auto batches=groups(items,maxBytes,maxRows);
@@ -157,6 +167,12 @@ void runGrouped(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxR
         Buffers{}.swap(input);
         if(output.size()!=g.end-g.begin)throw std::runtime_error("Invalid GSC batch result count");
         if(previous.valid())previous.get();
+        // With one group there is no prefetch or pending writer and the
+        // codec workers have joined. Reuse the full job budget in place.
+        if(batches.size()==1&&singleGroupWriters>1&&output.size()>1){
+            parallel(output.size(),singleGroupWriters,[&](size_t j){write(items[g.begin+j],output[j]);});
+            return;
+        }
         uintmax_t outputBytes=0;for(const auto& f:output)outputBytes+=f.size();
         auto emit=[&,g](const Buffers& data){
             for(size_t j=g.begin;j<g.end;++j)write(items[j],data[j-g.begin]);

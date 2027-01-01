@@ -87,13 +87,15 @@ public:
             std::copy_n(prefix.data(),used,stream.data());
             at=used;
         }
-        while (at<stream.size()) {
-            const size_t n=std::min(ioChunk,stream.size()-at);
-            check(std::fread(stream.data()+at,1,n,file.get())==n,"Truncated GSC1 input");
-            at+=n;
-            options.report(Phase::reading,at+(payloadOnly?used:0),length);
-        }
-        check(std::fgetc(file.get())==EOF && !std::ferror(file.get()),"GSC1 input changed");
+        options.tracked(Backend::cpu,Phase::reading,length,[&]{
+            while (at<stream.size()) {
+                const size_t n=std::min(ioChunk,stream.size()-at);
+                check(std::fread(stream.data()+at,1,n,file.get())==n,"Truncated GSC1 input");
+                at+=n;
+                options.report(Phase::reading,at+(payloadOnly?used:0),length);
+            }
+            check(std::fgetc(file.get())==EOF && !std::ferror(file.get()),"GSC1 input changed");
+        });
         return stream;
     }
 private:
@@ -117,29 +119,35 @@ Bytes original(Input& input, const ReadOptions& options, ImageResult* disk=nullp
     check(bool(input.header),"A GSC1 raster has no original file");
     const auto& h=*input.header;
     if (!disk) options.requireBytes(h.original);
-    if (h.method==source::raw && h.sourceMarker!=source::imageMarker) {
+    if (h.sourceMarker==source::imageMarker) {
+        auto payload=input.load(options,true);
+        options.report(h.method==source::raw?Phase::verifying:Phase::decoding);
+        return source::decodeCommonPayload(h,std::move(payload),options);
+    }
+    if (h.method==source::raw) {
         auto raw=input.load(options,true);
         options.report(Phase::verifying);
-        source::validateOriginal(h,raw);
+        options.tracked(Backend::cpu,Phase::verifying,h.original,[&]{source::validateOriginal(h,raw);});
         return raw;
     }
     auto stream=input.load(options);
     options.report(Phase::decoding);
-    if (h.sourceMarker==source::imageMarker) return source::decodeCommonImage(stream);
     Codec codec(options.backend,options.jobs);
     DeviceUsage usage(options,codec);
     if (disk) disk->backend=codec.backend();
     source::Session session(codec);
     if (h.sourceMarker==source::tiffMarker) {
         const auto plan=source::inspectTiffRecipe(stream);
-        auto data=session.decodeTiff(stream,plan);
+        auto data=options.tracked(codec.backend(),Phase::decoding,stream.size(),[&]{
+            return session.decodeTiff(stream,plan);
+        });
         options.report(Phase::verifying);
-        source::validateTiffOriginal(data,plan);
+        options.tracked(Backend::cpu,Phase::verifying,h.original,[&]{source::validateTiffOriginal(data,plan);});
         return data;
     }
     std::vector<Bytes> records;
     records.push_back(std::move(stream));
-    auto result=session.decode(records);
+    auto result=session.decode(records,options);
     return std::move(result.front());
 }
 
@@ -152,7 +160,9 @@ Preview render(Input& input, const ReadOptions& options) {
         options.report(Phase::decoding);
         Codec codec(options.backend,options.jobs);
         DeviceUsage usage(options,codec);
-        auto pixels=codec.decode(stream.data(),stream.size());
+        auto pixels=options.tracked(codec.backend(),Phase::decoding,stream.size(),[&]{
+            return codec.decode(stream.data(),stream.size());
+        });
         check(pixels.size()==f.size,"Invalid GSC1 raster length");
         return {std::move(pixels),f.width,f.height,f.channels,f.stride,false};
     }
@@ -180,7 +190,7 @@ Preview render(Input& input, const ReadOptions& options) {
                   "GSC1 PNG header and raster disagree");
         } else {
             options.report(Phase::verifying);
-            source::validateOriginal(h,image.data);
+            options.tracked(Backend::cpu,Phase::verifying,h.original,[&]{source::validateOriginal(h,image.data);});
             image.originalVerified=true;
         }
         return std::move(image);
@@ -229,13 +239,15 @@ void publish(const fs::path& output, const Bytes& bytes, const ReadOptions& opti
     shfile::Stage stage(output);
     const auto path=stage.dir/"image";
     shfile::Output out(path,0644);
-    for (size_t at=0; at<bytes.size();) {
-        const size_t n=std::min(ioChunk,bytes.size()-at);
-        out.write(bytes.data()+at,n);
-        at+=n;
-        options.report(Phase::writing,at,bytes.size());
-    }
-    out.finish();
+    options.tracked(Backend::cpu,Phase::writing,bytes.size(),[&]{
+        for (size_t at=0; at<bytes.size();) {
+            const size_t n=std::min(ioChunk,bytes.size()-at);
+            out.write(bytes.data()+at,n);
+            at+=n;
+            options.report(Phase::writing,at,bytes.size());
+        }
+        out.finish();
+    });
     options.report(Phase::publishing);
     stage.commit(path);
 }
@@ -257,8 +269,10 @@ ImageResult restoreImage(const fs::path& path, const fs::path* output, const Rea
         options.report(output?Phase::decoding:Phase::verifying);
         Codec codec(options.backend,options.jobs);
         DeviceUsage usage(options,codec);
-        if (output) data=codec.decodePng(stream);
-        else codec.verify(stream.data(),stream.size());
+        if (output) data=codec.decodePng(stream,options);
+        else options.tracked(codec.backend(),Phase::verifying,stream.size(),[&]{
+            codec.verify(stream.data(),stream.size());
+        });
         describeRaster(result,input.frame,input.length,codec);
     }
     options.report(Phase::verifying,1,1);
@@ -355,14 +369,29 @@ ImageResult encodeImage(const fs::path& input, const fs::path& output, const Rea
                   "Pixels mode applies to PNG only");
             Codec codec(options.backend,options.jobs);
             DeviceUsage usage(options,codec);
-            stream=codec.encodePng(file,fast?Preset::fast:Preset::normal);
+            stream=options.tracked(codec.backend(),Phase::encoding,file.size(),[&]{
+                return codec.encodePng(file,fast?Preset::fast:Preset::normal);
+            });
             options.report(Phase::verifying);
-            // encodePng already read back and compared every pixel.
+            // Preserve the final whole-file check after pixel readback.
             const auto frame=Frame::readImageFile(stream.data(),stream.size());
             describeRaster(result,frame,U(stream.size()),codec);
         } else {
-            const auto tiffPlan=source::prepareTiff(file);
-            if (!tiffPlan) stream=source::encodeCommonImage(file,fast);
+            // One digest per immutable input. Compare it against the final
+            // envelope in addition to each encoder's exact readback.
+            const auto digest=options.tracked(Backend::cpu,Phase::verifying,file.size(),[&]{
+                shp::SHA hash;
+                for (size_t at=0;at<file.size();at+=ioChunk) {
+                    options.checkpoint();
+                    hash.add(file.data()+at,std::min(ioChunk,file.size()-at));
+                }
+                return hash.end();
+            });
+            const auto tiffPlan=source::prepareTiff(file,&digest);
+            if (!tiffPlan && image_source::detect(file.data(),file.size())!=image_source::unknown)
+                stream=options.tracked(Backend::cpu,Phase::encoding,file.size(),[&]{
+                    return source::encodeCommonImage(file,fast,digest);
+                });
             if (stream.empty()) {
                 options.checkpoint();
                 Codec codec(options.backend,options.jobs);
@@ -370,12 +399,14 @@ ImageResult encodeImage(const fs::path& input, const fs::path& output, const Rea
                 result.backend=codec.backend();
                 source::Session session(codec,fast);
                 if (tiffPlan) {
-                    auto frame=session.encodeTiff(file,*tiffPlan);
+                    auto frame=options.tracked(codec.backend(),Phase::encoding,file.size(),[&]{
+                        return session.encodeTiff(file,*tiffPlan);
+                    });
                     options.checkpoint();
                     stream=frame.empty()?source::storeTiffFallback(file,*tiffPlan)
                                         :source::finishTiffRecipe(*tiffPlan,frame);
                 } else {
-                    auto records=session.encode(files);
+                    auto records=session.encode(files,options,&digest);
                     stream=std::move(records.front());
                 }
             }
@@ -385,17 +416,15 @@ ImageResult encodeImage(const fs::path& input, const fs::path& output, const Rea
             options.report(Phase::verifying);
             const auto h=source::Header::read(stream.data(),stream.size(),stream.size());
             check(h.original==file.size(),"GSC1 source length changed during encoding");
-            shp::SHA hash;
-            for (size_t at=0; at<file.size();) {
-                const size_t n=std::min(ioChunk,file.size()-at);
-                if (h.method==source::raw)
+            check(digest==h.digest,"GSC1 source SHA-256 changed during encoding");
+            if (h.method==source::raw) options.tracked(Backend::cpu,Phase::verifying,h.original,[&]{
+                for (size_t at=0;at<file.size();at+=ioChunk) {
+                    const size_t n=std::min(ioChunk,file.size()-at);
                     check(!std::memcmp(file.data()+at,stream.data()+source::headerBytes+at,n),
                           "GSC1 stored original changed");
-                hash.add(file.data()+at,n);
-                at+=n;
-                options.checkpoint();
-            }
-            check(hash.end()==h.digest,"GSC1 source SHA-256 changed during encoding");
+                    options.checkpoint();
+                }
+            });
             result.info=describe(h,U(stream.size()));
             result.extension=result.info.extension;
         }

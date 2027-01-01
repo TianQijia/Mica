@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "quick_seed": 1296646977,
+  "reference_zlib": "1.3.1",
+  "archives": {
+    "Mica-v1-01-Mixed.zip": {
+      "bytes": 93449156,
+      "sha256": "90e686edb9c201ed6c19f748d503069bf61611519c10e7ad915381ae56234259"
+    },
+    "Mica-v1-02-BMP220.zip": {
+      "bytes": 64203044,
+      "sha256": "0c93d2782269a569717b3c3fc90b329533afa35d26d4e2a6f2e246eae2bb4fad"
+    },
+    "Mica-v1-03-PNG4K.zip": {
+      "bytes": 11210569,
+      "sha256": "3900befccfaf31d99ad587565aca3c20ebcebd7bb4fa11128700a1245181ad36"
+    },
+    "Mica-v1-04-Quick.zip": {
+      "bytes": 1499460,
+      "sha256": "300a2ecf1af815644a9557531fb2fda9b4764282fe8078714a13b7119eb93f93"
+    },
+    "Mica-v1-05-FLEVEL2.zip": {
+      "bytes": 16204015,
+      "sha256": "e75d9591c98ae78704ae58809f98cf9d4c33232d72519aab907e405777554b52"
+    }
+  },
+  "cases": {
+    "early": {
+      "zip": "Mica-v1-01-Mixed.zip",
+      "files": 264,
+      "directories": 6,
+      "bytes": 123585998,
+      "tree_sha256": "9f3eef95c32cb6a98c345ee89b1e843d39cece53d9525a9d18226da6985c443b"
+    },
+    "late": {
+      "zip": "Mica-v1-01-Mixed.zip",
+      "files": 264,
+      "directories": 6,
+      "bytes": 123585998,
+      "tree_sha256": "852331519b97d817f8453a213d9936595357bac58a685d8b837a8c98df390012"
+    },
+    "large-010": {
+      "zip": "Mica-v1-02-BMP220.zip",
+      "files": 220,
+      "directories": 0,
+      "bytes": 41729220,
+      "tree_sha256": "d7ea147f82978f80368f93fd19b05fe27c0d7c9c3f8b47bbb894167852115a6a"
+    },
+    "large-198": {
+      "zip": "Mica-v1-02-BMP220.zip",
+      "files": 220,
+      "directories": 0,
+      "bytes": 41729220,
+      "tree_sha256": "303a2fd9c7a04d31cb5c2e3af0f516a1dde34ee31e9d6468bd3113bb37ce6041"
+    },
+    "mixed-4k": {
+      "zip": "Mica-v1-03-PNG4K.zip",
+      "files": 73,
+      "directories": 0,
+      "bytes": 71214570,
+      "tree_sha256": "b86e7c9a8972a548ba30b107ec13710ccfb57dc9608ffde52139f5c029f21727"
+    },
+    "resident-64": {
+      "zip": "Mica-v1-03-PNG4K.zip",
+      "files": 64,
+      "directories": 0,
+      "bytes": 794880,
+      "tree_sha256": "d21dfad891cf9155d9403c8b4c56f807ec09515e1164340d2540ea2d4bcee74c"
+    },
+    "quick": {
+      "zip": "Mica-v1-04-Quick.zip",
+      "files": 34,
+      "directories": 9,
+      "bytes": 4180409,
+      "tree_sha256": "23db955fe9ac741fdbad80f729e575170a15223f6c84123b419fd0bda9afdb45"
+    },
+    "inputs": {
+      "zip": "Mica-v1-05-FLEVEL2.zip",
+      "files": 13,
+      "directories": 0,
+      "bytes": 16264763,
+      "tree_sha256": "b1fc2b57e0b7ee86fc6585089330ce1e31d0f3228dea91fda6b05d6ad5ffba82"
+    }
+  }
+}

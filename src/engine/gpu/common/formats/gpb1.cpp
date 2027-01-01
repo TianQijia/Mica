@@ -1,6 +1,7 @@
 // GPB1 preserves the PNG shell (including original chunk sizes, order and
 // CRCs). Only IDAT data bytes are replaced. GPU rasters stay on device. CPU rasters stay in host memory.
 #include "gpb1.hpp"
+#include "png_archive_policy.hpp"
 #include "mpr1.hpp"
 #include "png.hpp"
 #ifdef MICA_GSC_CPU
@@ -18,6 +19,12 @@ U little(const Byte* p) {
 }
 void put(Byte* p, U n) {
     for (U i = 0; i < 4; ++i) p[i] = Byte(n >> (8 * i));
+}
+
+template<class Fn>
+auto submit(const ReadOptions* task, Codec& codec, Phase phase, Wide bytes, Fn work) {
+    if (task) return task->tracked(codec.backend(),phase,bytes,work);
+    return work();
 }
 
 // Encoder scheduling only. Both readers accept every GSC1 mode and MPR1
@@ -51,10 +58,10 @@ struct Member {
     const Byte* frame = nullptr;
     U frameSize = 0, recipeBytes = 0;
     ReplayPolicy selection{};
+    bool fitArchive = false;
 
-    void selectPolicy(bool fast, [[maybe_unused]] const Bytes& src) {
+    void selectPolicy(bool fast, const Bytes& src) {
         bool longest = false;
-#ifdef MICA_METAL
         // The zlib FLG byte can lie in a different chunk than CMF.
         for (const auto& chunk : chunks) {
             if (chunk.idat < 2 && chunk.size > 1 - chunk.idat) {
@@ -62,8 +69,10 @@ struct Member {
                 break;
             }
         }
-#endif
         selection = policy(fast, longest);
+        fitArchive = png::fitArchiveRaster(image.channels,image.bytes,pixels(),fast,longest);
+        // The final saving must still be >=2% of the raster and >=4% of IDAT.
+        if(fitArchive)selection={128,8,2,true,true};
     }
     U pixels() const { return image.width * image.height * image.channels; }
     bool worthReplay(U saving) const {
@@ -74,6 +83,7 @@ struct Member {
                Wide(saving) * 50 >= Wide(image.bytes) * minimum;
     }
     bool fit() const {
+        if (fitArchive) return true;
         return selection.fit && image.channels >= 3 && image.bytes >= (128u << 10) &&
                image.bytes < pixels() && Wide(image.bytes) * 10 >= Wide(pixels()) * 3;
     }
@@ -151,19 +161,19 @@ void PngBatches::makeRoom(size_t required) {
     if (required>=codec.limit()-codec.deviceBytes()) release();
 }
 
-bool PngBatches::encode(const vector<Bytes>& inputs, Bytes& encoded) {
+bool PngBatches::encode(const vector<Bytes>& inputs, Bytes& encoded,const Checkpoint& checkpoint) {
     // Old buffers may have been sized for a very different image. Retry
     // from a clean slate only for our allocation limit. A failed GPU call
     // must still abort the operation. The last resort is ordinary GPU bytes.
     for (int attempt = 0; attempt < 2; ++attempt) {
-        try { return tryEncode(inputs, encoded); }
+        try { return tryEncode(inputs, encoded,checkpoint); }
         catch (const BudgetError&) { release(); }
     }
     encoded.clear();
     return false;
 }
 
-bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
+bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded,const Checkpoint& checkpoint) {
     encoded.clear();
     check(!inputs.empty() && inputs.size() <= maxFiles, "Invalid PNG batch count");
     vector<Member> members;
@@ -211,55 +221,100 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
     recipes.clear();
 #ifdef MICA_GSC_CPU
     if (codec.onCpu()) {
-        for (size_t i=0;i<jobs.size();++i) {
-            const auto& j=jobs[i];
-            check(Wide(j.offset)+j.bytes<=idat.size(),"Invalid GPB1 input slice");
-            Bytes pixels,stream(idat.begin()+j.offset,idat.begin()+j.offset+j.bytes);
-            Bytes replay;
-            // An unrecognised input file may still be archived opaquely.
-            // Errors from an encoded frame or from replay are always fatal.
-            try { replay=cpu::mpr1::encode(stream,j.width,j.height,j.channels,pixels); }
-            catch (const Error&) { continue; }
-            if (replay.empty() || replay.size()+52+12>=j.bytes) continue;
-            check(pixels.size()==members[i].pixels(),"Invalid CPU PNG spatial raster");
-            auto frame=j.channels<3 ? codec.encodeBytes(pixels.data(),pixels.size()) :
-                codec.encodeImage(pixels.data(),j.width,j.height,j.channels,0,
-                                  fast?Preset::fast:Preset::normal).copy();
-            if (frame.size()+replay.size()+12>=j.bytes) continue;
-            slices[i]={0,0,U(recipes.size()),U(replay.size())};
-            recipes.insert(recipes.end(),replay.begin(),replay.end());
-            frames[i]=std::move(frame);
-            keep[i]=1;
-        }
+        submit(task,codec,Phase::encoding,idat.size(),[&] {
+            for (size_t i=0;i<jobs.size();++i) {
+                if (task) task->checkpoint();
+                const auto& j=jobs[i];
+                check(Wide(j.offset)+j.bytes<=idat.size(),"Invalid GPB1 input slice");
+                Bytes stream(idat.begin()+j.offset,idat.begin()+j.offset+j.bytes);
+                auto& member=members[i];
+                const U flevel=stream[1]>>6;
+                const bool fitted=png::fitArchiveRaster(j.channels,j.bytes,member.pixels(),fast,flevel==3);
+                Bytes frame;
+                bool started=false;
+                auto encodeFrame=[&](const Bytes& pixels) {
+                    if (task) task->checkpoint();
+                    check(pixels.size()==member.pixels(),"Invalid CPU PNG spatial raster");
+                    frame=j.channels<3 ? codec.encodeBytes(pixels.data(),pixels.size()) :
+                        codec.encodeImage(pixels.data(),j.width,j.height,j.channels,0,
+                                          fast?Preset::fast:Preset::normal).copy();
+                    if (checkpoint) checkpoint(member.slot,Encoded::frame,1);
+                    if (task) task->checkpoint();
+                };
+                // Measure the frame before prediction only when its size can
+                // affect search depth. Keep the frame for final assembly.
+                cpu::mpr1::DepthHint hint;
+                if (flevel==2 && png::replayHint(fitted,j.bytes,member.pixels(),0)>1) {
+                    hint=[&](const Bytes& pixels) {
+                        started=true;
+                        if (checkpoint) checkpoint(member.slot,Encoded::pixels,1);
+                        encodeFrame(pixels);
+                        return png::replayHint(fitted,j.bytes,member.pixels(),U(frame.size()));
+                    };
+                }
+                cpu::mpr1::Capture captured;
+                try { captured=cpu::mpr1::capture(stream,j.width,j.height,j.channels,hint); }
+                catch (const Error&) {
+                    // Opaque input is allowed, but never hide an encoding or callback failure.
+                    if (started) throw;
+                    continue;
+                }
+                if (!started && checkpoint) checkpoint(member.slot,Encoded::pixels,1);
+                const auto& replay=captured.recipe;
+                if (replay.empty() || replay.size()+52+12>=j.bytes) continue;
+                if (!started) encodeFrame(captured.pixels);
+                if (frame.size()+replay.size()+12>=j.bytes) continue;
+                slices[i]={0,0,U(recipes.size()),U(replay.size())};
+                recipes.insert(recipes.end(),replay.begin(),replay.end());
+                frames[i]=std::move(frame);
+                keep[i]=1;
+            }
+        });
     }
 #endif
 #ifdef MICA_GSC_DEVICE
     if (gpu) {
-        auto& [ctx,pngCodec,payload,canvas]=*gpu;
-        const auto source = payload.reserve(idat.size());
+        auto& ctx = gpu->ctx;
+        auto& pngCodec = gpu->pngCodec;
+        const auto source = gpu->payload.reserve(idat.size());
         ctx.upload(source, idat.data(), idat.size());
-        const auto ready = pngCodec.prepare(source, U(idat.size()), jobs);
-        check(ready.size() == jobs.size(), "Invalid PNG batch result");
-        size_t potentialSize = original + directory(inputs.size());
-        for (size_t i = 0; i < jobs.size(); ++i) {
-            const auto& j = jobs[i];
-            const auto& s = ready[i];
-            if (s.status) continue;
-            check(Wide(s.pixelOffset) + members[i].pixels() <= rows, "Invalid PNG device slice");
-            auto frame = codec.encodeRaster(pngCodec.pixels() + s.pixelOffset, j.width, j.height,
-                                            j.channels, members[i].fit());
-            if (frame.size() + 12 + minimum + j.height >= j.bytes) continue;
-            // An optimistic test avoids computing recipes that cannot qualify.
-            const U potential = j.bytes - U(frame.size()) - 12 - minimum - j.height;
-            if (!members[i].worthReplay(potential)) continue;
-            potentialSize -= j.bytes - 8 - minimum - j.height - frame.size();
-            frames[i] = std::move(frame);
-            keep[i] = 1;
-        }
-        if (potentialSize >= original) return false;
-        if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();
-        slices = pngCodec.finish(source, U(idat.size()), jobs, keep);
-        check(slices.size() == jobs.size(), "Invalid PNG recipe count");
+        const bool useful = submit(task,codec,Phase::encoding,idat.size(),[&] {
+            png::InflateProgress progress;
+            if (task || checkpoint) progress=[&](size_t i,U bits,Wide total) {
+                if (task) task->checkpoint();
+                if (checkpoint && bits<=total)
+                    checkpoint(members.at(i).slot,Encoded::inflating,double(bits)/total);
+            };
+            const auto ready = pngCodec.prepare(source,U(idat.size()),jobs,progress);
+            check(ready.size() == jobs.size(), "Invalid PNG batch result");
+            if (checkpoint) for (size_t i=0;i<ready.size();++i)
+                if (!ready[i].status) checkpoint(members[i].slot,Encoded::pixels,1);
+            size_t potentialSize = original + directory(inputs.size());
+            for (size_t i = 0; i < jobs.size(); ++i) {
+                if (task) task->checkpoint();
+                const auto& j = jobs[i];
+                const auto& s = ready[i];
+                if (s.status) continue;
+                check(Wide(s.pixelOffset) + members[i].pixels() <= rows, "Invalid PNG device slice");
+                auto frame = codec.encodeRaster(pngCodec.pixels() + s.pixelOffset, j.width, j.height,
+                                                j.channels, members[i].fit());
+                if (checkpoint) checkpoint(members[i].slot,Encoded::frame,1);
+                if (frame.size() + 12 + minimum + j.height >= j.bytes) continue;
+                // An optimistic test avoids computing recipes that cannot qualify.
+                const U potential = j.bytes - U(frame.size()) - 12 - minimum - j.height;
+                if (!members[i].worthReplay(potential)) continue;
+                potentialSize -= j.bytes - 8 - minimum - j.height - frame.size();
+                frames[i] = std::move(frame);
+                keep[i] = png::replayHint(members[i].fitArchive, j.bytes,
+                                          members[i].pixels(), U(frames[i].size()));
+            }
+            if (potentialSize >= original) return false;
+            if (ctx.allocated > ctx.limit - ctx.limit / 4) codec.releaseScratch();
+            slices = pngCodec.finish(source, U(idat.size()), jobs, keep);
+            check(slices.size() == jobs.size(), "Invalid PNG recipe count");
+            return true;
+        });
+        if (!useful) return false;
     }
 #endif
     U span = 0;
@@ -361,11 +416,15 @@ vector<Preview> PngBatches::preview(View encoded, const vector<U>& expectedSizes
     return results;
 }
 
-vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expectedSizes) {
-    return restore({encoded.data(), encoded.size()}, expectedSizes, nullptr);
+vector<Bytes> PngBatches::decode(const Bytes& encoded, const vector<U>& expectedSizes,
+                                 vector<OriginalDigest>* digests) {
+    if (digests) digests->clear();
+    return restore({encoded.data(), encoded.size()}, expectedSizes, nullptr, digests);
 }
 
-vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, Request* request) {
+vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, Request* request,
+                                  [[maybe_unused]] vector<OriginalDigest>* digests) {
+    const auto* work = request ? &request->options : task;
     const auto lengths = pngBatchLengths(encoded.data, encoded.size, encoded.size, expectedSizes);
     size_t pos = directory(expectedSizes.size());
     vector<Bytes> result(lengths.size());
@@ -422,7 +481,9 @@ vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, 
                       "Invalid GPB1 shell checksum");
             }
             makeRoom(m.pixels());
-            auto pixels = codec.decode(m.frame,m.frameSize);
+            auto pixels = submit(work,codec,Phase::decoding,m.frameSize,[&] {
+                return codec.decode(m.frame,m.frameSize);
+            });
             check(pixels.size() == m.pixels(), "Invalid GPB1 preview length");
             request->results[i] = {std::move(pixels), j.width, j.height, j.channels, f.stride, false};
             continue;
@@ -442,9 +503,11 @@ vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, 
             check(j.channels<3 ? f.mode==Frame::bytes :
                   f.width==j.width && f.height==j.height && f.channels==j.channels &&
                   f.stride==j.width*j.channels,"Invalid GSC1 archive raster geometry");
-            auto pixels=codec.decode(m.frame,m.frameSize);
-            auto idatBytes=cpu::mpr1::decode(pixels,j.width,j.height,j.channels,
-                                             Bytes(m.frame-m.recipeBytes,m.frame),j.bytes);
+            auto idatBytes=submit(work,codec,Phase::decoding,m.frameSize+m.recipeBytes,[&] {
+                auto pixels=codec.decode(m.frame,m.frameSize);
+                return cpu::mpr1::decode(pixels,j.width,j.height,j.channels,
+                                         Bytes(m.frame-m.recipeBytes,m.frame),j.bytes);
+            });
             const U shell=expectedSizes[m.slot]-j.bytes;
             check(idatBytes.size()==j.bytes,"MPR1 replay has invalid length");
             auto& out=result[m.slot];
@@ -469,6 +532,7 @@ vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, 
     auto& pngCodec=gpu->pngCodec;
     auto& payload=gpu->payload;
     auto& canvas=gpu->canvas;
+    U residentBytes = 0;
     // A wire batch can come from a larger GPU. Every retained PNG is
     // independently replayable, so give each working set its own compact
     // pixel, recipe and IDAT offsets without changing any frame on disk.
@@ -479,7 +543,7 @@ vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, 
         jobs.reserve(last - first);
         slices.reserve(last - first);
         recipes.clear();
-        U pixels = 0, compressed = 0;
+        U pixels = 0, compressed = 0, frameBytes = 0;
         for (size_t i = first; i < last; ++i) {
             const auto& m = members[i];
             auto image = m.image;
@@ -489,6 +553,7 @@ vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, 
             recipes.insert(recipes.end(), m.frame - m.recipeBytes, m.frame);
             pixels += m.pixels();
             compressed += image.bytes;
+            frameBytes += m.frameSize;
         }
         canvas.reserve(pixels);
         vector<Codec::Raster> rasters;
@@ -499,13 +564,15 @@ vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, 
             rasters.push_back({{m.frame, m.frameSize}, canvas.data() + slices[i].pixelOffset,
                                j.width, j.height, j.channels});
         }
-        codec.decodeRasters(rasters);
-        if (compact) codec.releaseScratch();
-        ctx.upload(payload.reserve(recipes.size()), recipes.data(), recipes.size());
-        const auto status = pngCodec.decode(canvas.data(), pixels, payload.data(), U(recipes.size()),
-                                            jobs, slices);
-        check(status.size() == jobs.size() && std::all_of(status.begin(), status.end(),
-              [](U code) { return code == 0; }), "GPB1 IDAT replay failed");
+        submit(work,codec,Phase::decoding,frameBytes+recipes.size(),[&] {
+            codec.decodeRasters(rasters);
+            if (compact) codec.releaseScratch();
+            ctx.upload(payload.reserve(recipes.size()), recipes.data(), recipes.size());
+            const auto status = pngCodec.decode(canvas.data(), pixels, payload.data(), U(recipes.size()),
+                                                jobs, slices);
+            check(status.size() == jobs.size() && std::all_of(status.begin(), status.end(),
+                  [](U code) { return code == 0; }), "GPB1 IDAT replay failed");
+        });
         // The host validates the shell and supplies disjoint copy ranges.
         // The device assembles whole originals, including ancillary chunks,
         // split IDATs, empty chunks and their original checksums.
@@ -559,6 +626,9 @@ vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, 
             ctx.download(result[slot].data(), dst + pos, result[slot].size());
             pos += expectedSizes[slot];
         }
+        // Raw members never entered members[]. A split replay reuses canvas
+        // for each subrange, so no subrange can qualify as the whole batch.
+        if (!request && first == 0 && last == expectedSizes.size()) residentBytes = bytes;
     };
     auto bounded = [&](auto&& self, size_t first, size_t last, bool compact) -> void {
         try { replay(first, last, compact); }
@@ -590,6 +660,31 @@ vector<Bytes> PngBatches::restore(View encoded, const vector<U>& expectedSizes, 
         }
         bounded(bounded, first, end, working > ctx.limit / 2);
         first = end;
+    }
+    // Hash only after all replay retries and downloads have succeeded. The
+    // original bytes are still in canvas. Digest errors must not retry replay.
+    if (digests && task && residentBytes && !codec.onCpu() &&
+        deviceDigestCandidate(*task,expectedSizes.size(),
+                              *std::max_element(expectedSizes.begin(),expectedSizes.end()),residentBytes,true)) {
+        vector<std::array<U,2>> spans;
+        spans.reserve(expectedSizes.size());
+        U offset = 0;
+        for (U size : expectedSizes) {
+            check(size <= residentBytes-offset,"Invalid GPB1 digest range");
+            spans.push_back({offset,size});
+            offset += size;
+        }
+        check(offset == residentBytes,"Incomplete GPB1 digest coverage");
+        // The span and digest buffers each fit one 64 KiB allocation
+        // page for all 512 members. Keep the assembled canvas intact.
+        if (ctx.limit - ctx.allocated < (128u << 10)) {
+            pngCodec.release();
+            payload.reset();
+            codec.releaseScratch();
+        }
+        auto hashes = deviceDigests(codec,canvas.data(),residentBytes,spans,*task);
+        check(hashes.size() == spans.size(),"Incomplete GPB1 device digests");
+        *digests = std::move(hashes);
     }
 #endif
     return result;
