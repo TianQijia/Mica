@@ -8,4 +8,5 @@
 @property(nonatomic, readonly) NSUInteger totalBytes;
 - (NSImage *)thumbnailForURL:(NSURL *)url options:(const mica::gsc::ReadOptions&)options;
 - (void)clear;
+- (void)setPreviewBudget:(size_t)bytes;
 @end

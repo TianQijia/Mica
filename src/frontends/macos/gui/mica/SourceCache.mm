@@ -116,7 +116,7 @@ Entry decode(int fd, const struct stat& version, const Request& request) {
     // Some ImageIO readers may materialize a full frame even for thumbnails.
     // Bound that fallback before requesting pixels, including high bit depths.
     size_t pixelBytes = !depth || depth > 16 ? 16 : (depth > 8 ? 8 : 4);
-    if (w*h > inputLimit/pixelBytes || !shlimit::fits(w,h,n)) throw BudgetError("图片解码超过内存预算。");
+    if (w*h > std::min(request.options.maxBytes,inputLimit)/pixelBytes || !shlimit::fits(w,h,n)) throw BudgetError("图片解码超过内存预算。");
     request.checkpoint();
     NSDictionary *settings = @{
         (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways:@YES,
@@ -163,13 +163,14 @@ Entry decode(int fd, const struct stat& version, const Request& request) {
     std::atomic<uint64_t> _generation;
     std::list<Entry> _items;
     NSUInteger _total;
+    size_t _limit;
     Clock::time_point _deadline;
     dispatch_source_t _timer, _pressure;
 }
 
 - (instancetype)init {
     if ((self = [super init])) {
-        _generation = 0;
+        _generation = 0;_limit=cacheLimit;
         _worker = dispatch_semaphore_create(1);
         auto queue = dispatch_get_global_queue(QOS_CLASS_UTILITY,0);
         __weak MCSourceCache *weak = self;
@@ -201,6 +202,11 @@ Entry decode(int fd, const struct stat& version, const Request& request) {
     dispatch_source_set_timer(_timer,DISPATCH_TIME_FOREVER,DISPATCH_TIME_FOREVER,0);
 }
 
+- (void)setPreviewBudget:(size_t)bytes {
+    std::lock_guard guard(_lock);
+    _limit=std::min(cacheLimit,bytes/8);
+    [self clearLocked];
+}
 - (void)clear {
     std::lock_guard guard(_lock);
     [self clearLocked];
@@ -257,7 +263,8 @@ Entry decode(int fd, const struct stat& version, const Request& request) {
             std::lock_guard guard(_lock);
             if (_generation != request.ticket) throw Cancelled();
             // Also cap object overhead for thousands of tiny images.
-            while (_items.size() >= 128 || _total > cacheLimit-item.bytes) {
+            if(item.bytes>_limit)return item.thumbnail;
+            while (_items.size() >= 128 || _total > _limit-item.bytes) {
                 _total -= _items.back().bytes;
                 _items.pop_back();
             }

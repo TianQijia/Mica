@@ -7,6 +7,7 @@
 #import "PrimaryButton.h"
 #import "SourceCache.h"
 #import "Legacy.h"
+#import "DocumentVersion.h"
 #include "gsa1.hpp"
 #include "image_source_types.hpp"
 #include "file_io.hpp"
@@ -115,6 +116,7 @@ static NSString *message(NSString *raw){
     NSBox *_headRule,*_footRule,*_divider;
     NSTextField *_title,*_note,*_hero,*_detail,*_detail2;
     NSButton *_sidebarButton,*_back,*_forward,*_plus,*_more,*_primary,*_footButton,*_open;
+    NSMenu *_budgetMenu;
     NSButton *_look,*_verify,*_newPack,*_newImage;
     NSImageView *_badge;
     NSSearchField *_search;
@@ -135,7 +137,9 @@ static NSString *message(NSString *raw){
     BOOL _legacy,_verified,_immersive,_collapsed,_searching,_resetting,_waitingClose,_pendingQuit;
     NSInteger _layoutMode;
     size_t _displayBytes;
-    dispatch_source_t _pressure;
+    dispatch_source_t _pressure,_watch;
+    std::optional<MCDocumentVersion> _documentVersion;
+    BOOL _changed;
     NSString *_status;
 #ifdef MC_GUI_TEST
     NSString *_testError;
@@ -171,6 +175,8 @@ static NSString *message(NSString *raw){
     NSMenu *view=menu(@"显示");
     item(view,@"切换侧栏",self,@selector(sidebar:),@"s");
     item(view,@"预览",self,@selector(look:),@"p");item(view,@"文件信息",self,@selector(showInfo:),@"i");
+    _budgetMenu=[self budgetMenu];
+    item(view,@"预览内存上限",nil,nullptr).submenu=_budgetMenu;
     item(view,@"取消任务",self,@selector(stop:),@".");
     NSMenu *window=menu(@"窗口");
     item(window,@"最小化",nil,@selector(performMiniaturize:),@"m");
@@ -386,8 +392,44 @@ static NSString *message(NSString *raw){
     [self purgeImages];_immersive=NO;_member=nil;_pictures=nil;
     _status=@"已释放预览内存";[self refresh];
 }
+- (void)stopWatching {
+    if(_watch){dispatch_source_cancel(_watch);_watch=nil;}
+    _documentVersion.reset();_changed=NO;
+}
+- (void)watchDocument {
+    int fd=open(_url.fileSystemRepresentation,O_EVTONLY|O_CLOEXEC|O_NOFOLLOW);
+    if(fd<0)return;
+    _watch=dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE,fd,
+        DISPATCH_VNODE_WRITE|DISPATCH_VNODE_DELETE|DISPATCH_VNODE_RENAME|DISPATCH_VNODE_ATTRIB|
+        DISPATCH_VNODE_EXTEND|DISPATCH_VNODE_REVOKE,dispatch_get_main_queue());
+    if(!_watch){close(fd);return;}
+    __weak MCDesktop *weak=self;
+    dispatch_source_set_event_handler(_watch,^{[weak reloadChangedDocument];});
+    dispatch_source_set_cancel_handler(_watch,^{close(fd);});
+    dispatch_resume(_watch);
+}
+- (BOOL)reloadChangedDocument {
+    if(!_url || !_documentVersion || _waitingClose || _pendingQuit)return NO;
+    if(!_changed && MCDocumentVersion::read(_url)==_documentVersion)return NO;
+    _changed=YES;_verified=NO;_status=@"源文件已更改";_published=nil;
+    _immersive=NO;[self purgeImages];
+    if(self.busy){
+        [_jobs cancel];[self refresh];
+    }else{
+        NSURL *url=_url;
+        NSArray *documents=_documents;
+        if(MCDocumentVersion::read(url)){
+            [self loadURL:url group:documents preview:NO];
+        }else{
+            [self reset:Mode::home];
+            _status=@"源文件已移动或移除，请重新打开。";[self refresh];
+        }
+    }
+    return YES;
+}
+- (void)windowDidBecomeKey:(NSNotification*)note {[self reloadChangedDocument];}
 - (void)reset:(Mode)mode {
-    _resetting=YES;
+    _resetting=YES;[self stopWatching];
     [_jobs invalidate];[self purgeImages];_index.reset();_url=nil;_published=nil;
     _mode=mode;_info={};_legacy=_verified=_immersive=_collapsed=_searching=NO;
     _status=nil;_pictures=nil;_documents=nil;_member=nil;_search.stringValue=@"";
@@ -411,12 +453,14 @@ static NSString *message(NSString *raw){
 }
 - (void)run:(NSString*)name preview:(BOOL)isPreview work:(MCWork)work done:(void(^)(id))done {
     if(self.busy){NSBeep();return;}
+    if([self reloadChangedDocument])return;
     _status=nil;_published=nil;
     [_jobs start:name preview:isPreview work:work done:^(id result,NSString *problem,BOOL cancelled){
         if(self->_waitingClose||self->_pendingQuit){
             if(self->_pendingQuit)[NSApp replyToApplicationShouldTerminate:YES];else [self->_window close];
             return;
         }
+        if([self reloadChangedDocument])return;
         if(problem||cancelled){
             [self purgeImages];self->_immersive=NO;
             if(cancelled)self->_status=@"已取消";
@@ -467,6 +511,32 @@ static NSString *message(NSString *raw){
     _jobs.backend=static_cast<Backend>(sender.tag);
     if(_jobs.interruptible)[_jobs invalidate];[self refresh];
 }
+- (NSMenu*)budgetMenu {
+    NSMenu *menu=[NSMenu new];
+    for(NSInteger mib:{64,128,192}){
+        NSMenuItem *option=item(menu,[NSString stringWithFormat:@"%ld MiB",mib],self,@selector(setBudget:));
+        option.tag=mib;
+        option.state=(_jobs.imageLimit==(size_t(mib)<<20));
+    }
+    return menu;
+}
+- (void)setBudget:(NSMenuItem*)sender {
+    if(sender.tag!=64 && sender.tag!=128 && sender.tag!=192)return;
+    const size_t bytes=size_t(sender.tag)<<20;
+    if(bytes==_jobs.imageLimit)return;
+    // Retire the old ticket before changing display, retained bytes or cache.
+    // Publishing tasks have their own limits and are not cancelled here.
+    if(_jobs.interruptible)[_jobs invalidate];
+    _jobs.imageLimit=bytes;
+    for(NSMenuItem *option in _budgetMenu.itemArray)option.state=option.tag==sender.tag;
+    [_cache setPreviewBudget:bytes];
+    _sourceFocus=nil;_composer.image=nil;
+    [_preview clear];_displayBytes=0;
+    _immersive=NO;_member=nil;_pictures=nil;
+    _status=[NSString stringWithFormat:@"预览上限 %ld MiB",sender.tag];
+    [_window makeFirstResponder:_root];[self refresh];
+    if(_mode==Mode::images && !self.busy)[self sourcesChanged];
+}
 - (void)more:(id)sender {
     NSMenu *m=[NSMenu new];
     item(m,@"打开…",self,@selector(open:));item(m,@"新建归档",self,@selector(newPack:));item(m,@"转换图片",self,@selector(newImages:));
@@ -489,6 +559,7 @@ static NSString *message(NSString *raw){
         option.tag=i;option.state=NSInteger(_jobs.backend)==i++;
     }
     item(m,@"计算后端",nil,nullptr).submenu=backend;
+    item(m,@"预览内存上限",nil,nullptr).submenu=[self budgetMenu];
     if(_mode!=Mode::home)item(m,@"关闭文档",self,@selector(home:));
     m.autoenablesItems=NO;
     [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(0,-4) inView:_more];
@@ -553,10 +624,13 @@ static NSString *message(NSString *raw){
     if(self.busy)return;
     [self reset:Mode::home];
     __block Inspection info{};
+    __block std::optional<MCDocumentVersion> version;
     __block std::optional<std::array<Byte,32>> index;
     __block BOOL legacy=NO,archive=NO;
     [self run:url.lastPathComponent preview:NO work:^id(const ReadOptions& opt){
         auto path=filePath(url);
+        version=MCDocumentVersion::read(url);
+        check(bool(version),"源文件不可读取或不是普通文件。");
         if(auto h=tryInspect(path)){info=*h;return @[];}
         std::ifstream f(shfile::inputPath(path),std::ios::binary);
         std::string tag(4,'\0');f.read(tag.data(),4);
@@ -581,7 +655,9 @@ static NSString *message(NSString *raw){
     } done:^(NSArray *members){
         [self reset:archive?Mode::archive:Mode::inspect];
         self->_url=url;self->_legacy=legacy;self->_info=info;self->_index=index;
-        self->_documents=group;
+        self->_documents=group;self->_documentVersion=version;
+        [self watchDocument];
+        if([self reloadChangedDocument])return;
         self->_window.title=url.lastPathComponent;self->_window.representedURL=url;
         if(archive){
             [self->_browser loadMembers:members archiveName:url.lastPathComponent];
@@ -629,14 +705,15 @@ static NSString *message(NSString *raw){
             auto len=in.tellg();check(len>0,"无法读取源图片。");opt.requireBytes(size_t(len));
             Bytes data(static_cast<size_t>(len));
             in.seekg(0);check(bool(in.read(reinterpret_cast<char*>(data.data()),len)),"读取源图失败。");
-            opt.checkpoint();return MCDisplaySource(std::move(data),MCImageLimit,&cost);
+            opt.checkpoint();return MCDisplaySource(std::move(data),opt.maxBytes,&cost);
         }
         ReadOptions options=opt;options.expectedIndex=index;options.requireSelection=archive;
         auto p=archive?gsa1::preview(file,path.UTF8String,options):
           old?MCLegacyPreview(url,options):mica::gsc::preview(file,options);
         opt.checkpoint();
-        return MCDisplayImage(std::move(p),MCImageLimit,&cost);
+        return MCDisplayImage(std::move(p),opt.maxBytes,&cost);
     } done:^(NSImage *image){
+        if(cost>self->_jobs.imageLimit){[self handlePressure];return;}
         self->_displayBytes=cost;self->_preview.image=image;
         [self->_preview fit];[self->_window makeFirstResponder:self->_preview];
     }];
@@ -747,7 +824,10 @@ static NSString *message(NSString *raw){
     p.canCreateDirectories=YES;
     if(_mode==Mode::archive||batch){p.nameFieldLabel=@"新文件夹名称";p.prompt=@"创建并保存";}
     p.title=_immersive?_preview.exportTitle:_primary.title;
+    auto version=_documentVersion;
+    NSURL *source=_url;
     [p beginSheetModalForWindow:_window completionHandler:^(NSModalResponse result){
+        if(source && (![source isEqual:self->_url] || !(version==self->_documentVersion) || [self reloadChangedDocument]))return;
         if(result==NSModalResponseOK)[self publish:p.URL selection:paths];
         else if(self->_mode==Mode::images&&!self->_composer.image)[self sourcesChanged];
     }];
@@ -797,14 +877,14 @@ static NSString *message(NSString *raw){
     return YES;
 }
 - (void)windowWillClose:(NSNotification*)note {
-    [_jobs invalidate];[self purgeImages];[_composer resetForImages:NO];
+    [self stopWatching];[_jobs invalidate];[self purgeImages];[_composer resetForImages:NO];
     if(_pressure){dispatch_source_cancel(_pressure);_pressure=nil;}
 }
 - (void)applicationWillFinishLaunching:(NSNotification *)note {
 #ifdef MC_GUI_TEST
     NSApp.appearance=[NSAppearance appearanceNamed:getenv("MC_LIGHT")?NSAppearanceNameAqua:NSAppearanceNameDarkAqua];
 #endif
-    [self buildMenus];[self buildWindow];
+    [self buildWindow];[self buildMenus];
 }
 - (void)application:(NSApplication*)app openURLs:(NSArray<NSURL*>*)urls{
     [_window makeKeyAndOrderFront:nil];[self openURLs:urls];

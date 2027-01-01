@@ -47,7 +47,7 @@ static NSString *text(const std::string& s) {
 }
 - (instancetype)init {
     if((self=[super init])){
-        _backend=Backend::automatic;
+        _backend=Backend::automatic;_imageLimit=MCDefaultImageLimit;
         _queue=dispatch_queue_create("io.github.tianqijia.mica.operations",DISPATCH_QUEUE_SERIAL);
         _glass=[[NSGlassEffectView alloc]initWithFrame:NSMakeRect(0,0,388,94)];
         _glass.hidden=YES;_glass.cornerRadius=22;
@@ -125,10 +125,19 @@ static NSString *text(const std::string& s) {
     }];
     [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
     const Backend backend=self.backend;
+    const size_t limit=self.imageLimit;
+#ifdef MC_GUI_TEST
+    void (^observer)(Phase)=[self.observeWorkerEvent copy];
+#endif
     dispatch_async(_queue,^{@autoreleasepool{
         ReadOptions opt;opt.backend=backend;opt.jobs=4;opt.usage=&token->usage;
-        opt.maxBytes=MCImageLimit;
-        opt.onProgress=[token](const ProgressEvent& e){token->push(e);};
+        opt.maxBytes=limit;
+        opt.onProgress=[=](const ProgressEvent& e){
+            token->push(e);
+#ifdef MC_GUI_TEST
+            if(observer && e.state==TaskState::running)observer(e.phase);
+#endif
+        };
         opt.cancelled=[token]{return token->cancelled.load();};
         id result=nil;NSString *error=nil;BOOL cancelled=NO;
         try {

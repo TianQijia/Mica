@@ -77,6 +77,70 @@
             if(!_legacy)check(event.state==TaskState::succeeded && event.percent==100 && event.published,"missing completion");
         };
         _jobs.backend=parseBackend([args[3] UTF8String]);
+        // Replace a verified document without changing its path. A prior
+        // preview and verification result must never move to the new inode.
+        NSURL *slot=dest(@"replaced.gsc");
+        auto replace=[&](NSString *file){
+            NSData *data=[NSData dataWithContentsOfURL:input(file)];
+            check(data.length && [data writeToURL:slot atomically:YES],"cannot create replacement");
+        };
+        replace(@"a.png.gsc");
+        [self openURLs:@[slot]];[self settle];[self verify:nil];[self settle];
+        check(_verified&&_info.width==257,"baseline verification");
+        [self look:nil];[self settle];check(_preview.image.size.width==257,"baseline preview");
+        replace(@"b.png.gsc");
+        [self tick:.22];[self settle];
+        fprintf(stderr,"replaced.gsc verified=%d width=%u displayed=%zu\n",_verified,_info.width,_displayBytes);
+        check(!_verified && !_preview.image && !_displayBytes && _info.width==259,"same-path replacement retained old document");
+        [self verify:nil];[self settle];
+        check(_verified,"replacement cannot be reverified");
+        [self verify:nil];replace(@"a.png.gsc");[self tick:.22];[self settle];
+        check(!_verified && !_preview.image && _info.width==257,"late verification contaminated replacement");
+        fprintf(stderr,"PASS replacement on disk and while verifying\n");
+        [self verify:nil];[self settle];check(_verified,"verify before in-place edit");
+        auto oldVersion=_documentVersion;
+        std::fstream f(filePath(slot),std::ios::in|std::ios::out|std::ios::binary);
+        f.seekg(-1,std::ios::end);char byte=0;f.get(byte);f.seekp(-1,std::ios::end);f.put(byte^1);f.close();
+        [self tick:.25];[self settle];
+        check(_documentVersion && oldVersion && oldVersion->inode==_documentVersion->inode &&
+              oldVersion->length==_documentVersion->length && !_verified && !_preview.image,"same-inode mutation retained verification");
+        fprintf(stderr,"PASS same-size in-place change invalidated verification\n");
+        [self home:nil];
+        if(fs::exists(filePath(input(@"limit.gsc")))){
+            [self openURLs:@[input(@"limit.gsc")]];[self settle];
+            [self look:nil];[self settle];
+            check(_displayBytes>(64u<<20) && _preview.image,"missing large preview");
+            fprintf(stderr,"large preview bytes=%zu\n",_displayBytes);
+            [self closePreview];
+            __block BOOL changed=NO;
+            __weak MCDesktop *owner=self;
+            _jobs.observeWorkerEvent=^(Phase phase){
+                if(phase!=Phase::decoding)return;
+                dispatch_async(dispatch_get_main_queue(),^{
+                    MCDesktop *controller=owner;
+                    if(!controller)return;
+                    changed=controller->_jobs.busy && controller->_immersive;
+                    [controller setBudget:[controller->_budgetMenu itemWithTag:64]];
+                });
+            };
+            [self look:nil];[self settle];_jobs.observeWorkerEvent=nil;
+            check(changed && _jobs.imageLimit==(64u<<20) && !_preview.image && !_displayBytes && !_immersive,
+                  "mid-decode budget change retained prior image");
+            [self look:nil];
+            NSDate *limit=[NSDate dateWithTimeIntervalSinceNow:30];
+            while(_jobs.busy && limit.timeIntervalSinceNow>0)[self tick:.003];
+            check(_testError && !_displayBytes && !_preview.image && !_cache.totalBytes &&
+                  _jobs.lastEvent.state==TaskState::failed && _jobs.lastEvent.percent<100,"64 MiB was not enforced");
+            _testError=nil;
+            [self setBudget:[_budgetMenu itemWithTag:128]];
+            [self look:nil];[self settle];
+            check(_preview.image && _displayBytes>(64u<<20),"budget raise did not recover");
+            [self setBudget:[_budgetMenu itemWithTag:64]];
+            check(!_preview.image&&!_displayBytes&&!_immersive,"lowering budget failed to evict current");
+            [self setBudget:[_budgetMenu itemWithTag:192]];
+            fprintf(stderr,"PASS 192 -> 64 MiB in-flight cancellation, rejection, 128 MiB recovery, 64 MiB eviction\n");
+            [self home:nil];
+        }
         [self snapshot:@"00-home"];
         MCTestComponents(input(@"input"));fprintf(stderr,"PASS AppKit components\n");
         [self openURLs:@[input(@"legacy.gsa")]];[self settle];
@@ -163,6 +227,9 @@
             [self settle];[self snapshot:@"A4-photo"];
             check(_cache.totalBytes>0,"expected thumbnail cache");
             [self handlePressure];check(!_cache.totalBytes&&!_composer.image,"pressure eviction");
+            [self setBudget:[_budgetMenu itemWithTag:64]];[self settle];
+            check(_cache.totalBytes>0 && _cache.totalBytes<=(8u<<20),"budget did not reduce cache cap");
+            [self setBudget:[_budgetMenu itemWithTag:192]];[self settle];
         }
         if(fs::exists(filePath(input(@"many")))){
             [self newPack:nil];[self addURLs:@[input(@"many")]];
