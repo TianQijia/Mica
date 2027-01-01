@@ -470,6 +470,12 @@ Bytes Codec::encodePng(const Bytes& file,Preset preset) {
 Bytes Codec::decodePng(const Bytes& stream) {
     return visit([&](auto& c){return c.decodePng(stream);});
 }
+Bytes Codec::decodePng(const Bytes& stream,const ReadOptions& task) {
+#ifdef MICA_GSC_DEVICE
+    if (native) return native->decodePng(stream,task);
+#endif
+    return task.tracked(Backend::cpu,Phase::decoding,stream.size(),[&]{return decodePng(stream);});
+}
 View Codec::encodeImage(const Byte* pixels,U w,U h,U channels,U stride,Preset preset) {
     return visit([&](auto& c){return c.encodeImage(pixels,w,h,channels,stride,preset);});
 }

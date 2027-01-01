@@ -1,6 +1,8 @@
 #if defined(MICA_METAL) || defined(MICA_CUDA)
 #include "mpr1.hpp"
 #include <array>
+#include <chrono>
+#include <cstdio>
 
 namespace mica::gsc::png {
 namespace {
@@ -87,7 +89,17 @@ struct Layout {
 };
 
 void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
-             Device input, Device out, Device tokens) {
+             Device input, Device out, Device tokens, const InflateProgress& progress) {
+    using Clock=std::chrono::steady_clock;
+    auto start=Clock::now();
+    auto since=[&] {
+        const auto now=Clock::now();
+        const auto elapsed=std::chrono::duration_cast<std::chrono::microseconds>(now-start);
+        start=now;
+        return static_cast<long long>(elapsed.count());
+    };
+    long long scan=0,validate=0,chain=0,resolve=0;
+    U rounds=0;
     const U maxCandidates = 100 + b.count * 8 + b.total / 32;
     const U maxPages = 128 + b.count * 32 + b.total / 256;
     Pool arena;
@@ -108,11 +120,13 @@ void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
         ctx.fill(buckets, 255, bucketSize);
         ctx.run("mica_png_scan", b.count * 128, 256, input, b.jobs, hits, b.counters, maxCandidates, b.count);
         ctx.download(counts.data(), b.counters, 4);
+        scan=since();
         const U candidates = std::min(counts[0], maxCandidates);
         const U lanes = Context::candidatesPerGroup;
         ctx.run("mica_png_validate", (candidates + lanes - 1) / lanes, 32,
                 input, b.jobs, hits, accepted, b.counters, maxCandidates, b.blocks);
         ctx.download(counts.data() + 1, b.counters + 4, 4);
+        validate=since();
         const U active=std::min(counts[1], b.blocks);
 #ifdef MICA_METAL
         if (active>=64 && 2304ull*active<=4ull*b.raw) {
@@ -126,6 +140,7 @@ void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
         ctx.run("mica_png_chain", b.count, 32, input, b.jobs, nodes, buckets, b.counters,
                 tokens ? b.index : Device(0), b.status, b.count);
         ctx.download(counts.data() + 2, b.counters + 8, 12);
+        chain=since();
         ctx.run("mica_png_expand", std::min(counts[2], maxPages), 32,
                 input, b.jobs, nodes, pages, links, tokens, b.status, b.counters, maxPages);
         for (U round = 0; ; ++round) {
@@ -135,6 +150,7 @@ void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
             ctx.download(counts.data() + 5, b.counters + 20, 4);
             if (!counts[5]) break;
         }
+        resolve=since();
         ctx.run("mica_png_sums", b.count * 64, 256, b.jobs, out, Device(0), b.status,
                 U(0xfffffff0u), b.sums, b.count);
         ctx.run("mica_png_check", (b.count + 255) / 256, 256, input, b.jobs, b.sums, b.status, b.count);
@@ -147,10 +163,24 @@ void inflate(Context& ctx, Layout& b, Buffer& scratch, size_t& scratchBytes,
             check(round < 32768, "GPU PNG direct inflate exceeded the stream limit");
             ctx.run("mica_png_inflate", b.count, 32, input, b.jobs, out, tokens, b.index, b.status, b.count);
             ctx.download(b.report.data(), b.status, sizeof(Status) * b.count);
+            ++rounds;
+            // The existing restart record gives the true bit position,
+            // relative to BFINAL. No extra device synchronization here.
+            if (progress) for (size_t i=0;i<b.count;++i) {
+                const auto& st=b.report[i];
+                if (st.code==pending)
+                    progress(i,st.bits,Wide(b.work[i].bytes-6)*8);
+            }
             if (std::none_of(b.report.begin(), b.report.end(),
                              [](auto& st) { return st.code == pending; })) break;
         }
     }
+    const auto* flag=std::getenv("MICA_PNG_STATS");
+    if (flag && flag[0]=='1' && !flag[1])
+        std::fprintf(stderr,"MICA_PNG_STATS images=%u idat=%u raw=%u candidates=%u accepted=%u direct=%u "
+                     "rounds=%u scan_us=%lld validate_us=%lld chain_us=%lld resolve_us=%lld direct_us=%lld\n",
+                     b.count,b.total,b.raw,counts[0],counts[1],direct?1u:0u,rounds,scan,validate,chain,
+                     resolve,direct?since():0LL);
 }
 
 struct Predictor {
@@ -256,10 +286,12 @@ std::vector<Slice> Codec::encode(Device input, U total, const std::vector<Image>
     prepare(input, total, jobs);
     return finish(input, total, jobs, std::vector<U>(jobs.size(), 1));
 }
-std::vector<Slice> Codec::prepare(Device input, U total, const std::vector<Image>& jobs) {
-    return process(input, total, jobs, true);
+std::vector<Slice> Codec::prepare(Device input, U total, const std::vector<Image>& jobs,
+                                  const InflateProgress& progress) {
+    return process(input, total, jobs, true,progress);
 }
-std::vector<Slice> Codec::process(Device input, U total, const std::vector<Image>& jobs, bool replay) {
+std::vector<Slice> Codec::process(Device input, U total, const std::vector<Image>& jobs, bool replay,
+                                  const InflateProgress& progress) {
     prepared = 0;
     check(input != 0, "Missing GPU PNG input");
     Layout b(ctx, descriptors, jobs, total, replay ? Layout::capture : Layout::pixelsOnly);
@@ -267,7 +299,7 @@ std::vector<Slice> Codec::process(Device input, U total, const std::vector<Image
     auto image = canvas.reserve(b.pixels);
     Device tokens = replay ? decisions.reserve(4ull * b.raw) : 0;
     if (replay) ctx.fill(tokens, 255, 4ull * b.raw);
-    inflate(ctx, b, scratch, scratchBytes, input, filtered, tokens);
+    inflate(ctx, b, scratch, scratchBytes, input, filtered, tokens,progress);
     ctx.run("mica_png_unfilter", b.count * 4, 128, filtered, b.formats, image, b.filters, b.status, b.count);
     if (replay) {
         preparedJobs = jobs;

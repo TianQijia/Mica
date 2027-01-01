@@ -1,4 +1,5 @@
 #pragma once
+#include "../runtime/batch_workers.hpp"
 #include "../runtime/mixed_prepared.hpp"
 // Host-only batch orchestration shared by CUDA and Metal. GPU work remains
 // on the invoking thread, so a single device context and its scratch buffers
@@ -145,7 +146,7 @@ inline std::vector<Group> groups(const std::vector<Item>& items,
 
 template<class Read,class Convert,class Write>
 void runGrouped(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxRows,
-                unsigned jobs,Read read,Convert convert,Write write){
+                unsigned jobs,Read read,Convert convert,Write write,unsigned singleGroupWriters=1){
     using Buffer=decltype(read(items.front()));
     using Buffers=std::vector<Buffer>;
     const auto batches=groups(items,maxBytes,maxRows);
@@ -166,6 +167,12 @@ void runGrouped(const std::vector<Item>& items,uintmax_t maxBytes,uintmax_t maxR
         Buffers{}.swap(input);
         if(output.size()!=g.end-g.begin)throw std::runtime_error("Invalid GSC batch result count");
         if(previous.valid())previous.get();
+        // With one group there is no prefetch or pending writer and the
+        // codec workers have joined. Reuse the full job budget in place.
+        if(batches.size()==1&&singleGroupWriters>1&&output.size()>1){
+            parallel(output.size(),singleGroupWriters,[&](size_t j){write(items[g.begin+j],output[j]);});
+            return;
+        }
         uintmax_t outputBytes=0;for(const auto& f:output)outputBytes+=f.size();
         auto emit=[&,g](const Buffers& data){
             for(size_t j=g.begin;j<g.end;++j)write(items[j],data[j-g.begin]);

@@ -157,19 +157,19 @@ void PngBatches::makeRoom(size_t required) {
     if (required>=codec.limit()-codec.deviceBytes()) release();
 }
 
-bool PngBatches::encode(const vector<Bytes>& inputs, Bytes& encoded) {
+bool PngBatches::encode(const vector<Bytes>& inputs, Bytes& encoded,const Checkpoint& checkpoint) {
     // Old buffers may have been sized for a very different image. Retry
     // from a clean slate only for our allocation limit. A failed GPU call
     // must still abort the operation. The last resort is ordinary GPU bytes.
     for (int attempt = 0; attempt < 2; ++attempt) {
-        try { return tryEncode(inputs, encoded); }
+        try { return tryEncode(inputs, encoded,checkpoint); }
         catch (const BudgetError&) { release(); }
     }
     encoded.clear();
     return false;
 }
 
-bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
+bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded,const Checkpoint& checkpoint) {
     encoded.clear();
     check(!inputs.empty() && inputs.size() <= maxFiles, "Invalid PNG batch count");
     vector<Member> members;
@@ -228,11 +228,13 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
                 // Errors from an encoded frame or from replay are always fatal.
                 try { replay=cpu::mpr1::encode(stream,j.width,j.height,j.channels,pixels); }
                 catch (const Error&) { continue; }
+                if (checkpoint) checkpoint(members[i].slot,Encoded::pixels,1);
                 if (replay.empty() || replay.size()+52+12>=j.bytes) continue;
                 check(pixels.size()==members[i].pixels(),"Invalid CPU PNG spatial raster");
                 auto frame=j.channels<3 ? codec.encodeBytes(pixels.data(),pixels.size()) :
                     codec.encodeImage(pixels.data(),j.width,j.height,j.channels,0,
                                       fast?Preset::fast:Preset::normal).copy();
+                if (checkpoint) checkpoint(members[i].slot,Encoded::frame,1);
                 if (frame.size()+replay.size()+12>=j.bytes) continue;
                 slices[i]={0,0,U(recipes.size()),U(replay.size())};
                 recipes.insert(recipes.end(),replay.begin(),replay.end());
@@ -249,8 +251,16 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
         const auto source = gpu->payload.reserve(idat.size());
         ctx.upload(source, idat.data(), idat.size());
         const bool useful = submit(task,codec,Phase::encoding,idat.size(),[&] {
-            const auto ready = pngCodec.prepare(source, U(idat.size()), jobs);
+            png::InflateProgress progress;
+            if (task || checkpoint) progress=[&](size_t i,U bits,Wide total) {
+                if (task) task->checkpoint();
+                if (checkpoint && bits<=total)
+                    checkpoint(members.at(i).slot,Encoded::inflating,double(bits)/total);
+            };
+            const auto ready = pngCodec.prepare(source,U(idat.size()),jobs,progress);
             check(ready.size() == jobs.size(), "Invalid PNG batch result");
+            if (checkpoint) for (size_t i=0;i<ready.size();++i)
+                if (!ready[i].status) checkpoint(members[i].slot,Encoded::pixels,1);
             size_t potentialSize = original + directory(inputs.size());
             for (size_t i = 0; i < jobs.size(); ++i) {
                 if (task) task->checkpoint();
@@ -260,6 +270,7 @@ bool PngBatches::tryEncode(const vector<Bytes>& inputs, Bytes& encoded) {
                 check(Wide(s.pixelOffset) + members[i].pixels() <= rows, "Invalid PNG device slice");
                 auto frame = codec.encodeRaster(pngCodec.pixels() + s.pixelOffset, j.width, j.height,
                                                 j.channels, members[i].fit());
+                if (checkpoint) checkpoint(members[i].slot,Encoded::frame,1);
                 if (frame.size() + 12 + minimum + j.height >= j.bytes) continue;
                 // An optimistic test avoids computing recipes that cannot qualify.
                 const U potential = j.bytes - U(frame.size()) - 12 - minimum - j.height;

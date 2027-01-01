@@ -93,10 +93,17 @@ def exercise(cli, backend, root):
         assert stats["cpu_tasks"] > 0 and stats["cpu_verify_bytes"] >= (33 << 20), stats
         if preferred == "gpu":
             # GPU image decoding alone cannot satisfy the verification check.
-            assert stats["gpu_tasks"] > 0 and stats["gpu_verify_bytes"] >= sum(range(1, 1025)), stats
+            assert stats["gpu_tasks"] > 0 and stats["sha_gpu_bytes"] >= sum(range(1, 1025)), stats
+            assert stats["sha_gpu_messages"] >= 1024 and stats["sha_gpu_batches"] > 0, stats
 
     check_full(invoke("pack", archive, source))
     check_full(invoke("verify", archive))
+    # Selecting just ordinary members must avoid a cold GPU setup, even
+    # when other parts of the archive contain native device images.
+    only = root / "only-ordinary"
+    host = invoke("unpack", archive, only, "small", policy="auto")
+    assert host["sha_gpu_batches"] == host["device_peak"] == host["gpu_tasks"] == 0, host
+    assert tree(only / "small") == tree(small)
     invoke("verify", archive, policy="cpu")
     full = root / "full"
     check_full(invoke("unpack", archive, full))

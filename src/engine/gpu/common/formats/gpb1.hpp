@@ -11,6 +11,10 @@ std::vector<U> pngBatchLengths(const Byte* header, size_t available, size_t stor
 // One session per archive operation. Reserve scratch lazily and reuse it
 // across batches; no global GPU state or cache survives the operation.
 class PngBatches {
+public:
+    enum class Encoded { inflating, pixels, frame };
+    using Checkpoint=std::function<void(size_t,Encoded,double)>;
+private:
     Codec& codec;
     bool fast;
     const ReadOptions* task = nullptr;
@@ -25,7 +29,7 @@ class PngBatches {
 #endif
     Bytes idat, recipes;
     void release();
-    bool tryEncode(const std::vector<Bytes>& inputs, Bytes& encoded);
+    bool tryEncode(const std::vector<Bytes>& inputs, Bytes& encoded,const Checkpoint& checkpoint);
     struct Request;
     std::vector<Bytes> restore(View encoded, const std::vector<U>& expectedSizes,
                                Request* request, std::vector<OriginalDigest>* digests = nullptr);
@@ -41,7 +45,7 @@ public:
     // Borrow only for the current operation. Detach before reusing a session.
     void track(const ReadOptions* options) { task = options; }
     void makeRoom(size_t required);
-    bool encode(const std::vector<Bytes>& inputs, Bytes& encoded);
+    bool encode(const std::vector<Bytes>& inputs, Bytes& encoded,const Checkpoint& checkpoint={});
     // Digests cover all complete originals in slot order, or are empty when
     // the caller must hash on the host. The caller still compares each digest.
     std::vector<Bytes> decode(const Bytes& encoded, const std::vector<U>& expectedSizes,

@@ -74,6 +74,7 @@ class TaskProgress {
         if (kind==TaskKind::decodeArchive || kind==TaskKind::verifyArchive ||
             kind==TaskKind::readArchive || kind==TaskKind::previewArchive)
             return e.percent; // weighted file progress
+        if (kind==TaskKind::encodeBatch && e.percent) return e.percent;
         if (kind==TaskKind::encodeBatch || kind==TaskKind::decodeBatch ||
             kind==TaskKind::listArchive) return scaled(0,99);
         if (e.phase==Phase::reading) return scaled(0,20);
