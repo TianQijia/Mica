@@ -53,11 +53,38 @@ Choose a new output path. Existing files and directories are never replaced.
 * `--jobs N` sets a budget of 1 to 8 jobs for GSC1 and GSA1.
 * `--fast` shortens packing trials. GSA1 packing also supports
   `--cpu-jpeg` for CPU JPEG recipes, mutually exclusive with `--fast`.
-  GSA1 pack, unpack and verify accept `--progress`.
+* `--progress` shows progress on standard error for GSC1 and GSA1
+  pack, unpack and verify, including GSC1 batch pack and unpack.
+  A terminal shows the meter automatically. Use the flag to keep it
+  when redirecting standard error.
 * `inspect` and `list` do not select a backend or consult `MICA_GPU`.
   Use `--json` for machine-readable output. The default is readable text.
   Check the exit status before consuming output. Zero means success.
   Diagnostics go to standard error.
+
+## Progress for scripts
+
+Set `SHPACK_PROGRESS=1` to receive tab-separated records on standard
+error. This works with or without `--progress`. Read only lines beginning
+with `SHP_PROGRESS` followed by a tab. Preserve all six fields, including
+an empty final field.
+
+| Field | Meaning |
+| --- | --- |
+| 1 | `SHP_PROGRESS` |
+| 2 | Whole-operation percentage from 0 to 100 |
+| 3 | Units completed in the current phase |
+| 4 | Total units for the phase, or zero if unknown |
+| 5 | Stage or final status for display |
+| 6 | Member name when available |
+
+The CLI reports the same backend events available to GUI callers. Counts can change units at
+phase boundaries. For example, GSC1 reads and writes count bytes, while
+GSC1 batch encoding and decoding count files after each staged write
+finishes. A job starts at 0 and reaches 100 only after success, including
+publication for operations that write files. A failed or cancelled job
+stays below 100. Use the exit code to check success, since invalid command
+lines can fail before a job starts.
 
 ## Metadata and verification
 

@@ -1,6 +1,6 @@
 // No device or platform SDK is needed: exercise the actual batch planner
 // and bounded host pipeline with deterministic byte transforms.
-#include "../../src/frontends/cli/gsc_batch.hpp"
+#include "../../src/engine/gpu/common/formats/gsc_batch.hpp"
 #include <atomic>
 #include <cassert>
 #include <fstream>

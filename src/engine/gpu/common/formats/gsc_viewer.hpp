@@ -31,4 +31,41 @@ Bytes readOriginal(const std::filesystem::path& path, const ReadOptions& options
 // Prefer displayable RGB(A)8. Otherwise return verified original bytes
 // for a native in-memory image decoder. Decoding errors are propagated.
 Preview preview(const std::filesystem::path& path, const ReadOptions& options = {});
+
+enum class ImageMode { original, pixels };
+
+struct ImageResult {
+    Inspection info; // GSC header, regardless of direction
+    ImageMode mode = ImageMode::original;
+    std::string extension; // suggested unpack extension, including ".png" for pixels
+    Backend backend = Backend::cpu; // actual backend, CPU for host-only records
+    Wide inputBytes = 0, outputBytes = 0; // verify writes zero bytes
+    U channels = 0; // raster-only records
+    Wide fits = 0, samples = 0, nonzero = 0; // SPD2 fitting counters
+};
+
+// Disk operations publish a new file atomically. The output limit used by
+// readOriginal and preview does not apply. Pixels mode accepts only PNG.
+ImageResult packImage(const std::filesystem::path& input, const std::filesystem::path& output,
+                      const ReadOptions& options = {}, ImageMode mode = ImageMode::original,
+                      bool fast = false);
+ImageResult unpackImage(const std::filesystem::path& input, const std::filesystem::path& output,
+                        const ReadOptions& options = {});
+ImageResult verifyImage(const std::filesystem::path& input, const ReadOptions& options = {});
+
+struct BatchResult {
+    size_t count, recipes, jpeg, stored;
+    Backend backend;
+};
+// Each batch publishes one new directory only after all files succeed.
+BatchResult packDirectory(const std::filesystem::path& input, const std::filesystem::path& output,
+                          const ReadOptions& options = {}, ImageMode mode = ImageMode::original,
+                          bool fast = false);
+// Explicit queue, preserving order. Reject missing, unsupported or colliding
+// inputs before staging. Each file contributes its basename.
+BatchResult packImages(const std::vector<std::filesystem::path>& inputs, const std::filesystem::path& output,
+                       const ReadOptions& options = {}, ImageMode mode = ImageMode::original,
+                       bool fast = false);
+BatchResult unpackDirectory(const std::filesystem::path& input, const std::filesystem::path& output,
+                            const ReadOptions& options = {});
 } // namespace mica::gsc

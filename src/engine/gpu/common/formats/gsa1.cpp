@@ -21,7 +21,8 @@
 #include "../runtime/batch_workers.hpp"
 #include "../runtime/mixed_prepared.hpp"
 #include "../../../common/image_limits.hpp"
-#include "../../../archive/container/progress.hpp"
+#include "../../../common/weighted_progress.hpp"
+#include "viewer_progress.hpp"
 #include <fstream>
 #include <future>
 #include <limits>
@@ -38,7 +39,6 @@ namespace fs = std::filesystem;
 using std::string;
 using std::vector;
 using shp::Hash;
-using shp::progress;
 using shfile::Output;
 using shfile::Stage;
 static_assert(sizeof(std::streamoff) >= 8, "GSA1 requires 64-bit file offsets");
@@ -119,12 +119,13 @@ struct Catalog {
     Wide original = 0, packed = 0;
     size_t indexSize = 8;
 
-    void layout() {
+    void layout(const ReadOptions& options) {
         std::map<shfile::native::PathKey, size_t, shfile::native::LessPath> names;
         const auto empty = shp::sha(nullptr, 0);
         original = 0;
         indexSize = 8;
         for (size_t i = 0; i < entries.size(); ++i) {
+            options.checkpoint();
             auto& e = entries[i];
             shp::checkPath(e.name);
             const auto path = fs::u8path(e.name);
@@ -180,12 +181,13 @@ struct Catalog {
         return index;
     }
 
-    void parse(const Bytes& index, Wide indexStart) {
+    void parse(const Bytes& index, Wide indexStart, const ReadOptions& options) {
         Reader r{index};
         const U count = r.word();
         check(count <= (index.size() - 8) / recordBytes, "Invalid GSA1 batch count");
         Wide wire = 8, logical = 0;
         for (U i = 0; i < count; ++i) {
+            options.checkpoint();
             Batch b;
             b.kind = r.word(); b.raw = r.word(); b.stored = r.word(); b.hash = r.digest();
             b.at = logical; b.wire = wire;
@@ -213,6 +215,7 @@ struct Catalog {
         const U files = r.word();
         check(files <= maxFiles && files <= (index.size() - r.pos) / 53, "Invalid GSA1 file count");
         for (U i = 0; i < files; ++i) {
+            options.checkpoint();
             Entry e;
             const U n = r.word();
             check(n && n <= 4095, "Invalid GSA1 path length");
@@ -224,9 +227,10 @@ struct Catalog {
             entries.push_back(std::move(e));
         }
         check(r.pos == index.size(), "Trailing GSA1 index data");
-        layout();
+        layout(options);
         check(logical == original, "GSA1 data does not match file sizes");
         for (const Batch& b : batches) {
+            options.checkpoint();
             const auto ranges = pieces(b);
             if (b.kind == pictures)
                 check(!ranges.empty() && ranges.size() <= maxPng, "Invalid GSA1 PNG batch count");
@@ -352,6 +356,7 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_
     struct Node { fs::path path; string name; };
     vector<Node> pending;
     for (const auto& arg : sources) {
+        options.checkpoint();
         auto absolute = shfile::absolutePath(fs::u8path(arg));
         // A trailing separator leaves an empty filename on POSIX and can
         // cause symlink_status to follow a directory link. Normalize it before
@@ -390,6 +395,7 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_
         if (directory) {
             const string base = node.name.empty() ? "" : node.name + "/";
             for (const auto& item : fs::directory_iterator(node.path)) {
+                options.checkpoint();
                 check(pending.size() < maxFiles, "GSA1 file count limit exceeded");
                 pending.push_back({item.path(), base + item.path().filename().u8string()});
             }
@@ -453,7 +459,7 @@ void scan(Catalog& c, const vector<string>& sources, unsigned jobs, std::unique_
         }
         c.entries=std::move(regular);
     }
-    c.layout();
+    c.layout(options);
     U pngCount = 0, pngRows = 0;
     Wide cursor = 0;
     auto newBatch = [&](U kind) {
@@ -504,7 +510,10 @@ struct Plan {
         check(!options.requireSelection || !names.empty(),"Empty GSA1 selection");
         if (!names.empty()) {
             std::map<std::string_view,size_t> ids;
-            for (size_t i=0; i<c.entries.size(); ++i) ids.emplace(c.entries[i].name,i);
+            for (size_t i=0; i<c.entries.size(); ++i) {
+                options.checkpoint();
+                ids.emplace(c.entries[i].name,i);
+            }
             for (string name : names) {
                 options.checkpoint();
                 std::replace(name.begin(),name.end(),'\\','/');
@@ -519,6 +528,7 @@ struct Plan {
             }
             vector<size_t> parent(c.entries.size(),string::npos);
             for (size_t i=0; i<c.entries.size(); ++i) {
+                options.checkpoint();
                 const std::string_view name=c.entries[i].name;
                 const auto slash=name.rfind('/');
                 if (slash==string::npos) continue;
@@ -540,26 +550,36 @@ struct Plan {
     }
 };
 
-// Only legacy CLI overloads use the process-wide terminal reporter.
+// Each operation owns its weighted file counters. The same ordered batch
+// completion callback remains available to clients measuring shared work.
 struct Operation {
     const ReadOptions& options;
-    bool terminal = false;
     size_t completed = 0, total = 0;
+    Phase current = Phase::scanning;
+    shp::WeightedProgress files;
+    std::mutex gate;
 
-    void advance() {
-        if (options.progress) options.progress(++completed,total);
-        options.checkpoint();
-    }
-    void phase(int percent,const char* label) const {
-        if (terminal) progress.phase(percent,label);
-    }
-    void begin(const Catalog& c, const Plan* plan=nullptr) const {
-        if (!terminal) return;
-        progress.reserve(c.entries.size(),98);
+    Operation(const ReadOptions& request) : options(request) {}
+    void start(Phase next, const Catalog& c, const Plan* plan=nullptr) {
+        current=next;
+        if (!options.onProgress) return;
+        files.reset(c.entries.size(),98);
         for (size_t i=0; i<c.entries.size(); ++i) {
             const Entry& e=c.entries[i];
-            if (!e.directory && (!plan || plan->selected[i])) progress.add(i,double(e.size));
+            if (!e.directory && (!plan || plan->selected[i])) files.include(i,double(e.size));
         }
+        options.report(next,0,files.count);
+    }
+    void step(size_t id, const string& name, const char* label, double fraction) {
+        if (!options.onProgress) return;
+        std::lock_guard<std::mutex> lock(gate);
+        const int percent=files.advance(id,fraction);
+        if (percent>=0) options.report(current,files.done,files.count,unsigned(percent),label,name);
+    }
+    void advance() {
+        ++completed;
+        if (options.progress) options.progress(completed,total);
+        options.checkpoint();
     }
 };
 
@@ -582,6 +602,7 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
     };
     vector<std::unique_ptr<Input>> inputs(c.entries.size());
     auto read = [&](Piece p, Byte* dst) {
+        op.options.checkpoint();
         auto& entry = c.entries[p.id];
         auto& state = inputs[p.id];
         if (!state) state = std::make_unique<Input>(entry);
@@ -601,6 +622,7 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
     // spans multiple blocks. Each worker reads its own explicit offset;
     // the ordered writer hashes exactly those source bytes in file order.
     auto readIndependent=[&](Piece p,Byte* dst){
+        op.options.checkpoint();
         const auto& e=c.entries[p.id];
         check(fs::last_write_time(e.source)==e.modified,"Input changed before GSA1 CPU read");
         std::ifstream file(shfile::inputPath(e.source),std::ios::binary|std::ios::ate);
@@ -615,7 +637,7 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
         const auto& e = c.entries[i];
         if (!e.directory && !e.size) {
             read({i, 0, 0, 0}, nullptr);
-            if (op.terminal) progress.step(i, e.name, "空文件", 1);
+            op.step(i, e.name, "空文件", 1);
         }
     });
     struct Ready {
@@ -737,7 +759,7 @@ void writeArchive(Catalog& c,std::unique_ptr<Codec>& device,Output& output,unsig
         b.stored=U(result.bytes.size());b.hash=shp::sha(result.bytes);output.write(result.bytes);
         for(const auto& p:result.packet.parts){
             const auto& e=c.entries[p.id];
-            if (op.terminal) progress.step(p.id,e.name,b.kind==jpegRecipe?"CPU JPEG 编码":
+            op.step(p.id,e.name,b.kind==jpegRecipe?"CPU JPEG 编码":
                 b.kind==cpuZstd?"CPU Zstd":b.kind==cpuStore?"CPU STORE":
                 b.kind==bitmap&&b.stored==b.raw+source::headerBytes?"CPU STORE BMP":"GSC1 图像编码",
                 double(p.offset+p.size)/double(e.size));
@@ -810,7 +832,8 @@ struct Sink {
 struct Archive : Catalog {
     std::ifstream file;
 
-    explicit Archive(const fs::path& path) {
+    explicit Archive(const fs::path& path, const ReadOptions& options) {
+        options.checkpoint();
         file.rdbuf()->pubsetbuf(nullptr,0);
         file.open(shfile::inputPath(path), std::ios::binary | std::ios::ate);
         const auto size = file.tellg();
@@ -828,13 +851,14 @@ struct Archive : Catalog {
         const auto index = readAt(file, start, U(length));
         check(shp::sha(index) == digest, "GSA1 index checksum mismatch");
         indexSha256=digest;
-        parse(index, start);
+        parse(index, start, options);
     }
 
-    void readPngDirectory() {
+    void readPngDirectory(const ReadOptions& options) {
         // The PNG batch starts with a compact directory. Inspect it without
         // decoding pixels to distinguish originals from GSC1 raster records.
         for (const Batch& b : batches) if (b.kind == pictures) {
+            options.checkpoint();
             const auto ranges = pieces(b);
             vector<U> expected;
             for (const auto& range : ranges) expected.push_back(range.size);
@@ -851,6 +875,7 @@ struct Archive : Catalog {
         // Keep listing GPU-independent. A BMP batch has a self-contained
         // header, whose original size and digest must agree with the index.
         for(const Batch& b:batches)if(b.kind==bitmap){
+            options.checkpoint();
             const auto ranges=pieces(b);
             const auto hbytes=readAt(file,b.wire,U(source::headerBytes));
             const auto h=source::Header::read(hbytes.data(),hbytes.size(),b.stored);
@@ -862,6 +887,7 @@ struct Archive : Catalog {
             e.originalBmp=h.method==source::raw;
         }
         for(const Batch& b:batches)if(b.kind==jpegRecipe){
+            options.checkpoint();
             const auto ranges=pieces(b);
             const auto hbytes=readAt(file,b.wire,U(source::headerBytes));
             const auto h=source::Header::read(hbytes.data(),hbytes.size(),b.stored);
@@ -870,6 +896,7 @@ struct Archive : Catalog {
                   "Invalid GSA1 JPEG source header");
         }
         for(const Batch& b:batches)if(b.kind==tiffRecipe){
+            options.checkpoint();
             const auto ranges=pieces(b);
             const auto hbytes=readAt(file,b.wire,U(source::headerBytes));
             const auto h=source::Header::read(hbytes.data(),hbytes.size(),b.stored);
@@ -900,6 +927,7 @@ struct Archive : Catalog {
                    (b.kind==bitmap&&b.stored==b.raw+source::headerBytes);
         };
         const bool verify = !memory && destination.empty();
+        op.start(verify ? Phase::verifying : Phase::decoding,*this,&plan);
         bool mixedCpu=false, imageWork=false;
         for (const auto i:work) {
             const auto& b=batches[i];
@@ -910,8 +938,7 @@ struct Archive : Catalog {
             if (device) schedule=budgetForInner(jobs,device->cpuJobs());
             else schedule=workBudget(jobs,backend);
         }
-        op.begin(*this,&plan);
-        op.phase(1, verify ? "开始校验" : "开始解压");
+
         std::unique_ptr<Stage> stage;
         if (!destination.empty()) {
             options.checkpoint();
@@ -957,7 +984,7 @@ struct Archive : Catalog {
                 if (memory) memory->files[p.id].originalVerified=true;
                 sink.reset();
             }
-            if (op.terminal) progress.step(p.id, e.name, verify ? "SHA-256 校验" : "还原并校验",
+            op.step(p.id, e.name, verify ? "SHA-256 校验" : "还原并校验",
                           complete ? 1. : double(p.offset + p.size) / double(e.size));
         };
         parallel(entries.size(), jobs, [&](size_t i) {
@@ -995,8 +1022,12 @@ struct Archive : Catalog {
             parallel(ranges.size(), workers, [&](size_t i) {
                 auto p = ranges[i];
                 if (!images.empty()) check(images[i].size() == p.size, "GSA1 PNG length mismatch");
-                if (plan.selected[p.id] && !(memory && memory->direct(entries[p.id])))
-                    write(p, images.empty() ? raw.data() + p.pos : images[i].data());
+                if (!plan.selected[p.id]) return;
+                if (memory && memory->direct(entries[p.id])) {
+                    op.step(p.id,entries[p.id].name,"预览",1);
+                    return;
+                }
+                write(p, images.empty() ? raw.data() + p.pos : images[i].data());
             });
             op.advance();
         };
@@ -1120,12 +1151,14 @@ struct Archive : Catalog {
                       "Incomplete GSA1 memory result");
             }
         }
-        op.phase(99, verify ? "完成校验" : "保存文件");
+
         if (stage) {
-            for (auto i = made.rbegin(); i != made.rend(); ++i)
+            for (auto i = made.rbegin(); i != made.rend(); ++i) {
+                options.checkpoint();
                 check(stage->directoryMode(entries[*i].name, entries[*i].mode),
                       "GSA1 directory permissions failed");
-            options.checkpoint();
+            }
+            options.report(Phase::publishing);
             stage->commit(stage->dir);
         }
     }
@@ -1135,22 +1168,38 @@ struct Archive : Catalog {
 
 Summary visit(const fs::path& path, const std::function<void(const Summary&)>& begin,
               const std::function<void(size_t,const Member&)>& entry) {
-    Archive a(path);
-    a.readPngDirectory();
-    Summary info{a.entries.size(), a.batches.size(), a.original, a.packed};
-    info.indexSha256=a.indexSha256;
-    begin(info);
-    for (size_t i=0;i<a.entries.size();++i) {
-        const auto& e = a.entries[i];
-        entry(i, {e.name, e.hash, e.size, e.stored, e.mode, e.directory, e.png, e.originalPng, e.bmp, e.originalBmp,e.jpeg,e.tiff,e.cpuCompressed,e.cpuStored,e.legacyBytes});
-    }
-    return info;
+    return visit(path,begin,entry,ReadOptions{});
+}
+
+Summary visit(const fs::path& path, const std::function<void(const Summary&)>& begin,
+              const std::function<void(size_t,const Member&)>& entry, const ReadOptions& request) {
+    return runTask(TaskKind::listArchive,request,[&](const ReadOptions& options) {
+        if (options.usage) *options.usage={};
+        options.report(Phase::scanning);
+        Archive a(path,options);
+        check(!options.expectedIndex || *options.expectedIndex==a.indexSha256,
+              "GSA1 archive changed since listing");
+        a.readPngDirectory(options);
+        Summary info{a.entries.size(), a.batches.size(), a.original, a.packed};
+        info.indexSha256=a.indexSha256;
+        begin(info);
+        for (size_t i=0;i<a.entries.size();++i) {
+            options.checkpoint();
+            const auto& e = a.entries[i];
+            entry(i, {e.name, e.hash, e.size, e.stored, e.mode, e.directory, e.png, e.originalPng, e.bmp, e.originalBmp,e.jpeg,e.tiff,e.cpuCompressed,e.cpuStored,e.legacyBytes});
+            if ((i+1)%256==0 || i+1==a.entries.size()) options.report(Phase::reading,i+1,a.entries.size());
+        }
+        options.checkpoint();
+        return info;
+    });
 }
 
 namespace {
 void validate(const ReadOptions& options) {
+    if (options.usage) *options.usage={};
     options.checkpoint();
     check(options.jobs && options.jobs<=shjobs::limit,"Invalid GSA1 job count");
+    options.report(Phase::scanning);
 }
 
 Summary packImpl(const fs::path& output, const vector<string>& sources, bool fast, bool cpuJpeg, Operation op) {
@@ -1158,8 +1207,9 @@ Summary packImpl(const fs::path& output, const vector<string>& sources, bool fas
     check(!sources.empty() && !(fast && cpuJpeg),"Invalid GSA1 pack request");
     const auto jobs=op.options.jobs;
     const auto backend=op.options.backend;
-    op.phase(0, "扫描目录");
+
     std::unique_ptr<Codec> codec;
+    DeviceUsage usage(op.options,codec);
     Catalog c;
     auto schedule=workBudget(jobs,backend);
     scan(c,sources,jobs,codec,fast,cpuJpeg,backend,schedule.inner,op.options);
@@ -1173,27 +1223,29 @@ Summary packImpl(const fs::path& output, const vector<string>& sources, bool fas
     Stage stage(output);
     auto path = stage.dir / "bundle";
     Output file(path, 0644);
-    if (op.terminal) progress.interval(0, 65);
-    op.begin(c);
-    op.phase(1, "混合编码 (CPU Zstd / STORE / GSC1 图像)");
+
+    op.start(Phase::encoding,c);
+
     writeArchive(c, codec, file, jobs, fast,backend,schedule,op);
-    if (op.terminal) progress.interval(65, 99);
-    op.phase(0, "复核归档");
-    Archive saved(path);
+
+    op.options.report(Phase::reading);
+    Archive saved(path,op.options);
     check(saved.original == c.original && saved.entries.size() == c.entries.size(),
           "GSA1 index readback mismatch");
     for (size_t i = 0; i < c.entries.size(); ++i) {
+        op.options.checkpoint();
         const auto& a = c.entries[i];
         const auto& b = saved.entries[i];
         check(a.name == b.name && a.mode == b.mode && a.directory == b.directory &&
               a.size == b.size && a.hash == b.hash, "GSA1 member readback mismatch");
     }
-    saved.restore(codec, {}, Plan(saved,{},ReadOptions{},false), op, nullptr, PngBatches::pipeline(fast));
+    ReadOptions readback;
+    readback.cancelled=op.options.cancelled;
+    saved.restore(codec, {}, Plan(saved,{},readback,false), op, nullptr, PngBatches::pipeline(fast));
     saved.file.close();
-    op.options.checkpoint();
+    op.options.report(Phase::publishing);
     stage.commit(path);
-    if (op.terminal) progress.interval(0, 100);
-    op.phase(100, "打包并校验完成");
+
     return {c.entries.size(), c.batches.size(), saved.original, saved.packed,
             codec?codec->devicePeak():0, codec&&!codec->onCpu()?codec->limit():0,
             codec?codec->backend():Backend::automatic,saved.indexSha256};
@@ -1201,28 +1253,30 @@ Summary packImpl(const fs::path& output, const vector<string>& sources, bool fas
 
 Summary restoreImpl(const fs::path& path, const fs::path& destination, const Selection& names, Operation op) {
     validate(op.options);
-    op.phase(0,"读取归档目录");
-    Archive archive(path);
+
+    Archive archive(path,op.options);
     Plan plan(archive,names,op.options,false);
     op.total=plan.work.size();
     std::unique_ptr<Codec> codec;
+    DeviceUsage usage(op.options,codec);
     archive.restore(codec,destination,plan,op);
-    op.phase(100,destination.empty() ? "校验通过" : "解压完成");
+
     return {archive.entries.size(), archive.batches.size(), archive.original, archive.packed,
             codec?codec->devicePeak():0, codec&&!codec->onCpu()?codec->limit():0,
             codec?codec->backend():Backend::automatic,archive.indexSha256};
 }
 
 template<class Result>
-vector<Result> readMemory(const fs::path& path, const Selection& names, const ReadOptions& options, bool single) {
+vector<Result> readMemoryImpl(const fs::path& path, const Selection& names, const ReadOptions& options, bool single) {
     validate(options);
-    Archive archive(path);
+    Archive archive(path,options);
     Plan plan(archive,names,options,single);
     Operation op{options};
     op.total=plan.work.size();
     constexpr bool display=std::is_same_v<Result,PreviewEntry>;
     MemoryTarget target(display);
     std::unique_ptr<Codec> codec;
+    DeviceUsage usage(options,codec);
     archive.restore(codec,{},plan,op,&target);
     vector<Result> result;
     for (size_t i=0; i<archive.entries.size(); ++i) if (plan.selected[i]) {
@@ -1237,6 +1291,14 @@ vector<Result> readMemory(const fs::path& path, const Selection& names, const Re
     options.checkpoint();
     return result;
 }
+
+template<class Result>
+vector<Result> readMemory(const fs::path& path, const Selection& names, const ReadOptions& options, bool single) {
+    constexpr auto kind=std::is_same_v<Result,PreviewEntry>?TaskKind::previewArchive:TaskKind::readArchive;
+    return runTask(kind,options,[&](const ReadOptions& task) {
+        return readMemoryImpl<Result>(path,names,task,single);
+    });
+}
 } // namespace
 
 Summary pack(const fs::path& output, const vector<string>& sources, unsigned jobs,
@@ -1244,12 +1306,14 @@ Summary pack(const fs::path& output, const vector<string>& sources, unsigned job
     ReadOptions options;
     options.jobs=jobs;
     options.backend=backend;
-    return packImpl(output,sources,fast,cpuJpeg,{options,true});
+    return pack(output,sources,options,fast,cpuJpeg);
 }
 
 Summary pack(const fs::path& output, const vector<string>& sources, const ReadOptions& options,
              bool fast, bool cpuJpeg) {
-    return packImpl(output,sources,fast,cpuJpeg,{options});
+    return runTask(TaskKind::encodeArchive,options,[&](const ReadOptions& task) {
+        return packImpl(output,sources,fast,cpuJpeg,{task});
+    });
 }
 
 Summary restore(const fs::path& path, const fs::path& destination, const string& selection,
@@ -1262,12 +1326,13 @@ Summary restoreSelected(const fs::path& path, const fs::path& destination, const
     ReadOptions options;
     options.jobs=jobs;
     options.backend=backend;
-    return restoreImpl(path,destination,names,{options,true});
+    return restoreSelected(path,destination,names,options);
 }
 
 Summary restoreSelected(const fs::path& path, const fs::path& destination, const Selection& names,
                         const ReadOptions& options) {
-    return restoreImpl(path,destination,names,{options});
+    return runTask(destination.empty()?TaskKind::verifyArchive:TaskKind::decodeArchive,options,
+        [&](const ReadOptions& task) { return restoreImpl(path,destination,names,{task}); });
 }
 
 Bytes readFile(const fs::path& path, const string& name, const ReadOptions& options) {

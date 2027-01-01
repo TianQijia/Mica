@@ -23,7 +23,7 @@ endif()
 
 add_library(mica_gsc STATIC
     "${gsc_format}/gsc1.cpp" "${gsc_format}/gsc_viewer.cpp" "${gsc_format}/png.cpp" "${spd2}/png.cpp"
-    "${gsc_format}/gpb1.cpp" "${gsc_format}/gsc_source.cpp"
+    "${gsc_format}/gpb1.cpp" "${gsc_format}/gsc_source.cpp" "${gsc_format}/gsc_batch.cpp"
     "${gsc_format}/gsc_common_source.cpp" "${gsc_format}/gsc_tiff_source.cpp")
 target_compile_definitions(mica_gsc PUBLIC MICA_GSC_CPU)
 target_link_libraries(mica_gsc PRIVATE mica_spd2 mica_codecs mica_jpeg_exact ${mica_hash})
@@ -49,7 +49,7 @@ if(WIN32)
     mica_version_info(mica "Mica CLI" VFT_APP)
 else()
     install(TARGETS mica RUNTIME DESTINATION bin)
-    install(FILES docs/MICA-CLI.md docs/MICA-VIEWER.md DESTINATION share/doc/mica)
+    install(FILES docs/MICA-CLI.md docs/MICA-VIEWER.md docs/MICA-IMAGE-API.md DESTINATION share/doc/mica)
 endif()
 if(TARGET mica-bench)
     target_link_libraries(mica-bench PRIVATE mica_gsc)

@@ -27,6 +27,10 @@ struct Member {
 Summary visit(const std::filesystem::path& path,
               const std::function<void(const Summary&)>& begin,
               const std::function<void(std::size_t,const Member&)>& entry);
+Summary visit(const std::filesystem::path& path,
+              const std::function<void(const Summary&)>& begin,
+              const std::function<void(std::size_t,const Member&)>& entry,
+              const ReadOptions& options);
 Summary pack(const std::filesystem::path& output,
              const std::vector<std::string>& sources, unsigned jobs, bool fast,bool cpuJpeg=false,
              Backend request=environmentBackend());

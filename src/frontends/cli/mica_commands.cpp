@@ -28,7 +28,7 @@ void usage() {
         "  mica unpack --batch INPUTDIR NEWDIR\n"
         "  mica verify FILE\n"
         "  mica devices [--backend auto|cpu|metal|cuda]\n"
-        "  pack/unpack/verify  [--backend NAME] [--jobs 1..8] [--progress (GSA1)] [--]\n"
+        "  pack/unpack/verify  [--backend NAME] [--jobs 1..8] [--progress] [--]\n"
         "  GSC1 默认保留原件。--pixels 仅限 PNG。inspect/list 不校验内容。\n"
         "  旧 SHC / SHPACK1 支持读取。输出必须使用新路径。\n";
 }

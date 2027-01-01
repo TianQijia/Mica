@@ -1,4 +1,5 @@
 #pragma once
+#include "../../common/weighted_progress.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -24,13 +25,9 @@
 namespace shp {
 // Bytes for plain data, estimated working bytes for codecs. Each file owns
 // one slot. Out-of-order workers advance it monotonically, never on a timer.
-class Progress{
+class Progress : private WeightedProgress {
     using Clock=std::chrono::steady_clock;
-    struct Slot{double weight=0, fraction=0;};
-    std::vector<Slot> slots;
-    double total=0, completed=0;
-    size_t count=0,done=0;
-    int endOfWork=95, last=-1, low=0, high=100;
+    int last=-1, low=0, high=100;
     bool machine=false, enabled=false;
 #ifdef _WIN32
     HANDLE consoleHandle=INVALID_HANDLE_VALUE;
@@ -108,33 +105,40 @@ public:
         }
     }
     void enable(){enabled=true;}
+    bool active() const { return enabled; }
+    // A viewer operation has already computed its counts and percentage.
+    // This adapter only handles the legacy terminal/machine presentation.
+    void present(int percent,size_t finished,size_t files,const char* stage,
+                 const std::string& name,bool force) {
+        if (!enabled) return;
+        std::lock_guard<std::mutex> l(gate);
+        if (!percent && force) last=-1;
+        done=finished;
+        count=files;
+        emit(percent,stage,name,force || percent>last);
+    }
     void phase(int percent,const char* stage,const std::string& name={}){
         if(!enabled)return;
         std::lock_guard<std::mutex> l(gate);emit(percent,stage,name,true);
     }
     void interval(int start,int finish){low=start;high=finish;}
     void reserve(size_t n,int end){
-        if(enabled){slots.assign(n,{});endOfWork=end;total=completed=0;count=done=0;}
+        if(enabled)reset(n,end);
     }
     void add(size_t id,double weight){
         if(!enabled)return;
-        auto& s=slots.at(id);s.weight=std::max(4096.0,weight);total+=s.weight;++count;
+        include(id,weight);
     }
     void step(size_t id,const std::string& name,const char* stage,double fraction,bool milestone=false){
         if(!enabled)return;
         std::lock_guard<std::mutex> l(gate);
-        auto& s=slots.at(id);
-        fraction=std::clamp(fraction,0.0,1.0);
-        if(!s.weight||fraction<=s.fraction)return;
-        completed+=(fraction-s.fraction)*s.weight;
-        s.fraction=fraction;
-        if(fraction==1.0)++done;
-        const int pct=1+int((endOfWork-1)*std::min(1.0,completed/total));
+        const int pct=advance(id,fraction);
+        if(pct<0)return;
         // A stage entered just after a fast read can take seconds or
         // minutes. Let significant transitions through the rate limiter,
         // while still coalescing events from thousands of tiny files.
         const bool advanced=low+(high-low)*pct/100>last;
-        emit(pct,stage,name,done==count||advanced||(milestone&&s.weight>=total/64));
+        emit(pct,stage,name,done==count||advanced||(milestone&&large(id)));
     }
 };
 

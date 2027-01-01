@@ -34,6 +34,8 @@ void run(const fs::path& root, Backend backend, bool memoryOnly) {
     ReadOptions opt;
     opt.backend=backend;
     opt.jobs=4;
+    Usage usage;
+    opt.usage=&usage;
     const std::string a="images/a.png", b="images/b.png";
     const gsa1::Selection pair{b,a,"images\\a.png",b};
     auto info=gsa1::visit(archive,[](const auto&){},[](size_t,const auto&){});
@@ -56,6 +58,8 @@ void run(const fs::path& root, Backend backend, bool memoryOnly) {
     check(count==1 && previews.size()==2 && previews[0].name==a && previews[1].name==b, "Preview batch");
     pixels(previews[0].image,257,129,7);
     pixels(previews[1].image,259,131,13);
+    check(usage.backend==backend && (backend==Backend::cpu ? !usage.peakDeviceBytes :
+          usage.peakDeviceBytes && usage.peakDeviceBytes<=usage.deviceBudget),"Wrong engine counters");
     opt.progress={};
     auto all=gsa1::readSelected(archive,{},opt);
     check(all.size()==12, "Missing entry");
@@ -129,6 +133,54 @@ void run(const fs::path& root, Backend backend, bool memoryOnly) {
     opt.progress=[&](size_t,size_t){++generation;};
     reject<Cancelled>([&]{gsa1::pack(root/"cancelled.gsa",{input.u8string()},opt);});
     check(!fs::exists(root/"cancelled.gsa"),"Cancelled pack published");
+
+    // A completed last batch may still be cancelled before publication.
+    opt.progress={};
+    generation=0;
+    Wide encoded=0, verified=0;
+    std::vector<ProgressEvent> events;
+    opt.onProgress=[&](const ProgressEvent& e) {
+        events.push_back(e);
+        if (e.state!=TaskState::running) return;
+        check(e.completed<=e.total,"Progress overrun");
+        if (e.phase==Phase::encoding) encoded=e.completed;
+        if (e.phase==Phase::verifying) verified=e.completed;
+        if (e.phase==Phase::publishing) ++generation;
+    };
+    auto expect=[&](TaskState state,bool published=false) {
+        check(!events.empty() && events.front().percent==0 && events.back().state==state &&
+              events.back().published==published,"Invalid terminal state");
+        unsigned previous=0;
+        for (size_t i=0;i<events.size();++i) {
+            const auto& e=events[i];
+            check(e.percent>=previous && (e.percent==100)==(e.state==TaskState::succeeded) &&
+                  (i+1==events.size() || e.state==TaskState::running),"Invalid progress sequence");
+            previous=e.percent;
+        }
+        events.clear();
+    };
+    reject<Cancelled>([&]{gsa1::pack(root/"late.gsa",{input.u8string()},opt);});
+    expect(TaskState::cancelled);
+    check(encoded && verified==encoded && !fs::exists(root/"late.gsa"),"Premature pack success");
+    generation=0;
+    reject<Cancelled>([&]{gsa1::restoreSelected(archive,root/"late",pair,opt);});
+    expect(TaskState::cancelled);
+    check(!fs::exists(root/"late"),"Premature extraction success");
+    generation=0;
+    opt.onProgress=[&](const ProgressEvent& e) {
+        events.push_back(e);
+        if (e.state==TaskState::running && e.phase==Phase::reading && e.completed==e.total) ++generation;
+    };
+    reject<Cancelled>([&]{gsa1::visit(archive,[](const auto&){},[](size_t,const auto&){},opt);});
+    expect(TaskState::cancelled);
+    generation=0;
+    opt.onProgress=[&](const ProgressEvent& e){events.push_back(e);};
+    reject([&]{gsa1::readSelected(damaged,{"docs"},opt);});
+    expect(TaskState::failed);
+    gsa1::restoreSelected(archive,{},pair,opt);
+    expect(TaskState::succeeded);
+    gsa1::restoreSelected(archive,root/"published",pair,opt);
+    expect(TaskState::succeeded,true);
 }
 } // namespace
 

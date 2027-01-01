@@ -2,6 +2,7 @@
 #include "../../src/engine/gpu/common/formats/gsc_source.hpp"
 #include "../../src/engine/gpu/common/formats/gsc_common_source.hpp"
 #include "../../src/engine/gpu/common/formats/gpb1.hpp"
+#include "../../src/engine/common/file_io.hpp"
 #include <fstream>
 #include <iostream>
 
@@ -74,6 +75,171 @@ Bytes makeBmp(U w, U h, const Bytes& rgb) {
         for(U c=0;c<3;++c) bmp[54+(h-y-1)*stride+x*3+c]=rgb[(y*w+x)*3+2-c];
     }
     return bmp;
+}
+
+Bytes bytes(const fs::path& path) {
+    std::ifstream input(path,std::ios::binary);
+    Bytes data(fs::file_size(path));
+    check(bool(input.read(reinterpret_cast<char*>(data.data()),data.size())),"Cannot read fixture");
+    return data;
+}
+
+void diskOperations(const fs::path& root, Backend backend, const Bytes& png, const Bytes& rgb) {
+    shfile::Stage scratch(root/"work");
+    const auto source=scratch.dir/"source.png", encoded=scratch.dir/"original.gsc";
+    const auto output=scratch.dir/"restored.png", pixels=scratch.dir/"pixels.gsc";
+    const auto generated=scratch.dir/"generated.png", bad=scratch.dir/"broken.gsc";
+    save(source,png);
+    Usage usage;
+    ReadOptions opt;
+    opt.backend=backend;
+    opt.maxBytes=0; // Disk and validation operations have no retained output.
+    opt.usage=&usage;
+    bool stop=false;
+    opt.cancelled=[&]{return stop;};
+    std::vector<ProgressEvent> events;
+    std::vector<Phase> phases;
+    Wide read=0,written=0;
+    std::optional<Phase> cancelAt;
+    fs::path competing;
+    opt.onProgress=[&](const ProgressEvent& event) {
+        events.push_back(event);
+        if (event.state!=TaskState::running) return;
+        phases.push_back(event.phase);
+        if (event.phase==Phase::reading) read=event.completed;
+        if (event.phase==Phase::writing) written=event.completed;
+        if (event.phase==Phase::publishing && !competing.empty()) save(competing,{42});
+        if (cancelAt==event.phase) stop=true;
+    };
+    auto expect=[&](TaskKind kind, TaskState state, bool published=false) {
+        check(!events.empty() && events.back().state==state && events.back().published==published,
+              "Incorrect final image task state");
+        for (size_t i=0; i<events.size(); ++i) {
+            const auto& e=events[i];
+            check(e.kind==kind,"Wrong image progress task kind");
+            check((!e.total || e.completed<=e.total) && e.percent<=100,"Image progress out of bounds");
+            check((e.percent==100)==(e.state==TaskState::succeeded),"Premature image completion");
+            if (i+1<events.size())
+                check(e.state==TaskState::running && !e.published,"Duplicate terminal image event");
+        }
+        events.clear();
+        phases.clear();
+        read=written=0;
+    };
+    auto clean=[&] {
+        for(const auto& child:fs::directory_iterator(scratch.dir))
+            check(!child.is_directory(),"Leaked temporary image stage");
+    };
+    auto used=[&] {
+        check(usage.backend==backend,"Wrong image backend");
+        if (backend==Backend::cpu)
+            check(!usage.deviceBudget&&!usage.peakDeviceBytes,"CPU reported GPU use");
+        else
+            check(usage.peakDeviceBytes&&usage.peakDeviceBytes<=usage.deviceBudget,"Wrong device usage");
+    };
+    const auto packed=packImage(source,encoded,opt);
+    check(packed.mode==ImageMode::original && packed.extension==".png" &&
+          packed.backend==backend && packed.info.hasOriginal() &&
+          packed.inputBytes==png.size() && packed.outputBytes==fs::file_size(encoded),
+          "Wrong image pack result");
+    check(!phases.empty() && phases.front()==Phase::scanning && phases.back()==Phase::publishing &&
+          std::find(phases.begin(),phases.end(),Phase::encoding)!=phases.end() &&
+          read==packed.inputBytes && written==packed.outputBytes,"Incomplete pack progress");
+    expect(TaskKind::encodeImage,TaskState::succeeded,true);
+    used();
+    const auto before=bytes(encoded);
+    reject([&]{packImage(source,encoded,opt);},"Overwrote GSC output");
+    expect(TaskKind::encodeImage,TaskState::failed);
+    check(bytes(encoded)==before,"Existing GSC output changed");
+    const auto verified=verifyImage(encoded,opt);
+    check(verified.inputBytes==before.size() && !verified.outputBytes && !phases.empty() &&
+          phases.back()==Phase::verifying,"Wrong verify result");
+    expect(TaskKind::verifyImage,TaskState::succeeded);
+    cancelAt=Phase::publishing;
+    reject<Cancelled>([&]{unpackImage(encoded,output,opt);},"Published cancelled unpack");
+    check(!fs::exists(output) && written==png.size(),"Unpack cancellation failed");
+    expect(TaskKind::decodeImage,TaskState::cancelled);
+    clean();
+    stop=false;
+    reject<Cancelled>([&]{packImage(source,pixels,opt,ImageMode::pixels);},"Published cancelled pack");
+    check(!fs::exists(pixels),"Pack cancellation failed");
+    expect(TaskKind::encodeImage,TaskState::cancelled);
+    used();
+    clean();
+    stop=false;
+    cancelAt=Phase::verifying;
+    reject<Cancelled>([&]{packImage(source,pixels,opt,ImageMode::pixels);},"Cancelled codec returned");
+    check(!fs::exists(pixels),"Created a file after codec cancellation");
+    expect(TaskKind::encodeImage,TaskState::cancelled);
+    used(); // Capture the device peak when the codec exits via exception.
+    stop=false;
+    cancelAt.reset();
+    const auto restored=unpackImage(encoded,output,opt);
+    check(restored.outputBytes==png.size() && bytes(output)==png && !phases.empty() &&
+          phases.back()==Phase::publishing,"Wrong original unpack");
+    expect(TaskKind::decodeImage,TaskState::succeeded,true);
+    reject([&]{unpackImage(encoded,output,opt);},"Overwrote unpacked image");
+    expect(TaskKind::decodeImage,TaskState::failed);
+    const auto raster=packImage(source,pixels,opt,ImageMode::pixels,true);
+    check(raster.mode==ImageMode::pixels && raster.extension==".png" &&
+          raster.channels==3 && raster.backend==backend && !raster.info.hasOriginal(),
+          "Wrong raster pack result");
+    expect(TaskKind::encodeImage,TaskState::succeeded,true);
+    check(verifyImage(pixels,opt).mode==ImageMode::pixels,"Wrong raster verify");
+    expect(TaskKind::verifyImage,TaskState::succeeded);
+    const auto exported=unpackImage(pixels,generated,opt);
+    check(exported.outputBytes==fs::file_size(generated) && exported.extension==".png",
+          "Wrong PNG export size");
+    expect(TaskKind::decodeImage,TaskState::succeeded,true);
+    Codec checker(Backend::cpu,1);
+    auto stream=checker.encodePng(bytes(generated));
+    check(checker.decode(stream.data(),stream.size())==rgb,"PNG export changed pixels");
+    auto corrupt=before;
+    corrupt[36]^=1;
+    save(bad,corrupt);
+    reject([&]{verifyImage(bad,opt);},"Bad digest verified");
+    expect(TaskKind::verifyImage,TaskState::failed);
+    reject([&]{unpackImage(bad,scratch.dir/"bad.png",opt);},"Corrupt original unpacked");
+    expect(TaskKind::decodeImage,TaskState::failed);
+    check(!fs::exists(scratch.dir/"bad.png"),"Published damaged original");
+    opt.maxBytes=png.size();
+    check(readOriginal(encoded,opt)==png,"Incorrect original");
+    expect(TaskKind::readOriginal,TaskState::succeeded);
+    check(preview(pixels,opt).data==rgb && !phases.empty() && phases.back()==Phase::decoding,
+          "Missing preview progress");
+    expect(TaskKind::previewImage,TaskState::succeeded);
+    used();
+    cancelAt=Phase::decoding;
+    reject<Cancelled>([&]{preview(pixels,opt);},"Stale raster returned");
+    expect(TaskKind::previewImage,TaskState::cancelled);
+    check(!usage.peakDeviceBytes && !usage.deviceBudget,"Stale usage after early cancellation");
+    stop=false;
+    cancelAt=Phase::verifying;
+    reject<Cancelled>([&]{readOriginal(encoded,opt);},"Stale original returned");
+    expect(TaskKind::readOriginal,TaskState::cancelled);
+    stop=false;
+    cancelAt.reset();
+    const auto queue=scratch.dir/"queue";
+    reject([&]{packImages({source,source},queue,opt);},"Duplicate batch output");
+    expect(TaskKind::encodeBatch,TaskState::failed);
+    check(!fs::exists(queue),"Batch collision left a stage");
+    cancelAt=Phase::publishing;
+    reject<Cancelled>([&]{packImages({source,output},queue,opt);},"Cancelled queue published");
+    expect(TaskKind::encodeBatch,TaskState::cancelled);
+    check(!fs::exists(queue),"Cancelled queue published a directory");
+    stop=false;
+    cancelAt.reset();
+    competing=scratch.dir/"competing.png";
+    reject([&]{unpackImage(encoded,competing,opt);},"Replaced competing output");
+    expect(TaskKind::decodeImage,TaskState::failed);
+    check(bytes(competing)==Bytes{42},"Competing file changed");
+    clean();
+    competing.clear();
+    auto batch=packImages({source,output},queue,opt);
+    check(batch.count==2 && events.back().completed==2 && events.back().total==2,"Queue progress");
+    expect(TaskKind::encodeBatch,TaskState::succeeded,true);
+    check(readOriginal(queue/"source.gsc")==png && readOriginal(queue/"restored.gsc")==png,
+          "Queue originals differ");
 }
 
 void run(const fs::path& root, Backend backend) {
@@ -178,6 +344,7 @@ void run(const fs::path& root, Backend backend) {
     --opt.maxBytes;
     reject<BudgetError>([&]{batch.preview(encoded,sizes,{true,false,true},opt);},"GPB1 exceeded cumulative limit");
     for(const auto& entry:fs::directory_iterator(root)) check(entry.path()==path,"Unexpected preview output");
+    diskOperations(root,backend,png,rgb);
 }
 
 // Read-only mode accepts viewer_fixtures.py output from an older binary.
@@ -189,10 +356,8 @@ void compatibility(const fs::path& root, Backend backend) {
     for (const std::string name : {"a.png","b.png","rgb.bmp","rgb.tiff","photo.jpg"}) {
         const auto packed=root/(name+".gsc");
         const auto source=root/"input"/"images"/name;
-        std::ifstream input(source,std::ios::binary);
-        Bytes expected(fs::file_size(source));
-        check(bool(input.read(reinterpret_cast<char*>(expected.data()),expected.size())),"Missing fixture");
-        check(inspect(packed).original==expected.size() && readOriginal(packed,opt)==expected,
+        const auto expected=bytes(source);
+        check(verifyImage(packed,opt).info.original==expected.size() && readOriginal(packed,opt)==expected,
               "Legacy original mismatch");
         auto view=preview(packed,opt);
         if (name=="photo.jpg" || name=="rgb.tiff") {

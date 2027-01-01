@@ -79,7 +79,7 @@ mkdir -p "$bin"
 build_tool "$out" -DMICA_ARCHIVE src/frontends/macos/cli/archive_main.cpp "${cli[@]}"
 build_tool "$bin/mica" -DMICA_UNIFIED src/frontends/cli/{mica_commands,image_commands}.cpp "${cli[@]}"
 if [[ "${MICA_VIEWER_TESTS:-0}" == 1 ]]; then
-    for name in gsc_viewer gsa_viewer; do
+    for name in gsc_viewer gsa_viewer viewer_lifetime; do
         build_tool "$bin/test_$name" "tests/cross_platform/$name.cpp"
     done
 fi

@@ -65,10 +65,48 @@ Set `jobs` from 1 to 8 and `backend` to auto, CPU, Metal or CUDA. The
 thread-safe `cancelled` callback can compare an atomic generation counter.
 Cancellation throws `Cancelled` at cooperative checkpoints. A running device
 operation may finish first. Recheck the ticket before displaying a result.
-GSA `progress(completed, total)` counts ordered batches including the pack
-verification pass. Wait for the call to succeed before reporting publication.
+GSA `progress(completed, total)` is a low-level batch counter for diagnostics.
+Use the structured event below to drive the UI.
 Dispatch UI updates onto the UI thread. Errors throw exceptions, including
 `BudgetError` for output limits.
+
+## Progress and memory lifetime
+
+See [image operations](MICA-IMAGE-API.md) for `packImage`, `unpackImage`
+and `verifyImage`. The same `ReadOptions` applies to GSA pack, visit,
+selective restore, verify and memory requests. Use the options overloads
+in applications. CLI output and desktop controls subscribe to the same
+`ReadOptions::onProgress(const ProgressEvent&)` callback.
+
+| Event field | How to present it |
+| --- | --- |
+| `kind`, `phase`, `label`, `name` | Operation, stage, stage label and current relative path when available |
+| `completed`, `total`, `unit` | Stage counters in bytes or items. A zero total is unknown. |
+| `determinate`, `percent` | Display the backend percentage when determinate. Otherwise show an indeterminate control. |
+| `state` | Running events followed by exactly one of `succeeded`, `failed` or `cancelled` |
+| `published` | True only after committing a new file or directory. Successful verify and memory reads leave it false. |
+
+GSA progress weights each selected file by its size with a minimum of
+4096 bytes and counts split files once. Packing reserves the first 65%
+for writing, followed by readback and publication. An item or phase can
+finish before the operation does. `publishing` is the last cancellable
+point. Only a successful terminal event has 100%. Failures also propagate
+as exceptions. Never derive percentages from the item counters.
+
+Copy the borrowed event and dispatch to the main thread. Coalesce running
+updates and always deliver the latest ticket's terminal state. Each request needs its own
+`Usage` object if collecting counters. Read it after return or exception.
+`peakDeviceBytes` counts engine allocations for this request, separate
+from process RSS, driver allocations and the platform's image buffers.
+
+There is no shared preview cache. Drop the last preview at selection
+change, cancel, failure, document close and memory pressure. Destruction or
+`Preview::release()` frees the payload. Release any native stream and
+image objects that borrow its bytes first. Budget the native surface and
+the original together, checking stride and height before allocation.
+Discard stale results on both worker and UI threads. If a frontend caches
+previews, cap total bytes and evict least recently used images on pressure,
+close and idle. Keep progress callbacks independent of the window lifetime.
 
 ## Build and test
 
@@ -78,12 +116,22 @@ in the build tree. A Linux CUDA runner also sets `MICA_TEST_CUDA=ON`.
 
 On Apple silicon use the normal macOS prerequisites. Run the two CPU
 tests below. For Metal use `MICA_VIEWER_TESTS=1 make build`, change the
-binary directory to `build/bin` and replace the final `cpu` argument
+binary directory to `build/bin` and replace the `cpu` backend argument
 in each command with `metal`.
 
 ```sh
 MICA_VIEWER_TESTS=1 make build-cpu
 bin=build/cpu/bin
-python3 -B tests/cross_platform/test_viewer.py "$bin/shc" "$bin/test_gsa_viewer" "$bin/test_gsc_viewer" cpu
+python3 -B tests/cross_platform/test_viewer.py "$bin/shc" "$bin/test_gsa_viewer" "$bin/test_gsc_viewer" cpu "$bin/test_viewer_lifetime"
 python3 -B tests/cross_platform/mica_cli.py "$bin/mica" "$bin/shc" "$bin/shpack" --backend cpu
+```
+
+For a longer run, generate fixtures once in a new directory, then use
+`test_viewer_lifetime` with the directory, backend and cycle count.
+Each task logs payload, capacity after release, RSS, peak working set and
+engine device bytes. The allocator can retain freed pages.
+
+```sh
+python3 -B tests/cross_platform/viewer_fixtures.py build/viewer-data --bin "$bin" --backend cpu
+"$bin/test_viewer_lifetime" build/viewer-data cpu 64
 ```

@@ -1,4 +1,5 @@
 #include "gsc_commands.hpp"
+#include "viewer_terminal.hpp"
 #include "archive_output.hpp"
 #include "../../engine/archive/container/jobs.hpp"
 #include "../../engine/archive/container/progress.hpp"
@@ -80,24 +81,31 @@ int archiveMain(const vector<string>& args,Backend selection) {
         check(writing || verify || op == "unpack", "Unsupported GSA1 operation");
         size_t i = 2;
         unsigned jobs = shjobs::automatic();
-        bool fast = false,cpuJpeg=false;
+        bool fast = false,cpuJpeg=false,explicitJobs=false,showProgress=false;
         while (i < args.size() && args[i].rfind("--", 0) == 0) {
             const auto& flag = args[i++];
             if (flag == "--") break;
-            if (flag == "--progress") progress.enable();
+            if (flag == "--progress") showProgress=true;
             else if (flag == "--fast") {
                 check(writing && !fast, "Use --fast once when packing GSA1");
                 fast = true;
             } else if(flag=="--cpu-jpeg"){
                 check(writing&&!cpuJpeg,"Use --cpu-jpeg once when packing GSA1");cpuJpeg=true;
-            } else if (flag == "--jobs" && i < args.size()) jobs = shp::number(args[i++], shjobs::limit);
+            } else if (flag == "--jobs" && !explicitJobs && i < args.size()) {
+                explicitJobs=true;
+                jobs=shp::number(args[i++],shjobs::limit);
+            }
             else throw Error("Unknown or incomplete GSA1 option: " + flag);
         }
+        ReadOptions options;
+        options.jobs=jobs;
+        options.backend=selection;
+        subscribeProgress(options,showProgress);
         const size_t count = args.size() - i;
         if (writing) {
             check(count >= 2 && !(fast&&cpuJpeg), "Expected GSA1 pack [--fast|--cpu-jpeg] OUT PATH...");
             const auto start = args.begin() + vector<string>::difference_type(i + 1);
-            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),jobs,fast,cpuJpeg,selection);
+            const auto info=gsa1::pack(fs::u8path(args[i]),vector<string>(start,args.end()),options,fast,cpuJpeg);
             std::cout << "GSA1 · " << info.entries << " 项 · " << info.blocks
                       << " 个批次 · " << info.original << " → " << info.packed << " B";
             reportBuffers(info);
@@ -110,7 +118,7 @@ int archiveMain(const vector<string>& args,Backend selection) {
             members.assign(args.begin()+i+2,args.end());
         }
         const auto info=gsa1::restoreSelected(fs::u8path(args[i]),verify ? fs::path{} : fs::u8path(args[i+1]),
-                                              members,jobs,selection);
+                                              members,options);
         std::cout << (verify ? "GSA1 · 全部内容校验通过" : "GSA1 · 解压并校验通过");
         reportBuffers(info);
         return 0;
