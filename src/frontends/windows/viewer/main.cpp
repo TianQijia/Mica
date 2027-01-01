@@ -4,12 +4,46 @@
 #include <shellapi.h>
 #include <windowsx.h>
 #include <cmath>
+#include <cwchar>
 #include <memory>
 
 namespace mica::win2 {
 namespace {
 constexpr auto windowClass=L"MicaViewer2";
 constexpr auto style=WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN;
+
+// The original viewer API exposes only aggregate progress. Never infer
+// device activity from the requested backend or the overall percentage.
+template<class Event>
+std::array<WorkLine,2> workLines(const Event&,long) { return {}; }
+
+template<class Event>
+auto workLines(const Event& e,int) -> decltype((void)e.cpu,(void)e.gpu,std::array<WorkLine,2>{}) {
+    auto format=[](const auto& lane) -> WorkLine {
+        if (!lane.total || lane.backend==gsc::Backend::automatic) return {};
+        Text status=lane.backend==gsc::Backend::cpu?L"CPU":
+                    lane.backend==gsc::Backend::cuda?L"GPU · CUDA":L"GPU · Metal";
+        status+=L"  ";
+        if (!lane.active) status+=L"空闲";
+        else {
+            using Phase=gsc::Phase;
+            switch(lane.phase) {
+                case Phase::scanning: status+=L"扫描";break;
+                case Phase::reading: status+=L"读取";break;
+                case Phase::encoding: status+=L"编码";break;
+                case Phase::decoding: status+=L"解码";break;
+                case Phase::verifying: status+=L"校验";break;
+                case Phase::writing: status+=L"写入";break;
+                case Phase::publishing: status+=L"保存";break;
+            }
+            status+=L" ×"+std::to_wstring(lane.active);
+        }
+        return {std::move(status),L"完成 "+std::to_wstring(lane.completed)+
+                L"   已调度 "+std::to_wstring(lane.total)+L"  ·  "+bytes(lane.bytes),lane.active!=0};
+    };
+    return {format(e.cpu),format(e.gpu)};
+}
+
 Paths droppedPaths(HDROP drop){
     const auto count=DragQueryFileW(drop,0xffffffff,nullptr,0);
     Paths paths;
@@ -128,7 +162,7 @@ void App::controls(){
         return result;
     };
     status=create(WC_STATICW,501,SS_LEFT);
-    progress=create(PROGRESS_CLASSW,502,PBS_SMOOTH,L"任务进度");
+    progress=create(PROGRESS_CLASSW,502,PBS_SMOOTH);
     SendMessageW(progress,PBM_SETRANGE32,0,100);
     search=create(WC_EDITW,503,ES_AUTOHSCROLL|WS_TABSTOP);
     SendMessageW(search,EM_SETCUEBANNER,TRUE,LPARAM(L"搜索当前文件夹"));
@@ -193,9 +227,49 @@ void App::adjustControls(){
         MoveWindow(progress,int(x*scale),int((h-16)*scale),int(std::max(60.f,w-x-100)*scale),std::max(5,int(6*scale)),TRUE);
     }
 }
+// UI duration follows the submitted ticket, independently of backend callbacks.
+// A timer tick may change the caption, never the progress position.
+void App::updateElapsed(bool progressChanged){
+    const auto now=Clock::now();
+    if (busy() && clockTicket!=ticket) {
+        clockTicket=ticket;
+        clockJob=job;
+        started=now;
+        shownTenths=-1;
+    }
+    wchar_t text[64]{};
+    if (busy()) {
+        auto tenths=std::chrono::duration_cast<std::chrono::milliseconds>(now-started).count()/100;
+        if (!progressChanged && shownTenths==tenths) return;
+        shownTenths=tenths;
+        std::swprintf(text,64,L"已用 %02lld:%02lld.%lld",shownTenths/600,shownTenths/10%60,shownTenths%10);
+        elapsed=text;
+    } else if (clockJob!=Work::idle) {
+        // Successful browsing and automatic previews keep their quiet idle state.
+        elapsed.clear();
+        if (clockJob==Work::save || clockJob==Work::verify || failed || message==L"已取消") {
+            const long long tenths=std::chrono::duration_cast<std::chrono::milliseconds>(now-started+50ms).count()/100;
+            std::swprintf(text,64,L"  ·  耗时 %lld.%lld 秒",tenths/10,tenths%10);
+            elapsed=text;
+            setMessage(message+elapsed,failed);
+        }
+        clockJob=Work::idle;
+    }
+    Text caption=L"任务进度";
+    if (busy()) caption+=L"   "+elapsed;
+    for (const auto& line:lanes) if (!line.status.empty())
+        caption+=L"   "+line.status+L"   "+line.details;
+    if (caption!=progressCaption) {
+        progressCaption=std::move(caption);
+        SetWindowTextW(progress,progressCaption.c_str());
+        redraw(); // activity can change without advancing the overall meter
+    }
+}
 void App::syncProgress(){
     adjustControls();
     const bool show=busy();
+    lanes=show && !stopping && event ? workLines(*event,0) : std::array<WorkLine,2>{};
+    updateElapsed(true);
     const bool spin=show && (!event || !event->determinate);
     if(marquee!=spin){
         marquee=spin;
@@ -359,7 +433,12 @@ LRESULT App::handle(UINT msg,WPARAM wp,LPARAM lp){
         case WM_PRINTCLIENT:
             if(w>0&&h>0)paint(HDC(wp));
             return 0;
-        case WM_TIMER: if(wp==1)poll();return 0;
+        case WM_TIMER:
+            if (wp==1) {
+                poll();
+                if (busy() && !closing) updateElapsed(false);
+            }
+            return 0;
         case WM_COMMAND:{
             if(LOWORD(wp)==503){
                 if(HIWORD(wp)==EN_CHANGE && archive() && filtering){

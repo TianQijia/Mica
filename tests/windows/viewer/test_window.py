@@ -11,6 +11,7 @@ from ctypes import wintypes as w
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import time
@@ -203,6 +204,13 @@ class Viewer(win.App):
         self.expect("预览 · ", name=name)
         assert prop(self.own(self.hwnd), "Mica.PreviewBytes"), "Preview has no surface"
 
+    def timed_result(self, term):
+        status = self.expect(term)
+        assert re.search(r"耗时 \d+\.\d 秒$", status), status
+        assert "已用" not in win.text(self.own(self.item(PROGRESS)))
+        time.sleep(.15)
+        assert self.sample()[0] == status, "Terminal duration did not freeze"
+
     def compact_window(self):
         hwnd = self.own(self.hwnd)
         rect = w.RECT()
@@ -385,13 +393,13 @@ def single_test(run, root):
     with Viewer(run, "--output", export, "--", source) as ui:
         ui.shot("GSC-inspect")
         ui.command(VERIFY)
-        ui.expect("校验通过")
+        ui.timed_result("校验通过")
         ui.command(PREVIEW)
         ui.preview(source.name)
         ui.shot("B2-gsc")
         assert not export.exists()
         ui.command(PRIMARY)
-        ui.expect("完成")
+        ui.timed_result("完成")
         assert export.read_bytes() == (root / "input/images/a.png").read_bytes()
 
     # Keep all header bytes intact. An inspect may open it, verify must fail.
@@ -444,7 +452,7 @@ def writing_test(run, root):
         ui.shot("A3-create")
         assert not archive.exists()
         ui.command(PRIMARY)
-        ui.expect("完成")
+        ui.timed_result("完成")
         ui.shot("A3-saved")
     run.cli("verify", archive)
     restored = root / "archive-check"
@@ -456,7 +464,7 @@ def writing_test(run, root):
         ui.shot("A4-queue")
         assert not dest.exists()
         ui.command(PRIMARY)
-        ui.expect("完成")
+        ui.timed_result("完成")
         ui.shot("A4-saved")
     restored = root / "batch-check"
     run.cli("unpack", "--batch", dest, restored)
@@ -465,7 +473,8 @@ def writing_test(run, root):
     with Viewer(run, "--images", "--output", one, "--", images / "a.png") as ui:
         ui.shot("C4-single")
         ui.command(PRIMARY)
-        ui.expect("完成")
+        ui.timed_result("完成")
+        ui.shot("C4-saved")
     restored = root / "single-check.png"
     run.cli("unpack", one, restored)
     assert restored.read_bytes() == (images / "a.png").read_bytes()
@@ -527,9 +536,17 @@ def cancellation_test(run, root):
     with Viewer(run, "--images", "--output", out, "--", source) as ui:
         ui.command(PRIMARY)
         deadline = time.monotonic() + 20
+        previous = -1
         while True:
             status, percent = ui.sample()
             assert time.monotonic() < deadline and "完成" not in status and "失败" not in status, ui.last
+            caption = win.text(ui.own(ui.item(PROGRESS)))
+            match = re.search(r"已用 (\d{2,}):([0-5]\d)\.(\d)", caption)
+            assert match, caption
+            minutes, seconds, tenths = map(int, match.groups())
+            elapsed = 600 * minutes + 10 * seconds + tenths
+            assert elapsed >= previous, caption
+            previous = elapsed
             if 30 <= percent < 100:
                 break
             time.sleep(.005)
@@ -538,7 +555,7 @@ def cancellation_test(run, root):
         ui.sample("before-cancel")
         ui.command(CANCEL)
         ui.save_frame("A4-progress", active)
-        ui.expect("已取消")
+        ui.timed_result("已取消")
         ui.shot("A4-cancelled")
         assert ui.last[1] < 100 and not out.exists()
     assert set(root.iterdir()) == before, "Cancelled batch left staging files"

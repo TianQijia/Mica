@@ -106,7 +106,11 @@ struct Accessibility::Provider final : IAccessible {
             GetWindowTextW(window, title, 512);
             return text(out, title);
         }
-        if (v.lVal > LONG(hits.size())) return text(out, GetDlgCtrlID(control) == 503 ? L"搜索当前文件夹" : L"任务进度");
+        if (v.lVal > LONG(hits.size())) {
+            if (GetDlgCtrlID(control) == 503) return text(out, L"搜索当前文件夹");
+            wchar_t caption[512]{};
+            return text(out, GetWindowTextW(control, caption, 512) ? caption : L"任务进度");
+        }
         return text(out, hits[v.lVal - 1].tip.c_str());
     }
     STDMETHODIMP get_accValue(VARIANT v, BSTR* out) override {

@@ -5,6 +5,7 @@
 #include "accessibility.hpp"
 #include "gsc_viewer.hpp"
 #include <commctrl.h>
+#include <array>
 #include <chrono>
 #include <optional>
 
@@ -36,6 +37,10 @@ struct Hit {
     bool checked=false,partial=false;
 };
 struct Source {Path path; uint64_t bytes; bool directory;};
+struct WorkLine {
+    Text status, details;
+    bool active=false;
+};
 struct Colors {
     Color background,bar,sideTop,sideBottom,ink,muted,edge,accent,primary,onPrimary,selected,nav,glass,button;
 };
@@ -61,6 +66,14 @@ class App {
     Work job=Work::idle;
     bool stopping=false,closing=false,marquee=false;
     std::optional<gsc::ProgressEvent> event;
+    std::array<WorkLine,2> lanes{};
+    Text progressCaption;
+    uint64_t clockTicket=0;
+    Clock::time_point started{};
+    Work clockJob=Work::idle;
+    long long shownTenths=-1;
+    Text elapsed;
+    bool hasLanes() const { return !lanes[0].status.empty() || !lanes[1].status.empty(); }
     gsc::Usage lastUsage{};
     gsc::Backend backend=gsc::Backend::automatic;
     size_t limit=256u<<20;
@@ -137,6 +150,8 @@ class App {
     void theme();
     void resize();
     void syncProgress();
+    void updateElapsed(bool progressChanged);
+    Text resultText(float room,float size) const;
     void redraw(){ InvalidateRect(window,nullptr,FALSE); }
     void hit(Rect r,int command,Text label,size_t id=Catalog::root);
     void button(Rect r,int command,Icon icon,const Text& hint,const Text& text={},bool primary=false,

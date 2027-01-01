@@ -234,7 +234,9 @@ void App::compose() {
     }
     if (encode()) {
         scroll=0;
-        const Rect area{side+12,top+16,w-12,h-bottom-16};
+        // Keep the preview centered when the detailed work meter is visible.
+        const float pad=hasLanes()?44.f:16.f;
+        const Rect area{side+12,top+pad,w-12,h-bottom-pad};
         if (active.width) {
             photo(area,false);
         } else if (!busy()) {
@@ -388,12 +390,12 @@ void App::singleImage(){
         button(box(left,h-34-padding,132,34),ChooseDestination,Icon::open,path.wstring(),
                dir.empty()?L"保存位置":shortName(dir,88));
         button(box(w-left-128,h-34-padding,128,34),Primary,Icon::upload,L"创建 GSC",L"创建 GSC",true);
-        if(failed || !lastSaved.empty() || message==L"已取消"){
+        if(failed || !lastSaved.empty() || message.rfind(L"已取消",0)==0){
             if(small){
-                canvas.text(shortName(message,span-274,12),box(left+137,h-34-padding,span-274,34),
+                canvas.text(resultText(span-274,12),box(left+137,h-34-padding,span-274,34),
                             12,colors.ink,false,Align::center);
             }else {
-                canvas.text(shortName(message,span,12),box(left,cardY+2*row+2,span,32),
+                canvas.text(resultText(span,12),box(left,cardY+2*row+2,span,32),
                             12,colors.ink,false,Align::center);
             }
         }

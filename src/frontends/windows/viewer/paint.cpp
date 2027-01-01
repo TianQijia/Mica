@@ -159,6 +159,16 @@ void App::toolbar() {
     if (room>=24) canvas.text(shortName(title(),room,16),box(left,0,room,48),16,colors.ink,true);
 }
 
+Text App::resultText(float room,float size) const {
+    if (elapsed.empty() || message.size()<elapsed.size() ||
+        message.compare(message.size()-elapsed.size(),elapsed.size(),elapsed)!=0)
+        return shortName(message,room,size);
+    const auto detail=message.substr(0,message.size()-elapsed.size());
+    const float available=room-textSpan(elapsed,size);
+    if (available<8*size) return detail.substr(0,detail.find(L" · "))+elapsed;
+    return shortName(detail,available,size)+elapsed;
+}
+
 void App::footer() {
     const float y=h-36;
     canvas.fill(box(side,y,w-side,36),colors.bar);
@@ -184,19 +194,52 @@ void App::footer() {
     }
     const float room=right-side-16;
     const Color color=failed && !contrast?rgb(dark?0xffaaa0:0xb42922):colors.muted;
-    const auto label=(encode() && active.width && message.rfind(L"就绪",0)==0)?summary():message;
-    if (room>0) canvas.text(shortName(label,room,12),box(side+16,y,room,36),12,color);
+    const bool ready=encode() && active.width && message.rfind(L"就绪",0)==0;
+    if (room>0) canvas.text(ready?shortName(summary(),room,12):resultText(room,12),box(side+16,y,room,36),12,color);
 }
 
 void App::drawMeter() {
     const float left=previewing?0:side;
     const float start=previewing?24:side+16;
-    const float y=h-54;
-    canvas.fill(box(left,y,w-left,54),colors.bar);
+    const float bar=hasLanes()?72.f:54.f;
+    const float y=h-bar;
+    canvas.fill(box(left,y,w-left,bar),colors.bar);
     canvas.line(left,y,w,y,colors.edge);
     const float room=w-start-96;
-    canvas.text(shortName(message,room,13),box(start,y+2,room,32),13,colors.ink);
-    button(box(w-80,y+13,66,28),Cancel,Icon::close,L"取消当前任务",L"取消",false,!stopping);
+    const bool both=!lanes[0].status.empty() && !lanes[1].status.empty();
+    // Stable columns while active counts and phases change.
+    const bool stack=both && room<744;
+    const float labelHeight=stack?18:hasLanes()?24:32;
+    const float timer=textSpan(elapsed,12)+6;
+    const float labelRoom=room-timer-12;
+    Text label=message;
+    if (event && !stopping && event->determinate && textSpan(label,13)>labelRoom) {
+        // Drop the path before shortening the count or hiding the percentage.
+        if (!event->name.empty()) {
+            const auto path=wide(event->name);
+            if (label.size()>path.size()+2) label.resize(label.size()-path.size()-2);
+        }
+        if (textSpan(label,13)>labelRoom)
+            label=wide(event->label)+L"  "+std::to_wstring(event->percent)+L"%";
+    }
+    canvas.text(shortName(label,labelRoom,13),box(start,y+2,labelRoom,labelHeight),13,colors.ink);
+    canvas.text(elapsed,box(start+room-timer,y+2,timer,labelHeight),12,colors.muted,false,Align::right);
+    const float column=both && !stack?(room-24)*.5f:room;
+    for (size_t i=0;i<lanes.size();++i) {
+        const auto& line=lanes[i];
+        if (line.status.empty()) continue;
+        const float x=start+(both&&!stack&&i?column+24:0);
+        const float cy=y+(stack?(i?45:28):38);
+        const Color tint=contrast?colors.ink:i?rgb(dark?0x47e1c0:0x00856d):colors.accent;
+        if (line.active) canvas.fill(box(x,cy-3,6,6),tint,3);
+        else canvas.stroke(box(x+.5f,cy-2.5f,5,5),colors.muted,2.5f);
+        const float label=std::max(stack || i?132.f:82.f,textSpan(line.status,12)+4);
+        const float available=column-20-label;
+        const float size=std::clamp(available/textSpan(line.details,1),10.f,12.f);
+        canvas.text(line.status,box(x+12,cy-9,label,18),12,line.active?colors.ink:colors.muted,true);
+        canvas.text(line.details,box(x+20+label,cy-9,available,18),size,colors.muted);
+    }
+    button(box(w-80,y+(bar-28)*.5f,66,28),Cancel,Icon::close,L"取消当前任务",L"取消",false,!stopping);
 }
 
 void App::photo(Rect bounds,bool immersive) {
@@ -270,14 +313,14 @@ void App::viewer() {
     if (!active.width) {
         const float span=std::min(w-112,480.f);
         floating(box((w-span)*.5f,h*.5f-48,span,36));
-        canvas.text(shortName(message,span-24,13),box((w-span)*.5f+12,h*.5f-48,span-24,36),
+        canvas.text(resultText(span-24,13),box((w-span)*.5f+12,h*.5f-48,span-24,36),
                     13,colors.ink,false,Align::center);
         button(box(w*.5f-54,h*.5f+5,108,30),Retry,Icon::search,L"重新预览",L"重新预览");
     } else if (feedback) {
         const float span=std::clamp(textSpan(message,13)+(saved?58.f:26.f),130.f,w-48);
         const float left=(w-span)*.5f,room=span-(saved?52:24);
         floating(box(left,h-105,span,32));
-        canvas.text(shortName(message,room,13),box(left+12,h-105,room,32),13,colors.ink,false,Align::center);
+        canvas.text(resultText(room,13),box(left+12,h-105,room,32),13,colors.ink,false,Align::center);
         if (saved) chip(left+span-34,h-104,Reveal,Icon::open,L"在资源管理器中显示");
     }
 
