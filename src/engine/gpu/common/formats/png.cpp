@@ -1,6 +1,7 @@
 #include "gsc1.hpp"
 #include "png.hpp"
 #include "png_export.hpp"
+#include "viewer.hpp"
 #include "mpr1.hpp"
 #include <array>
 #include "../../../common/image_limits.hpp"
@@ -201,21 +202,37 @@ Bytes DeviceCodec::encodePng(const Bytes& file, Preset preset) {
 }
 
 Bytes DeviceCodec::decodePng(const Bytes& stream) {
+    return decodePng(stream,{});
+}
+
+Bytes DeviceCodec::decodePng(const Bytes& stream,const ReadOptions& task) {
+#ifdef MICA_CUDA
+    constexpr auto deviceBackend=Backend::cuda;
+#else
+    constexpr auto deviceBackend=Backend::metal;
+#endif
     size_t rasterLength=0;
     pngmeta::Trailer metadata;
     auto f=Frame::readImageFile(stream.data(),stream.size(),&rasterLength,&metadata);
     check(f.mode!=Frame::bytes,"Expected a GSC1 image");
     (void)png::exportLayout(f.width,f.height,f.channels);
     const Wide count=(Wide(f.width)*f.channels+1)*f.height;
-    auto pixels=restore(f,stream.data(),rasterLength);
-    auto dst=packet.reserve(size_t(count));
-    ctx.run("gsc_png_adaptive_filter",f.height,256,pixels,f.width,f.channels,f.stride,dst);
-    Bytes filtered(size_t(count),0);
-    ctx.download(filtered.data(),dst,filtered.size());
-    auto bytes=pngexport::compressed(f.width,f.height,f.channels,filtered,
-                                     metadata.pre.size+metadata.post.size);
-    pngmeta::restore(bytes,metadata);
-    return bytes;
+    auto filtered=task.tracked(deviceBackend,Phase::decoding,rasterLength,[&] {
+        auto pixels=restore(f,stream.data(),rasterLength);
+        auto dst=packet.reserve(size_t(count));
+        ctx.run("gsc_png_adaptive_filter",f.height,256,pixels,f.width,f.channels,f.stride,dst);
+        Bytes rows(size_t(count),0);
+        ctx.download(rows.data(),dst,rows.size());
+        return rows;
+    });
+    // Download completes the device work. Compression and metadata assembly
+    // consume the filtered rows on the host, even during a GPU unpack.
+    const auto extra=metadata.pre.size+metadata.post.size;
+    return task.tracked(Backend::cpu,Phase::encoding,count+extra,[&] {
+        auto bytes=pngexport::compressed(f.width,f.height,f.channels,filtered,extra);
+        pngmeta::restore(bytes,metadata);
+        return bytes;
+    });
 }
 }
 #endif

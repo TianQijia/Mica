@@ -57,15 +57,11 @@ extern "C" __global__ void mica_png_profile(const mica_png::Job* jobs,const unsi
     }
 }
 extern "C" __global__ void mica_png_model(const unsigned char* idat,const mica_png::Job* jobs,
-        const mica_png::Profile* stats,mica_png::Forecast* models,unsigned count){
+        const mica_png::Profile* stats,mica_png::Forecast* models,unsigned count,const unsigned* selection){
     using namespace mica_png;
     U id=blockIdx.x*blockDim.x+threadIdx.x;
     if(id>=count)return;
-    Profile s=stats[id];
-    U flevel=idat[jobs[id].input+1]>>6;
-    U kind=!s.matches?0:!s.nonRun?1:s.shorts*5>s.matches?3:6;
-    U level=flevel==3?9:6;
-    models[id]={kind,level==9?32u:16u,kind<3||flevel==0?0u:level==9?259u:16u,level};
+    models[id]=replayModel(stats[id],idat[jobs[id].input+1]>>6,selection[id]);
 }
 extern "C" __global__ void mica_png_cost(const unsigned char* idat,const mica_png::Job* jobs,
         const unsigned char* raw,const unsigned* tokens,const unsigned* predicted,const mica_png::Block* blocks,

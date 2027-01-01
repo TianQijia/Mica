@@ -1,0 +1,27 @@
+add_executable(mica_viewer_gui WIN32 main.cpp actions.cpp operations.cpp view.cpp paint.cpp canvas.cpp icons.cpp
+    catalog.cpp dialogs.cpp surface.cpp accessibility.cpp $<TARGET_OBJECTS:mica_archive_resources>)
+set_target_properties(mica_viewer_gui PROPERTIES OUTPUT_NAME "Mica Viewer")
+target_link_libraries(mica_viewer_gui PRIVATE mica_viewer d2d1 dwrite dwmapi uxtheme windowscodecs
+    comctl32 ole32 oleacc oleaut32 uuid shell32 shlwapi gdi32 user32 advapi32)
+target_link_options(mica_viewer_gui PRIVATE -municode)
+
+if(BUILD_TESTING)
+    set(viewer_tests "${CMAKE_SOURCE_DIR}/tests/windows/viewer")
+    add_executable(test_mica_surface "${viewer_tests}/surface_test.cpp" surface.cpp)
+    target_include_directories(test_mica_surface PRIVATE . "${CMAKE_SOURCE_DIR}/src/engine/gpu/common/formats")
+    target_link_libraries(test_mica_surface PRIVATE windowscodecs ole32 uuid)
+    add_test(NAME windows_viewer_surface COMMAND test_mica_surface)
+    add_executable(test_mica_catalog "${viewer_tests}/catalog_test.cpp" catalog.cpp)
+    target_include_directories(test_mica_catalog PRIVATE .)
+    target_link_libraries(test_mica_catalog PRIVATE mica_viewer)
+    add_test(NAME windows_viewer_catalog COMMAND test_mica_catalog)
+    set(viewer_devices cpu)
+    if(MICA_BUILD_CUDA)
+        list(APPEND viewer_devices cuda)
+    endif()
+    foreach(device IN LISTS viewer_devices)
+        add_test(NAME windows_viewer_ui_${device} COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+            "${viewer_tests}/test_window.py" "$<TARGET_FILE:mica_viewer_gui>" --backend "${device}")
+        set_tests_properties(windows_viewer_ui_${device} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 240)
+    endforeach()
+endif()
