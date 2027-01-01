@@ -52,7 +52,7 @@ done
 
 unset CDPATH
 here=$(cd -P -- "$(dirname "$0")" && pwd -P)
-dirs=(/Applications "$HOME/Applications" "$here" "$here/.." "$here/../build/macos/studio" "$here/../build/macos/archive")
+dirs=(/Applications "$HOME/Applications" "$here" "$here/.." "$here/../build/macos/mica" "$here/../build/macos/studio" "$here/../build/macos/archive")
 if [ -n "$apps" ]; then dirs=("$apps"); fi
 
 find_binary() {
@@ -68,7 +68,8 @@ find_binary() {
 
 shc=$(find_binary 'Mica Studio.app/Contents/MacOS/Mica Studio') || shc=
 shpack=$(find_binary 'Mica Archive.app/Contents/MacOS/shpack') || shpack=
-mica=$(find_binary 'Mica Archive.app/Contents/MacOS/mica') || mica=
+mica=$(find_binary 'Mica.app/Contents/Helpers/mica') ||
+    mica=$(find_binary 'Mica Archive.app/Contents/MacOS/mica') || mica=
 case "$only" in
     shc) shpack=; mica= ;;
     shpack) shc=; mica= ;;

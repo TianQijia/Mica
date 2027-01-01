@@ -38,6 +38,19 @@ HOME="$work" ./scripts/install-cli.sh --bin-dir "$work/cli" >/dev/null
 "$work/cli/mica" --help
 HOME="$work" ./scripts/install-cli.sh --apps-dir "$PWD/build/macos/studio" --bin-dir "$work/studio" >/dev/null
 [[ -x "$work/studio/shc" && ! -e "$work/studio/shpack" ]]
+if [[ $(cat VERSION) == 2.* ]]; then
+    # Test the same helper the single-app installer delivers. Isolate the
+    # lookup from any older copies in /Applications and the user's PATH.
+    appdir="$PWD/build/macos/mica"
+    cmp build/bin/mica "$appdir/Mica.app/Contents/Helpers/mica"
+    ./scripts/install-cli.sh --apps-dir "$appdir" --bin-dir "$work/v2" mica >/dev/null
+    "$work/v2/mica" --help
+    mkdir "$work/plain"
+    printf 'exact bytes\n' > "$work/plain/member.txt"
+    "$work/v2/mica" pack --backend cpu "$work/archive.gsa" "$work/plain"
+    build/bin/mica unpack --backend cpu "$work/archive.gsa" "$work/restored"
+    cmp "$work/plain/member.txt" "$work/restored/member.txt"
+fi
 if [[ "$*" != *--gui* ]]; then exit 0; fi
 
 mkdir -p "$work/first" "$work/second"
