@@ -33,7 +33,12 @@ void readSystem(const Bytes& f,const std::string& ext,Raster& im) {
 
 const std::vector<std::string>& imageExtensions() {
     static const std::vector<std::string> names={
-        "png","jpg","jpeg","jpe","jfif","webp","jxl","tif","tiff","bmp","gif","heic","heif","avif"
+        "png","jpg","jpeg","jpe","jfif","webp","jxl",
+#ifdef __linux__
+        "bmp" // Only the built-in pixel readers. GSC source archives have a separate format list.
+#else
+        "tif","tiff","bmp","gif","heic","heif","avif"
+#endif
     };
     return names;
 }

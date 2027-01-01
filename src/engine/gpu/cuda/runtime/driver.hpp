@@ -1,8 +1,6 @@
 #pragma once
-// Minimal Windows x64 CUDA Driver API bindings. Loading is explicit so
-// the existing SHC, SHPACK1 and D3D11 paths need no CUDA installation.
-#include <windows.h>
-#include "../../common/runtime/types.hpp"
+// The CUDA Driver API and kernel launch ABI are shared by both x64 targets.
+#include "platform.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
@@ -17,22 +15,9 @@
 namespace mica::gsc {
 using Handle = void*;
 class Driver {
-    HMODULE library;
-    template<typename Fn> Fn load(const char* name) {
-        auto address = GetProcAddress(library, name);
-        if (!address) throw Error(std::string("CUDA driver entry point unavailable: ") + name);
-        return reinterpret_cast<Fn>(address);
-    }
+    cuda::Library library;
 public:
-    Driver() : library(LoadLibraryExW(L"nvcuda.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        check(library != nullptr, "NVIDIA CUDA driver unavailable (nvcuda.dll)");
-    }
-    ~Driver() { if (library) FreeLibrary(library); }
-    Driver(const Driver&) = delete;
-    Driver& operator=(const Driver&) = delete;
-    template<typename... Args>
-    using Fn = int (WINAPI *)(Args...);
-    // Initialize the exports only after LoadLibraryExW has succeeded.
+    template<typename... Args> using Fn = cuda::Function<Args...>;
     struct Api {
         Fn<U> init;
         Fn<int*> version, count;
@@ -60,7 +45,7 @@ public:
         Fn<Device, const void*, size_t, Handle> uploadAsync;
     };
     Api bind() {
-#define MICA_DRIVER(member, name) load<decltype(Api::member)>(name)
+#define MICA_DRIVER(member, name) library.load<decltype(Api::member)>(name)
         return {
             MICA_DRIVER(init, "cuInit"), MICA_DRIVER(version, "cuDriverGetVersion"),
             MICA_DRIVER(count, "cuDeviceGetCount"), MICA_DRIVER(get, "cuDeviceGet"),
@@ -89,7 +74,7 @@ struct Card {
     int binary() const {
         // Generic CUBINs can run on later minor versions in the same family.
         for (int target = sm(); target >= major * 10; --target)
-            if (FindResourceW(nullptr, MAKEINTRESOURCEW(400 + target), RT_RCDATA)) return target;
+            if (cuda::image(400 + target)) return target;
         return 0;
     }
 };
@@ -99,10 +84,8 @@ class Context {
     Handle context = nullptr, module = nullptr;
     std::unordered_map<std::string, Handle> kernels;
     const void* resource(int id) {
-        auto res = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
-        check(res && SizeofResource(nullptr, res), "Missing embedded CUDA code");
-        auto data = LockResource(LoadResource(nullptr, res));
-        check(data != nullptr, "Cannot load embedded CUDA code");
+        const void* data = cuda::image(id);
+        check(data != nullptr, "Missing embedded CUDA code");
         return data;
     }
     void cleanup() noexcept {
@@ -137,10 +120,13 @@ public:
     }
     Context() {
         static_assert(sizeof(void*) == 8);
-        call(api.init(0), "init");
+        const int status = api.init(0);
+        if (status == 100) throw Error("No NVIDIA CUDA device visible. Check the driver and GPU access.");
+        call(status, "driver initialization");
         call(api.version(&version), "driver version");
         int count = 0;
         call(api.count(&count), "device count");
+        check(count > 0, "No NVIDIA CUDA device visible. Check the driver and GPU access.");
         for (int i = 0; i < count; ++i) {
             Card card{i, 0, 0, 0, {}};
             char name[256]{};
@@ -152,19 +138,25 @@ public:
         }
     }
     ~Context() { cleanup(); }
+    // Probe a usable ordinal without creating a context, loading modules
+    // or allocating device memory. The unified selector can use this too.
+    int findDevice() const {
+        const auto* ord = std::getenv("MICA_CUDA_DEVICE");
+        for (const auto& card : cards)
+            if (card.supported() && (!ord || !*ord || std::to_string(card.ordinal) == ord))
+                return card.ordinal;
+        return -1;
+    }
     void open() {
         check(context == nullptr, "CUDA context already open");
+#ifndef MICA_GSC_DEVICE
+        // A unified build has already resolved CLI / environment priority.
         if (const auto* target = std::getenv("MICA_GPU")) {
-            check(!*target || !_stricmp(target, "auto") || !_stricmp(target, "nvidia"),
+            check(!*target || cuda::equal(target, "auto") || cuda::equal(target, "nvidia"),
                   "CUDA requires MICA_GPU=nvidia or auto. Use MICA_CUDA_DEVICE for a CUDA ordinal.");
         }
-        const auto* ord = std::getenv("MICA_CUDA_DEVICE");
-        for (const auto& card : cards) {
-            if (card.supported() && (!ord || !*ord || std::to_string(card.ordinal) == ord)) {
-                selected = card.ordinal;
-                break;
-            }
-        }
+#endif
+        selected = findDevice();
         check(selected >= 0, "No matching NVIDIA CUDA device with compute capability 7.5 or later");
         const auto& card = cards[selected];
         call(api.create(&context, 0, card.device), "context creation");

@@ -4,8 +4,10 @@
 #import <Foundation/Foundation.h>
 #define MICA_POOL @autoreleasepool
 #else
+#ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#endif
 #define MICA_POOL
 #endif
 #include "../../src/engine/image/services/stream.hpp"

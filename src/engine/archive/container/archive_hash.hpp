@@ -1,6 +1,6 @@
 #pragma once
 // SHPACK1 hashes both small blocks and file streams of arbitrary length.
-// The two implementations below feed identical bytes to the OS SHA-256 API.
+// All platforms stream the same bytes into their SHA-256 provider.
 #include "../../common/picture.hpp"
 #include <array>
 #include <stdexcept>
@@ -13,6 +13,9 @@
 #endif
 #include <windows.h>
 #include <bcrypt.h>
+#elif defined(__linux__)
+#include <memory>
+#include <openssl/evp.h>
 #else
 #include <CommonCrypto/CommonDigest.h>
 #endif
@@ -46,6 +49,23 @@ public:
     Hash end(){
         Hash h;
         check(BCryptFinishHash(ctx,h.data(),ULONG(h.size()),0));
+        return h;
+    }
+};
+#elif defined(__linux__)
+class SHA {
+    std::unique_ptr<EVP_MD_CTX,decltype(&EVP_MD_CTX_free)> ctx{EVP_MD_CTX_new(),EVP_MD_CTX_free};
+    static void check(bool ok) {
+        if(!ok)throw std::runtime_error("OpenSSL SHA-256 failed");
+    }
+public:
+    SHA(){check(ctx && EVP_DigestInit_ex(ctx.get(),EVP_sha256(),nullptr)==1);}
+    void add(const uint8_t* p,size_t n){if(n)check(EVP_DigestUpdate(ctx.get(),p,n)==1);}
+    void add(const Bytes& b){add(b.data(),b.size());}
+    Hash end(){
+        Hash h;
+        unsigned size=0;
+        check(EVP_DigestFinal_ex(ctx.get(),h.data(),&size)==1 && size==h.size());
         return h;
     }
 };

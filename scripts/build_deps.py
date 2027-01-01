@@ -1,0 +1,94 @@
+"""Pinned static codec dependencies shared by Windows and Linux builds."""
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Keep the JPEG XL and zlib-ng source hashes in sync with the macOS scripts.
+SOURCES = {
+    "zlib": ("madler/zlib", "v1.3.2", "b99a0b86c0ba9360ec7e78c4f1e43b1cbdf1e6936c8fa0f6835c0cd694a495a1"),
+    "png": ("pnggroup/libpng", "v1.6.53", "b20cee717e11416d2f96ccc7d184f63730ca8cb2f03bfd0c4ed77fbc909c0bff"),
+    "jpeg": ("libjpeg-turbo/libjpeg-turbo", "3.1.4.1", "a7da42b640377c2a9a9665e2c4b0ea60cd5599afb48c2521e6df0c9dc9d15a25"),
+    "webp": ("webmproject/libwebp", "v1.6.0", "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136"),
+    "zstd": ("facebook/zstd", "v1.5.7", "37d7284556b20954e56e1ca85b80226768902e2edabd3b649e9e72c0c9012ee3"),
+    "zng": ("zlib-ng/zlib-ng", "2.2.4", "a73343c3093e5cdc50d9377997c3815b878fd110bf6511c2c7759f2afb90f5a3"),
+    "libjxl": ("libjxl/libjxl", "v0.13.0", "24d18c9af2d1f5a17730b3f8d3f70a5c16e5ac303f5d9d5fe9dc00cf7ca82af2"),
+    "highway": ("google/highway", "1.2.0", "7e0be78b8318e8bdbf6fa545d2ecb4c90f947df03f7aadc42c1967f019e63343"),
+    "brotli": ("google/brotli", "v1.2.1", "98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f"),
+    "skcms": ("google/skcms", "96d9171c94b937a1b5f0293de7309ac16311b722", "9bb4b5bba0b7c04f6c2bce9ff713d61e23c9a20c4945161ae16290498ad74627"),
+}
+
+
+def run(*args):
+    subprocess.run(args, check=True, cwd=ROOT)
+
+
+def download(cache, filename, url, sha256):
+    archive = cache / filename
+    temp = archive.with_suffix(".part")
+    check = archive if archive.exists() else temp
+    if check == temp:
+        print(f"Downloading {filename}", flush=True)
+        run("curl.exe" if os.name == "nt" else "curl", "-fsSL", "--retry", "3", "--proto", "=https", "-o", temp, url)
+    with check.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != sha256:
+            raise SystemExit(f"Wrong SHA-256 for {check}. Remove it and retry.")
+    if check == temp:
+        temp.replace(archive)
+    return archive
+
+
+def prepare_sources(src, cache):
+    cache.mkdir(parents=True, exist_ok=True)
+    for name, (repo, tag, sha) in SOURCES.items():
+        dest = src / name
+        if name in ("highway", "brotli", "skcms"):
+            dest = src / "libjxl/third_party" / name
+        marker = dest / ".mica-source"
+        if marker.exists() and marker.read_text().strip() == sha:
+            continue
+        ref = tag if len(tag) == 40 else "refs/tags/" + tag
+        archive = download(cache, f"{name}-{sha[:12]}.tar.gz", f"https://codeload.github.com/{repo}/tar.gz/{ref}", sha)
+        dest.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(archive) as source:
+            for member in source:
+                # Test-only Unix symlinks in libjxl and zstd need elevated
+                # privileges to recreate on some Windows installations.
+                if member.isfile():
+                    member.name = member.name.split("/", 1)[1]
+                    source.extract(member, dest, filter="data")
+        marker.write_text(sha)
+
+
+def disabled(prefix, names):
+    return [f"-D{prefix}{name}=OFF" for name in names.split()]
+
+
+def build_dependencies(sources, deps, flags, jobs):
+    # Upstreams such as libjpeg-turbo require their own top-level project.
+    # Keep the generated headers and static libraries separate per target.
+    def dependency(name, targets, *options):
+        src = sources / name
+        if name == "zstd":
+            src /= "build/cmake"
+        d = deps / name
+        run("cmake", "-S", src, "-B", d, *flags, "-DBUILD_SHARED_LIBS=OFF",
+            "-DBUILD_TESTING=OFF", "--no-warn-unused-cli", *options)
+        run("cmake", "--build", d, "--parallel", jobs, "--target", *targets.split())
+
+    dependency("zlib", "zlibstatic", "-DZLIB_BUILD_SHARED=OFF", "-DZLIB_BUILD_TESTING=OFF")
+    libz = "libzs.a" if os.name == "nt" else "libz.a"
+    dependency("png", "png_static", "-DPNG_SHARED=OFF", "-DPNG_TESTS=OFF", "-DPNG_TOOLS=OFF",
+               f"-DZLIB_LIBRARY={deps / 'zlib' / libz}", f"-DZLIB_INCLUDE_DIR={sources / 'zlib'}")
+    dependency("jpeg", "turbojpeg-static", "-DENABLE_SHARED=OFF", "-DWITH_TESTS=OFF",
+               "-DWITH_TOOLS=OFF", "-DREQUIRE_SIMD=ON")
+    dependency("webp", "webp sharpyuv", *disabled("WEBP_BUILD_",
+               "ANIM_UTILS CWEBP DWEBP GIF2WEBP IMG2WEBP VWEBP WEBPINFO LIBWEBPMUX WEBPMUX EXTRAS"))
+    dependency("zstd", "libzstd_static", "-DZSTD_BUILD_PROGRAMS=OFF", "-DZSTD_BUILD_SHARED=OFF")
+    dependency("zng", "zlib", "-DZLIB_COMPAT=OFF", "-DZLIB_ENABLE_TESTS=OFF", "-DZLIBNG_ENABLE_TESTS=OFF",
+               "-DWITH_GTEST=OFF", "-DWITH_NATIVE_INSTRUCTIONS=OFF")
+    dependency("libjxl", "jxl jxl_threads", "-DJPEGXL_VERSION=0.13.0", "-DJPEGXL_ENABLE_SKCMS=ON",
+               *disabled("JPEGXL_ENABLE_", "TOOLS BENCHMARK EXAMPLES DOXYGEN MANPAGES JNI SJPEG OPENEXR TCMALLOC"))

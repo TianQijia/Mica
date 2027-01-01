@@ -48,7 +48,12 @@ inline fs::path temporary(const fs::path& parent){
     return name;
 }
 inline bool publish(const fs::path& from,const fs::path& to){
+#if defined(__linux__)
+    // Keep publication atomic even if the destination appears after staging.
+    return ::renameat2(AT_FDCWD,from.c_str(),AT_FDCWD,to.c_str(),RENAME_NOREPLACE)==0;
+#else
     return ::renamex_np(from.c_str(),to.c_str(),RENAME_EXCL)==0;
+#endif
 }
 inline void removeStage(const fs::path& path){
     std::error_code ec;

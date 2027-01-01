@@ -11,6 +11,10 @@ namespace shfile::native {
 inline void checkComponent(const std::filesystem::path& part){
 #ifdef _WIN32
     const auto& name=part.native();
+#elif defined(__linux__)
+    // libstdc++ path::wstring depends on the locale. Archive names are UTF-8.
+    const auto chars=part.u32string();
+    const std::wstring name(chars.begin(),chars.end());
 #else
     const auto name=part.wstring();
 #endif

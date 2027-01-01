@@ -183,7 +183,7 @@ def many_sources(root):
 
 
 def readonly(path):
-    if METAL:
+    if os.name != "nt":
         return not path.stat().st_mode & 0o222
     return bool(path.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY)
 
@@ -195,7 +195,7 @@ def publication(root):
     folder = source / "read-only"
     folder.mkdir(parents=True)
     (folder / "note").write_bytes(b"staged bytes")
-    if METAL:
+    if os.name != "nt":
         folder.chmod(0o555)
     else:
         assert ctypes.windll.kernel32.SetFileAttributesW(str(folder), stat.FILE_ATTRIBUTE_READONLY)
@@ -217,7 +217,7 @@ def publication(root):
     finally:
         for p in (folder, destination / "read-only"):
             if p.exists():
-                p.chmod(0o755 if METAL else stat.S_IWRITE)
+                p.chmod(0o755 if os.name != "nt" else stat.S_IWRITE)
 
 
 def malformed(root):
@@ -231,8 +231,8 @@ def malformed(root):
               [entry("absent/child")], [entry("x", 1)], [entry("x", kind=2)],
               [entry("x", mode=0o1777)], [entry("x", sha=bytes(32))],
               [entry("d", kind=0)], [entry("d", sha=bytes(32), kind=0), entry("D/n")]]
-    if METAL:
-        # Distinct UTF-8 spellings can resolve to the same APFS location.
+    if os.name != "nt":
+        # Keep both POSIX writers portable to case-insensitive APFS.
         cases.append([entry("Café"), entry("CAFE\u0301")])
     for entries in cases:
         archive.write_bytes(MAGIC + index_tail([], entries))
@@ -258,8 +258,8 @@ def malformed(root):
 
 def high_offsets(root, verify):
     def sparse(f):
-        if METAL:
-            return True  # APFS creates holes on seek.
+        if os.name != "nt":
+            return True  # The POSIX test filesystem supports sparse writes.
         import ctypes
         import msvcrt
         handle = ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno()))
@@ -330,7 +330,7 @@ if __name__ == "__main__":
     # routine then handles the deliberately long names on older Windows too.
     work = (args.work or Path(tempfile.gettempdir())).resolve()
     base = str(work)
-    if not METAL and not base.startswith("\\\\?\\"):
+    if os.name == "nt" and not base.startswith("\\\\?\\"):
         base = "\\\\?\\UNC\\" + base[2:] if base.startswith("\\\\") else "\\\\?\\" + base
     with tempfile.TemporaryDirectory(prefix="gsa-", dir=base) as temp:
         folder = Path(temp)

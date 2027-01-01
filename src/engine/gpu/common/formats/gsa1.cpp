@@ -12,6 +12,8 @@
 #include "../../../common/file_io.hpp"
 #ifdef _WIN32
 #include "../../../platform/windows/gsa_paths.hpp"
+#elif defined(__linux__)
+#include "../../../platform/linux/gsa_paths.hpp"
 #else
 #include "../../../platform/macos/gsa_paths.hpp"
 #endif
