@@ -4,12 +4,13 @@
 
 Windows CUDA 和 macOS Metal 共用 GSC1 编解码核心，两端可[互读](../tests/cuda/INTEROP.md)。单图和归档默认保留完整原件，单张 PNG 可通过 `--pixels` 仅保留像素。两个入口都可以在打包时添加 `--fast`，同一个解码器按文件头读取两档结果。旧版 SHC、SRA1 和 SHPACK1 命令保持兼容。使用新版 Mica Viewer 或 `mica` 读取 GSC1 和 GSA1。第一代 GUI 和 SHC 解码 SDK 支持其原有格式。请保留原件和对应版本的阅读器。
 
-| 目标 | 命令 | 解包得到 |
+| 目标 | 统一命令（`mica`） / 兼容命令 | 解包得到 |
 |---|---|---|
-| 单张图 | `shc pack gsc1 [--fast] input.png image.gsc` | 尺寸和直通 RGB 或 RGBA 样本，含透明像素的隐藏颜色 |
-| 文件和目录 | `shpack pack --cuda [--fast] --jobs 5 backup.gsa pictures` | 原文件字节、相对路径、空目录和只读属性 |
+| 单张图（默认保留原件） | `mica pack image.gsc input.png`（或 `shc pack gsc1 input.png image.gsc`） | 原文件的全部字节、元数据与 SHA-256 |
+| 单张 PNG（仅像素） | `mica pack --pixels image.gsc input.png`（或 `shc pack gsc1 --pixels input.png image.gsc`） | 尺寸与直通 RGB/RGBA8 像素（含透明处隐藏颜色）及兼容 PNG 元数据块 |
+| 文件和目录 | `mica pack --jobs 5 backup.gsa pictures`（或 `shpack pack --cuda --jobs 5 backup.gsa pictures`） | 原文件字节、相对路径、空目录和只读属性 |
 
-单图读取静态 PNG，包括低位深灰度/索引、tRNS 与 Adam7。高位深和动画会报错。输入与重建 PNG 各限 512 MiB。新 PNG 使用无压缩 DEFLATE 块，元数据与文件大小会变化。需要原始 PNG 的压缩方式和元数据时选归档。归档跳过 `.DS_Store`，不保存时间戳和 ACL。
+`--pixels` 模式读取静态 PNG（包括低位深灰度/索引、tRNS 与 Adam7，16 位和动画会报错），输入与重建 PNG 各限 512 MiB；导出的新 PNG 使用 GPU 自适应行滤波和主机 zlib 快速压缩，兼容元数据块按原样保留（详见 [GSC1-METADATA.md](GSC1-METADATA.md)），但文件字节与 SHA-256 会变化。需要逐字节恢复原始文件时请使用默认原件模式或 GSA 归档。归档跳过 `.DS_Store`，不保存时间戳和 ACL。
 
 ## 构建、打包和检查
 
@@ -29,14 +30,14 @@ $bin = "$PWD\build\cuda-x64\bin"
 
 | 可选环境变量 | 含义 |
 |---|---|
-| `MICA_GPU` | 留空或指定 `auto`、`nvidia`。显式禁用 GPU 时 CUDA 编解码会报错。 |
+| `MICA_GPU` | 留空或指定 `auto`、`cuda`（别名 `nvidia`）、`cpu`。统一构建下 `cpu` 使用 `SPD2 CPU` 后端；显式请求 `--backend cuda` 而设备不可用时报错。 |
 | `MICA_CUDA_DEVICE` | 指定 `--cuda-devices` 列表中的设备序号，与 D3D11 的编号独立。 |
 | `MICA_CUDA_CODE=ptx` | 强制使用 PTX，供兼容性自检。默认优先原生模块。 |
 | `MICA_CUDA_MEMORY_MIB` | 以 MiB 为单位降低设备缓冲区限额。上限还受剩余显存限制，见[显存预算](GSA1.md)。 |
 
 ## 数据流和文件布局
 
-主机解析参数、路径、文件和容器字段，调度设备并检查原文件 SHA-256。内容变换、像素预测、rANS 压缩和解压、字节块的 LZ 与差分选择、偏移计算、帧校验、PNG 解压与回放由 GPU 完成。CUDA 故障会中止操作。列出归档目录只需读索引和批次元数据。
+主机解析参数、路径、文件和容器字段，调度设备。归档原文件的 SHA-256 可由主机计算，也可按批次交给 GPU 计算。内容变换、像素预测、rANS 压缩和解压、字节块的 LZ 与差分选择、偏移计算、帧校验、PNG 解压与回放由 GPU 完成。CUDA 故障会中止操作。列出归档目录只需读索引和批次元数据。
 
 | 区域 | 入口 |
 |---|---|

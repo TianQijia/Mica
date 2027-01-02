@@ -4,7 +4,9 @@
 
 ## English
 
-**Studio preserves decoded pixels. Archive preserves files.** An SHC round trip produces a PNG with the same dimensions and straight RGBA8 samples, including RGB at zero alpha. It drops the source container, ICC profile and EXIF. An SHPACK round trip restores relative paths, empty directories, basic permissions and exact file bytes, including embedded metadata. Filesystem timestamps, extended attributes, ACLs and resource forks are outside this contract.
+**Mica 2 unifies byte-exact archiving (`GSA1`), single-image compression (`GSC1`), and in-memory desktop browsing.** Across Windows (`Mica Viewer.exe` + `mica.exe`), Apple silicon macOS (`Mica.app` + `mica`), and Linux x86-64 (`mica`), **SPD2 CPU**, **Metal**, and **CUDA** share the same `GSC1` and `GSA1` wire formats via [gsc_viewer.hpp](../src/engine/gpu/common/formats/gsc_viewer.hpp) and [gsa1.hpp](../src/engine/gpu/common/formats/gsa1.hpp). Default `.gsc` and `.gsa` operations preserve exact original file bytes and SHA-256 digests; `mica pack --pixels` provides an explicit pixel-only PNG mode.
+
+**First-generation compatibility (`SHC` and `SHPACK1`).** Studio preserves decoded pixels; Archive preserves files. An SHC round trip produces a PNG with the same dimensions and straight RGBA8 samples, including RGB at zero alpha. It drops the source container, ICC profile and EXIF. An SHPACK round trip restores relative paths, empty directories, basic permissions and exact file bytes, including embedded metadata. Filesystem timestamps, extended attributes, ACLs and resource forks are outside this contract.
 
 ### Where to make changes
 
@@ -21,9 +23,9 @@
 | Archive listing | [visitDirectory](../src/engine/archive/container/catalog.hpp) visits entries in index order. [archive_output.cpp](../src/frontends/cli/archive_output.cpp) formats the current row as text, JSON for `shpack info` or TSV for the Windows list without copying the whole directory. |
 | Reconstruction | [formats.cpp](../src/engine/archive/formats/formats.cpp) validates recipe framing and dispatches [PNG](../src/engine/archive/formats/png_recipe.cpp) and [WebP](../src/engine/archive/formats/webp_recipe.cpp). [BMP](../src/engine/image/input/bmp.cpp) preserves row padding and unused bytes. [JPEG](../src/engine/archive/formats/jpeg_exact.cpp) preserves coefficients. [Layers](../src/engine/archive/layers/layers.cpp) and [tiles](../src/engine/archive/layers/tiles.cpp) identify cross-image reuse. |
 
-### Native GPU command lines
+### Second-generation engine (`GSC1` / `GSA1`: CPU, Metal, and CUDA)
 
-The [Apple silicon Metal CLI](METAL.md) and [optional Windows x64 CUDA CLI](CUDA.md) route requests through [gsc_commands.cpp](../src/frontends/cli/gsc_commands.cpp) and [gsa_commands.cpp](../src/frontends/cli/gsa_commands.cpp). Each format has one implementation in [gpu/common/formats](../src/engine/gpu/common/formats/). GSC1 is the pixel and byte codec. GSA1 adds names, file metadata, batch offsets and checksums. GPB1 and MPR1 are internal records. A preset changes encoder decisions only. The frame header tells the decoder how to reconstruct the data.
+The unified `mica` CLI ([mica_commands.cpp](../src/frontends/cli/mica_commands.cpp)), the desktop viewers ([macOS AppKit](../src/frontends/macos/gui/mica/) and [Windows Win32](../src/frontends/windows/viewer/)), and the compatibility CLIs ([gsc_commands.cpp](../src/frontends/cli/gsc_commands.cpp) and [gsa_commands.cpp](../src/frontends/cli/gsa_commands.cpp)) all share one format layer in [gpu/common/formats](../src/engine/gpu/common/formats/) paired with the portable host codec in [cpu/gsc](../src/engine/cpu/gsc/). `GSC1` is the pixel and byte codec (with `SRC1`, `BMP1`, `TIF1`, and `IMG1` source envelopes). `GSA1` adds paths, file metadata, batch offsets, CPU `Zstd`/`STORE` ordinary blocks, and SHA-256 digests. `GPB1` and `MPR1` are internal PNG replay records. A preset (`Standard` vs `--fast`) changes encoder decisions only; the frame header tells any backend how to reconstruct the exact data.
 
 The [frame layout](../src/engine/gpu/common/runtime/frame_layout.cuh) is compiled by the host and the device. Both backends share the [image predictors](../src/engine/gpu/common/image/), [byte-frame rules](../src/engine/gpu/common/entropy/) and [PNG forecast and replay](../src/engine/gpu/common/png/). The [Metal build](../scripts/macos/gsc-metal.sh) embeds MSL for the system compiler. The [CUDA build](../src/engine/gpu/cuda/cuda.cmake) embeds native modules and PTX. The [reference readers and round trips](../tests/cuda/) check CPU-authored and GPU-authored frames independently of the older SHC decoder.
 
@@ -88,7 +90,9 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 
 ## 中文
 
-**Studio 保留解码后的像素，Archive 保留原文件。** SHC 解码输出 PNG，尺寸与非预乘 RGBA8 数据逐像素一致，包括透明度为零处的 RGB。原容器、ICC 和 EXIF 会丢失。SHPACK 解包恢复相对路径、空目录、基本权限和完整文件字节，包括文件内元数据。文件系统时间戳、扩展属性、ACL 与资源分支不在保证范围内。
+**Mica 2 将逐字节归档（`GSA1`）、单图压缩（`GSC1`）与内存级桌面查看器整合为统一架构。** Windows（`Mica Viewer.exe` + `mica.exe`）、Apple 芯片 macOS（`Mica.app` + `mica`）与 Linux x86-64（`mica`）通过 [gsc_viewer.hpp](../src/engine/gpu/common/formats/gsc_viewer.hpp) 和 [gsa1.hpp](../src/engine/gpu/common/formats/gsa1.hpp) 共用同一套 `GSC1` / `GSA1` 格式层，支持 **SPD2 CPU**、**Metal** 与 **CUDA** 三后端跨平台互读。`.gsc` 与 `.gsa` 默认均逐字节保留原文件并校验 SHA-256；`mica pack --pixels` 为显式的 PNG 像素无损模式。
+
+**第一代兼容体系（`SHC` 与 `SHPACK1`）：Studio 保留解码后的像素，Archive 保留原文件。** SHC 解码输出 PNG，尺寸与非预乘 RGBA8 数据逐像素一致，包括透明度为零处的 RGB。原容器、ICC 和 EXIF 会丢失。SHPACK 解包恢复相对路径、空目录、基本权限和完整文件字节，包括文件内元数据。文件系统时间戳、扩展属性、ACL 与资源分支不在保证范围内。
 
 ### 修改入口
 
@@ -105,9 +109,9 @@ New packs skip Finder `.DS_Store` files at every depth. Optimization keeps all o
 | 归档列表 | [visitDirectory](../src/engine/archive/container/catalog.hpp) 按索引顺序提供条目。[archive_output.cpp](../src/frontends/cli/archive_output.cpp) 逐行输出文本、`shpack info` 所需的 JSON 或 Windows 列表所需的 TSV，无需复制整个目录。 |
 | 原文件重建 | [formats.cpp](../src/engine/archive/formats/formats.cpp) 校验配方头并分派给 [PNG](../src/engine/archive/formats/png_recipe.cpp) 和 [WebP](../src/engine/archive/formats/webp_recipe.cpp) 重建模块。[BMP](../src/engine/image/input/bmp.cpp) 保留行尾填充和未使用字节，[JPEG](../src/engine/archive/formats/jpeg_exact.cpp) 保留系数。[图层](../src/engine/archive/layers/layers.cpp)和[像素块](../src/engine/archive/layers/tiles.cpp)负责跨图复用。 |
 
-### 原生 GPU 命令行
+### 第二代统一引擎（`GSC1` / `GSA1`：CPU、Metal 与 CUDA）
 
-[Apple 芯片 Mac 的 Metal CLI](METAL.md) 和[可选的 Windows x64 CUDA CLI](CUDA.md) 共用 [gsc_commands.cpp](../src/frontends/cli/gsc_commands.cpp) 和 [gsa_commands.cpp](../src/frontends/cli/gsa_commands.cpp) 处理参数与输出。每种格式在 [gpu/common/formats](../src/engine/gpu/common/formats/) 中有一个同名实现文件。GSC1 负责像素和字节，GSA1 加上路径、文件属性、批次偏移和校验。GPB1 与 MPR1 仅为内部记录。快速档改变编码选择，读取时按帧内容自动识别。
+统一命令行 `mica`（[mica_commands.cpp](../src/frontends/cli/mica_commands.cpp)）、桌面查看器（[macOS AppKit](../src/frontends/macos/gui/mica/) 与 [Windows Win32](../src/frontends/windows/viewer/)）以及兼容命令行入口（[gsc_commands.cpp](../src/frontends/cli/gsc_commands.cpp) 和 [gsa_commands.cpp](../src/frontends/cli/gsa_commands.cpp)）共用 [gpu/common/formats](../src/engine/gpu/common/formats/) 格式层与 [cpu/gsc](../src/engine/cpu/gsc/) 可移植 CPU 编解码器。`GSC1` 负责像素帧、字节帧及单图原件封装（`SRC1`、`BMP1`、`TIF1`、`IMG1`）；`GSA1` 在此基础上提供目录索引、批次偏移、普通文件 `CPU-ZSTD`/`CPU-STORE` 分块和独立 SHA-256 校验。`GPB1` 与 `MPR1` 为内部 PNG 原件重建记录。标准档与 `--fast` 快速档仅改变编码端选优策略，解码端按帧头自动识别并还原。
 
 主机和设备共同编译[帧布局常量](../src/engine/gpu/common/runtime/frame_layout.cuh)，两端共用[图像预测](../src/engine/gpu/common/image/)、[字节帧规则](../src/engine/gpu/common/entropy/)和 [PNG 匹配及回放](../src/engine/gpu/common/png/)。[Metal 构建](../scripts/macos/gsc-metal.sh)内嵌 MSL，由系统编译。[CUDA 构建](../src/engine/gpu/cuda/cuda.cmake)内嵌原生模块与 PTX。[独立参考解码与回归](../tests/cuda/)用于交叉检验 CPU 构造帧和 GPU 生成帧。[真机样本](../tests/cuda/INTEROP.md)还覆盖两个平台间的双向互读。
 

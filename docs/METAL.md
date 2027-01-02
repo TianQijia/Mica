@@ -1,8 +1,8 @@
-# Mica · Apple silicon Metal CLI
+# Mica · Apple silicon Metal Backend
 
-[English](#english) · [Windows CUDA](CUDA.md) · [构建](BUILD.md) · [GSA1](GSA1.md) · [MPR1](MPR1.md) · [互读样本](../tests/cuda/INTEROP.md)
+[English](#english) · [Mica CLI](MICA-CLI.md) · [Windows & Linux CUDA](CUDA.md) · [构建](BUILD.md) · [GSA1](GSA1.md) · [MPR1](MPR1.md) · [互读样本](../tests/cuda/INTEROP.md)
 
-在 Apple 芯片 Mac 上从当前源码构建 `shc` 和 `shpack`。这是 CLI 预览功能，旧版稳定包、图形界面和 SHC 解码 SDK 仍沿用原有格式。
+在 Apple 芯片 Mac 上，统一桌面应用 `Mica.app`、统一命令行 `mica` 以及兼容命令行 `shc` / `shpack` 均内置 `GSC1` / `GSA1` 的 Metal 后端（并包含 `SPD2 CPU` 回退后端）。第一代兼容应用（Studio / Archive）和 SHC C 解码 SDK 仍沿用原有的 SHC / SHPACK1 格式。
 
 ## 选择保存内容
 
@@ -41,9 +41,9 @@ build/bin/shpack unpack originals.gsa selected subfolder/photo.png
 - [公共前端](../src/frontends/cli/gsc_commands.cpp)识别命令和签名，旧 SHC、SRA1、SHPACK1 仍交给各自的原读写路径。GSC1、GSA1、GPB1、MPR1 与 PNG 的布局、界限检查和调度在 [gpu/common/formats](../src/engine/gpu/common/formats/)。
 - 两种后端共享[波前遍历和概率归一化](../src/engine/gpu/common/image/wavefront.cuh)、[预测残差 rANS](../src/engine/gpu/common/entropy/predictive_rans.cuh)、[预测特征](../src/engine/gpu/common/image/prediction.cuh)、[调色板](../src/engine/gpu/common/image/palette.cuh)、[字节编码规则](../src/engine/gpu/common/entropy/bytes.cuh)、[匹配预测](../src/engine/gpu/common/png/forecast.cuh)及[配方记录和回放](../src/engine/gpu/common/png/recipe.cuh)。解码使用帧内的量化系数和整数运算。
 - [Metal 驱动](../src/engine/gpu/metal/runtime/driver.mm)在本机编译程序内嵌的 MSL，使用统一内存和 32 路 SIMD 组。对适用的图像，GPU 先判断颜色数，再通过间接调度选择索引或预测编码。归档的 PNG 像素可直接交给帧编解码器。内存视图只在命令完成后交给调用方。
-- GPU 执行变换、拟合、熵编码与解码、GSC1 双 CRC、PNG 过滤与逆过滤、DEFLATE 处理、Adler 校验和 PNG 原件组装。主机处理 I/O、路径、目录、容器边界、调度、单图导出 PNG 的 zlib 压缩及独立的归档 SHA-256。打包完成后重新打开归档逐项校验。归档可直接保留低收益的原件。GPU 失败会中止内容操作。
+- GPU 执行变换、拟合、熵编码与解码、GSC1 双 CRC、PNG 过滤与逆过滤、DEFLATE 处理、Adler 校验和 PNG 原件组装。主机处理 I/O、路径、目录、容器边界、调度、单图导出 PNG 的 zlib 压缩。归档原件的 SHA-256 可由主机计算，也可按批次交给 GPU 计算。打包完成后重新打开归档逐项校验。归档可直接保留低收益的原件。GPU 失败会中止内容操作。
 
-运行要求是 macOS 26+、Apple 芯片和支持二级参数缓冲的 Metal 设备。可将 `MICA_GPU` 留空，或设为 `auto`、`metal`。设为 `cpu` 会拒绝 GSC1 和 GSA1 内容编解码。归档目录的 `info` 和 `list` 可在没有 GPU 时使用。
+运行要求是 macOS 26+、Apple 芯片和支持二级参数缓冲及 `MTLGPUFamilyApple7` 的 Metal 设备。可通过 `--backend auto|cpu|metal`（或环境变量 `MICA_GPU`）选择后端：显式指定 `--backend cpu`（或 `MICA_GPU=cpu`）时使用多线程 `SPD2 CPU` 编解码 `GSC1` 和 `GSA1`；`auto` 优先选用 Metal，无兼容设备时回退到 `SPD2 CPU`。归档目录的 `inspect` / `info` 和 `list` 无需初始化 GPU。
 
 设备缓冲预算取物理内存和 Metal 建议工作集两者较小值的一半。用进程环境变量 `MICA_METAL_MEMORY_MIB` 指定正整数可进一步调低。大包可在读取时按整张图片拆批，并按需使用有界的匹配窗口。若单项仍无法容纳，操作失败并清理暂存输出。CLI 的缓冲峰值只统计该设备上下文持有的工作缓冲，进程 RSS 另计。
 
@@ -83,7 +83,7 @@ MICA_GPU=metal python3 -B scripts/benchmark-archive.py --all --jobs 5 \
 
 Build the standalone macOS 26+ CLI with `make build` on Apple silicon. Run `make test-metal` for native round trips, independent reference checks and interchange tests. The extended run also checks the full local QOI corpus, large files and constrained device memory.
 
-Default `shc pack gsc1 [--fast] INPUT.png OUT.gsc` preserves PNG source bytes through GPU recipe replay or exact byte storage; see [SRC1](GSC1-SOURCE.md). Select `--pixels` for straight RGB or RGBA samples, including hidden colours at alpha zero. Use `shpack pack --metal [--fast] OUT.gsa PATH...` for byte-exact originals with relative paths. The [Windows NVIDIA CLI](CUDA-CLI.md#english) uses `--cuda` when creating archives. Each platform can verify and unpack either writer's files with the same commands. The GPU performs content coding, frame checksums, PNG replay and standalone PNG adaptive row filtering; zlib compresses the standalone PNG output on the host. The host checks independent SHA-256 digests for archives. A device failure aborts the operation. Existing SHC and SHPACK1 files keep their original readers.
+Default `shc pack gsc1 [--fast] INPUT.png OUT.gsc` preserves PNG source bytes through GPU recipe replay or exact byte storage; see [SRC1](GSC1-SOURCE.md). Select `--pixels` for straight RGB or RGBA samples, including hidden colours at alpha zero. Use `shpack pack --metal [--fast] OUT.gsa PATH...` for byte-exact originals with relative paths. The [Windows NVIDIA CLI](CUDA-CLI.md#english) uses `--cuda` when creating archives. Each platform can verify and unpack either writer's files with the same commands. The GPU performs content coding, frame checksums, PNG replay and standalone PNG adaptive row filtering; zlib compresses the standalone PNG output on the host. Archive SHA-256 checks can run on the host or in batches on the GPU. A device failure aborts the operation. Existing SHC and SHPACK1 files keep their original readers.
 
 
 Batch CLI: `shc pack gsc1 [--fast] --batch INPUTDIR NEWDIR` and `shc unpack --batch INPUTDIR NEWDIR`. Process supported extensions recursively, preserve the relative paths of images, group original PNG members for GPU recipe processing, reuse one GPU context, and keep each frame independently decodable. The target must not exist; failures do not publish a partial directory. Large host buffers run synchronously to limit overlap memory.

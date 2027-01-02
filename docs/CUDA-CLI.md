@@ -52,7 +52,7 @@ Extract the ZIP and open PowerShell in the folder containing `Mica Viewer.exe`, 
 
 - Use `shpack pack --cuda` for byte-exact file recovery. Use `--cuda --fast` to reduce PNG trials at the cost of some space. Both presets use the same GSA1 reader. Verify the archive and check its inventory. The archiver skips `.DS_Store` and omits timestamps and access control lists.
 - Default `shc pack gsc1` saves an exact original PNG using GPU replay when profitable; see [SRC1](GSC1-SOURCE.md). Select `--pixels` for lossless pixels in supported static PNG images. Hidden RGB under zero alpha is preserved. Compatible PNG metadata is preserved as original chunks. GPU adaptive row filters and host zlib fast compression produce ordinary compressed PNG files; file bytes change. If metadata cannot be safely copied to RGB(A), the encoder rejects the input; use GSA instead. See [the metadata contract](GSC1-METADATA.md). The encoder rejects 16-bit and animated inputs. Input and exported PNG files each have a 512 MiB limit.
-- Choose new, unused output paths. Keep your originals and this reader while the formats are experimental. The stable release, graphical apps and SHC decoder SDK cannot read these new formats.
+- Choose new, unused output paths. Keep your originals until you have verified the output and tested restoration. **Mica Viewer** and the unified `mica` CLI read and write `GSC1` and `GSA1`; first-generation Studio/Archive GUIs and the SHC C decoder SDK apply only to `.shc` and `.shpack`.
 
 For CLI options use `--help`. The package includes the format notes, third-party notices and license.
 

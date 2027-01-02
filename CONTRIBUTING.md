@@ -18,7 +18,7 @@ git switch --no-track -c fix/alpha-preview upstream/main
 ~~~
 
 3. Keep the change focused, follow nearby code style and add a regression test for a bug. Use the [architecture guide](docs/ARCHITECTURE.md) to locate the relevant components. Run the checks below.
-4. Stage only the intended files, inspect `git diff --cached`, then commit with a short summary. Run `git push -u origin HEAD` to publish the branch to your fork.
+4. Configure your real GitHub commit identity (`git config user.name` and `git config user.email`—never use generic placeholders or bare `noreply@users.noreply.github.com`), stage only the intended files, inspect `git diff --cached`, then commit with a short summary. Run `git push -u origin HEAD` to publish the branch to your fork.
 5. Open a PR against `TianQijia/Mica` → `main`. Link any issue, explain what changed and list test results. Mention missing hardware or any skipped checks. Push review fixes to the same branch.
 6. Before merging, keep the PR up to date with `main` and wait for the required automated tests to pass. If the base moves, run `git fetch upstream` and `git merge upstream/main` on your branch, resolve any conflicts, retest and push. Collaborators use PRs. Administrators may push directly.
 
@@ -29,7 +29,7 @@ See [Build and test](docs/BUILD.md) for prerequisites. Run commands from the rep
 | Change | Checks |
 | --- | --- |
 | Documentation only | Check links, examples and both languages where applicable. |
-| Code or build scripts | Run `make build` then `make test`. Prefer small, generated fixtures. |
+| Code or build scripts | Run `make build` then `make test` on macOS, or `scripts/build-windows.py --test` / `scripts/build-linux.py --test` on Windows and Linux. Prefer small, generated fixtures. |
 | Desktop UI | After building, run `make test-gui` in a graphical login session. It includes the regular tests. Try the changed workflow and attach a cropped screenshot if useful. |
 | Dimensions or memory | Also run `make test-large` on a Mac with Metal and sufficient memory. Compare both CLIs’ `--limits` under the same budget. Cover 16K, low-memory fallback and optimization of an older archive. |
 | Speed or size | Follow the [benchmark guide](docs/BENCHMARK.md). Compare the same inputs and settings on the same hardware. Report total bytes, encode and decode times, memory and round-trip results. Keep evaluation images separate from training. |
@@ -37,7 +37,8 @@ See [Build and test](docs/BUILD.md) for prerequisites. Run commands from the rep
 
 ## Compatibility checks for image and archive changes
 
-- Keep older `.shc` and `.shpack` files readable. Add tests for old files and new round trips. Document changes to the format and how older readers handle new data.
+- **GSC1 and GSA1 (Mica 2):** Keep `GSC1` and `GSA1` wire formats backward-compatible across **SPD2 CPU**, **Metal**, and **CUDA**. Run `tests/cross_platform/test_backends.py` and `tests/cross_platform/mica_cli.py` when touching second-generation codecs, recipes (`GPB1`/`MPR1`, `BMP1`, `TIF1`, `IMG1`/`JER1`), or `mica_viewer` APIs. Verify that default `.gsc` and `.gsa` restore exact original bytes and SHA-256 digests, and that stage-and-commit rollback leaves no partial files on error.
+- **Legacy SHC and SHPACK1:** Keep older `.shc` and `.shpack` files readable through `mica`, `shc`, `shpack`, and the C decoder. Add tests for old files and new round trips. Document changes to the format and how older readers handle new data.
 - Studio and Archive share `imageExtensions()`, `canConvert()` and `imagePixels()` in [src/engine/image/input](src/engine/image/input/convert.hpp) and [image limits](src/engine/common/image_limits.hpp). Keep GUI open, drag-and-drop and previews, CLI help and tests in sync. Check identical `build/bin/shc --formats` and `build/bin/shpack --formats` output and run the same images through both tools.
 - **SHC** must preserve the decoded dimensions and every RGBA value, including RGB under zero alpha. Give a clear error for unsupported inputs.
 - **SHPACK** must restore every included file with its relative path, original name, permissions and bytes. Check lengths and SHA-256 after extraction, including embedded metadata and nested archives. Never re-encode JPEG lossily. Store unsupported images as ordinary files. Skip `.DS_Store` at all levels on creation only. Optimization must preserve every old entry and write a separate archive no larger than its input.

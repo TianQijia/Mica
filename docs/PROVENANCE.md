@@ -43,11 +43,11 @@ The training inventory identifies [The Battle for Wesnoth](https://github.com/we
 | [Core](https://github.com/wesnoth/wesnoth/tree/8b1156967b98277fabdb059e33973c25d460e59e/data/core/images/story) · `grim-altar`, `landscape-coast`, `landscape-hills` 01–02, `landscape-mountains` 01–05, `swamp` 01–03 | Emilien Rotival (LordBob) | 12 | GPL-2.0-or-later |
 | [Core](https://github.com/wesnoth/wesnoth/tree/8b1156967b98277fabdb059e33973c25d460e59e/data/core/images/story) · `landscape-battlefield`, `landscape-castle`, `landscape-plain` | Kathrin Polikeit (Kitty) | 3 | GPL-2.0-or-later |
 
-## NVIDIA CLI preview · NVIDIA 命令行预览版
+## Second-generation GPU & CPU codecs (`GSC1` / `GSA1`) · 第二代编解码核心
 
-The preview uses original CUDA kernels for GSC1 and byte-exact PNG replay. Its fitted coefficients come from sparse samples of the image being encoded and travel with that image. The preview uses no external weights. The two embedded legacy models above retain their role when an older codec is selected. [NVRTC](https://docs.nvidia.com/cuda/archive/12.9.1/nvrtc/index.html) compiles the device code at build time. The CLI loads CUDA through the installed NVIDIA driver.
+Mica 2 uses original CUDA, Metal and portable C++ (`SPD2 CPU`) implementations for `GSC1` and byte-exact PNG/BMP/TIFF reconstruction. Its fitted coefficients come from sparse samples of the image being encoded and travel with that image, requiring no external neural weights. The two embedded legacy models above retain their role when an older SHC/SHPACK codec is read or encoded. [NVRTC](https://docs.nvidia.com/cuda/archive/12.9.1/nvrtc/index.html) compiles the CUDA device code at build time; runtime execution uses the installed NVIDIA driver or Apple Metal framework.
 
-命令行预览版的 GSC1 和 PNG 原件重建使用项目自有 CUDA 内核。拟合参数只来自当前图像的稀疏样本，随图存储，无需外部权重。原有两份嵌入模型继续服务旧格式。设计调研包括 [DietGPU](https://github.com/facebookresearch/dietgpu) 的并行 rANS、[TurboWave](https://github.com/shrekoverflow/turbowave) 的局部可逆变换、[GDeflate](https://github.com/microsoft/DirectStorage/tree/main/GDeflate) 的并行码流，以及 [preflate-rs](https://github.com/microsoft/preflate-rs) 的原始压缩决策重建。这些项目不作为本程序的编解码依赖分发。
+Mica 2 的 `GSC1` / `GSA1` 与 PNG/BMP/TIFF 原件重建使用项目自有的 CUDA、Metal 及可移植 C++（`SPD2 CPU`）实现。拟合参数仅来自当前图像的稀疏样本并随帧存储，无需外部模型权重；上方两份嵌入模型继续服务第一代兼容格式。设计调研包括 [DietGPU](https://github.com/facebookresearch/dietgpu) 的并行 rANS、[TurboWave](https://github.com/shrekoverflow/turbowave) 的局部可逆变换、[GDeflate](https://github.com/microsoft/DirectStorage/tree/main/GDeflate) 的并行码流，以及 [preflate-rs](https://github.com/microsoft/preflate-rs) 的原始压缩决策重建。这些项目不作为本程序的编解码依赖分发。
 
 ## Research references · 研究参考
 
