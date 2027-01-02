@@ -6,6 +6,7 @@ how it is decoded. Paths are UTF-8. Put options before positional arguments
 and use `--` before a first path beginning with two hyphens.
 
 ```text
+mica --version
 mica inspect [--json] FILE
 mica list [--json] ARCHIVE
 mica pack [options] OUT.gsc IMAGE

@@ -1,8 +1,8 @@
-# Windows x64 NVIDIA CLI · GPU 2 预览版
+# Windows x64 · Mica 2 CUDA
 
 [使用方法 · Quick start](CUDA-CLI.md) · [Apple silicon Metal](METAL.md) · [构建 Windows 版](WINDOWS.md) · [基准方法](BENCHMARK.md) · [第三方声明](../THIRD-PARTY.md)
 
-Windows CUDA 和 macOS Metal 共用 GSC1 编解码核心，两端可[互读](../tests/cuda/INTEROP.md)。单图保留像素，归档保留完整原件。两个入口都可以在打包时添加 `--fast`，同一个解码器按文件头读取两档结果。旧版 SHC、SRA1 和 SHPACK1 命令保持兼容。v1.3.0 稳定包、GUI 和 SHC 解码 SDK 无法读取预览文件。请保留原件和对应版本的阅读器。
+Windows CUDA 和 macOS Metal 共用 GSC1 编解码核心，两端可[互读](../tests/cuda/INTEROP.md)。单图和归档默认保留完整原件，单张 PNG 可通过 `--pixels` 仅保留像素。两个入口都可以在打包时添加 `--fast`，同一个解码器按文件头读取两档结果。旧版 SHC、SRA1 和 SHPACK1 命令保持兼容。使用新版 Mica Viewer 或 `mica` 读取 GSC1 和 GSA1。第一代 GUI 和 SHC 解码 SDK 支持其原有格式。请保留原件和对应版本的阅读器。
 
 | 目标 | 命令 | 解包得到 |
 |---|---|---|

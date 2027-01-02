@@ -1,5 +1,31 @@
 # Release history · 版本记录
 
+## v2.0.0
+
+**Mica 2 brings the archive browser and image tools together.** Open Mica on an Apple silicon Mac or Mica Viewer on Windows. Browse an archive, preview images in memory, select several files or folders and extract them in one operation. You can also create archives and batch-encode images from the same window.
+
+- **Keep the original.** `mica pack photo.gsc photo.png` preserves the original file. `mica pack photos.gsa photos/` creates an archive. The optional `--pixels` mode for PNG preserves decoded pixels only. Use `mica verify` for a full check. Inspecting a header or listing an index does not verify the payload.
+- **Choose a preset.** Standard uses adaptive PNG prediction when the estimated savings justify the work. Fast keeps the shorter search. Standard can take longer to encode and decode. Packing still verifies the completed archive before publishing it.
+- **Large PNGs may stay at their original size.** To bound memory use, the exact PNG reconstruction path accepts up to 32 MiB of source files and 96 MiB of decoded scanlines per batch, including filter bytes. A single 7680 × 4320 RGBA8 image exceeds the scanline limit even if its PNG file is small. Available host or GPU memory can reduce the working limits further. In original mode, Mica can store the original bytes when reconstruction is unavailable or would not save space. Such files may add a little archive overhead. Extraction still checks SHA-256 and restores every byte. Use the default mode if you need the original file.
+- **Pick a download.** Windows has x86 and x64 CPU packages and an x64 CUDA package. macOS 26+ offers the Apple silicon application ZIP or PKG and a separate CLI ZIP. Linux x86-64 offers CPU and CUDA command lines. CUDA requires a compatible NVIDIA driver. Use `mica --version` and `mica devices` to check your installation.
+- **Compatibility.** GSC1 and GSA1 retain their existing wire formats. The CLI can read SHC and SHPACK1, and the standalone tools include `shc` and `shpack`. Keep your originals until you have verified the archive and tested extraction.
+
+Check downloads against `SHA256SUMS.txt`. Windows executables and the macOS installer are unsigned. Mac applications and command lines use ad hoc signatures and are not notarized.
+
+[Installation](https://github.com/TianQijia/Mica/blob/v2.0.0/README.md) · [CLI reference](https://github.com/TianQijia/Mica/blob/v2.0.0/docs/MICA-CLI.md) · [Third-party notices](https://github.com/TianQijia/Mica/blob/v2.0.0/THIRD-PARTY.md)
+
+**Mica 2 把归档浏览和图片处理放进同一个窗口。** 在 Apple 芯片 Mac 上打开 Mica，在 Windows 上打开 Mica Viewer。可以浏览归档、按需在内存中预览图片、多选文件和目录一次提取，也可以新建归档和批量编码图片。
+
+- **保留原件。** `mica pack photo.gsc photo.png` 保留原始文件，`mica pack photos.gsa photos/` 创建归档。PNG 可选的 `--pixels` 模式仅保留解码后的像素。查看头部或列出索引不会校验全部内容，完整检查请用 `mica verify`。
+- **选择档位。** 标准档会根据预计收益为部分 PNG 调整预测和匹配深度，可能增加编解码耗时。快速档沿用原来的搜索策略。打包仍会回读校验，成功后才交付文件。
+- **大 PNG 可能保持原有大小。** 为限制内存占用，PNG 原件重建每批最多接收 32 MiB 的源文件和 96 MiB 的解码扫描行数据（含每行过滤字节）。例如，一张 7680 × 4320 的 8 位 RGBA 图片即使 PNG 文件很小，解码后的行数据也已超限。主机内存或 GPU 可用预算较低时，实际可处理的批次还会缩小。原件模式下，无法重建或重建后没有空间收益时，Mica 可以直接保存原件，归档头和索引可能使总大小略有增加。提取时仍会核对 SHA-256，逐字节还原文件。需要保留原始文件时请使用默认模式。
+- **选择安装包。** Windows 提供 x86、x64 CPU 版及 x64 CUDA 版。Apple 芯片 Mac 需要 macOS 26 或更高版本，应用可选 ZIP 或 PKG，另有独立命令行包。Linux x86-64 提供 CPU 和 CUDA 命令行包。CUDA 需要兼容的 NVIDIA 驱动。使用 `mica --version` 和 `mica devices` 查看版本与后端。
+- **格式兼容。** GSC1 和 GSA1 的文件格式保持不变。统一命令行可读 SHC 和 SHPACK1，独立工具包保留 `shc` 和 `shpack`。请在验证归档并试提取之前保留原件。
+
+请使用 `SHA256SUMS.txt` 核对下载文件。Windows 程序和 macOS 安装包未签名，Mac 应用和命令行使用本机临时签名，未经 Apple 公证。
+
+[中文安装与使用](https://github.com/TianQijia/Mica/blob/v2.0.0/README.zh-CN.md) · [Windows](https://github.com/TianQijia/Mica/blob/v2.0.0/docs/WINDOWS.md) · [Linux](https://github.com/TianQijia/Mica/blob/v2.0.0/docs/LINUX.md)
+
 ## v1.3.0
 
 **Windows x86 / x64 · macOS 26+ on Apple silicon · Studio 1.6 · Archive 1.7 · SHC decoder 1.3**

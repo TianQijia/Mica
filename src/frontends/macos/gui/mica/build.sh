@@ -71,6 +71,20 @@ if [[ "${1:-}" == --test ]]; then flags+=(-DMC_GUI_TEST=1 -Itests/macos); bundle
 app="$scratch/$bundle"; res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res"
 cp "$ui/Info.plist" "$app/Contents/Info.plist"
+version=$(cat VERSION)
+if [[ "$version" == 2.* ]]; then
+    plutil -replace CFBundleShortVersionString -string "${version%%-*}" "$app/Contents/Info.plist"
+    plutil -replace CFBundleVersion -string "${version%%-*}" "$app/Contents/Info.plist"
+    plutil -insert MicaVersion -string "$version" "$app/Contents/Info.plist"
+fi
+if [[ -n "${MICA_RELEASE_CLI:-}" && "$bundle" == Mica.app ]]; then
+    # On case-insensitive volumes the GUI binary Mica and CLI mica must
+    # live in separate directories. Seal the signed helper with the app.
+    test -x "$MICA_RELEASE_CLI"
+    codesign --verify --strict "$MICA_RELEASE_CLI"
+    mkdir -p "$app/Contents/Helpers"
+    cp "$MICA_RELEASE_CLI" "$app/Contents/Helpers/mica"
+fi
 if [[ "$bundle" == MicaTest.app ]]; then
     plutil -replace CFBundleName -string MicaTest "$app/Contents/Info.plist"
     plutil -replace CFBundleDisplayName -string "Mica UI Tests" "$app/Contents/Info.plist"

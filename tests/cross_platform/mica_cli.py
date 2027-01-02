@@ -59,6 +59,11 @@ def exercise(opt, work):
         return data
 
     assert b"inspect" in invoke("--help")
+    version = (Path(__file__).resolve().parents[2] / "VERSION").read_text("ascii").strip()
+    for tool, expected in ((opt.mica, f"Mica {version}"), (opt.shc, f"Mica Studio {version} (SHC)"),
+                           (opt.shpack, f"Mica Archive {version}")):
+        assert invoke("--version", tool=tool, device="invalid").decode().strip() == expected
+    invoke("--version", "unexpected", fail=True)
     devices = json.loads(invoke("devices", "--backend", opt.backend, device="invalid"))
     assert devices["selected"] == opt.backend, devices
     assert json.loads(invoke("devices", "--cpu"))["selected"] == "cpu"

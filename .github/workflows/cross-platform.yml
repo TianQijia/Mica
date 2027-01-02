@@ -51,6 +51,7 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           python scripts/package-linux.py --build build/linux-x64
+          python -B tests/linux/test_package.py dist/linux/*CPU-CLI.tar.gz
           mkdir package-cpu
           tar xzf dist/linux/*CPU-CLI.tar.gz -C package-cpu
           python -B tests/cross_platform/test_backends.py selftest --bin package-cpu/*CPU-CLI --backend cpu --probe-unavailable cuda --probe-unavailable metal --legacy
@@ -161,6 +162,7 @@ jobs:
           fi
           test -z "$(find rejected-mislabeled -name '*.tar.gz' -print)"
           python scripts/package-linux.py --build build/linux-cuda-x64 --cuda
+          python -B tests/linux/test_package.py dist/linux/*CUDA-CLI.tar.gz --cuda
           mkdir package-cuda
           tar xzf dist/linux/*CUDA-CLI.tar.gz -C package-cuda
           python -B tests/cross_platform/test_backends.py selftest --bin package-cuda/*CUDA-CLI --backend cpu --probe-unavailable cuda --probe-unavailable metal --legacy

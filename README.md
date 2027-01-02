@@ -1,54 +1,114 @@
-<img src="assets/mica-studio.svg" width="56" alt="Mica Studio"> <img src="assets/mica-archive.svg" width="56" alt="Mica Archive">
+<img src="assets/mica-archive.svg" width="56" alt="Mica">
 
-# Mica
+# Mica 2.0.0
 
-Source builds include the [unified `mica` CLI](docs/MICA-CLI.md) and
-[C++ viewer API](docs/MICA-VIEWER.md). Use `mica pack photo.gsc photo.png`
-to preserve an original, or `mica pack photos.gsa photos/` for an archive.
+[中文](README.zh-CN.md) · [Downloads](https://github.com/TianQijia/Mica/releases) · [CLI reference](docs/MICA-CLI.md) · [Build from source](docs/BUILD.md)
 
-[中文安装与使用](README.zh-CN.md) · [Download latest release](https://github.com/TianQijia/Mica/releases/latest) · [Build from source](docs/BUILD.md) · [QOI benchmark](benchmark/)
+Mica works offline. Open **Mica Viewer** on Windows or **Mica** on macOS to browse archives, preview pictures, extract selected files, create archives and batch-encode images. The same `mica` commands work on Windows, macOS and Linux x86-64.
 
-Mica is a pair of offline tools for lossless images and archives on macOS and Windows, with source-built command lines also available on Linux x86-64. Open a single image in **Mica Studio**, or use **Mica Archive** to keep the original file bytes, filenames and folder tree. Both have command-line tools.
-
-| Goal | Choose | What comes back |
+| What you want to keep | Command | What you can restore |
 |---|---|---|
-| Compress and browse images | Studio 1.6 · <code>shc</code> | A PNG with the same decoded RGB or RGBA pixels and dimensions, including RGB under fully transparent pixels |
-| Preserve the exact original files | Archive 1.7 · <code>shpack</code> | The original bytes and relative paths, including embedded EXIF and ICC data, checked with SHA-256 |
-| Read pixels from a native application | [C decoder 1.3](src/decoder/shc.h) | RGB8 or straight RGBA8 in caller-provided memory |
+| One original image | `mica pack photo.gsc photo.png` | Every byte of the input, including embedded metadata and color profiles |
+| A folder of images, documents or other files | `mica pack photos.gsa photos/` | Original file bytes, relative paths and empty directories |
+| Only the decoded pixels of a PNG | `mica pack --pixels pixels.gsc photo.png` | A PNG with the same pixels. The original file bytes cannot be recovered in this mode |
 
-**Choose Archive for backups.** Studio saves decoded pixels to .shc and omits the original container, metadata and color profile. Re-encoding a JPEG as SHC cannot recover detail already lost in the JPEG. Keep the original files and a compatible decoder until you have verified your round trip.
+**For backups, use the default original mode or a GSA archive.** Keep the source files until you have verified the output and tried restoring it. Version 2.0.0 uses the existing GSC1 and GSA1 formats. The [legacy tools](#legacy-tools) remain available for SHC and SHPACK1.
 
-**Second-generation native CLI (source build).** macOS Apple silicon (CPU, [Metal](docs/METAL.md#english)), Windows x64 (CPU, [CUDA](docs/CUDA.md)), and Linux x86-64 (CPU, CUDA) share GSC1 and GSA1. Native CPU SPD2 implements the same image predictors and entropy formats; CUDA needs a compatible NVIDIA driver, not a CUDA Toolkit at runtime. `shc devices` / `shpack devices` reports available backends; use `--backend auto|cpu|metal|cuda` (or `MICA_GPU`) for GSC1/GSA1. `shc pack gsc1` preserves the source file by default; add `--pixels` for PNG pixel mode. `shpack pack --backend cpu out.gsa folder` creates a byte-exact archive. `--fast` favors speed. [Build, package and validate the native CLI](docs/CROSS_PLATFORM_VALIDATION.md). Existing v1.3.0 published packages and first-generation SHC/SHPACK command syntax remain unchanged; no Linux GUI is included.
+## Downloads and installation
 
-## Downloads
+Choose a package under **Assets** for [v2.0.0](https://github.com/TianQijia/Mica/releases/tag/v2.0.0). Download the shared `SHA256SUMS.txt` alongside it. This file covers all eight packages. Match the SHA-256 for your exact filename before extracting or installing. The desktop controls and most messages are in Simplified Chinese.
 
-Choose a file under **Assets** on the [latest release](https://github.com/TianQijia/Mica/releases/latest). All prebuilt tools work offline. The GUI and most runtime messages are in Simplified Chinese.
-
-| System | File | Contents |
+| Platform | Package | Use |
 |---|---|---|
-| Windows 10 (1903+) or 11, x64 | `Mica-*-Windows-x64.zip` | Recommended. Studio, Archive, both CLIs and the 64-bit C decoder SDK |
-| Windows 10 (1903+) or 11, x86 with SSE2 | `Mica-*-Windows-x86.zip` | Both apps and CLIs with the 32-bit C decoder SDK |
-| Apple silicon, macOS 26+ | `Mica-*-macOS-arm64.pkg` | Combined installer for both apps |
-| Apple silicon, macOS 26+ | `Mica-Studio-*.zip` or `Mica-Archive-*.zip` | Individual apps |
-| Apple silicon, macOS 26+ | `Mica-CLI-*.zip` | Standalone shc and shpack with third-party notices |
+| Windows 10 (1903+) or 11, x64 | `Mica-2.0.0-Windows-x64.zip` | Standard CPU build for 64-bit Windows |
+| Windows x64 with a supported NVIDIA GPU | `Mica-2.0.0-Windows-x64-CUDA.zip` | CPU and CUDA |
+| Windows x86 with SSE2 | `Mica-2.0.0-Windows-x86.zip` | 32-bit CPU tools and SDK |
+| Apple silicon, macOS 26+ | `Mica-2.0.0-macOS-arm64.zip` | Drag-and-drop installation of `Mica.app` |
+| Apple silicon, macOS 26+ | `Mica-2.0.0-macOS-arm64.pkg` | Installer for the same `Mica.app` |
+| Apple silicon, macOS 26+ | `Mica-CLI-2.0.0-macOS-arm64.zip` | Standalone command-line tools |
+| Linux x86-64 | `Mica-2.0.0-Linux-x64-CPU-CLI.tar.gz` | CPU command-line tools |
+| Linux x86-64 with a supported NVIDIA GPU | `Mica-2.0.0-Linux-x64-CUDA-CLI.tar.gz` | CPU and CUDA command-line tools |
 
-**Windows** users should extract the whole ZIP. Open `Mica Studio.exe` or `Mica Archive.exe`. Both ZIPs include the command-line tools `shc.exe` and `shpack.exe`. Keep them next to the apps. Run `.\shc.exe --devices` in PowerShell to list adapters. See [Windows usage and builds](docs/WINDOWS.md).
+**Windows.** Extract the whole ZIP into a new folder and open `Mica Viewer.exe`. Keep the matching `mica.exe`, `shc.exe`, `shpack.exe` and the legacy apps `Mica Studio.exe` and `Mica Archive.exe` together. Each ZIP also includes the SHC decoder SDK for its architecture. In PowerShell, run `.\mica.exe --version` from the extracted folder. See the [Windows guide](docs/WINDOWS.md).
 
-**Integrity and signing.** `SHA256SUMS.txt` covers all six packages. Windows executables and the Mac PKG are unsigned. Mac apps and executables use ad hoc signatures without Apple notarization. Checksums verify file contents only. See [Apple guidance](https://support.apple.com/en-us/102445) for Gatekeeper messages, or [build from source](docs/BUILD.md).
+**macOS desktop.** Choose either the app ZIP or the PKG. Extract the app ZIP and drag the entire `Mica.app` into Applications, or open the PKG and follow the installer. Both install the same app with an embedded `mica` command. See [Apple's Gatekeeper guidance](https://support.apple.com/en-us/102445) if macOS displays a warning.
 
-## Use the macOS apps
+**Standalone macOS CLI.** Choose the CLI ZIP if you only need the terminal tools or also want the `shc` and `shpack` compatibility commands. Extract it, open Terminal in the folder containing all three executables and run `./mica --version`. These commands work independently of the desktop app. The macOS 2.0.0 release has no separate Studio or Archive app downloads.
 
-1. Download the desired app ZIP and expand it in Finder. Drag the entire **Mica Studio.app** or **Mica Archive.app** to Applications. To install both, you can instead use the combined PKG and follow Installer. Choose one installation method.
-2. In **Studio**, drop a still image onto the window or press ⌘O. Keep **自动选优** (Auto) or choose a codec and click **压缩为 SHC…** to save. Open a .shc and click **还原为 PNG…** to export. Arrow keys and the left thumbnail strip navigate the folder.
-3. In **Archive**, drop a folder onto the window or choose **新建归档**. Select **智能均衡** for everyday use and save a new .shpack. Open the package and use **校验** to verify, **提取此项** to extract a selection, or **全部解压** to restore the full tree. **优化** writes a separate archive and keeps the original.
+**Linux.** The Linux builds target Ubuntu 24.04 x86-64 and contain command-line tools only. Extract your chosen tarball, then run `./mica --version` inside the extracted directory. Check `RUNTIME-LIBRARIES.txt` for the shared libraries and versions required by the build. See the [Linux guide](docs/LINUX.md).
 
-## Choosing a codec
+CUDA packages require a compatible NVIDIA driver. You can run them without installing the CUDA Toolkit. Run `mica devices` to check which backends are available. Use `--backend cpu` for CPU processing, `--backend metal` on Apple silicon or `--backend cuda` with a CUDA build.
+
+## Using the desktop app
+
+- Drag in a `.gsa` archive or `.gsc` image, or press Ctrl+O on Windows or ⌘O on macOS. Press Space to preview a picture and Esc to return. Previewing an archived image uses memory without extracting it to disk.
+- In an archive, check the files and folders you want. Review the selection before extracting to a new directory. **An empty selection extracts everything.** Focusing a picture for preview leaves the checkboxes unchanged.
+- Press Ctrl+N or ⌘N to create an archive. To encode images as individual GSC files, use Ctrl+E on Windows or ⇧⌘N on macOS. Keep the default mode to export the exact originals later.
+- Use **校验** (Verify) to check contents. Opening a GSC initially reads its header. Previewing a picture alone does not verify the complete original.
+
+## First round trip
+
+The examples assume `mica` is on your `PATH`. From the folder containing the executable, substitute `.\mica.exe` in PowerShell or `./mica` in a macOS or Linux terminal. On macOS and Linux you can also run `export PATH="$PWD:$PATH"` from that folder, then change to your working directory. This affects only the current shell.
+
+Start with a directory called `photos` containing `cover.png` and a subdirectory called `album`. Choose new output paths. Mica will refuse to overwrite existing files or directories. **Packing takes the output first. Unpacking takes the input first.**
+
+~~~sh
+mica --version
+mica devices
+mica pack cover.gsc photos/cover.png
+mica inspect --json cover.gsc
+mica verify cover.gsc
+mica unpack cover.gsc restored-cover.png
+~~~
+
+Create an archive, check its contents and restore just two entries, or the whole tree.
+
+~~~sh
+mica pack --jobs 4 --progress photos.gsa photos/
+mica list photos.gsa
+mica verify photos.gsa
+mica unpack photos.gsa selected cover.png album
+mica unpack photos.gsa restored
+~~~
+
+A single input directory contributes its contents, so use `cover.png` and `album` exactly as listed. GSA selections are case-sensitive. Selecting a directory includes its descendants. Duplicate or overlapping selections are extracted once. A missing or invalid name fails the operation before publication. Selective extraction verifies the chosen files. Run `verify` to check the entire archive.
+
+For one GSC per supported image, including images in subdirectories, use batch mode.
+
+~~~sh
+mica pack --batch frames photos/
+mica unpack --batch frames restored-images
+~~~
+
+`inspect` and `list` read metadata without initializing a GPU. They do not check the full contents. Use `--fast` to shorten packing trials or `--jobs 1` through `--jobs 8` to set the job budget. See the [CLI reference](docs/MICA-CLI.md) for options, JSON and progress records.
+
+GSA preserves file content and names. It skips `.DS_Store` and rejects symbolic links. File timestamps, ACLs, extended attributes and resource forks are outside its scope. See [GSA1](docs/GSA1.md) for limits and permission handling.
+
+## Legacy tools
+
+`mica` can inspect, verify and unpack older SHC images and SHPACK1 archives. It can also list SHPACK1 entries. SHC exports to PNG. For an older archive, select at most one file or folder at a time, or omit the selection to extract all entries.
+
+~~~sh
+mica unpack drawing.shc drawing.png
+mica list art.shpack
+mica verify art.shpack
+mica unpack art.shpack old-files
+~~~
+
+**Mica Studio** and **Mica Archive** are the first-generation desktop apps. Their compatibility commands, `shc` and `shpack`, retain the original syntax. Use the [C decoder](src/decoder/shc.h) for SHC pixels. For GSC and GSA integration, see the [C++ viewer API](docs/MICA-VIEWER.md) and [single-image API](docs/MICA-IMAGE-API.md).
+
+<details>
+<summary>First-generation guide for Studio, Archive, shc and shpack</summary>
+
+The following settings and examples apply to the original `.shc` and `.shpack` workflows. Studio stores decoded RGB or RGBA pixels, including RGB under fully transparent pixels, and omits the original container and color profile. Archive restores the original files and checks their SHA-256 digests.
+
+### Choosing a legacy codec
 
 Studio and Archive share 26 choices. [Windows](benchmark/2026-12-30-windows-x64-rtx5060/menu.md) and [Mac](benchmark/2026-12-30-macos-m4/menu.md) each use their own QOI measurements. Windows x86, x64 and all adapters share the Windows x64 results. Higher is better for size, encoding speed and decoding speed, with FUS1 set to 100. ◆ marks the platform’s Pareto frontier on 2,843 images. An asterisk marks a 13-image sample. A dash indicates Auto or no local measurement. [Compare both platforms](benchmark/summary.md).
 
 TUR1, SPD1, dual selection, JPEG XL and WebP run on the CPU. MGD1, HUE1 and VIV1 use GPU training. PYM1 and PYF1 offer both CPU and GPU implementations. CPU-only systems have 21 options. Archive supports GPU assistance for cross-image differences and optional Zstandard matching. Archives can be decoded on the CPU.
 
-### Pixel codecs
+#### Pixel codecs
 
 Open a single-frame 8-bit **.jxl** or **.webp** in either app or CLI. Studio offers lossless JPEG XL and WebP in **压缩方式**. In Archive choose **像素编码** when creating or optimizing a package. These settings control the image stream inside `.shc` or `.shpack`. Studio exports PNG, while Archive restores the exact original files, including images it stores as ordinary data.
 
@@ -71,42 +131,15 @@ Run `shpack --codecs` for the full list. Studio samples up to 65,536 pixels with
 
 The last two presets allow manual overrides with `--codec`. Archive can choose ordinary storage after including reconstruction costs.
 
-**Archive concurrency.** In Mica Archive, choose 并发任务 on macOS or 并发 on Windows. Auto uses half the logical CPU count, rounded down and clamped to 1–6. Choose 1–8 to set the file task limit for packing, optimizing, verifying and extracting. The equivalent CLI option is `--jobs N`. Internal codec threads can raise the process thread count. For independent CPU packing, choose Balanced and check 独立 CPU. This disables cross-image references and selects CPU processing. The default keeps cross-image search. For a repeatable codec use `shpack pack --cpu --jobs 5 --independent --codec speed out.shpack folder`. Studio and `shc` handle one image at a time.
+**Archive concurrency.** In Mica Archive, choose 并发任务 on macOS or 并发 on Windows. Auto uses half the logical CPU count, rounded down and clamped to 1–6. Choose 1–8 to set the file task limit for packing, optimizing, verifying and extracting. The equivalent CLI option is `--jobs N`. Internal codec threads can raise the process thread count. For independent CPU packing, choose Balanced and check 独立 CPU. This disables cross-image references and selects CPU processing. The default keeps cross-image search. For a repeatable codec use `shpack pack --cpu --jobs 5 --independent --codec speed out.shpack folder`. Studio and `shc` process one SHC image at a time.
 
-**Compatibility.** Existing files still open. New streams such as TUR1 and QCH1 require Archive 1.6 even when wrapped in IMG1. New JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `shpack pack --fast`. Optimizing a package can retain its existing streams.
+**Reader requirements.** Streams such as TUR1 and QCH1 require Archive 1.6 even when wrapped in IMG1. JXL1 and WBP1 streams require Studio 1.5, libshc 1.3 or Archive 1.4 for their respective formats. To share a single image with an older reader, use `shc pack fusion`. To repackage for an older Archive, extract the originals and create a fresh package with `shpack pack --fast`. Optimizing a package can retain its existing streams.
 
 To try cross-image compression after an independent pack, run `shpack optimize --cpu --jobs 5 --cross-image out.shpack optimized.shpack`. The output keeps the original archive bytes if the second pass saves no space. Choose a new output name for each run.
 
-## Install the macOS CLI
+### Legacy command examples
 
-Download the CLI ZIP and SHA256SUMS.txt to Downloads. From Terminal, verify the ZIP and install the two executables for your own account. Keep the original ZIP for the checksum step. The commands extract it into a fresh temporary directory.
-
-~~~sh
-cd "$HOME/Downloads"
-cli="$(awk '$2 ~ /^Mica-CLI-[0-9][A-Za-z0-9.-]*-macOS-arm64[.]zip$/ {print $2; exit}' SHA256SUMS.txt)"
-test -n "$cli" && grep -F "  $cli" SHA256SUMS.txt | shasum -a 256 -c -
-~~~
-
-Continue only if the check prints OK.
-
-~~~sh
-stage="$(mktemp -d)"
-ditto -x -k "$cli" "$stage"
-mkdir -p "$HOME/.local/mica/bin"
-install -m 755 "$stage/Mica-CLI/shc" "$stage/Mica-CLI/shpack" "$HOME/.local/mica/bin/"
-for doc in LICENSE.txt THIRD-PARTY.txt PROVENANCE.md; do
-  if [ -f "$stage/Mica-CLI/$doc" ]; then cp "$stage/Mica-CLI/$doc" "$HOME/.local/mica/"; fi
-done
-export PATH="$HOME/.local/mica/bin:$PATH"
-shc --version
-shpack --version
-~~~
-
-For future zsh sessions, add the export line above once to ~/.zshrc. If you installed the GUI apps or ran `make build`, a second option is to run [scripts/install-cli.sh](scripts/install-cli.sh) from a checkout. It creates launchers in ~/.local/bin, looking for installed apps before local builds. Keep those apps in place and add ~/.local/bin to your PATH. Choose either the standalone binaries or the launchers.
-
-## First round trip
-
-For Windows, use the [PowerShell examples](docs/WINDOWS.md). On macOS, run these commands from a directory containing drawing.png. These commands create a fresh output directory and leave your input unchanged.
+These examples use the compatibility commands. Run them in a macOS or Linux shell from a directory containing `drawing.png`.
 
 ~~~sh
 out="$(mktemp -d)"
@@ -123,21 +156,9 @@ shpack unpack "$out/smaller.shpack" "$out/restored"
 cmp drawing.png "$out/restored/drawing.png"
 ~~~
 
-- The last command succeeds silently when the two files are byte-identical. For a folder, supply its path in place of drawing.png to shpack pack. A single input folder contributes its contents as the archive root.
-- **shc info** checks the SHC structure and file checksums without decoding pixels. **shc verify** also decodes and checks every color and alpha sample.
-- Existing output paths are refused. New archives skip Finder's .DS_Store files. Optimization retains all existing entries. Archive preserves empty directories and relative names. macOS retains basic permission bits, while Windows maps the read-only attribute. Symlinks, file timestamps, ACLs, extended attributes and resource forks are outside its scope.
-- **--max --budget 60** allows 60 seconds for additional trials. A running trial may finish after this budget. Normal processing and verification take additional time.
-- Run **shc --formats** or **shpack --formats** to list the shared still-image formats. **--limits** reports the current memory budget. With enough memory, Windows x64 and Apple silicon support 16K UHD and 16,384 × 16,384 images. Limits are 32,768 pixels per side, 268,435,456 total pixels and 512 MiB per input image. The x86 image budget is capped at 1,024 MiB and permits fewer pixels. Archive can keep larger files as ordinary data.
+The final `cmp` succeeds silently when the restored file is byte-identical. For SHC, `shc info` checks structure and checksums. `shc verify` also decodes and checks the pixels. The `shpack` option `--max --budget 60` allows 60 seconds for additional trials. Encoding, verification and a trial already underway can take longer. Run `shc --formats` or `shpack --formats` for supported still images and `--limits` for the memory budget.
 
-For example, to give Studio a WebP image and try JPEG XL e3, or to use WebP inside an archive of a drawing, run the following with your own inputs. Both commands create new files.
-
-~~~sh
-shc pack jxl photo.webp "$out/photo.shc"
-shpack pack --codec webp "$out/sketch.shpack" sketch.bmp
-shpack info "$out/sketch.shpack"
-~~~
-
-## Nested archives
+### Nested legacy archives
 
 An existing .shc or .shpack can go inside another .shpack. In Archive, choose **新建归档** and select the inner archive. Dropping a single .shpack on the window opens it for inspection. Extract each level separately. The outer archive stores the inner package as a file, so compression gains may be small. Verify the inner package separately if you need to check its contents.
 
@@ -152,9 +173,11 @@ shpack unpack "$out/level1/art.shpack" "$out/level2"
 cmp drawing.png "$out/level2/drawing.png"
 ~~~
 
+</details>
+
 ## Development and notices
 
-The [Windows](src/frontends/windows) and [macOS](src/frontends/macos) frontends each have CLI and GUI entry points. The [engine](src/engine) groups image codecs, archive handling, GPU backends and platform services. The [test suites](tests) exercise these components and their integration.
+The [Windows](src/frontends/windows) and [macOS](src/frontends/macos) frontends each have CLI and GUI entry points. [Linux](src/frontends/linux) has a CLI entry point. The [engine](src/engine) groups image codecs, archive handling, GPU backends and platform services. The [test suites](tests) exercise these components and their integration.
 
 Anyone with a GitHub account can [fork Mica](https://github.com/TianQijia/Mica/fork) and propose changes through a pull request. No invitation is needed. See the [contribution guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [private security reporting instructions](SECURITY.md).
 

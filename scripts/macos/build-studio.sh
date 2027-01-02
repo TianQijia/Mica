@@ -37,6 +37,7 @@ fi
 } > "$scratch/weights.inc"
 # Reuse the same compiled backend in AppKit and in the pre-install tests.
 flags=(-std=c++17 -O3 -ffp-contract=off -fobjc-arc -fblocks -DNDEBUG "${backend[@]}"
+       "-DMICA_VERSION=\"$(<VERSION)\""
        -I"$jxl/include" -DJXL_STATIC_DEFINE -DJXL_THREADS_STATIC_DEFINE -DJXL_CMS_STATIC_DEFINE
        -mmacosx-version-min=26.0 -I"$scratch" -I"$webp/include" -I"$png/include" -I"$jpg/include")
 libs=("$webp/lib/libwebp.a" "$webp/lib/libsharpyuv.a" "$jxl/libmica-jxl.a" "$jpg/lib/libturbojpeg.a" "$png/lib/libpng.a" -lz
