@@ -1,0 +1,93 @@
+{
+ "case": "rgba-small.png",
+ "backend": "cuda",
+ "kind": "gsc",
+ "opts": [],
+ "limit": 0,
+ "exe": "3a3e852df44fca4b8fded8b653cd87799cead007df1afc453cf20b384af8024a",
+ "src": {
+  "name": "rgba-small.png",
+  "size": 18428364,
+  "sha256": "bc4fa948934b48efd53cf56e03c38bc764c9d0f1d62874d184bea18129ca0f76",
+  "channels": 4,
+  "rows": 132714720,
+  "pixelSHA": "732e5618fa9f62bca51823bffbdb28c5ddc4fb179ccb88eaf7adae49f949cbe1",
+  "zlibLevel": 6
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 162.31,
+  "peak": 205008896,
+  "rc": 0,
+  "stats": {
+   "wall_us": 128245,
+   "verify_us": 9749,
+   "readback_us": 0,
+   "cpu_tasks": 5,
+   "gpu_tasks": 1,
+   "cpu_verify_bytes": 55285092,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 55771136
+  }
+ },
+ "packed": 18428432,
+ "archiveSha": "213c02669665e1f89051a508826c855bb3afa5e56865bb428907b6363dd87592",
+ "ratio": 100.0,
+ "method": 0,
+ "stages": [
+  "读取目录或文件头",
+  "读取数据",
+  "编码",
+  "校验",
+  "写入文件",
+  "保存文件",
+  "编码完成"
+ ],
+ "verify": {
+  "ms": 57.76,
+  "peak": 47427584,
+  "rc": 0,
+  "stats": {
+   "wall_us": 18845,
+   "verify_us": 8598,
+   "readback_us": 0,
+   "cpu_tasks": 2,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 18428364,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 63.83,
+  "peak": 47480832,
+  "rc": 0,
+  "stats": {
+   "wall_us": 28729,
+   "verify_us": 8316,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 18428364,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "bc4fa948934b48efd53cf56e03c38bc764c9d0f1d62874d184bea18129ca0f76",
+ "originalExact": true
+}

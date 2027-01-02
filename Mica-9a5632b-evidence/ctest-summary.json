@@ -1,0 +1,705 @@
+{
+  "head": "9a5632bc182faef3f3e8b80c3197300a6cc70223",
+  "tree": "3eafda682acffe0234f8c4f2f3ada6181a05c1f8",
+  "parent": "7e22e2ca81caa354c8632d9d08c307265f115f5f",
+  "git_clean": true,
+  "systems": {
+    "win-cpu": {
+      "passed": 33,
+      "skipped": [
+        "d3d11_amd"
+      ],
+      "failed": 0,
+      "elapsed_s": 110.1,
+      "cases": [
+        {
+          "test": "d3d11_auto",
+          "state": "Passed",
+          "elapsed_s": 0.8
+        },
+        {
+          "test": "d3d11_nvidia",
+          "state": "Passed",
+          "elapsed_s": 0.78
+        },
+        {
+          "test": "d3d11_amd",
+          "state": "Skipped",
+          "elapsed_s": 0.4
+        },
+        {
+          "test": "d3d11_intel",
+          "state": "Passed",
+          "elapsed_s": 1.04
+        },
+        {
+          "test": "d3d11_cpu",
+          "state": "Passed",
+          "elapsed_s": 0.29
+        },
+        {
+          "test": "d3d11_invalid",
+          "state": "Passed",
+          "elapsed_s": 0.28
+        },
+        {
+          "test": "benchmark_fixture",
+          "state": "Passed",
+          "elapsed_s": 23.88
+        },
+        {
+          "test": "spd2_backend_policy",
+          "state": "Passed",
+          "elapsed_s": 0.05
+        },
+        {
+          "test": "spd2_mpr1",
+          "state": "Passed",
+          "elapsed_s": 0.11
+        },
+        {
+          "test": "spd2_simd",
+          "state": "Passed",
+          "elapsed_s": 0.43
+        },
+        {
+          "test": "spd2_vectors",
+          "state": "Passed",
+          "elapsed_s": 1.26
+        },
+        {
+          "test": "spd2_frames",
+          "state": "Passed",
+          "elapsed_s": 10.62
+        },
+        {
+          "test": "spd2_cli",
+          "state": "Passed",
+          "elapsed_s": 8.62
+        },
+        {
+          "test": "windows_paths",
+          "state": "Passed",
+          "elapsed_s": 0.06
+        },
+        {
+          "test": "gsc_tiff_layout",
+          "state": "Passed",
+          "elapsed_s": 0.16
+        },
+        {
+          "test": "gsc_png_metadata",
+          "state": "Passed",
+          "elapsed_s": 0.04
+        },
+        {
+          "test": "gsc_png_export",
+          "state": "Passed",
+          "elapsed_s": 0.04
+        },
+        {
+          "test": "gsc_source_layout",
+          "state": "Passed",
+          "elapsed_s": 0.03
+        },
+        {
+          "test": "predict",
+          "state": "Passed",
+          "elapsed_s": 0.08
+        },
+        {
+          "test": "formats",
+          "state": "Passed",
+          "elapsed_s": 0.78
+        },
+        {
+          "test": "jpeg_exact",
+          "state": "Passed",
+          "elapsed_s": 0.82
+        },
+        {
+          "test": "mgd",
+          "state": "Passed",
+          "elapsed_s": 2.15
+        },
+        {
+          "test": "gpu",
+          "state": "Passed",
+          "elapsed_s": 2.57
+        },
+        {
+          "test": "windows_archive",
+          "state": "Passed",
+          "elapsed_s": 1.19
+        },
+        {
+          "test": "windows_studio",
+          "state": "Passed",
+          "elapsed_s": 6.7
+        },
+        {
+          "test": "windows_gui",
+          "state": "Passed",
+          "elapsed_s": 7.14
+        },
+        {
+          "test": "commands",
+          "state": "Passed",
+          "elapsed_s": 0.37
+        },
+        {
+          "test": "convert",
+          "state": "Passed",
+          "elapsed_s": 11.22
+        },
+        {
+          "test": "parity",
+          "state": "Passed",
+          "elapsed_s": 6.08
+        },
+        {
+          "test": "menu",
+          "state": "Passed",
+          "elapsed_s": 8.4
+        },
+        {
+          "test": "nested",
+          "state": "Passed",
+          "elapsed_s": 0.45
+        },
+        {
+          "test": "optimize",
+          "state": "Passed",
+          "elapsed_s": 2.66
+        },
+        {
+          "test": "archive_edges",
+          "state": "Passed",
+          "elapsed_s": 7.07
+        },
+        {
+          "test": "shc",
+          "state": "Passed",
+          "elapsed_s": 3.5
+        }
+      ],
+      "files": {
+        "win-cpu-build.log": "baa2d828c4b2029941ce5fd5c610d9e5d155dafe099d0ec52bbe1fde2a522540",
+        "win-cpu-ctest.log": "d48f0187dbfca66dd1211e9dc468a6021e84471d1adb631affcf22ccd5ca0cee"
+      }
+    },
+    "win-cuda": {
+      "passed": 49,
+      "skipped": [
+        "d3d11_amd"
+      ],
+      "failed": 0,
+      "elapsed_s": 186.14,
+      "cases": [
+        {
+          "test": "d3d11_auto",
+          "state": "Passed",
+          "elapsed_s": 0.9
+        },
+        {
+          "test": "d3d11_nvidia",
+          "state": "Passed",
+          "elapsed_s": 0.83
+        },
+        {
+          "test": "d3d11_amd",
+          "state": "Skipped",
+          "elapsed_s": 0.41
+        },
+        {
+          "test": "d3d11_intel",
+          "state": "Passed",
+          "elapsed_s": 1.07
+        },
+        {
+          "test": "d3d11_cpu",
+          "state": "Passed",
+          "elapsed_s": 0.3
+        },
+        {
+          "test": "d3d11_invalid",
+          "state": "Passed",
+          "elapsed_s": 0.3
+        },
+        {
+          "test": "benchmark_fixture",
+          "state": "Passed",
+          "elapsed_s": 18.79
+        },
+        {
+          "test": "spd2_backend_policy",
+          "state": "Passed",
+          "elapsed_s": 0.04
+        },
+        {
+          "test": "spd2_mpr1",
+          "state": "Passed",
+          "elapsed_s": 0.1
+        },
+        {
+          "test": "spd2_simd",
+          "state": "Passed",
+          "elapsed_s": 0.45
+        },
+        {
+          "test": "spd2_vectors",
+          "state": "Passed",
+          "elapsed_s": 1.23
+        },
+        {
+          "test": "spd2_frames",
+          "state": "Passed",
+          "elapsed_s": 10.95
+        },
+        {
+          "test": "spd2_cli",
+          "state": "Passed",
+          "elapsed_s": 9.59
+        },
+        {
+          "test": "spd2_cpu_cuda",
+          "state": "Passed",
+          "elapsed_s": 22.99
+        },
+        {
+          "test": "cuda_native",
+          "state": "Passed",
+          "elapsed_s": 1.05
+        },
+        {
+          "test": "cuda_device_check",
+          "state": "Passed",
+          "elapsed_s": 0.13
+        },
+        {
+          "test": "cuda_archive_check",
+          "state": "Passed",
+          "elapsed_s": 0.14
+        },
+        {
+          "test": "cuda_reference",
+          "state": "Passed",
+          "elapsed_s": 1.61
+        },
+        {
+          "test": "cuda_png",
+          "state": "Passed",
+          "elapsed_s": 1.63
+        },
+        {
+          "test": "cuda_archive",
+          "state": "Passed",
+          "elapsed_s": 4.44
+        },
+        {
+          "test": "cuda_archive_png",
+          "state": "Passed",
+          "elapsed_s": 4.57
+        },
+        {
+          "test": "cuda_tiff_native",
+          "state": "Passed",
+          "elapsed_s": 14.83
+        },
+        {
+          "test": "cuda_archive_fast",
+          "state": "Passed",
+          "elapsed_s": 3.34
+        },
+        {
+          "test": "cuda_image_reference",
+          "state": "Passed",
+          "elapsed_s": 8.6
+        },
+        {
+          "test": "cuda_interop",
+          "state": "Passed",
+          "elapsed_s": 8.8
+        },
+        {
+          "test": "cuda_batch",
+          "state": "Passed",
+          "elapsed_s": 4.6
+        },
+        {
+          "test": "cuda_cpu_mixed_documents",
+          "state": "Passed",
+          "elapsed_s": 3.01
+        },
+        {
+          "test": "cuda_cpu_ordinary",
+          "state": "Passed",
+          "elapsed_s": 0.92
+        },
+        {
+          "test": "cuda_common_sources",
+          "state": "Passed",
+          "elapsed_s": 6.01
+        },
+        {
+          "test": "cuda_source_exact",
+          "state": "Passed",
+          "elapsed_s": 7.95
+        },
+        {
+          "test": "windows_paths",
+          "state": "Passed",
+          "elapsed_s": 0.03
+        },
+        {
+          "test": "gsc_tiff_layout",
+          "state": "Passed",
+          "elapsed_s": 0.17
+        },
+        {
+          "test": "gsc_png_metadata",
+          "state": "Passed",
+          "elapsed_s": 0.04
+        },
+        {
+          "test": "gsc_png_export",
+          "state": "Passed",
+          "elapsed_s": 0.05
+        },
+        {
+          "test": "gsc_source_layout",
+          "state": "Passed",
+          "elapsed_s": 0.03
+        },
+        {
+          "test": "predict",
+          "state": "Passed",
+          "elapsed_s": 0.08
+        },
+        {
+          "test": "formats",
+          "state": "Passed",
+          "elapsed_s": 0.82
+        },
+        {
+          "test": "jpeg_exact",
+          "state": "Passed",
+          "elapsed_s": 0.82
+        },
+        {
+          "test": "mgd",
+          "state": "Passed",
+          "elapsed_s": 2.15
+        },
+        {
+          "test": "gpu",
+          "state": "Passed",
+          "elapsed_s": 2.6
+        },
+        {
+          "test": "windows_archive",
+          "state": "Passed",
+          "elapsed_s": 1.18
+        },
+        {
+          "test": "windows_studio",
+          "state": "Passed",
+          "elapsed_s": 6.63
+        },
+        {
+          "test": "commands",
+          "state": "Passed",
+          "elapsed_s": 0.33
+        },
+        {
+          "test": "convert",
+          "state": "Passed",
+          "elapsed_s": 6.17
+        },
+        {
+          "test": "parity",
+          "state": "Passed",
+          "elapsed_s": 3.71
+        },
+        {
+          "test": "menu",
+          "state": "Passed",
+          "elapsed_s": 8.05
+        },
+        {
+          "test": "nested",
+          "state": "Passed",
+          "elapsed_s": 0.43
+        },
+        {
+          "test": "optimize",
+          "state": "Passed",
+          "elapsed_s": 2.68
+        },
+        {
+          "test": "archive_edges",
+          "state": "Passed",
+          "elapsed_s": 6.94
+        },
+        {
+          "test": "shc",
+          "state": "Passed",
+          "elapsed_s": 3.56
+        }
+      ],
+      "files": {
+        "win-cuda-build.log": "b2df0832a4b1f3d212997214e4060ef8696f100e7f9718c0d47813f1949e27f9",
+        "win-cuda-ctest.log": "772b6dfe101b5bfe441b739295216831a3b0ab85789c8265782f07a91b059ccf"
+      }
+    },
+    "linux-cpu": {
+      "passed": 13,
+      "skipped": [],
+      "failed": 0,
+      "elapsed_s": 12.26,
+      "cases": [
+        {
+          "test": "benchmark_fixture",
+          "state": "Passed",
+          "elapsed_s": 1.63
+        },
+        {
+          "test": "spd2_backend_policy",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "spd2_mpr1",
+          "state": "Passed",
+          "elapsed_s": 0.07
+        },
+        {
+          "test": "spd2_simd",
+          "state": "Passed",
+          "elapsed_s": 0.39
+        },
+        {
+          "test": "spd2_vectors",
+          "state": "Passed",
+          "elapsed_s": 1.1
+        },
+        {
+          "test": "spd2_frames",
+          "state": "Passed",
+          "elapsed_s": 3.1
+        },
+        {
+          "test": "spd2_cli",
+          "state": "Passed",
+          "elapsed_s": 5.49
+        },
+        {
+          "test": "spd2_posix_stage",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "spd2_posix_names",
+          "state": "Passed",
+          "elapsed_s": 0.09
+        },
+        {
+          "test": "spd2_posix_sources",
+          "state": "Passed",
+          "elapsed_s": 0.16
+        },
+        {
+          "test": "linux_cli",
+          "state": "Passed",
+          "elapsed_s": 0.18
+        },
+        {
+          "test": "linux_mixed_ordered",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "linux_gsa_cpu_block",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        }
+      ],
+      "files": {
+        "linux-cpu-build.log": "ec00ce3547fd15e00091018b6c1d9905293bc3c2ef772aa066b28344caddeeae",
+        "linux-cpu-ctest.log": "fddf5a2f101797492ac9731a127b5d3e878d55f4e1801e77c0453cdcd860e383"
+      }
+    },
+    "linux-cuda": {
+      "passed": 32,
+      "skipped": [],
+      "failed": 0,
+      "elapsed_s": 136.91,
+      "cases": [
+        {
+          "test": "benchmark_fixture",
+          "state": "Passed",
+          "elapsed_s": 1.6
+        },
+        {
+          "test": "spd2_backend_policy",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "spd2_mpr1",
+          "state": "Passed",
+          "elapsed_s": 0.07
+        },
+        {
+          "test": "spd2_simd",
+          "state": "Passed",
+          "elapsed_s": 0.38
+        },
+        {
+          "test": "spd2_vectors",
+          "state": "Passed",
+          "elapsed_s": 0.99
+        },
+        {
+          "test": "spd2_frames",
+          "state": "Passed",
+          "elapsed_s": 2.94
+        },
+        {
+          "test": "spd2_cli",
+          "state": "Passed",
+          "elapsed_s": 7.08
+        },
+        {
+          "test": "spd2_cpu_cuda",
+          "state": "Passed",
+          "elapsed_s": 25.32
+        },
+        {
+          "test": "spd2_posix_stage",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "spd2_posix_names",
+          "state": "Passed",
+          "elapsed_s": 0.08
+        },
+        {
+          "test": "spd2_posix_sources",
+          "state": "Passed",
+          "elapsed_s": 0.14
+        },
+        {
+          "test": "cuda_native",
+          "state": "Passed",
+          "elapsed_s": 0.62
+        },
+        {
+          "test": "cuda_device_check",
+          "state": "Passed",
+          "elapsed_s": 0.21
+        },
+        {
+          "test": "cuda_archive_check",
+          "state": "Passed",
+          "elapsed_s": 0.19
+        },
+        {
+          "test": "cuda_reference",
+          "state": "Passed",
+          "elapsed_s": 1.29
+        },
+        {
+          "test": "cuda_png",
+          "state": "Passed",
+          "elapsed_s": 1.28
+        },
+        {
+          "test": "cuda_archive",
+          "state": "Passed",
+          "elapsed_s": 6.34
+        },
+        {
+          "test": "cuda_archive_png",
+          "state": "Passed",
+          "elapsed_s": 6.16
+        },
+        {
+          "test": "cuda_tiff_native",
+          "state": "Passed",
+          "elapsed_s": 21.09
+        },
+        {
+          "test": "cuda_archive_fast",
+          "state": "Passed",
+          "elapsed_s": 4.13
+        },
+        {
+          "test": "cuda_image_reference",
+          "state": "Passed",
+          "elapsed_s": 10.81
+        },
+        {
+          "test": "cuda_interop",
+          "state": "Passed",
+          "elapsed_s": 11.48
+        },
+        {
+          "test": "cuda_batch",
+          "state": "Passed",
+          "elapsed_s": 6.91
+        },
+        {
+          "test": "cuda_cpu_mixed_documents",
+          "state": "Passed",
+          "elapsed_s": 3.47
+        },
+        {
+          "test": "cuda_cpu_ordinary",
+          "state": "Passed",
+          "elapsed_s": 1.07
+        },
+        {
+          "test": "cuda_common_sources",
+          "state": "Passed",
+          "elapsed_s": 9.89
+        },
+        {
+          "test": "cuda_source_exact",
+          "state": "Passed",
+          "elapsed_s": 12.57
+        },
+        {
+          "test": "linux_cli",
+          "state": "Passed",
+          "elapsed_s": 0.31
+        },
+        {
+          "test": "linux_mixed_ordered",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "linux_gsa_cpu_block",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "cuda_linux_probe",
+          "state": "Passed",
+          "elapsed_s": 0.18
+        },
+        {
+          "test": "cuda_linux_ptx",
+          "state": "Passed",
+          "elapsed_s": 0.2
+        }
+      ],
+      "files": {
+        "linux-cuda-build.log": "bf005ed995c942d00b3174317bd12e6e66581178bedfce2e2fa787af4a0ca23f",
+        "linux-cuda-ctest.log": "2e2ce0ef2a04fad94c7875f421c860ec5dd1796286044a7b0f10843c33a5f188"
+      }
+    }
+  }
+}

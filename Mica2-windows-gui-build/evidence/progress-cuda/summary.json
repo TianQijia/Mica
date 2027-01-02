@@ -1,0 +1,208 @@
+{
+  "backend": "cuda",
+  "executable": "WORKSPACE/Mica2-windows-gui\\build\\cuda\\bin\\Mica Viewer.exe",
+  "sha256": "7d43d685e0de7e641e88174f1d1dae2f8f789af6661bae183099d1c4ba654aea",
+  "scriptSha256": "b28cc8aac9812d9accc94147e84ae700665e556342ffcd4aa0b5ad4a304c2d56",
+  "fixture": "build/fixtures/input/images/rgb.bmp",
+  "imageSha256": "fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3",
+  "frameCount": 240,
+  "original4KSha256": "58b6b23ce4b150de422e1b5701ee192103ef41a22a5486f6c14959e04cd91e7b",
+  "devices": [
+    {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "gsa-pack",
+      "visiblePercents": [
+        21,
+        50,
+        76,
+        76
+      ],
+      "marquee": true,
+      "terminal": {
+        "status": "完成 · WORKSPACE/Mica-进度-8g6go21b\\240.gsa",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 329
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 1376256
+    },
+    {
+      "name": "gsa-verify",
+      "visiblePercents": [
+        0,
+        65,
+        98
+      ],
+      "marquee": true,
+      "terminal": {
+        "status": "校验通过",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 219
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsa-unpack",
+      "visiblePercents": [
+        0,
+        9,
+        26,
+        34,
+        43,
+        51,
+        58,
+        86,
+        86
+      ],
+      "marquee": true,
+      "terminal": {
+        "status": "完成 · WORKSPACE/Mica-进度-8g6go21b\\提取",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 422
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsa-cancel",
+      "visiblePercents": [
+        0,
+        24
+      ],
+      "marquee": true,
+      "terminal": {
+        "status": "已取消",
+        "percent": 0,
+        "barPosition": 0,
+        "visible": false,
+        "marquee": false,
+        "published": false,
+        "elapsedMs": 187
+      },
+      "cancelledAt": 24,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsc-pack",
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "status": "完成 · WORKSPACE/Mica-进度-8g6go21b\\4K.gsc",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 172
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 59375616
+    },
+    {
+      "name": "gsc-verify",
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "status": "校验通过",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 172
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 33685504
+    },
+    {
+      "name": "gsc-export",
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "status": "完成 · WORKSPACE/Mica-进度-8g6go21b\\4K-原件.bmp",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 140
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 33685504
+    }
+  ],
+  "exactExtracted": 240,
+  "cancelRollback": true,
+  "exact4K": true,
+  "result": "pass"
+}

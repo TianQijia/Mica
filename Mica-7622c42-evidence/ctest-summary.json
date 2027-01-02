@@ -1,0 +1,116 @@
+{
+  "head": "7622c42477b841d2f9a787d6fb98a1dc44347e14",
+  "tree": "3dd38cc722c2cc2e5e5ede7d84f0e90c31e0d283",
+  "parent": "9a5632bc182faef3f3e8b80c3197300a6cc70223",
+  "git_clean": true,
+  "systems": {
+    "win-cpu": {
+      "passed": 2,
+      "skipped": [],
+      "failed": 0,
+      "elapsed_s": 24.33,
+      "cases": [
+        {
+          "test": "spd2_backend_policy",
+          "state": "Passed",
+          "elapsed_s": 0.06
+        },
+        {
+          "test": "spd2_cli",
+          "state": "Passed",
+          "elapsed_s": 24.26
+        }
+      ],
+      "files": {
+        "win-cpu-build.log": "5ad0b439a2c1d3e3936c13609dd97d322ed284e73face34fc2674d5de5dafbad",
+        "win-cpu-ctest.log": "bb573ebcc301bbadb6630c4237124bf081f9bd8853b207b9899c351cb2e7d2ff"
+      }
+    },
+    "win-cuda": {
+      "passed": 3,
+      "skipped": [],
+      "failed": 0,
+      "elapsed_s": 34.18,
+      "cases": [
+        {
+          "test": "spd2_backend_policy",
+          "state": "Passed",
+          "elapsed_s": 0.04
+        },
+        {
+          "test": "spd2_cpu_cuda",
+          "state": "Passed",
+          "elapsed_s": 33.25
+        },
+        {
+          "test": "cuda_cpu_ordinary",
+          "state": "Passed",
+          "elapsed_s": 0.88
+        }
+      ],
+      "files": {
+        "win-cuda-build.log": "833f9cd2cd976fd8af2eb76786d1a149294d066dce7559f837b0a809fa9afe59",
+        "win-cuda-ctest.log": "82dca6a3bfe4367dc6b744a485d902e30b47881febf7ae621e8cedec5f3d218e"
+      }
+    },
+    "linux-cpu": {
+      "passed": 3,
+      "skipped": [],
+      "failed": 0,
+      "elapsed_s": 5.68,
+      "cases": [
+        {
+          "test": "spd2_backend_policy",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "spd2_cli",
+          "state": "Passed",
+          "elapsed_s": 5.47
+        },
+        {
+          "test": "linux_cli",
+          "state": "Passed",
+          "elapsed_s": 0.2
+        }
+      ],
+      "files": {
+        "linux-cpu-build.log": "5f40782e019bdd7349370edef2a267a28c21581053854418df8f54d61a439740",
+        "linux-cpu-ctest.log": "289e2163e5f3a5288f541fc9c9f9a8f5fe19d4cf536220952c5d2d04394abeb8"
+      }
+    },
+    "linux-cuda": {
+      "passed": 4,
+      "skipped": [],
+      "failed": 0,
+      "elapsed_s": 26.34,
+      "cases": [
+        {
+          "test": "spd2_backend_policy",
+          "state": "Passed",
+          "elapsed_s": 0.0
+        },
+        {
+          "test": "spd2_cpu_cuda",
+          "state": "Passed",
+          "elapsed_s": 25.06
+        },
+        {
+          "test": "cuda_cpu_ordinary",
+          "state": "Passed",
+          "elapsed_s": 0.99
+        },
+        {
+          "test": "linux_cli",
+          "state": "Passed",
+          "elapsed_s": 0.28
+        }
+      ],
+      "files": {
+        "linux-cuda-build.log": "5f090209505430dcec9fcc7caf08d62dbc815a45618beb72d1569f23176eadce",
+        "linux-cuda-ctest.log": "56806a5c750fa74512380cfa98702d4139022ca95777dc6cc483533ccf7d353e"
+      }
+    }
+  }
+}

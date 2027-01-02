@@ -1,0 +1,365 @@
+{
+  "backend": "cuda",
+  "binary": "WORKSPACE/Mica2-windows-gui\\build\\lanes-0008685\\cuda\\bin\\Mica Viewer.exe",
+  "sha256": "4a60d7a486beb87dcf1b7c23510b8f1279ae3ebba27ff64da4c255e6bed2e9b5",
+  "windows": 12,
+  "screenshots": [
+    "A1-root.png",
+    "A1-narrow.png",
+    "A1-gallery.png",
+    "A1-compact.png",
+    "A1-filter.png",
+    "A1-filter-empty.png",
+    "B2-archive-a.png",
+    "B2-archive-b.png",
+    "B2-latest-a.png",
+    "B2-tiff.png",
+    "A1-multiple.png",
+    "A1-extracted.png",
+    "GSC-inspect.png",
+    "B2-gsc.png",
+    "GSC-corrupt.png",
+    "A-home.png",
+    "B2-source-changed.png",
+    "A3-create.png",
+    "A3-saved.png",
+    "A4-queue.png",
+    "A4-saved.png",
+    "C4-single.png",
+    "C4-saved.png",
+    "A4-broken-image.png",
+    "A4-budget.png",
+    "A4-progress.png",
+    "A4-cancelled.png"
+  ],
+  "previewWorkingSetBytes": [
+    70381568,
+    70463488,
+    70942720,
+    71626752,
+    71749632,
+    71790592,
+    72105984,
+    72048640,
+    71905280,
+    71917568,
+    72355840,
+    71401472,
+    71524352,
+    71512064,
+    72638464,
+    72597504,
+    86671360,
+    84996096,
+    88043520,
+    88727552,
+    73023488,
+    72802304,
+    71417856,
+    86274048,
+    88244224,
+    89817088,
+    89964544,
+    73723904,
+    86405120,
+    88104960,
+    88805376,
+    91140096,
+    91766784,
+    91914240,
+    91971584,
+    92155904,
+    92205056,
+    92696576,
+    92868608,
+    92962816,
+    92983296,
+    92995584,
+    75022336,
+    86827008,
+    89133056,
+    89600000,
+    90660864,
+    91123712,
+    91615232,
+    91627520,
+    91668480,
+    92176384,
+    92180480,
+    92221440,
+    92291072,
+    92348416,
+    92438528,
+    92467200,
+    93442048,
+    93442048,
+    93589504,
+    93618176,
+    93618176,
+    93618176
+  ],
+  "previewBytes": [
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612
+  ],
+  "peakDeviceBytes": 6619136,
+  "releaseSamples": [
+    {
+      "pid": 29848,
+      "checkpoint": "exit-preview",
+      "workingSetBytes": 94699520,
+      "previewBytes": 0
+    },
+    {
+      "pid": 29848,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 95215616,
+      "previewBytes": 0
+    },
+    {
+      "pid": 72036,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 45563904,
+      "previewBytes": 0
+    },
+    {
+      "pid": 68820,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 44716032,
+      "previewBytes": 0
+    },
+    {
+      "pid": 37892,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 66973696,
+      "previewBytes": 0
+    },
+    {
+      "pid": 71904,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 66179072,
+      "previewBytes": 0
+    },
+    {
+      "pid": 72220,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 65867776,
+      "previewBytes": 0
+    },
+    {
+      "pid": 68208,
+      "checkpoint": "source-changed",
+      "workingSetBytes": 66736128,
+      "previewBytes": 0
+    },
+    {
+      "pid": 68208,
+      "checkpoint": "source-changed",
+      "workingSetBytes": 66375680,
+      "previewBytes": 0
+    },
+    {
+      "pid": 68208,
+      "checkpoint": "source-changed",
+      "workingSetBytes": 66560000,
+      "previewBytes": 0
+    },
+    {
+      "pid": 68208,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 67092480,
+      "previewBytes": 0
+    },
+    {
+      "pid": 66268,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 69894144,
+      "previewBytes": 0
+    },
+    {
+      "pid": 22492,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 68964352,
+      "previewBytes": 0
+    },
+    {
+      "pid": 27492,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 66789376,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 44822528,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "failed-preview",
+      "workingSetBytes": 45047808,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "budget-failed",
+      "workingSetBytes": 45707264,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79532032,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79339520,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79478784,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79360000,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79278080,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79335424,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79425536,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79572992,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79720448,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79618048,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79716352,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 79650816,
+      "previewBytes": 0
+    },
+    {
+      "pid": 57824,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 79982592,
+      "previewBytes": 0
+    },
+    {
+      "pid": 72300,
+      "checkpoint": "A4-cancelled",
+      "workingSetBytes": 74473472,
+      "previewBytes": 0
+    },
+    {
+      "pid": 72300,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 73547776,
+      "previewBytes": 0
+    }
+  ],
+  "peakWorkingSetBytes": 181977088,
+  "cancelAtPercent": 32,
+  "result": "pass"
+}

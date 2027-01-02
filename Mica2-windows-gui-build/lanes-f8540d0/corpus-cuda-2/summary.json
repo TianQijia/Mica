@@ -1,0 +1,206 @@
+{
+ "backend": "cuda",
+ "guiSha": "75a2af59a31cfdc1f3560d9412dc12c83696f3be24cc0f2f80cbf911f901bc16",
+ "scriptSha": "f049e8402bfda38d0fcf953588965cde8938bc828cc57536979a4ae231b402b0",
+ "probeSha": "efb74ba2fc8b4c8c78c31507245151b3cb57e0d3cefc65140d5a1a8c480843a2",
+ "source": "WORKSPACE/Mica2-parallel-verification\\build\\corpus-198\\late",
+ "inputCount": 264,
+ "devices": [
+  {
+   "schema": 1,
+   "requested": "cuda",
+   "selected": "cuda",
+   "devices": [
+    {
+     "backend": "metal",
+     "name": "Metal",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cuda",
+     "name": "NVIDIA GeForce RTX 5060",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    },
+    {
+     "backend": "cpu",
+     "name": "SPD2 CPU",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "schema": 1,
+   "requested": "cuda",
+   "selected": "cuda",
+   "devices": [
+    {
+     "backend": "metal",
+     "name": "Metal",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cuda",
+     "name": "NVIDIA GeForce RTX 5060",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    },
+    {
+     "backend": "cpu",
+     "name": "SPD2 CPU",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    }
+   ]
+  }
+ ],
+ "operations": [
+  {
+   "name": "corpus-pack",
+   "counters": {
+    "cpu": [
+     622,
+     622
+    ],
+    "gpu": [
+     237,
+     237
+    ]
+   },
+   "categories": {
+    "cpu-gpu": 1,
+    "cpu-idle-gpu": 18,
+    "cpu-gpu-idle": 9,
+    "cpu-idle-gpu-idle": 1
+   },
+   "visiblePercents": [
+    7,
+    19,
+    26,
+    45,
+    60,
+    74,
+    95
+   ],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\corpus-cuda-2\\late.gsa  ·  耗时 0.5 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": true,
+    "elapsedMs": 531
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 673185792
+  },
+  {
+   "name": "corpus-verify",
+   "counters": {
+    "cpu": [
+     234,
+     235
+    ],
+    "gpu": [
+     38,
+     39
+    ]
+   },
+   "categories": {
+    "cpu-idle": 1,
+    "cpu-idle-gpu": 1,
+    "cpu-gpu": 1
+   },
+   "visiblePercents": [
+    0,
+    1,
+    8,
+    60
+   ],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "校验通过  ·  耗时 0.3 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": null,
+    "elapsedMs": 250
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 173015040
+  },
+  {
+   "name": "corpus-unpack",
+   "counters": {
+    "cpu": [
+     481,
+     482
+    ],
+    "gpu": [
+     77,
+     78
+    ]
+   },
+   "categories": {
+    "cpu": 1,
+    "cpu-idle-gpu": 1,
+    "cpu-gpu-idle": 14,
+    "cpu-gpu": 9
+   },
+   "visiblePercents": [
+    1,
+    1,
+    9,
+    20,
+    49,
+    60,
+    94,
+    94
+   ],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\corpus-cuda-2\\restored  ·  耗时 0.3 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": true,
+    "elapsedMs": 343
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 173015040
+  }
+ ],
+ "shaVerified": 264,
+ "archiveSha": "2d5c9a74490e147b05d034c0a60f20561cfab4801b159c608747238d04c242c4",
+ "packed": 48168532,
+ "blocks": 116,
+ "original": 123585998,
+ "dualEncoding": 1,
+ "independentTicks": 0,
+ "types": {
+  ".bmp": 96,
+  ".txt": 9,
+  ".json": 8,
+  ".bin": 8,
+  ".csv": 7,
+  ".jpg": 16,
+  ".png": 88,
+  ".tiff": 32
+ },
+ "result": "pass"
+}

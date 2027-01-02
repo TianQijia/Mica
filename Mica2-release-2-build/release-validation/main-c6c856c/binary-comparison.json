@@ -1,0 +1,435 @@
+{
+  "Mica-2.0.0-Windows-x64.zip": {
+    "shc.dll": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "Mica Archive.exe": {
+      "unchanged": true,
+      "same_except_pe_coff_timestamp": true,
+      "changed_sections": [],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [],
+        []
+      ]
+    },
+    "Mica Studio.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "Mica Viewer.exe": {
+      "unchanged": true,
+      "same_except_pe_coff_timestamp": true,
+      "changed_sections": [],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [],
+        []
+      ]
+    },
+    "mica.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shc.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shpack.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    }
+  },
+  "Mica-2.0.0-Windows-x86.zip": {
+    "shc.dll": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "Mica Archive.exe": {
+      "unchanged": true,
+      "same_except_pe_coff_timestamp": true,
+      "changed_sections": [],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [],
+        []
+      ]
+    },
+    "Mica Studio.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "Mica Viewer.exe": {
+      "unchanged": true,
+      "same_except_pe_coff_timestamp": true,
+      "changed_sections": [],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [],
+        []
+      ]
+    },
+    "mica.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shc.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shpack.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    }
+  },
+  "Mica-2.0.0-Windows-x64-CUDA.zip": {
+    "shc.dll": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "Mica Archive.exe": {
+      "unchanged": true,
+      "same_except_pe_coff_timestamp": true,
+      "changed_sections": [],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [],
+        []
+      ]
+    },
+    "Mica Studio.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "Mica Viewer.exe": {
+      "unchanged": true,
+      "same_except_pe_coff_timestamp": true,
+      "changed_sections": [],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [],
+        []
+      ]
+    },
+    "mica.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shc.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shpack.exe": {
+      "unchanged": false,
+      "same_except_pe_coff_timestamp": false,
+      "changed_sections": [
+        ".rdata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    }
+  },
+  "Mica-2.0.0-Linux-x64-CPU-CLI.tar.gz": {
+    "mica": {
+      "unchanged": false,
+      "changed_sections": [
+        ".note.gnu.build-id",
+        ".rodata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shc": {
+      "unchanged": false,
+      "changed_sections": [
+        ".note.gnu.build-id",
+        ".rodata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shpack": {
+      "unchanged": false,
+      "changed_sections": [
+        ".note.gnu.build-id",
+        ".rodata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    }
+  },
+  "Mica-2.0.0-Linux-x64-CUDA-CLI.tar.gz": {
+    "mica": {
+      "unchanged": false,
+      "changed_sections": [
+        ".note.gnu.build-id",
+        ".rodata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shc": {
+      "unchanged": false,
+      "changed_sections": [
+        ".note.gnu.build-id",
+        ".rodata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    },
+    "shpack": {
+      "unchanged": false,
+      "changed_sections": [
+        ".note.gnu.build-id",
+        ".rodata"
+      ],
+      "code_section_identical": true,
+      "equal_after_excluding_libjpeg_build_date_and_gnu_build_id": true,
+      "libjpeg_build_dates": [
+        [
+          "20270101"
+        ],
+        [
+          "20270102"
+        ]
+      ]
+    }
+  }
+}

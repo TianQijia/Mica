@@ -1,0 +1,865 @@
+{
+  "commit": "c5d0853e0eded1947493a68fce1966e57db8f814",
+  "source_count": 16,
+  "source_bytes": 1584487,
+  "sources": {
+    "upstream-testimgari.jpg": {
+      "group": "libjpeg-turbo public original test fixture",
+      "source": "testimgari.jpg"
+    },
+    "upstream-testimgint.jpg": {
+      "group": "libjpeg-turbo public original test fixture",
+      "source": "testimgint.jpg"
+    },
+    "upstream-testorig.jpg": {
+      "group": "libjpeg-turbo public original test fixture",
+      "source": "testorig.jpg"
+    },
+    "upstream-testorig12.jpg": {
+      "group": "libjpeg-turbo public original test fixture",
+      "source": "testorig12.jpg"
+    },
+    "kodak-0-baseline.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim01.png",
+      "encoding": "baseline"
+    },
+    "kodak-0-progressive.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim01.png",
+      "encoding": "progressive"
+    },
+    "kodak-1-baseline.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim05.png",
+      "encoding": "baseline"
+    },
+    "kodak-1-progressive.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim05.png",
+      "encoding": "progressive"
+    },
+    "kodak-2-baseline.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim10.png",
+      "encoding": "baseline"
+    },
+    "kodak-2-progressive.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim10.png",
+      "encoding": "progressive"
+    },
+    "kodak-3-baseline.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim14.png",
+      "encoding": "baseline"
+    },
+    "kodak-3-progressive.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim14.png",
+      "encoding": "progressive"
+    },
+    "kodak-4-baseline.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim19.png",
+      "encoding": "baseline"
+    },
+    "kodak-4-progressive.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim19.png",
+      "encoding": "progressive"
+    },
+    "kodak-5-baseline.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim24.png",
+      "encoding": "baseline"
+    },
+    "kodak-5-progressive.jpg": {
+      "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+      "source": "kodim24.png",
+      "encoding": "progressive"
+    }
+  },
+  "gsc": {
+    "default": {
+      "pack_s": 0.1007597999414429,
+      "unpack_s": 0.0713982000015676,
+      "pack_report": "GSC1 \u00b7 16 images packed \u00b7 GPU recipes/bytes 0 \u00b7 JER1-CPU 6 \u00b7 store-original 10\n",
+      "total_bytes": 1499942,
+      "jer1_cpu_hits": 6,
+      "jer1_cpu_hit_original_bytes": 803275,
+      "jer1_cpu_hit_packed_bytes": 718050,
+      "exact_sha": 16,
+      "rows": [
+        {
+          "name": "upstream-testimgari.jpg",
+          "method": 0,
+          "source_bytes": 5126,
+          "frame_bytes": 5194,
+          "group": "libjpeg-turbo public original test fixture",
+          "encoding": null
+        },
+        {
+          "name": "upstream-testimgint.jpg",
+          "method": 0,
+          "source_bytes": 5756,
+          "frame_bytes": 5824,
+          "group": "libjpeg-turbo public original test fixture",
+          "encoding": null
+        },
+        {
+          "name": "upstream-testorig.jpg",
+          "method": 0,
+          "source_bytes": 5770,
+          "frame_bytes": 5838,
+          "group": "libjpeg-turbo public original test fixture",
+          "encoding": null
+        },
+        {
+          "name": "upstream-testorig12.jpg",
+          "method": 0,
+          "source_bytes": 12394,
+          "frame_bytes": 12462,
+          "group": "libjpeg-turbo public original test fixture",
+          "encoding": null
+        },
+        {
+          "name": "kodak-0-baseline.jpg",
+          "method": 4,
+          "source_bytes": 154983,
+          "frame_bytes": 136987,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-0-progressive.jpg",
+          "method": 0,
+          "source_bytes": 144020,
+          "frame_bytes": 144088,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-1-baseline.jpg",
+          "method": 4,
+          "source_bytes": 163546,
+          "frame_bytes": 145134,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-1-progressive.jpg",
+          "method": 0,
+          "source_bytes": 151446,
+          "frame_bytes": 151514,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-2-baseline.jpg",
+          "method": 4,
+          "source_bytes": 93249,
+          "frame_bytes": 84932,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-2-progressive.jpg",
+          "method": 0,
+          "source_bytes": 88915,
+          "frame_bytes": 88983,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-3-baseline.jpg",
+          "method": 4,
+          "source_bytes": 142857,
+          "frame_bytes": 127286,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-3-progressive.jpg",
+          "method": 0,
+          "source_bytes": 133692,
+          "frame_bytes": 133760,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-4-baseline.jpg",
+          "method": 4,
+          "source_bytes": 113540,
+          "frame_bytes": 101819,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-4-progressive.jpg",
+          "method": 0,
+          "source_bytes": 107470,
+          "frame_bytes": 107538,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-5-baseline.jpg",
+          "method": 4,
+          "source_bytes": 135100,
+          "frame_bytes": 121892,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-5-progressive.jpg",
+          "method": 0,
+          "source_bytes": 126623,
+          "frame_bytes": 126691,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        }
+      ]
+    },
+    "fast": {
+      "pack_s": 0.038362600025720894,
+      "unpack_s": 0.03824619995430112,
+      "pack_report": "GSC1 \u00b7 16 images packed \u00b7 GPU recipes/bytes 0 \u00b7 JER1-CPU 0 \u00b7 store-original 16\n",
+      "total_bytes": 1585575,
+      "jer1_cpu_hits": 0,
+      "jer1_cpu_hit_original_bytes": 0,
+      "jer1_cpu_hit_packed_bytes": 0,
+      "exact_sha": 16,
+      "rows": [
+        {
+          "name": "upstream-testimgari.jpg",
+          "method": 0,
+          "source_bytes": 5126,
+          "frame_bytes": 5194,
+          "group": "libjpeg-turbo public original test fixture",
+          "encoding": null
+        },
+        {
+          "name": "upstream-testimgint.jpg",
+          "method": 0,
+          "source_bytes": 5756,
+          "frame_bytes": 5824,
+          "group": "libjpeg-turbo public original test fixture",
+          "encoding": null
+        },
+        {
+          "name": "upstream-testorig.jpg",
+          "method": 0,
+          "source_bytes": 5770,
+          "frame_bytes": 5838,
+          "group": "libjpeg-turbo public original test fixture",
+          "encoding": null
+        },
+        {
+          "name": "upstream-testorig12.jpg",
+          "method": 0,
+          "source_bytes": 12394,
+          "frame_bytes": 12462,
+          "group": "libjpeg-turbo public original test fixture",
+          "encoding": null
+        },
+        {
+          "name": "kodak-0-baseline.jpg",
+          "method": 0,
+          "source_bytes": 154983,
+          "frame_bytes": 155051,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-0-progressive.jpg",
+          "method": 0,
+          "source_bytes": 144020,
+          "frame_bytes": 144088,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-1-baseline.jpg",
+          "method": 0,
+          "source_bytes": 163546,
+          "frame_bytes": 163614,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-1-progressive.jpg",
+          "method": 0,
+          "source_bytes": 151446,
+          "frame_bytes": 151514,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-2-baseline.jpg",
+          "method": 0,
+          "source_bytes": 93249,
+          "frame_bytes": 93317,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-2-progressive.jpg",
+          "method": 0,
+          "source_bytes": 88915,
+          "frame_bytes": 88983,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-3-baseline.jpg",
+          "method": 0,
+          "source_bytes": 142857,
+          "frame_bytes": 142925,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-3-progressive.jpg",
+          "method": 0,
+          "source_bytes": 133692,
+          "frame_bytes": 133760,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-4-baseline.jpg",
+          "method": 0,
+          "source_bytes": 113540,
+          "frame_bytes": 113608,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-4-progressive.jpg",
+          "method": 0,
+          "source_bytes": 107470,
+          "frame_bytes": 107538,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        },
+        {
+          "name": "kodak-5-baseline.jpg",
+          "method": 0,
+          "source_bytes": 135100,
+          "frame_bytes": 135168,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "baseline"
+        },
+        {
+          "name": "kodak-5-progressive.jpg",
+          "method": 0,
+          "source_bytes": 126623,
+          "frame_bytes": 126691,
+          "group": "QOI Kodak photo-derived JPEG (Pillow q90)",
+          "encoding": "progressive"
+        }
+      ]
+    }
+  },
+  "gsa": {
+    "default": {
+      "pack_s": 0.2279658999759704,
+      "unpack_s": 0.15704009996261448,
+      "total_bytes": 1501995,
+      "jer1_cpu_hits": 6,
+      "exact_sha": 16,
+      "rows": [
+        {
+          "id": 0,
+          "path": "kodak-0-baseline.jpg",
+          "size": 154983,
+          "stored": 136987,
+          "kind": "JER1-CPU",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "5c9769d91e5e098e41d4fc16d3fca8763a78ffe72b5d5258021d60a9465906e4",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "JER1-CPU"
+        },
+        {
+          "id": 1,
+          "path": "kodak-0-progressive.jpg",
+          "size": 144020,
+          "stored": 144117,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "2d5636854eca399d65c385e6725410dfd2d57e96e7f93fa9f41f5e4460f93c56",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 2,
+          "path": "kodak-1-baseline.jpg",
+          "size": 163546,
+          "stored": 145134,
+          "kind": "JER1-CPU",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "81057b583bc2676dea1b52327cda5d49cd9b28f6a6c6064ebf21c2e105b1723c",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "JER1-CPU"
+        },
+        {
+          "id": 3,
+          "path": "kodak-1-progressive.jpg",
+          "size": 151446,
+          "stored": 151548,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "fac2ef7c6c5959c6b70c1af7acfaa9e49e526c441210ca59b73d4395b5dbe3fd",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 4,
+          "path": "kodak-2-baseline.jpg",
+          "size": 93249,
+          "stored": 84932,
+          "kind": "JER1-CPU",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "09ddd87e29e7a666e5211ad75ed586aba467da1a509c3fe7b849c6d2324a6f12",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "JER1-CPU"
+        },
+        {
+          "id": 5,
+          "path": "kodak-2-progressive.jpg",
+          "size": 88915,
+          "stored": 88997,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "ddce79ec58f86f0d8cf77fc222244b4041e671a40759665aeb4cfa5a1d802c57",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 6,
+          "path": "kodak-3-baseline.jpg",
+          "size": 142857,
+          "stored": 127286,
+          "kind": "JER1-CPU",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "5a6c8dd7dd31b162c92fe4cd614d2e2df7e49f08d611233d6689570cc96550e5",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "JER1-CPU"
+        },
+        {
+          "id": 7,
+          "path": "kodak-3-progressive.jpg",
+          "size": 133692,
+          "stored": 133789,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "813bf7d110a94aa71f6b757158060fa44aafc14c916edfed0492365272d46e49",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 8,
+          "path": "kodak-4-baseline.jpg",
+          "size": 113540,
+          "stored": 101819,
+          "kind": "JER1-CPU",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "081f80203191208f2c3da836e9daa6f5645821839df956c26e903ef69c8da769",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "JER1-CPU"
+        },
+        {
+          "id": 9,
+          "path": "kodak-4-progressive.jpg",
+          "size": 107470,
+          "stored": 107557,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "b1354f72b314ce5ba5ea36f490d90799309452eb147b0808695331807659578d",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 10,
+          "path": "kodak-5-baseline.jpg",
+          "size": 135100,
+          "stored": 121892,
+          "kind": "JER1-CPU",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "be0a5fea6bb0319ee471ca05a57c4e57ab6a4de5e4ead51e653030d6119bcab3",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "JER1-CPU"
+        },
+        {
+          "id": 11,
+          "path": "kodak-5-progressive.jpg",
+          "size": 126623,
+          "stored": 126715,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "afd1b59a29f40314b8038c78b313b71aa4825ba60e295b47e18adfa22d1184ee",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 12,
+          "path": "upstream-testimgari.jpg",
+          "size": 5126,
+          "stored": 5183,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "4672c7f08864cd0a8c73a4fa4b66ca32b635d38464551c1ecf06564ae8c89b38",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 13,
+          "path": "upstream-testimgint.jpg",
+          "size": 5756,
+          "stored": 5813,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "491679b8057739b3c8e5bacd1e918efb1691d271cbbd69820ff8d480dcb90963",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 14,
+          "path": "upstream-testorig.jpg",
+          "size": 5770,
+          "stored": 5827,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "acc6ec555d41d15b368320edaa3b20958ee6fa97cb6e4a18d1213d5ae8bec73b",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 15,
+          "path": "upstream-testorig12.jpg",
+          "size": 12394,
+          "stored": 12451,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "34790770f76db8e60a7765b52ca4edf5f16bc21bcb8c6045ca2efef39a8a013e",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        }
+      ]
+    },
+    "fast": {
+      "pack_s": 0.12943560001440346,
+      "unpack_s": 0.12600249995011836,
+      "total_bytes": 1586312,
+      "jer1_cpu_hits": 0,
+      "exact_sha": 16,
+      "rows": [
+        {
+          "id": 0,
+          "path": "kodak-0-baseline.jpg",
+          "size": 154983,
+          "stored": 155035,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "5c9769d91e5e098e41d4fc16d3fca8763a78ffe72b5d5258021d60a9465906e4",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 1,
+          "path": "kodak-0-progressive.jpg",
+          "size": 144020,
+          "stored": 144069,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "2d5636854eca399d65c385e6725410dfd2d57e96e7f93fa9f41f5e4460f93c56",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 2,
+          "path": "kodak-1-baseline.jpg",
+          "size": 163546,
+          "stored": 163601,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "81057b583bc2676dea1b52327cda5d49cd9b28f6a6c6064ebf21c2e105b1723c",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 3,
+          "path": "kodak-1-progressive.jpg",
+          "size": 151446,
+          "stored": 151498,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "fac2ef7c6c5959c6b70c1af7acfaa9e49e526c441210ca59b73d4395b5dbe3fd",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 4,
+          "path": "kodak-2-baseline.jpg",
+          "size": 93249,
+          "stored": 93280,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "09ddd87e29e7a666e5211ad75ed586aba467da1a509c3fe7b849c6d2324a6f12",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 5,
+          "path": "kodak-2-progressive.jpg",
+          "size": 88915,
+          "stored": 88945,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "ddce79ec58f86f0d8cf77fc222244b4041e671a40759665aeb4cfa5a1d802c57",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 6,
+          "path": "kodak-3-baseline.jpg",
+          "size": 142857,
+          "stored": 142906,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "5a6c8dd7dd31b162c92fe4cd614d2e2df7e49f08d611233d6689570cc96550e5",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 7,
+          "path": "kodak-3-progressive.jpg",
+          "size": 133692,
+          "stored": 133737,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "813bf7d110a94aa71f6b757158060fa44aafc14c916edfed0492365272d46e49",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 8,
+          "path": "kodak-4-baseline.jpg",
+          "size": 113540,
+          "stored": 113579,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "081f80203191208f2c3da836e9daa6f5645821839df956c26e903ef69c8da769",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 9,
+          "path": "kodak-4-progressive.jpg",
+          "size": 107470,
+          "stored": 107506,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "b1354f72b314ce5ba5ea36f490d90799309452eb147b0808695331807659578d",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 10,
+          "path": "kodak-5-baseline.jpg",
+          "size": 135100,
+          "stored": 135146,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "be0a5fea6bb0319ee471ca05a57c4e57ab6a4de5e4ead51e653030d6119bcab3",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 11,
+          "path": "kodak-5-progressive.jpg",
+          "size": 126623,
+          "stored": 126666,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "afd1b59a29f40314b8038c78b313b71aa4825ba60e295b47e18adfa22d1184ee",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 12,
+          "path": "upstream-testimgari.jpg",
+          "size": 5126,
+          "stored": 5127,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "4672c7f08864cd0a8c73a4fa4b66ca32b635d38464551c1ecf06564ae8c89b38",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 13,
+          "path": "upstream-testimgint.jpg",
+          "size": 5756,
+          "stored": 5758,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "491679b8057739b3c8e5bacd1e918efb1691d271cbbd69820ff8d480dcb90963",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 14,
+          "path": "upstream-testorig.jpg",
+          "size": 5770,
+          "stored": 5772,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "acc6ec555d41d15b368320edaa3b20958ee6fa97cb6e4a18d1213d5ae8bec73b",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        },
+        {
+          "id": 15,
+          "path": "upstream-testorig12.jpg",
+          "size": 12394,
+          "stored": 12399,
+          "kind": "GSC1",
+          "width": 0,
+          "height": 0,
+          "mode": 420,
+          "sha256": "34790770f76db8e60a7765b52ca4edf5f16bc21bcb8c6045ca2efef39a8a013e",
+          "depth": 0,
+          "parents": [],
+          "layers": [],
+          "codec": "GSC1"
+        }
+      ]
+    }
+  }
+}

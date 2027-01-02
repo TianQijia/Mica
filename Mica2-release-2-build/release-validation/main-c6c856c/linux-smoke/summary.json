@@ -1,0 +1,311 @@
+{
+  "commit": "c6c856cda95c55f4b47c9db18624b7661254d775",
+  "workflow": "https://github.com/TianQijia/Mica/actions/runs/53244590385",
+  "release_kind": "cloud workflow_dispatch",
+  "system": "Linux-6.18.40.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "source": {
+    "图.png": "3f0a866fb26f056438defaf587ebd8363c46beb983f3750e10ad4150adf9bdc2",
+    "empty": null,
+    "note.txt": "083ff5999efe3db7f681eac810425c47c9460dc582627361187ad549e02e2dd9"
+  },
+  "source_bytes": 99930,
+  "filesystem": "ext4",
+  "cpu": {
+    "package": "WORKSPACE/Mica2-release-2/build/release-validation/main-c6c856c/artifacts/mica-linux-cpu/Mica-2.0.0-Linux-x64-CPU-CLI.tar.gz",
+    "bytes": 13116444,
+    "sha256": "c1816210307e8ed5ba23877a8b7f783abd4df4cf12b6ab8ef380294c71f49296",
+    "versions": {
+      "mica": "Mica 2.0.0",
+      "shc": "Mica Studio 2.0.0 (SHC)",
+      "shpack": "Mica Archive 2.0.0"
+    },
+    "devices": {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "native": "",
+    "runs": [
+      {
+        "format": "gsa",
+        "archive_bytes": 6396,
+        "archive_sha256": "0f6f700f58a43016c4f7fb74a388c2b8263282364ae36b48fa1098273c9fdc04",
+        "peak_device_bytes": 0,
+        "stats": {
+          "pack": {
+            "wall_us": 9289,
+            "verify_us": 65,
+            "readback_us": 939,
+            "cpu_tasks": 14,
+            "gpu_tasks": 0,
+            "cpu_verify_bytes": 105998,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 0
+          },
+          "verify": {
+            "wall_us": 6350,
+            "verify_us": 36,
+            "readback_us": 0,
+            "cpu_tasks": 8,
+            "gpu_tasks": 0,
+            "cpu_verify_bytes": 105998,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 0
+          },
+          "unpack": {
+            "wall_us": 6715,
+            "verify_us": 36,
+            "readback_us": 0,
+            "cpu_tasks": 10,
+            "gpu_tasks": 0,
+            "cpu_verify_bytes": 105998,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 0
+          }
+        },
+        "exact": true
+      },
+      {
+        "format": "gsc",
+        "archive_bytes": 6108,
+        "archive_sha256": "2823a966441c30eca3a161fb273d532e52dfcc0e5b6af834cd45f1af4a214520",
+        "peak_device_bytes": 0,
+        "stats": {
+          "pack": {
+            "wall_us": 6307,
+            "verify_us": 1699,
+            "readback_us": 0,
+            "cpu_tasks": 7,
+            "gpu_tasks": 0,
+            "cpu_verify_bytes": 298998,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 0
+          },
+          "verify": {
+            "wall_us": 5146,
+            "verify_us": 575,
+            "readback_us": 0,
+            "cpu_tasks": 3,
+            "gpu_tasks": 0,
+            "cpu_verify_bytes": 99666,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 0
+          },
+          "unpack": {
+            "wall_us": 7414,
+            "verify_us": 603,
+            "readback_us": 0,
+            "cpu_tasks": 4,
+            "gpu_tasks": 0,
+            "cpu_verify_bytes": 99666,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 0
+          }
+        },
+        "exact": true
+      }
+    ]
+  },
+  "cuda": {
+    "package": "WORKSPACE/Mica2-release-2/build/release-validation/main-c6c856c/artifacts/mica-linux-cuda/Mica-2.0.0-Linux-x64-CUDA-CLI.tar.gz",
+    "bytes": 19949060,
+    "sha256": "366b43a0c6df4312afe62101041d010957ee1cb3194e108496193d963e142ba5",
+    "versions": {
+      "mica": "Mica 2.0.0",
+      "shc": "Mica Studio 2.0.0 (SHC)",
+      "shpack": "Mica Archive 2.0.0"
+    },
+    "devices": {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    "native": "0  NVIDIA GeForce RTX 5060  sm_120  CUDA 13.2  cubin sm_120\n显存 8150 MiB · 设备缓冲预算 4075 MiB\nPASS · GSC1 / RGBA / PNG · 设备缓冲峰值 3407872 B",
+    "runs": [
+      {
+        "format": "gsa",
+        "archive_bytes": 6396,
+        "archive_sha256": "0f6f700f58a43016c4f7fb74a388c2b8263282364ae36b48fa1098273c9fdc04",
+        "peak_device_bytes": 3342336,
+        "stats": {
+          "pack": {
+            "wall_us": 125345,
+            "verify_us": 32,
+            "readback_us": 1426,
+            "cpu_tasks": 12,
+            "gpu_tasks": 2,
+            "cpu_verify_bytes": 105998,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 3,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 3342336
+          },
+          "verify": {
+            "wall_us": 124781,
+            "verify_us": 52,
+            "readback_us": 0,
+            "cpu_tasks": 7,
+            "gpu_tasks": 1,
+            "cpu_verify_bytes": 105998,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 2031616
+          },
+          "unpack": {
+            "wall_us": 132973,
+            "verify_us": 40,
+            "readback_us": 0,
+            "cpu_tasks": 9,
+            "gpu_tasks": 1,
+            "cpu_verify_bytes": 105998,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 2031616
+          }
+        },
+        "exact": true
+      },
+      {
+        "format": "gsc",
+        "archive_bytes": 6108,
+        "archive_sha256": "2823a966441c30eca3a161fb273d532e52dfcc0e5b6af834cd45f1af4a214520",
+        "peak_device_bytes": 3604480,
+        "stats": {
+          "pack": {
+            "wall_us": 120746,
+            "verify_us": 1786,
+            "readback_us": 0,
+            "cpu_tasks": 5,
+            "gpu_tasks": 2,
+            "cpu_verify_bytes": 298998,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 3604480
+          },
+          "verify": {
+            "wall_us": 123701,
+            "verify_us": 1017,
+            "readback_us": 0,
+            "cpu_tasks": 2,
+            "gpu_tasks": 1,
+            "cpu_verify_bytes": 99666,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 2031616
+          },
+          "unpack": {
+            "wall_us": 112052,
+            "verify_us": 1066,
+            "readback_us": 0,
+            "cpu_tasks": 3,
+            "gpu_tasks": 1,
+            "cpu_verify_bytes": 99666,
+            "gpu_verify_bytes": 0,
+            "overlap_starts": 0,
+            "sha_gpu_batches": 0,
+            "sha_gpu_messages": 0,
+            "sha_gpu_bytes": 0,
+            "sha_resident_bytes": 0,
+            "device_peak": 2031616
+          }
+        },
+        "exact": true
+      }
+    ]
+  }
+}

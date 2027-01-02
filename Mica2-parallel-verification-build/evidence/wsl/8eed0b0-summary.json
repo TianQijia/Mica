@@ -1,0 +1,29 @@
+{
+  "target": "8eed0b06055a03b652c50cdb9872e15328e4b558",
+  "tree": "ff5210f6facf49cef47a2c1017a2053b2493f644",
+  "inputs_sha256": "8655f14df54ef6d379bd26f05b51d155508b5f3e1043036f7bbfec5c8f2e23c9",
+  "baseline": "786d08fe437f670db2a7e1aea6fa60d8d36ef17b",
+  "baseline_tree": "d5ec9222b687b6281a752128bbb307ad10d91455",
+  "notes": [
+    "Default preset, 3 repetitions per configuration, 1 and 8 CLI jobs. Linux wait4 RSS and subprocess wall time include startup. Batch verify launches one CLI per file and sums their time, taking the largest individual peak.",
+    "MICA_VERIFY_STATS=1 enabled on new build. Prior baseline has no equivalent counters. Telemetry CSV reports medians except device_peak (maximum). Separate progress-enabled sample matches Windows benchmark order.",
+    "WSL2 Ubuntu 24.04.4, NVIDIA GeForce RTX 5060 sm_120. No bare-metal Linux test or full QOI corpus. CPU-only and CUDA tests overlap."
+  ],
+  "cpu": {
+    "ctest_passed": 6,
+    "median_groups_exact": 24,
+    "measurements": 72,
+    "max_rss_MiB": 77.5,
+    "base_max_rss_MiB": 109.48,
+    "max_device_peak_bytes": 0
+  },
+  "cuda": {
+    "ctest_passed": 10,
+    "median_groups_exact": 24,
+    "measurements": 72,
+    "max_rss_MiB": 182.543,
+    "base_max_rss_MiB": 205.785,
+    "max_device_peak_bytes": 59375616
+  },
+  "policy_probe_passed": 6
+}

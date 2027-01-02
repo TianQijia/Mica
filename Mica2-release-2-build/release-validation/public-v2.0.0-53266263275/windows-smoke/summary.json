@@ -1,0 +1,155 @@
+{
+  "tag": "v2.0.0",
+  "run": 53266263275,
+  "head": "c6c856cda95c55f4b47c9db18624b7661254d775",
+  "treeSha256": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+  "manifestSha256": "cb106cc49ad40adbd754f2fbaa167769943f221b1b2dbfbc039792bcc87624b2",
+  "packages": [
+    {
+      "archive": "Mica-2.0.0-Windows-x64.zip",
+      "bytes": 20928041,
+      "sha256": "6cfd3d97f506eed9bd8fa1088206cf273c194312bea0525acf25f173f5959202",
+      "backend": "cpu",
+      "actual": [
+        "SPD2 CPU"
+      ],
+      "peakDeviceBytes": 0,
+      "version": [
+        "Mica 2.0.0",
+        "Mica Studio 2.0.0 (SHC)",
+        "Mica Archive 2.0.0"
+      ],
+      "passed": true,
+      "packed": {
+        "cli-standard": {
+          "sha256": "ab6cec869927fee538bf574bcb112fac07b3d3b46da741e692585fefbc783b56",
+          "bytes": 223157
+        },
+        "cli-fast": {
+          "sha256": "cadf17fb1e261163298d5cafb0b2c98f08b925d78b9fbbf602dede1da566dc69",
+          "bytes": 223172
+        },
+        "viewer-standard": {
+          "sha256": "ab6cec869927fee538bf574bcb112fac07b3d3b46da741e692585fefbc783b56",
+          "bytes": 223157
+        },
+        "viewer-fast": {
+          "sha256": "cadf17fb1e261163298d5cafb0b2c98f08b925d78b9fbbf602dede1da566dc69",
+          "bytes": 223172
+        }
+      },
+      "restored": {
+        "cli-standard": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "cli-fast": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "viewer-standard": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "viewer-fast": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86"
+      }
+    },
+    {
+      "archive": "Mica-2.0.0-Windows-x64-CUDA.zip",
+      "bytes": 29598994,
+      "sha256": "146b0abfa96c91888e798953c54188400ff5a56e59d6bc98741edb855153d23b",
+      "backend": "cuda",
+      "actual": [
+        "NVIDIA GeForce RTX 5060"
+      ],
+      "peakDeviceBytes": 197984256,
+      "version": [
+        "Mica 2.0.0",
+        "Mica Studio 2.0.0 (SHC)",
+        "Mica Archive 2.0.0"
+      ],
+      "passed": true,
+      "packed": {
+        "cli-standard": {
+          "sha256": "ab6cec869927fee538bf574bcb112fac07b3d3b46da741e692585fefbc783b56",
+          "bytes": 223157
+        },
+        "cli-fast": {
+          "sha256": "2574a8ed4fa29a8b2237bd89ec30965de1013c805724d6f54ff26484f5db34bf",
+          "bytes": 1210999
+        },
+        "viewer-standard": {
+          "sha256": "ab6cec869927fee538bf574bcb112fac07b3d3b46da741e692585fefbc783b56",
+          "bytes": 223157
+        },
+        "viewer-fast": {
+          "sha256": "2574a8ed4fa29a8b2237bd89ec30965de1013c805724d6f54ff26484f5db34bf",
+          "bytes": 1210999
+        }
+      },
+      "restored": {
+        "cli-standard": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "cli-fast": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "viewer-standard": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "viewer-fast": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86"
+      }
+    },
+    {
+      "archive": "Mica-2.0.0-Windows-x86.zip",
+      "bytes": 19951099,
+      "sha256": "923c7bcc9dcf1b27e9c8c59a5ca8c95b6f764bdd4743665f376d9500b0cb663a",
+      "backend": "cpu",
+      "actual": [
+        "SPD2 CPU"
+      ],
+      "peakDeviceBytes": 0,
+      "version": [
+        "Mica 2.0.0",
+        "Mica Studio 2.0.0 (SHC)",
+        "Mica Archive 2.0.0"
+      ],
+      "passed": true,
+      "packed": {
+        "cli-standard": {
+          "sha256": "ab6cec869927fee538bf574bcb112fac07b3d3b46da741e692585fefbc783b56",
+          "bytes": 223157
+        },
+        "cli-fast": {
+          "sha256": "cadf17fb1e261163298d5cafb0b2c98f08b925d78b9fbbf602dede1da566dc69",
+          "bytes": 223172
+        },
+        "viewer-standard": {
+          "sha256": "ab6cec869927fee538bf574bcb112fac07b3d3b46da741e692585fefbc783b56",
+          "bytes": 223157
+        },
+        "viewer-fast": {
+          "sha256": "cadf17fb1e261163298d5cafb0b2c98f08b925d78b9fbbf602dede1da566dc69",
+          "bytes": 223172
+        }
+      },
+      "restored": {
+        "cli-standard": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "cli-fast": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "viewer-standard": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86",
+        "viewer-fast": "c99fb3652b6363ec6f4254e20c506fc21a700ff1b52c360f8786ee066a19cf86"
+      }
+    }
+  ],
+  "evidence": {
+    "Mica-2.0.0-Windows-x64/events.jsonl": "7a5846af050df80c5ff5c1c98d097312b0ca68b30f8c7e0e6ee1a068a8e6ff58",
+    "Mica-2.0.0-Windows-x64/fast-restored.png": "39edbaece624e7ab9db3a746c853ce10f6e225b605f286c0acaf57137ca20844",
+    "Mica-2.0.0-Windows-x64/fast-saved.png": "70587af619d771b564ca044091ee57bc1115dade27739be730e981be67cdbe1e",
+    "Mica-2.0.0-Windows-x64/fast-selected.png": "489ceec582183468454e19c9379c8e3902e6fe1bc49f4441a01145f44c6e0225",
+    "Mica-2.0.0-Windows-x64/passed.json": "8a0f558e1e68e0b0bc26996e099869a6e12deb12cff4144ee308be90d5c6da95",
+    "Mica-2.0.0-Windows-x64/standard-restored.png": "2d88609f529d83379b0c5ca8976c53b88ef55ea66a589ee2bd1173b058a1716f",
+    "Mica-2.0.0-Windows-x64/standard-saved.png": "df3b26c0feeffca7077daec9c01b4a8fbe070bb83fcdb0bb64cc6f95136343b2",
+    "Mica-2.0.0-Windows-x64/standard-selected.png": "2fb1df382b20f7eb52b2daefba9b6731386e0bef214c55070185a543aad448a4",
+    "Mica-2.0.0-Windows-x64-CUDA/events.jsonl": "c9267bffebfa542a301cade7d57081bd0f97077a33ad2a5d31a493fb523c7dad",
+    "Mica-2.0.0-Windows-x64-CUDA/fast-restored.png": "8ffcfddbae36dfd46fa1b69b5372f2b9505a703767685eb02b139284a1fa0ce1",
+    "Mica-2.0.0-Windows-x64-CUDA/fast-saved.png": "b1d8355bc21e574aaca82c6e00fd64faaf2f1bd08fe4181e907d75b2450965bf",
+    "Mica-2.0.0-Windows-x64-CUDA/fast-selected.png": "489ceec582183468454e19c9379c8e3902e6fe1bc49f4441a01145f44c6e0225",
+    "Mica-2.0.0-Windows-x64-CUDA/passed.json": "27a2686d9fb7610546c59dcccc000f4d178a3c82e086cc11a16404fba91e90f4",
+    "Mica-2.0.0-Windows-x64-CUDA/standard-restored.png": "1f67a5aba2d88f5ca4efcc8bd95ab73c228b1a59386c428e7719bef5a273e632",
+    "Mica-2.0.0-Windows-x64-CUDA/standard-saved.png": "64defdc5375b548518a82acabed031fed6402850323e75be8d4c8772aece4f4d",
+    "Mica-2.0.0-Windows-x64-CUDA/standard-selected.png": "2fb1df382b20f7eb52b2daefba9b6731386e0bef214c55070185a543aad448a4",
+    "Mica-2.0.0-Windows-x86/events.jsonl": "7d683621e5f736b7b47cdf564b1b91e62a2fc5a4a4f1d1cbd2ccd242328c8f8d",
+    "Mica-2.0.0-Windows-x86/fast-restored.png": "c21f9d2a45b60eee50e1f238320acfbf84c2fba1905692c5ed8cac47c9cb5b89",
+    "Mica-2.0.0-Windows-x86/fast-saved.png": "7784dec5566d469a62ec3016f19f849ff56a540d9e877cbd9c3b7b8788aa172b",
+    "Mica-2.0.0-Windows-x86/fast-selected.png": "489ceec582183468454e19c9379c8e3902e6fe1bc49f4441a01145f44c6e0225",
+    "Mica-2.0.0-Windows-x86/passed.json": "c52590cc571928a7942ce85496f440475e6852c79b95d3d6405390dd71aed133",
+    "Mica-2.0.0-Windows-x86/standard-restored.png": "1b5798dfa7320bcbb3ca9f5cc85f02bb502698a0fa4b27f4fd65cd3e48e7696f",
+    "Mica-2.0.0-Windows-x86/standard-saved.png": "052258f07496ef3ab73c8738d0b2f0fd3b78ad926a0dd44db15005203b7976d0",
+    "Mica-2.0.0-Windows-x86/standard-selected.png": "2fb1df382b20f7eb52b2daefba9b6731386e0bef214c55070185a543aad448a4"
+  }
+}

@@ -1,0 +1,98 @@
+{
+ "case": "pair.png",
+ "backend": "cuda",
+ "kind": "gsa",
+ "opts": [],
+ "limit": 0,
+ "exe": "3a3e852df44fca4b8fded8b653cd87799cead007df1afc453cf20b384af8024a",
+ "src": {
+  "width": 7680,
+  "height": 4320,
+  "name": "pair.png",
+  "size": 14086232,
+  "sha256": "346e3f875d3ae5f6fa444142874a33dcb49fee22c52c8c4770959d1281077e97",
+  "channels": 3,
+  "rows": 99537120,
+  "pixelSHA": "a44c894fe7313aadd0c304598292aec03f0b8fca202ee26b0c023ef6e7fe622c",
+  "zlibLevel": 6
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 570.44,
+  "peak": 165621760,
+  "rc": 0,
+  "stats": {
+   "wall_us": 532034,
+   "verify_us": 3405,
+   "readback_us": 176729,
+   "cpu_tasks": 5,
+   "gpu_tasks": 2,
+   "cpu_verify_bytes": 15171787,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 2541944832
+  }
+ },
+ "packed": 1085723,
+ "archiveSha": "1a218536434124db0b4e947b71e282b6760e81c712f6666eb6efe67dd740d084",
+ "ratio": 7.708,
+ "method": "GSC1-PNG",
+ "stages": [
+  "扫描目录",
+  "已读取",
+  "PNG 像素已准备",
+  "PNG 帧已编码",
+  "GSC1 图像编码",
+  "读取数据",
+  "校验",
+  "SHA-256 校验",
+  "保存文件",
+  "打包并校验完成"
+ ],
+ "verify": {
+  "ms": 293.36,
+  "peak": 147963904,
+  "rc": 0,
+  "stats": {
+   "wall_us": 256356,
+   "verify_us": 3506,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 1,
+   "cpu_verify_bytes": 15171787,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 1116012544
+  }
+ },
+ "unpack": {
+  "ms": 296.3,
+  "peak": 148025344,
+  "rc": 0,
+  "stats": {
+   "wall_us": 253633,
+   "verify_us": 3358,
+   "readback_us": 0,
+   "cpu_tasks": 4,
+   "gpu_tasks": 1,
+   "cpu_verify_bytes": 15171787,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 1116012544
+  }
+ },
+ "restoredSha": "346e3f875d3ae5f6fa444142874a33dcb49fee22c52c8c4770959d1281077e97",
+ "originalExact": true
+}

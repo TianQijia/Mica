@@ -1,0 +1,414 @@
+{
+ "coreBuild": "df3f4cbad3390deac5f60d0bcb81f3ab71f1c2f5",
+ "guiBuild": "189e98964c3e6cbbafe6b858bbfcec0d50b63e7c",
+ "backend": "cuda",
+ "devices": [
+  {
+   "schema": 1,
+   "requested": "cuda",
+   "selected": "cuda",
+   "devices": [
+    {
+     "backend": "metal",
+     "name": "Metal",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cuda",
+     "name": "NVIDIA GeForce RTX 5060",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    },
+    {
+     "backend": "cpu",
+     "name": "SPD2 CPU",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "schema": 1,
+   "requested": "cuda",
+   "selected": "cuda",
+   "devices": [
+    {
+     "backend": "metal",
+     "name": "Metal",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cuda",
+     "name": "NVIDIA GeForce RTX 5060",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    },
+    {
+     "backend": "cpu",
+     "name": "SPD2 CPU",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    }
+   ]
+  }
+ ],
+ "jobs": 6,
+ "guiSha": "15a8ed7552aabb7e5de22cc2fa0a9fbc1a3755f2fc3f2cc5b24ff23c97ab027e",
+ "cliSha": "3a3e852df44fca4b8fded8b653cd87799cead007df1afc453cf20b384af8024a",
+ "scriptSha": "c33fde5a4658a602c50536342466ea6262b24410e1148df4af9fc78b6ddcf287",
+ "probeSha": "f73f7f243efd9acbe9a3dcbbdec46648ba01b830d15f1e2feaba7c8d7be190cc",
+ "originalBytes": 16264763,
+ "treeHash": "b1fc2b57e0b7ee86fc6585089330ce1e31d0f3228dea91fda6b05d6ad5ffba82",
+ "results": {
+  "standard": {
+   "operations": [
+    {
+     "name": "standard-pack",
+     "independentTicks": 0,
+     "counters": {
+      "cpu": [
+       4,
+       10
+      ],
+      "gpu": [
+       2,
+       2
+      ]
+     },
+     "categories": {
+      "cpu-idle-gpu": 30,
+      "cpu-idle-gpu-idle": 1,
+      "cpu-gpu-idle": 3
+     },
+     "visiblePercents": [
+      16,
+      44,
+      47,
+      63,
+      65,
+      65,
+      65
+     ],
+     "marquee": true,
+     "terminal": {
+      "activity": "任务进度",
+      "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-189e989\\preset-cuda-2\\standard-gui.gsa  ·  耗时 0.5 秒",
+      "percent": 100,
+      "barPosition": 100,
+      "visible": false,
+      "marquee": false,
+      "published": true,
+      "elapsedMs": 485
+     },
+     "cancelledAt": null,
+     "peakDeviceBytes": 1506344960
+    },
+    {
+     "name": "standard-verify",
+     "independentTicks": 0,
+     "counters": {
+      "cpu": [
+       15,
+       15
+      ],
+      "gpu": [
+       1,
+       1
+      ]
+     },
+     "categories": {
+      "cpu-idle": 8,
+      "cpu-idle-gpu": 11,
+      "cpu-idle-gpu-idle": 1
+     },
+     "visiblePercents": [
+      0,
+      0,
+      98
+     ],
+     "marquee": true,
+     "terminal": {
+      "activity": "任务进度",
+      "status": "校验通过  ·  耗时 0.3 秒",
+      "percent": 100,
+      "barPosition": 100,
+      "visible": false,
+      "marquee": false,
+      "published": null,
+      "elapsedMs": 328
+     },
+     "cancelledAt": null,
+     "peakDeviceBytes": 931004416
+    },
+    {
+     "name": "standard-unpack",
+     "independentTicks": 1,
+     "counters": {
+      "cpu": [
+       2,
+       2
+      ],
+      "gpu": [
+       0,
+       1
+      ]
+     },
+     "categories": {
+      "cpu": 1,
+      "cpu-idle": 1,
+      "cpu-idle-gpu": 11
+     },
+     "visiblePercents": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "marquee": false,
+     "terminal": {
+      "activity": "任务进度",
+      "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-189e989\\preset-cuda-2\\standard-restored-by-gui  ·  耗时 0.2 秒",
+      "percent": 100,
+      "barPosition": 100,
+      "visible": false,
+      "marquee": false,
+      "published": true,
+      "elapsedMs": 250
+     },
+     "cancelledAt": null,
+     "peakDeviceBytes": 931004416
+    }
+   ],
+   "cliPack": {
+    "wall_us": 428879,
+    "verify_us": 4436,
+    "readback_us": 135088,
+    "cpu_tasks": 17,
+    "gpu_tasks": 2,
+    "cpu_verify_bytes": 24276479,
+    "gpu_verify_bytes": 0,
+    "overlap_starts": 0,
+    "sha_gpu_batches": 0,
+    "sha_gpu_messages": 0,
+    "sha_gpu_bytes": 0,
+    "sha_resident_bytes": 0,
+    "device_peak": 1506344960
+   },
+   "guiSha": "9c0e14a8e87e31a95820d7963b7aec9eee0ad5be1fff299687ea1fa5a160c7fc",
+   "cliSha": "9c0e14a8e87e31a95820d7963b7aec9eee0ad5be1fff299687ea1fa5a160c7fc",
+   "packed": 8012667,
+   "byteEqual": true,
+   "depths": {
+    "32": 4,
+    "24": 4,
+    "16": 5
+   },
+   "regression": 8,
+   "cliVerify": {
+    "wall_us": 220440,
+    "verify_us": 4148,
+    "readback_us": 0,
+    "cpu_tasks": 15,
+    "gpu_tasks": 1,
+    "cpu_verify_bytes": 24276479,
+    "gpu_verify_bytes": 0,
+    "overlap_starts": 0,
+    "sha_gpu_batches": 0,
+    "sha_gpu_messages": 0,
+    "sha_gpu_bytes": 0,
+    "sha_resident_bytes": 0,
+    "device_peak": 931004416
+   },
+   "cliUnpack": {
+    "wall_us": 239818,
+    "verify_us": 6573,
+    "readback_us": 0,
+    "cpu_tasks": 16,
+    "gpu_tasks": 1,
+    "cpu_verify_bytes": 24276479,
+    "gpu_verify_bytes": 0,
+    "overlap_starts": 0,
+    "sha_gpu_batches": 0,
+    "sha_gpu_messages": 0,
+    "sha_gpu_bytes": 0,
+    "sha_resident_bytes": 0,
+    "device_peak": 931004416
+   },
+   "exactEach": 13,
+   "independentTicks": 1
+  },
+  "fast": {
+   "operations": [
+    {
+     "name": "fast-pack",
+     "independentTicks": 0,
+     "counters": {
+      "cpu": [
+       11,
+       11
+      ],
+      "gpu": [
+       2,
+       2
+      ]
+     },
+     "categories": {
+      "cpu-idle-gpu": 14,
+      "cpu-idle-gpu-idle": 2
+     },
+     "visiblePercents": [
+      30,
+      44,
+      52,
+      75,
+      75
+     ],
+     "marquee": true,
+     "terminal": {
+      "activity": "任务进度",
+      "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-189e989\\preset-cuda-2\\fast-gui.gsa  ·  耗时 0.3 秒",
+      "percent": 100,
+      "barPosition": 100,
+      "visible": false,
+      "marquee": false,
+      "published": true,
+      "elapsedMs": 297
+     },
+     "cancelledAt": null,
+     "peakDeviceBytes": 726728704
+    },
+    {
+     "name": "fast-verify",
+     "independentTicks": 0,
+     "counters": {
+      "cpu": [
+       6,
+       6
+      ]
+     },
+     "categories": {
+      "cpu-idle": 1
+     },
+     "visiblePercents": [
+      30
+     ],
+     "marquee": true,
+     "terminal": {
+      "activity": "任务进度",
+      "status": "校验通过  ·  耗时 0.1 秒",
+      "percent": 100,
+      "barPosition": 100,
+      "visible": false,
+      "marquee": false,
+      "published": null,
+      "elapsedMs": 172
+     },
+     "cancelledAt": null,
+     "peakDeviceBytes": 169934848
+    },
+    {
+     "name": "fast-unpack",
+     "independentTicks": 0,
+     "counters": {
+      "cpu": [
+       11,
+       12
+      ],
+      "gpu": [
+       1,
+       1
+      ]
+     },
+     "categories": {
+      "cpu": 1,
+      "cpu-idle": 1,
+      "cpu-gpu-idle": 1
+     },
+     "visiblePercents": [
+      0,
+      30,
+      91
+     ],
+     "marquee": false,
+     "terminal": {
+      "activity": "任务进度",
+      "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-189e989\\preset-cuda-2\\fast-restored-by-gui  ·  耗时 0.1 秒",
+      "percent": 100,
+      "barPosition": 100,
+      "visible": false,
+      "marquee": false,
+      "published": true,
+      "elapsedMs": 188
+     },
+     "cancelledAt": null,
+     "peakDeviceBytes": 169934848
+    }
+   ],
+   "cliPack": {
+    "wall_us": 269900,
+    "verify_us": 8497,
+    "readback_us": 41827,
+    "cpu_tasks": 15,
+    "gpu_tasks": 2,
+    "cpu_verify_bytes": 30156982,
+    "gpu_verify_bytes": 0,
+    "overlap_starts": 0,
+    "sha_gpu_batches": 0,
+    "sha_gpu_messages": 0,
+    "sha_gpu_bytes": 0,
+    "sha_resident_bytes": 0,
+    "device_peak": 726728704
+   },
+   "guiSha": "afcaaabe984d05731f0fd17e5d7def8a90d9b894177c18e11884ba9d023bc555",
+   "cliSha": "afcaaabe984d05731f0fd17e5d7def8a90d9b894177c18e11884ba9d023bc555",
+   "packed": 13893214,
+   "byteEqual": true,
+   "depths": {
+    "16": 3
+   },
+   "regression": 0,
+   "cliVerify": {
+    "wall_us": 113213,
+    "verify_us": 6452,
+    "readback_us": 0,
+    "cpu_tasks": 10,
+    "gpu_tasks": 1,
+    "cpu_verify_bytes": 30156982,
+    "gpu_verify_bytes": 0,
+    "overlap_starts": 0,
+    "sha_gpu_batches": 0,
+    "sha_gpu_messages": 0,
+    "sha_gpu_bytes": 0,
+    "sha_resident_bytes": 0,
+    "device_peak": 169934848
+   },
+   "cliUnpack": {
+    "wall_us": 131758,
+    "verify_us": 8921,
+    "readback_us": 0,
+    "cpu_tasks": 12,
+    "gpu_tasks": 1,
+    "cpu_verify_bytes": 30156982,
+    "gpu_verify_bytes": 0,
+    "overlap_starts": 0,
+    "sha_gpu_batches": 0,
+    "sha_gpu_messages": 0,
+    "sha_gpu_bytes": 0,
+    "sha_resident_bytes": 0,
+    "device_peak": 169934848
+   },
+   "exactEach": 13,
+   "independentTicks": 0
+  }
+ },
+ "result": "pass"
+}

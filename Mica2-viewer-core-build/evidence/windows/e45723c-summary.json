@@ -1,0 +1,117 @@
+{
+  "head": "e45723c431322a70723463776fc9f6157d77ebd9",
+  "base": "2cfaa712003ab0de35e0cdc1c19491a134d5e0bd",
+  "os": "Windows 11 Pro x64 26200",
+  "arch": "x86_64",
+  "gpu": "RTX 5060 sm_120 cubin + compute_75 PTX, driver 595.95",
+  "testScope": "C++17 API and installed-style CLI entry points. No GUI or full QOI.",
+  "sha256": {
+    "build/cpu/bin/shc.exe": "9db19bfac646e518d32c2b7c53578485131fac8aad463f911a6b51353a5a6b6f",
+    "build/cpu/bin/shpack.exe": "d84bef3bc22f894863a35c4aaf96e3700dd43444d48b991a617a16872fe8eef9",
+    "build/cpu/bin/mica.exe": "7b8fc86ee2472835da8d11fd1c515861ec1f9b08a96c4303d5ef4edfb77cd3e8",
+    "build/cpu/bin/test_gsa_viewer.exe": "47cbebeb1d612366faf6f6e3096a664f32ef6a31c3b4c279aa4e731a4c050174",
+    "build/cpu/bin/test_gsc_viewer.exe": "c1be5a01fd052227e412e4c82fff0c1487735becf1d9060de0ed986fd0c24b5e",
+    "build/cpu/bin/test_viewer_lifetime.exe": "193caa05af22129c8fc8f0f814d8e598cb1aeaf120242b2f5f86250590e18e0e",
+    "build/base/cpu/shc.exe": "a46fed09a9ad7f9c528b8f731aabcc94627dd2793d04e468c19643c3dd94413c",
+    "build/base/cpu/shpack.exe": "e6102413d382d9e46649507f60d655fca2847a3f10532fbf44dc925933e567cd",
+    "build/cuda/bin/shc.exe": "415a5d57d31c6272fc6510757734ce59df5854941f94029fd86ac54234f3fe3d",
+    "build/cuda/bin/shpack.exe": "235583212e40b721ff46f55c562f772f5f6b0696e1e894bf95422a099e96b44e",
+    "build/cuda/bin/mica.exe": "6b2059a52383ebad448db05a6d3189af805c5ffc619dd29f097f1ae16bd9a561",
+    "build/cuda/bin/test_gsa_viewer.exe": "68ae63666c9ef7c3eb6e86ec875d7ca867614ca6516d76cea7f4d05f89ff22bd",
+    "build/cuda/bin/test_gsc_viewer.exe": "a8d87fa975f2a28b754b252b9ae98c50077030eca4afa81e991d3552c3b7b47b",
+    "build/cuda/bin/test_viewer_lifetime.exe": "800f103bbb5c98ef11b0e9f7924e2ce3d260ddb5ba4143db04d4a229f796e624",
+    "build/base/cuda/shc.exe": "24b1b1c48cbb83dbb3cb3319632e72236c0a064aa9908e2c722ecd322092abab",
+    "build/base/cuda/shpack.exe": "4294b10341baa620452f74a719a6e031c8aa78c95c06e45bb8d042e5c2e7725f",
+    "build/fixtures/a.png.gsc": "7df8f2d6e6eb5719a33d8099dfa2a16c8630fdf564eabecd5e53639bda28c5b3",
+    "build/fixtures/b.png.gsc": "3fe47036df75b71d906d08ec6fefe7f4d6310290295c598e6c2e50f149bd388c",
+    "build/fixtures/legacy.gsa": "94320f5eab5f0d2d777435008e828b5392ba122b84e412d021a25e359fa444d2",
+    "build/fixtures/legacy.shc": "f30997479090202d8bc02fe93617cefe01bcb8c0a75f211aea895c35ec8ea7e7",
+    "build/fixtures/legacy.shpack": "c4f684aaf3aa9aeb819224a6aa5aef63845c977ecee0451bdd0a91320ec6b4e6",
+    "build/fixtures/photo.jpg.gsc": "988dd0514358fe648fbc647072e6da12b2ab032643b2e3e3bc0352fb2ab54f5e",
+    "build/fixtures/pixels.gsc": "55aeef3bd56526b9dc23f154ea6f80ea36e0965d2d5f8d1c823e0b433cdf0928",
+    "build/fixtures/rgb.bmp.gsc": "bd041b42b4b9e1cd72496ea00d16669460b597acdcb11a8e529edfb2add9a905",
+    "build/fixtures/rgb.tiff.gsc": "feb1010e70d0a58a648ddc9744fb948b84a1f8cbf2ea0105292eda0a7cba76d2",
+    "build/fixtures/input/other.txt": "9b32e68ed6f0e1b5a1bccb2e6572c6fce6b071c06dec99255e73a61655792cca",
+    "build/fixtures/input/docs/a.txt": "28378a91108d32a775f06569c08310cf1f5b0bae1d9e5f88e5258c4c917828b2",
+    "build/fixtures/input/docs/b.txt": "1c9f748a13f53a62177ce06ae29f55acb1d7f3cee9c69feddcac4a1472c5752b",
+    "build/fixtures/input/docs/empty.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "build/fixtures/input/images/a.png": "484df8dd2f1414d73156cd8b294a22974894e247dff9ccfc5028cdf1cc0cef0e",
+    "build/fixtures/input/images/b.png": "5489dc77c85184012012156eb456a153c4f34748ebae00bafc2013e83ab8e34a",
+    "build/fixtures/input/images/photo.jpg": "df67efd4f1f3798c839e507354dec28d63eda7db38ce54376705e6900ba3a611",
+    "build/fixtures/input/images/rgb.bmp": "fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3",
+    "build/fixtures/input/images/rgb.tiff": "292d3c820024fa67f3d37e5102ffbbff37a3f53877cf95fb492d9e28c69fe7a8"
+  },
+  "cpu": {
+    "ctestCount": 11,
+    "outcomes": {
+      "closed": 640,
+      "stale": 128,
+      "cancelled": 128
+    },
+    "lifetime": {
+      "result": "pass",
+      "cycles": 128,
+      "backend": "cpu",
+      "rssStartBytes": 4431872,
+      "rssAfterFirstCycleBytes": 5640192,
+      "rssEndBytes": 6279168,
+      "rssDeltaAfterFirstCycleBytes": 638976,
+      "peakWorkingSetBytes": 6385664,
+      "peakDeviceBytes": 0
+    },
+    "enginePayloadLimitBytes": 262144,
+    "jobs": 4,
+    "maxRetainedBytesAfterRelease": 0,
+    "last32cyclesEndRssRangeBytes": [
+      6246400,
+      6279168
+    ],
+    "endRssEvery16CyclesBytes": [
+      5746688,
+      5849088,
+      5984256,
+      5996544,
+      6246400,
+      6246400,
+      6246400,
+      6279168
+    ]
+  },
+  "cuda": {
+    "ctestCount": 24,
+    "outcomes": {
+      "closed": 640,
+      "stale": 128,
+      "cancelled": 128
+    },
+    "lifetime": {
+      "result": "pass",
+      "cycles": 128,
+      "backend": "cuda",
+      "rssStartBytes": 4448256,
+      "rssAfterFirstCycleBytes": 31965184,
+      "rssEndBytes": 54054912,
+      "rssDeltaAfterFirstCycleBytes": 22089728,
+      "peakWorkingSetBytes": 141955072,
+      "peakDeviceBytes": 851968
+    },
+    "enginePayloadLimitBytes": 262144,
+    "jobs": 4,
+    "maxRetainedBytesAfterRelease": 0,
+    "last32cyclesEndRssRangeBytes": [
+      33497088,
+      54067200
+    ],
+    "endRssEvery16CyclesBytes": [
+      48971776,
+      50753536,
+      52224000,
+      53420032,
+      54341632,
+      54063104,
+      53796864,
+      54054912
+    ]
+  },
+  "snapshotSha256": "6a17ffc45dc2b7e9cd8a0b05e015f776148708c63d39db98d86d2a7c8bc39f70"
+}

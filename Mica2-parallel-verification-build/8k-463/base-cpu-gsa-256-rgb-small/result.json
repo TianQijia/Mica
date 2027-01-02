@@ -1,0 +1,93 @@
+{
+ "case": "rgb-small.png",
+ "backend": "cpu",
+ "kind": "gsa",
+ "opts": [],
+ "limit": 256,
+ "exe": "6cb014ab39beaa157782819944113f9109ad149c25debcb5aa3e2c9a1d59e942",
+ "src": {
+  "name": "rgb-small.png",
+  "size": 17525243,
+  "sha256": "a9cb919c125a9dc18bd13c7422413cfb8af0140c1c627c1edf158bba8fc6f669",
+  "channels": 3,
+  "rows": 99537120,
+  "pixelSHA": "8db5923704c5e5d3b81b62e75da8cafb84bf72d196b18f160e9e9f657451f3f3",
+  "zlibLevel": 6
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 61.69,
+  "peak": 26562560,
+  "rc": 0,
+  "stats": {
+   "wall_us": 46325,
+   "verify_us": 8873,
+   "readback_us": 19606,
+   "cpu_tasks": 14,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 35050486,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "packed": 17525460,
+ "archiveSha": "0d455d75a9abb3058709e3511251ea4ea8f5179525ca7c3ded5d6a8ba5ff5778",
+ "ratio": 100.001,
+ "method": "CPU-STORE",
+ "stages": [
+  "扫描目录",
+  "CPU STORE",
+  "读取数据",
+  "校验",
+  "SHA-256 校验",
+  "保存文件",
+  "打包并校验完成"
+ ],
+ "verify": {
+  "ms": 35.1,
+  "peak": 25681920,
+  "rc": 0,
+  "stats": {
+   "wall_us": 20315,
+   "verify_us": 9554,
+   "readback_us": 0,
+   "cpu_tasks": 8,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 35050486,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 39.48,
+  "peak": 25694208,
+  "rc": 0,
+  "stats": {
+   "wall_us": 24503,
+   "verify_us": 8283,
+   "readback_us": 0,
+   "cpu_tasks": 10,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 35050486,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "a9cb919c125a9dc18bd13c7422413cfb8af0140c1c627c1edf158bba8fc6f669",
+ "originalExact": true
+}

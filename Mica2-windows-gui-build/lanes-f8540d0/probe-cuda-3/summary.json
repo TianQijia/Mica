@@ -1,0 +1,464 @@
+{
+  "backend": "cuda",
+  "executable": "WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\cuda\\bin\\Mica Viewer.exe",
+  "sha256": "bd2ddb9eb86c2b7b15232562dd7b7b80ab29fb55e681aea0f185cc2a081ba3e5",
+  "scriptSha256": "2be8a48792de70f9abbfe6f87376e2ae4071dff80b8ee5c9c53f829a84daf83a",
+  "fixture": "build/fixtures/input/images/rgb.bmp",
+  "imageSha256": "fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3",
+  "frameCount": 240,
+  "original4KSha256": "58b6b23ce4b150de422e1b5701ee192103ef41a22a5486f6c14959e04cd91e7b",
+  "devices": [
+    {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "gsa-pack",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          1384,
+          1385
+        ],
+        "gpu": [
+          701,
+          701
+        ]
+      },
+      "categories": {
+        "cpu-gpu": 1,
+        "cpu-idle-gpu": 2,
+        "cpu-gpu-idle": 4
+      },
+      "visiblePercents": [
+        11,
+        67,
+        95
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\Mica-进度-lqy726d0\\240.gsa  ·  耗时 0.3 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 313
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 1376256
+    },
+    {
+      "name": "gsa-verify",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          631,
+          631
+        ],
+        "gpu": [
+          209,
+          210
+        ]
+      },
+      "categories": {
+        "cpu-idle": 1,
+        "cpu-idle-gpu": 2
+      },
+      "visiblePercents": [
+        0,
+        1,
+        85
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "校验通过  ·  耗时 0.2 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 188
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsa-unpack",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          892,
+          893
+        ],
+        "gpu": [
+          223,
+          223
+        ]
+      },
+      "categories": {
+        "cpu-idle": 3,
+        "cpu-gpu-idle": 19
+      },
+      "visiblePercents": [
+        0,
+        7,
+        61,
+        90,
+        90
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\Mica-进度-lqy726d0\\提取  ·  耗时 0.3 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 266
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsa-cancel",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          11,
+          12
+        ],
+        "gpu": [
+          2,
+          3
+        ]
+      },
+      "categories": {
+        "cpu-idle": 7,
+        "cpu-gpu": 1
+      },
+      "visiblePercents": [
+        0,
+        1
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "已取消  ·  耗时 0.1 秒",
+        "percent": 0,
+        "barPosition": 0,
+        "visible": false,
+        "marquee": false,
+        "published": false,
+        "elapsedMs": 141
+      },
+      "cancelledAt": 1,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsc-pack",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          4,
+          4
+        ],
+        "gpu": [
+          2,
+          2
+        ]
+      },
+      "categories": {
+        "cpu-idle": 1,
+        "cpu-idle-gpu-idle": 5
+      },
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\Mica-进度-lqy726d0\\4K.gsc  ·  耗时 0.2 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 172
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 59375616
+    },
+    {
+      "name": "gsc-verify",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          1,
+          1
+        ]
+      },
+      "categories": {
+        "cpu-idle": 10
+      },
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "校验通过  ·  耗时 0.1 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 141
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 33685504
+    },
+    {
+      "name": "gsc-export",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          1,
+          2
+        ],
+        "gpu": [
+          1,
+          1
+        ]
+      },
+      "categories": {
+        "cpu-idle": 1,
+        "cpu-gpu-idle": 4
+      },
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\Mica-进度-lqy726d0\\4K-原件.bmp  ·  耗时 0.1 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 125
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 33685504
+    },
+    {
+      "name": "batch-pack",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          766,
+          767
+        ],
+        "gpu": [
+          192,
+          192
+        ]
+      },
+      "categories": {
+        "cpu": 1,
+        "cpu-gpu-idle": 239
+      },
+      "visiblePercents": [
+        0,
+        1,
+        4,
+        7,
+        11,
+        15,
+        19,
+        22,
+        25,
+        28,
+        31,
+        34,
+        37,
+        40,
+        43,
+        46,
+        49,
+        52,
+        55,
+        58,
+        62,
+        66,
+        70,
+        73,
+        77,
+        80,
+        83,
+        86,
+        89,
+        92,
+        95,
+        97,
+        97
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\Mica-进度-lqy726d0\\encoded  ·  耗时 1.6 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 1594
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 3538944
+    },
+    {
+      "name": "jpeg-pack",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          376,
+          380
+        ]
+      },
+      "categories": {
+        "cpu": 176
+      },
+      "visiblePercents": [
+        0,
+        2,
+        10,
+        14,
+        18,
+        22,
+        26,
+        30,
+        34,
+        39,
+        46,
+        50,
+        54,
+        58,
+        62,
+        66,
+        70,
+        74,
+        78,
+        82,
+        86,
+        90,
+        94,
+        94
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\Mica-进度-lqy726d0\\cpu-jpegs  ·  耗时 1.1 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 1141
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 0
+    },
+    {
+      "name": "gsa-narrow",
+      "independentTicks": 0,
+      "counters": {
+        "cpu": [
+          628,
+          629
+        ],
+        "gpu": [
+          209,
+          209
+        ]
+      },
+      "categories": {
+        "cpu-idle": 13,
+        "cpu-gpu-idle": 1
+      },
+      "visiblePercents": [
+        0,
+        85
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "校验通过  ·  耗时 0.2 秒",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 203
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 851968
+    }
+  ],
+  "exactExtracted": 240,
+  "cancelRollback": true,
+  "exact4K": true,
+  "result": "pass"
+}

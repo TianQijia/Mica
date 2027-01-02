@@ -1,0 +1,459 @@
+{
+  "backend": "cuda",
+  "executable": "WORKSPACE/Mica2-windows-gui\\build\\lanes\\cuda\\bin\\Mica Viewer.exe",
+  "sha256": "587eb08647f1ffa19b319e01334fc525647fe7f78924c9077a1d6acb3cffbc65",
+  "scriptSha256": "7c98802f76892552ec095d40b88d9e00217b47ea271a4b3684010936730ce024",
+  "fixture": "build/fixtures/input/images/rgb.bmp",
+  "imageSha256": "fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3",
+  "frameCount": 240,
+  "original4KSha256": "58b6b23ce4b150de422e1b5701ee192103ef41a22a5486f6c14959e04cd91e7b",
+  "devices": [
+    {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "requested": "cuda",
+      "selected": "cuda",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "NVIDIA GeForce RTX 5060",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "gsa-pack",
+      "counters": {
+        "cpu": [
+          1141,
+          1141
+        ],
+        "gpu": [
+          619,
+          620
+        ]
+      },
+      "categories": {
+        "cpu-gpu": 1,
+        "cpu-idle-gpu": 7
+      },
+      "visiblePercents": [
+        14,
+        46,
+        84,
+        84
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica-进度-8yx4ol52\\240.gsa",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 281
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 1376256
+    },
+    {
+      "name": "gsa-verify",
+      "counters": {
+        "cpu": [
+          632,
+          632
+        ],
+        "gpu": [
+          210,
+          211
+        ]
+      },
+      "categories": {
+        "cpu-idle": 11,
+        "cpu-idle-gpu": 1
+      },
+      "visiblePercents": [
+        0,
+        85
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "校验通过",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 218
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsa-unpack",
+      "counters": {
+        "cpu": [
+          720,
+          720
+        ],
+        "gpu": [
+          240,
+          240
+        ]
+      },
+      "categories": {
+        "cpu-idle": 2,
+        "cpu-idle-gpu-idle": 18
+      },
+      "visiblePercents": [
+        0,
+        9,
+        67
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica-进度-8yx4ol52\\提取",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 266
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsa-cancel",
+      "counters": {
+        "cpu": [
+          200,
+          200
+        ],
+        "gpu": [
+          66,
+          66
+        ]
+      },
+      "categories": {
+        "cpu-idle": 12,
+        "cpu-idle-gpu-idle": 1
+      },
+      "visiblePercents": [
+        0,
+        0,
+        26
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "已取消",
+        "percent": 0,
+        "barPosition": 0,
+        "visible": false,
+        "marquee": false,
+        "published": false,
+        "elapsedMs": 188
+      },
+      "cancelledAt": 26,
+      "peakDeviceBytes": 851968
+    },
+    {
+      "name": "gsc-pack",
+      "counters": {
+        "cpu": [
+          4,
+          4
+        ],
+        "gpu": [
+          2,
+          2
+        ]
+      },
+      "categories": {
+        "cpu-idle": 9,
+        "cpu-idle-gpu-idle": 4
+      },
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica-进度-8yx4ol52\\4K.gsc",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 172
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 59375616
+    },
+    {
+      "name": "gsc-verify",
+      "counters": {
+        "cpu": [
+          1,
+          1
+        ],
+        "gpu": [
+          0,
+          1
+        ]
+      },
+      "categories": {
+        "cpu-idle": 1,
+        "cpu-idle-gpu": 1
+      },
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "校验通过",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 125
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 33685504
+    },
+    {
+      "name": "gsc-export",
+      "counters": {
+        "cpu": [
+          2,
+          2
+        ],
+        "gpu": [
+          1,
+          1
+        ]
+      },
+      "categories": {
+        "cpu-idle": 1,
+        "cpu-idle-gpu-idle": 4
+      },
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica-进度-8yx4ol52\\4K-原件.bmp",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 140
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 33685504
+    },
+    {
+      "name": "batch-pack",
+      "counters": {
+        "cpu": [
+          763,
+          765
+        ],
+        "gpu": [
+          192,
+          192
+        ]
+      },
+      "categories": {
+        "cpu": 1,
+        "cpu-gpu-idle": 222,
+        "cpu-gpu": 18
+      },
+      "visiblePercents": [
+        0,
+        0,
+        3,
+        6,
+        9,
+        12,
+        15,
+        19,
+        20,
+        25,
+        29,
+        32,
+        35,
+        39,
+        42,
+        45,
+        48,
+        52,
+        55,
+        58,
+        60,
+        64,
+        67,
+        70,
+        73,
+        76,
+        79,
+        83,
+        86,
+        89,
+        93,
+        97,
+        97
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica-进度-8yx4ol52\\encoded",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 1594
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 3538944
+    },
+    {
+      "name": "jpeg-pack",
+      "counters": {
+        "cpu": [
+          384,
+          384
+        ]
+      },
+      "categories": {
+        "cpu": 180,
+        "cpu-idle": 2
+      },
+      "visiblePercents": [
+        0,
+        0,
+        4,
+        10,
+        16,
+        18,
+        24,
+        28,
+        33,
+        37,
+        41,
+        45,
+        49,
+        53,
+        57,
+        61,
+        66,
+        70,
+        74,
+        79,
+        84,
+        89,
+        93
+      ],
+      "marquee": true,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "完成 · WORKSPACE/Mica-进度-8yx4ol52\\cpu-jpegs",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 1171
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 0
+    },
+    {
+      "name": "gsa-narrow",
+      "counters": {
+        "cpu": [
+          421,
+          421
+        ],
+        "gpu": [
+          139,
+          140
+        ]
+      },
+      "categories": {
+        "cpu-idle": 1,
+        "cpu-idle-gpu": 1
+      },
+      "visiblePercents": [
+        0,
+        0,
+        57
+      ],
+      "marquee": false,
+      "terminal": {
+        "activity": "任务进度",
+        "status": "校验通过",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 172
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 851968
+    }
+  ],
+  "exactExtracted": 240,
+  "cancelRollback": true,
+  "exact4K": true,
+  "result": "pass"
+}

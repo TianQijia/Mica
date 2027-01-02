@@ -1,0 +1,93 @@
+{
+ "case": "photo.jpg",
+ "backend": "cuda",
+ "kind": "gsc",
+ "opts": [],
+ "limit": 0,
+ "exe": "3a3e852df44fca4b8fded8b653cd87799cead007df1afc453cf20b384af8024a",
+ "src": {
+  "name": "photo.jpg",
+  "size": 10513249,
+  "sha256": "6aa684899d86136e3b228301eaf42941fb4f87618338860d3cfbf498b39b1c92",
+  "channels": 3,
+  "rows": 99537120,
+  "pixelSHA": null,
+  "zlibLevel": null
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 726.93,
+  "peak": 57655296,
+  "rc": 0,
+  "stats": {
+   "wall_us": 686003,
+   "verify_us": 2605,
+   "readback_us": 0,
+   "cpu_tasks": 4,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 10513249,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "packed": 7509076,
+ "archiveSha": "f8bb112094e71900734375e38fec7161efb387b07b447addfa99715652bac4b1",
+ "ratio": 71.425,
+ "method": 4,
+ "stages": [
+  "读取目录或文件头",
+  "读取数据",
+  "编码",
+  "校验",
+  "写入文件",
+  "保存文件",
+  "编码完成"
+ ],
+ "verify": {
+  "ms": 396.39,
+  "peak": 47067136,
+  "rc": 0,
+  "stats": {
+   "wall_us": 358225,
+   "verify_us": 3030,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 10513249,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 402.16,
+  "peak": 47079424,
+  "rc": 0,
+  "stats": {
+   "wall_us": 366165,
+   "verify_us": 2897,
+   "readback_us": 0,
+   "cpu_tasks": 4,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 10513249,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "6aa684899d86136e3b228301eaf42941fb4f87618338860d3cfbf498b39b1c92",
+ "originalExact": true
+}

@@ -1,0 +1,171 @@
+{
+  "commit": "ce43feaff0cfa2bc8511d394b6f69a16165b438b",
+  "changes": " M docs/MICA-CLI.md\n M scripts/macos/gsc-common.sh\n M src/engine/gpu/common/formats/frame.hpp\n M src/engine/gpu/common/formats/gpb1.cpp\n M src/engine/gpu/common/formats/gpb1.hpp\n M src/engine/gpu/common/formats/gsa1.cpp\n M src/engine/gpu/common/formats/gsc_source.cpp\n M src/engine/gpu/common/formats/gsc_source.hpp\n M src/engine/gpu/common/gsc.cmake\n M src/frontends/cli/archive_output.cpp\n M src/frontends/cli/gsa_commands.cpp\n M src/frontends/cli/gsc_backend.hpp\n M src/frontends/cli/gsc_commands.cpp\n M src/frontends/cli/gsc_commands.hpp\n M src/frontends/linux/cli/cli.cpp\n M src/frontends/windows/cli/cli.cpp\n M tests/cross_platform/gsc_viewer.cpp\n M tests/cross_platform/mica_cli.py\n?? src/engine/gpu/common/formats/gsc_viewer.cpp\n?? src/frontends/cli/mica_commands.cpp\n?? tests/cross_platform/gsa_viewer.cpp\n?? tests/cross_platform/test_viewer.py\n?? tests/cross_platform/viewer.cmake",
+  "inputs_sha256": "e4fafc82d0dbdbd006250ccd6bdbd87cc42009e8ab12f9ad4971f5ad67f6fc84",
+  "baseline": "2cfaa712003ab0de35e0cdc1c19491a134d5e0bd",
+  "environment": "Ubuntu 24.04.4 LTS x86_64 WSL2, GCC 13.3.0, CMake 3.28.3, SPD2 CPU, NVIDIA GeForce RTX 5060 CUDA 13.2 sm_120",
+  "cpu": {
+    "executables": {
+      "mica": "ae73047e02b92b03cedf237eec11061d2d8b50ff67e215fbed7eaa91bcd8aa78",
+      "shc": "74f0e9dbcd246c6891ec030a4fb91ccc6444dae1fbbb0626f490927a28c38a22",
+      "shpack": "740666d9a11fe6906d97d32e2ba58dea56f3eb94bbcfe46c3a683e10ad3af0c2"
+    },
+    "focus": [
+      "spd2_posix_stage",
+      "spd2_posix_names",
+      "spd2_posix_sources",
+      "viewer_cpu",
+      "mica_cli_cpu"
+    ],
+    "regression": [
+      "spd2_backend_policy",
+      "spd2_mpr1",
+      "spd2_frames",
+      "spd2_cli",
+      "linux_cli",
+      "linux_mixed_ordered",
+      "linux_gsa_cpu_block"
+    ],
+    "checks": {
+      "trace_headers": [
+        "PASS cpu driver unavailable via Linux --inhibit-cache",
+        "READ cpu a.png.gsc inspect [4, 40, 24] bytes 68",
+        "READ cpu b.png.gsc inspect [4, 40, 24] bytes 68",
+        "READ cpu photo.jpg.gsc inspect [4, 40, 24] bytes 68",
+        "READ cpu pixels.gsc inspect [4, 40] bytes 44",
+        "READ cpu rgb.bmp.gsc inspect [4, 40, 24] bytes 68",
+        "READ cpu rgb.tiff.gsc inspect [4, 40, 24] bytes 68",
+        "READ cpu legacy.gsa inspect [4, 4, 8, 48, 984, 16, 68, 68, 68] bytes 1268",
+        "READ cpu legacy.gsa list [4, 4, 8, 48, 984, 16, 68, 68, 68] bytes 1268",
+        "PASS cpu no driver load, 44/68-byte header reads, device-free index"
+      ],
+      "trace_memory": [
+        "PASS GSA1 viewer cpu shared batch, originals, pixels, budgets, cancellation",
+        "filesystem write attempts 0",
+        "PASS cpu gsa no file creation, temporary extraction or disk write by memory APIs"
+      ],
+      "trace_viewer": [
+        "PASS legacy GSC viewer PNG/BMP/TIFF/JPEG and pixel frame",
+        "PASS GSC viewer cpu",
+        "filesystem write attempts 0",
+        "PASS cpu gsc no file creation, temporary extraction or disk write by memory APIs"
+      ],
+      "trace_gsc": [
+        "filesystem write attempts 0",
+        "PASS cpu GSC API 4 direct pixel maps vs Pillow, 5 SHA originals, TIFF + JPEG verified bytes, zero file writes"
+      ],
+      "trace_selection": [
+        "shared cpu physical reads [4, 8, 48, 984, 8970] expected GPB1 8970",
+        "missing cpu physical reads [4, 8, 48, 984] expected GPB1 8970",
+        "traversal cpu physical reads [4, 8, 48, 984] expected GPB1 8970",
+        "PASS cpu one physical GPB1 read and no stage creation on invalid selections"
+      ],
+      "interop": [
+        "PASS cpu read 2cfaa71 legacy.gsa 94320f5eab5f0d2d777435008e828b5392ba122b84e412d021a25e359fa444d2 all 12 entries",
+        "PASS cpu read 2cfaa71 legacy.shpack c4f684aaf3aa9aeb819224a6aa5aef63845c977ecee0451bdd0a91320ec6b4e6 all 12 entries",
+        "PASS cpu read 2cfaa71 GSC1 5 originals + raster and old SHC exact pixels",
+        "PASS cpu selective shared batch dedup, empty file and dir, jobs 1,4,8",
+        "PASS cpu all invalid selections rejected",
+        "PASS cpu selective corruption, failed member SHA and rollback",
+        "PASS 2cfaa71 read+verify cpu GSA1 all 12 entries",
+        "PASS cuda read cpu GSA1",
+        "PASS 2cfaa71 and cuda read cpu all five exact standalone sources",
+        "PASS cpu version and backend interoperability"
+      ],
+      "split": [
+        "PASS cpu legacy GSC1 bytes and CPU STORE split across batches [0, 0, 0, 0]",
+        "PASS cpu legacy GSC1 bytes and CPU STORE split across batches [0, 6, 0, 6]",
+        "PASS cpu legacy GSC1 bytes and CPU STORE split across batches [6, 0, 6, 0]"
+      ]
+    }
+  },
+  "cuda": {
+    "executables": {
+      "mica": "1bf42e0fc5a9f80b14dffab84bc9a070046abd94cbdb33ff507100c922debf9f",
+      "shc": "9d266a038d2c2a09f4f956876500417bcfda9dbcd922eccd0f6e5941e7eb5949",
+      "shpack": "5ef325709eae026732edc0d017efe8a170eb60efe79c913baa09bd48d51d12c1"
+    },
+    "focus": [
+      "spd2_posix_stage",
+      "spd2_posix_names",
+      "spd2_posix_sources",
+      "viewer_cpu",
+      "mica_cli_cpu",
+      "viewer_cuda",
+      "mica_cli_cuda"
+    ],
+    "regression": [
+      "spd2_backend_policy",
+      "spd2_mpr1",
+      "spd2_frames",
+      "spd2_cli",
+      "cuda_native",
+      "cuda_device_check",
+      "cuda_archive_check",
+      "cuda_cpu_ordinary",
+      "linux_cli",
+      "linux_mixed_ordered",
+      "linux_gsa_cpu_block",
+      "cuda_linux_probe",
+      "cuda_linux_ptx"
+    ],
+    "checks": {
+      "trace_headers": [
+        "PASS cuda driver unavailable via Linux --inhibit-cache",
+        "READ cuda a.png.gsc inspect [4, 40, 24] bytes 68",
+        "READ cuda b.png.gsc inspect [4, 40, 24] bytes 68",
+        "READ cuda photo.jpg.gsc inspect [4, 40, 24] bytes 68",
+        "READ cuda pixels.gsc inspect [4, 40] bytes 44",
+        "READ cuda rgb.bmp.gsc inspect [4, 40, 24] bytes 68",
+        "READ cuda rgb.tiff.gsc inspect [4, 40, 24] bytes 68",
+        "READ cuda legacy.gsa inspect [4, 4, 8, 48, 984, 16, 68, 68, 68] bytes 1268",
+        "READ cuda legacy.gsa list [4, 4, 8, 48, 984, 16, 68, 68, 68] bytes 1268",
+        "PASS cuda no driver load, 44/68-byte header reads, device-free index"
+      ],
+      "trace_memory": [
+        "PASS GSA1 viewer cuda shared batch, originals, pixels, budgets, cancellation",
+        "filesystem write attempts 0",
+        "PASS cuda gsa no file creation, temporary extraction or disk write by memory APIs"
+      ],
+      "trace_viewer": [
+        "PASS legacy GSC viewer PNG/BMP/TIFF/JPEG and pixel frame",
+        "PASS GSC viewer cuda",
+        "filesystem write attempts 0",
+        "PASS cuda gsc no file creation, temporary extraction or disk write by memory APIs"
+      ],
+      "trace_gsc": [
+        "filesystem write attempts 0",
+        "PASS cuda GSC API 4 direct pixel maps vs Pillow, 5 SHA originals, TIFF + JPEG verified bytes, zero file writes"
+      ],
+      "trace_selection": [
+        "shared cuda physical reads [4, 8, 48, 984, 8970] expected GPB1 8970",
+        "missing cuda physical reads [4, 8, 48, 984] expected GPB1 8970",
+        "traversal cuda physical reads [4, 8, 48, 984] expected GPB1 8970",
+        "PASS cuda one physical GPB1 read and no stage creation on invalid selections"
+      ],
+      "interop": [
+        "PASS cuda read 2cfaa71 legacy.gsa 94320f5eab5f0d2d777435008e828b5392ba122b84e412d021a25e359fa444d2 all 12 entries",
+        "PASS cuda read 2cfaa71 legacy.shpack c4f684aaf3aa9aeb819224a6aa5aef63845c977ecee0451bdd0a91320ec6b4e6 all 12 entries",
+        "PASS cuda read 2cfaa71 GSC1 5 originals + raster and old SHC exact pixels",
+        "PASS cuda selective shared batch dedup, empty file and dir, jobs 1,4,8",
+        "PASS cuda all invalid selections rejected",
+        "PASS cuda selective corruption, failed member SHA and rollback",
+        "PASS 2cfaa71 read+verify cuda GSA1 all 12 entries",
+        "PASS cpu read cuda GSA1",
+        "PASS 2cfaa71 and cpu read cuda all five exact standalone sources",
+        "PASS cuda version and backend interoperability"
+      ],
+      "split": [
+        "PASS cuda legacy GSC1 bytes and CPU STORE split across batches [0, 0, 0, 0]",
+        "PASS cuda legacy GSC1 bytes and CPU STORE split across batches [0, 6, 0, 6]",
+        "PASS cuda legacy GSC1 bytes and CPU STORE split across batches [6, 0, 6, 0]"
+      ]
+    }
+  },
+  "notes": [
+    "No full QOI corpus or performance benchmarking.",
+    "Driver-hidden inspect/list checks use ld-linux --inhibit-cache with /usr/lib/wsl/lib omitted from the library path. Compute tests use the physical device.",
+    "CPU-only and CUDA build tests overlap, counts are per build.",
+    "Memory checks exclude devices in /dev, /proc, /sys. CUDA_CACHE_DISABLE=1 prevents driver cache writes."
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "commit": "df7b45dad634cfaf8cee4498d31466563956b15d",
+  "n": 2843,
+  "source_bytes": 1128850607,
+  "preset": "default",
+  "pack": {
+    "seconds": 30.51632489997428,
+    "peak_working_set_B": 216821760,
+    "memory_observations": 2947
+  },
+  "unpack": {
+    "seconds": 12.58652929996606,
+    "peak_working_set_B": 245751808,
+    "memory_observations": 1215
+  },
+  "frame_bytes": 753148361,
+  "restored_png_bytes": 4619778750,
+  "source_manifest_sha256": "813f7fec9b7b37169f1539183a1787bb457a8c49156ef209ce1b4a5f6a9927cf",
+  "verified_rgba": 2843,
+  "rgba_errors": [],
+  "verification_s": 36.54999039997347,
+  "official_stage_manifest_sha256": "019c85dbd28af8dbb8294b0c001ce4f79ea67b94c0a20f2829a213355cf1254b",
+  "official_stage_expected_hashes_matched": 2843,
+  "manifest_in_official_stage_order": "b0052dbe8f6f4b7dc34f57510ec855bf74c43b62819ae9c2b44b834e95f682bd"
+}

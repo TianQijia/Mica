@@ -1,0 +1,98 @@
+{
+ "case": "fit6120.png",
+ "backend": "cpu",
+ "kind": "gsa",
+ "opts": [],
+ "limit": 0,
+ "exe": "6cb014ab39beaa157782819944113f9109ad149c25debcb5aa3e2c9a1d59e942",
+ "src": {
+  "width": 6120,
+  "height": 3880,
+  "name": "fit6120.png",
+  "size": 13188432,
+  "sha256": "373ae5b58098206ca4a76d70714b9a409d98fe1e17b340d6307d9d35e41bf629",
+  "channels": 4,
+  "rows": 94986280,
+  "pixelSHA": "b5a583b42791eaec1dca7a6d1ba62d919338921e2ad6911ef37af73525878a3b",
+  "zlibLevel": 6
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 2646.09,
+  "peak": 430301184,
+  "rc": 0,
+  "stats": {
+   "wall_us": 2629789,
+   "verify_us": 4987,
+   "readback_us": 1276552,
+   "cpu_tasks": 7,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 14161611,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "packed": 973350,
+ "archiveSha": "3c4a31ebc8ac30c0758a84bfcce3d3e764f30048d7db5bad3e19beab5bd516c2",
+ "ratio": 7.38,
+ "method": "GSC1-PNG",
+ "stages": [
+  "扫描目录",
+  "已读取",
+  "PNG 像素已准备",
+  "PNG 帧已编码",
+  "GSC1 图像编码",
+  "读取数据",
+  "校验",
+  "SHA-256 校验",
+  "保存文件",
+  "打包并校验完成"
+ ],
+ "verify": {
+  "ms": 1290.66,
+  "peak": 308457472,
+  "rc": 0,
+  "stats": {
+   "wall_us": 1275265,
+   "verify_us": 3204,
+   "readback_us": 0,
+   "cpu_tasks": 4,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 14161611,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 1306.62,
+  "peak": 308457472,
+  "rc": 0,
+  "stats": {
+   "wall_us": 1292068,
+   "verify_us": 3558,
+   "readback_us": 0,
+   "cpu_tasks": 5,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 14161611,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "373ae5b58098206ca4a76d70714b9a409d98fe1e17b340d6307d9d35e41bf629",
+ "originalExact": true
+}

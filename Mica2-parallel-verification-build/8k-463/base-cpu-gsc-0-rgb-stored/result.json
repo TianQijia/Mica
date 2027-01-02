@@ -1,0 +1,93 @@
+{
+ "case": "rgb-stored.png",
+ "backend": "cpu",
+ "kind": "gsc",
+ "opts": [],
+ "limit": 0,
+ "exe": "6cb014ab39beaa157782819944113f9109ad149c25debcb5aa3e2c9a1d59e942",
+ "src": {
+  "name": "rgb-stored.png",
+  "size": 99544948,
+  "sha256": "00ce03d13db9e81f42b105ba37618cb738684c37455f1108a92a468e8fa622a3",
+  "channels": 3,
+  "rows": 99537120,
+  "pixelSHA": "c9f38de756b9bf7eac075715afdc9a1e3c16d4f3505747d823f319d6e10bc7b9",
+  "zlibLevel": 0
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 186.47,
+  "peak": 207872000,
+  "rc": 0,
+  "stats": {
+   "wall_us": 171003,
+   "verify_us": 56564,
+   "readback_us": 0,
+   "cpu_tasks": 5,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 298634844,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "packed": 99545016,
+ "archiveSha": "f03388af6d7cdde4ac21f86d4882b01bc1aee563183d3d57f34c3ab1a5551242",
+ "ratio": 100.0,
+ "method": 0,
+ "stages": [
+  "读取目录或文件头",
+  "读取数据",
+  "编码",
+  "校验",
+  "写入文件",
+  "保存文件",
+  "编码完成"
+ ],
+ "verify": {
+  "ms": 106.39,
+  "peak": 108302336,
+  "rc": 0,
+  "stats": {
+   "wall_us": 91291,
+   "verify_us": 45095,
+   "readback_us": 0,
+   "cpu_tasks": 2,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 99544948,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 137.59,
+  "peak": 107892736,
+  "rc": 0,
+  "stats": {
+   "wall_us": 122902,
+   "verify_us": 42316,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 99544948,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "00ce03d13db9e81f42b105ba37618cb738684c37455f1108a92a468e8fa622a3",
+ "originalExact": true
+}

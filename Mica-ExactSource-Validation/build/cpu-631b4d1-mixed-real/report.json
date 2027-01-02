@@ -1,0 +1,225 @@
+{
+  "commit": "631b4d1c450f4f835e34cc7dc14d72f141690bd3",
+  "n": 80,
+  "source_bytes": 149667711,
+  "jobs": 4,
+  "results": {
+    "default": {
+      "packed_bytes": 38342432,
+      "kinds": {
+        "CPU-ZSTD": 1,
+        "CPU-STORE": 16,
+        "GSC1-BMP": 63
+      },
+      "pack": {
+        "seconds": 0.7427056999877095,
+        "peak_working_set_B": 320901120,
+        "observations": 72,
+        "device_peak_B": 387645440,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 2,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 3,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 65,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 48,
+          "gpu_while_writer_pending": 58,
+          "waits": 58
+        }
+      },
+      "verify": {
+        "seconds": 0.34962539991829544,
+        "peak_working_set_B": 295108608,
+        "observations": 34,
+        "device_peak_B": 58785792,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 2,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 2,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 65,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 52,
+          "gpu_while_writer_pending": 60,
+          "waits": 43
+        }
+      },
+      "unpack": {
+        "seconds": 0.4210046000080183,
+        "peak_working_set_B": 295141376,
+        "observations": 41,
+        "device_peak_B": 58785792,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 2,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 3,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 65,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 22,
+          "gpu_while_writer_pending": 60,
+          "waits": 128
+        }
+      },
+      "exact_sha": 80
+    },
+    "fast": {
+      "packed_bytes": 38983267,
+      "kinds": {
+        "CPU-ZSTD": 1,
+        "CPU-STORE": 16,
+        "GSC1-BMP": 63
+      },
+      "pack": {
+        "seconds": 0.6718527000630274,
+        "peak_working_set_B": 322805760,
+        "observations": 65,
+        "device_peak_B": 387645440,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 2,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 3,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 65,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 50,
+          "gpu_while_writer_pending": 58,
+          "waits": 55
+        }
+      },
+      "verify": {
+        "seconds": 0.32707700005266815,
+        "peak_working_set_B": 295124992,
+        "observations": 32,
+        "device_peak_B": 58785792,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 2,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 3,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 65,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 51,
+          "gpu_while_writer_pending": 60,
+          "waits": 39
+        }
+      },
+      "unpack": {
+        "seconds": 0.40816069999709725,
+        "peak_working_set_B": 295161856,
+        "observations": 40,
+        "device_peak_B": 58785792,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 2,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 3,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 65,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 22,
+          "gpu_while_writer_pending": 60,
+          "waits": 133
+        }
+      },
+      "exact_sha": 80
+    },
+    "cpu-jpeg": {
+      "packed_bytes": 38257867,
+      "kinds": {
+        "CPU-ZSTD": 1,
+        "JER1-CPU": 6,
+        "GSC1-BMP": 63,
+        "CPU-STORE": 10
+      },
+      "pack": {
+        "seconds": 0.8024114998988807,
+        "peak_working_set_B": 321654784,
+        "observations": 78,
+        "device_peak_B": 387645440,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 17,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 11,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 80,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 39,
+          "gpu_while_writer_pending": 58,
+          "waits": 68
+        }
+      },
+      "verify": {
+        "seconds": 0.36825619998853654,
+        "peak_working_set_B": 295428096,
+        "observations": 36,
+        "device_peak_B": 58785792,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 17,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 12,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 80,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 30,
+          "gpu_while_writer_pending": 57,
+          "waits": 81
+        }
+      },
+      "unpack": {
+        "seconds": 0.4371276000747457,
+        "peak_working_set_B": 295350272,
+        "observations": 43,
+        "device_peak_B": 58785792,
+        "device_budget_B": 1073741824,
+        "metrics": {
+          "cpu": 17,
+          "gpu": 63,
+          "gpu_while_cpu_pending": 9,
+          "peak_cpu": 1,
+          "peak_reserved_bytes": 268435457,
+          "peak_items": 5,
+          "prep": 63,
+          "writer": 80,
+          "peak_workers": 2,
+          "gpu_while_prep_pending": 13,
+          "gpu_while_writer_pending": 59,
+          "waits": 147
+        }
+      },
+      "exact_sha": 80
+    }
+  }
+}

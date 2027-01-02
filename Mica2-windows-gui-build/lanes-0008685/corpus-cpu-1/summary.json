@@ -1,0 +1,200 @@
+{
+ "backend": "cpu",
+ "guiSha": "3fc193d771c5d2e18e365cdb50aeb4c54004a5944e6858c338643372c050bb16",
+ "scriptSha": "f049e8402bfda38d0fcf953588965cde8938bc828cc57536979a4ae231b402b0",
+ "probeSha": "e2d25a8b21a668f7249f221320cb39b6b3f0eede9baa2b838d47e28263530407",
+ "source": "WORKSPACE/Mica2-parallel-verification\\build\\corpus-198\\late",
+ "inputCount": 264,
+ "devices": [
+  {
+   "schema": 1,
+   "requested": "cpu",
+   "selected": "cpu",
+   "devices": [
+    {
+     "backend": "metal",
+     "name": "Metal",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cuda",
+     "name": "CUDA",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cpu",
+     "name": "SPD2 CPU",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "schema": 1,
+   "requested": "cpu",
+   "selected": "cpu",
+   "devices": [
+    {
+     "backend": "metal",
+     "name": "Metal",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cuda",
+     "name": "CUDA",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cpu",
+     "name": "SPD2 CPU",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    }
+   ]
+  }
+ ],
+ "operations": [
+  {
+   "name": "corpus-pack",
+   "independentTicks": 0,
+   "counters": {
+    "cpu": [
+     806,
+     807
+    ]
+   },
+   "categories": {
+    "cpu": 134
+   },
+   "visiblePercents": [
+    3,
+    5,
+    5,
+    6,
+    9,
+    9,
+    14,
+    27,
+    33,
+    39,
+    45,
+    51,
+    59,
+    65,
+    65,
+    79,
+    88,
+    88
+   ],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-0008685\\corpus-cpu-1\\late.gsa  ·  耗时 0.9 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": true,
+    "elapsedMs": 906
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 0
+  },
+  {
+   "name": "corpus-verify",
+   "independentTicks": 0,
+   "counters": {
+    "cpu": [
+     357,
+     357
+    ]
+   },
+   "categories": {
+    "cpu": 10,
+    "cpu-idle": 1
+   },
+   "visiblePercents": [
+    1,
+    52,
+    90
+   ],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "校验通过  ·  耗时 0.2 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": null,
+    "elapsedMs": 234
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 0
+  },
+  {
+   "name": "corpus-unpack",
+   "independentTicks": 0,
+   "counters": {
+    "cpu": [
+     519,
+     520
+    ]
+   },
+   "categories": {
+    "cpu": 53
+   },
+   "visiblePercents": [
+    1,
+    1,
+    9,
+    20,
+    49,
+    60,
+    93,
+    93
+   ],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-0008685\\corpus-cpu-1\\restored  ·  耗时 0.3 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": true,
+    "elapsedMs": 344
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 0
+  }
+ ],
+ "shaVerified": 264,
+ "archiveSha": "2d5c9a74490e147b05d034c0a60f20561cfab4801b159c608747238d04c242c4",
+ "packed": 48168532,
+ "blocks": 116,
+ "original": 123585998,
+ "dualEncoding": 0,
+ "independentTicks": 0,
+ "types": {
+  ".bmp": 96,
+  ".txt": 9,
+  ".json": 8,
+  ".bin": 8,
+  ".csv": 7,
+  ".jpg": 16,
+  ".png": 88,
+  ".tiff": 32
+ },
+ "result": "pass"
+}

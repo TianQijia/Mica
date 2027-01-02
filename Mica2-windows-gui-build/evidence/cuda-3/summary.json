@@ -1,0 +1,189 @@
+{
+  "backend": "cuda",
+  "binary": "WORKSPACE/Mica2-windows-gui\\build\\cuda\\bin\\Mica Viewer.exe",
+  "sha256": "ddd9292c15cffc63d00a9e07cd20edf89005c34996de09825b1837db9fe4d8b3",
+  "windows": 11,
+  "screenshots": [
+    "A1-root.png",
+    "A1-narrow.png",
+    "A1-gallery.png",
+    "A1-compact.png",
+    "A1-filter.png",
+    "B2-archive-a.png",
+    "B2-archive-b.png",
+    "B2-latest-a.png",
+    "B2-tiff.png",
+    "A1-multiple.png",
+    "A1-extracted.png",
+    "GSC-inspect.png",
+    "B2-gsc.png",
+    "GSC-corrupt.png",
+    "A-home.png",
+    "A3-create.png",
+    "A3-saved.png",
+    "A4-queue.png",
+    "A4-saved.png",
+    "C4-single.png",
+    "A4-broken-image.png",
+    "A4-progress.png",
+    "A4-cancelled.png"
+  ],
+  "previewWorkingSetBytes": [
+    70955008,
+    70914048,
+    71081984,
+    70086656,
+    70242304,
+    70832128,
+    70103040,
+    70963200,
+    70885376,
+    70889472,
+    71041024,
+    70901760,
+    71233536,
+    71405568,
+    70180864,
+    83918848,
+    72097792,
+    86269952,
+    84905984,
+    71266304,
+    86409216,
+    88096768,
+    89628672,
+    86024192,
+    87908352,
+    90132480,
+    86097920,
+    89911296,
+    90570752,
+    73621504,
+    87363584,
+    88219648
+  ],
+  "previewBytes": [
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612
+  ],
+  "peakDeviceBytes": 6553600,
+  "releaseSamples": [
+    {
+      "pid": 44940,
+      "checkpoint": "exit-preview",
+      "workingSetBytes": 73846784,
+      "previewBytes": 0
+    },
+    {
+      "pid": 44940,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 87261184,
+      "previewBytes": 0
+    },
+    {
+      "pid": 67056,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 45514752,
+      "previewBytes": 0
+    },
+    {
+      "pid": 51124,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 45285376,
+      "previewBytes": 0
+    },
+    {
+      "pid": 71104,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 66342912,
+      "previewBytes": 0
+    },
+    {
+      "pid": 69580,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 65568768,
+      "previewBytes": 0
+    },
+    {
+      "pid": 70772,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 66510848,
+      "previewBytes": 0
+    },
+    {
+      "pid": 71636,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 70045696,
+      "previewBytes": 0
+    },
+    {
+      "pid": 8388,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 68292608,
+      "previewBytes": 0
+    },
+    {
+      "pid": 72424,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 66486272,
+      "previewBytes": 0
+    },
+    {
+      "pid": 72036,
+      "checkpoint": "cancelled-preview",
+      "workingSetBytes": 43069440,
+      "previewBytes": 0
+    },
+    {
+      "pid": 72036,
+      "checkpoint": "failed-preview",
+      "workingSetBytes": 44867584,
+      "previewBytes": 0
+    },
+    {
+      "pid": 72036,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 45666304,
+      "previewBytes": 0
+    },
+    {
+      "pid": 34252,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 73539584,
+      "previewBytes": 0
+    }
+  ],
+  "peakWorkingSetBytes": 178462720,
+  "cancelAtPercent": 55,
+  "result": "pass"
+}

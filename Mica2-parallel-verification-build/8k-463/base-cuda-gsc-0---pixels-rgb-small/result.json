@@ -1,0 +1,96 @@
+{
+ "case": "rgb-small.png",
+ "backend": "cuda",
+ "kind": "gsc",
+ "opts": [
+  "--pixels"
+ ],
+ "limit": 0,
+ "exe": "3a3e852df44fca4b8fded8b653cd87799cead007df1afc453cf20b384af8024a",
+ "src": {
+  "name": "rgb-small.png",
+  "size": 17525243,
+  "sha256": "a9cb919c125a9dc18bd13c7422413cfb8af0140c1c627c1edf158bba8fc6f669",
+  "channels": 3,
+  "rows": 99537120,
+  "pixelSHA": "8db5923704c5e5d3b81b62e75da8cafb84bf72d196b18f160e9e9f657451f3f3",
+  "zlibLevel": 6
+ },
+ "expected": "pixels",
+ "pack": {
+  "ms": 340.78,
+  "peak": 155578368,
+  "rc": 0,
+  "stats": {
+   "wall_us": 296133,
+   "verify_us": 0,
+   "readback_us": 0,
+   "cpu_tasks": 2,
+   "gpu_tasks": 1,
+   "cpu_verify_bytes": 0,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 1228406784
+  }
+ },
+ "packed": 1228958,
+ "archiveSha": "7951bb29d213c55c0d7ac9c7c82427b3a58b13043a706207762c85a1a405b0ef",
+ "ratio": 7.013,
+ "method": 5,
+ "stages": [
+  "读取目录或文件头",
+  "读取数据",
+  "编码",
+  "校验",
+  "写入文件",
+  "保存文件",
+  "编码完成"
+ ],
+ "verify": {
+  "ms": 125.81,
+  "peak": 134373376,
+  "rc": 0,
+  "stats": {
+   "wall_us": 89060,
+   "verify_us": 12914,
+   "readback_us": 0,
+   "cpu_tasks": 1,
+   "gpu_tasks": 1,
+   "cpu_verify_bytes": 0,
+   "gpu_verify_bytes": 1228958,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 101187584
+  }
+ },
+ "unpack": {
+  "ms": 254.41,
+  "peak": 236576768,
+  "rc": 0,
+  "stats": {
+   "wall_us": 215550,
+   "verify_us": 0,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 1,
+   "cpu_verify_bytes": 0,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 199491584
+  }
+ },
+ "restoredSha": "8401c1010e25ef1ca6fa87379757ac51fd3f75d13d633b1a4a5a50637722d102",
+ "originalExact": false,
+ "pixelExact": true
+}

@@ -1,0 +1,11 @@
+{
+  "source_sha256": "1a754f78af4e33178068e105c6fe4410b2d3571a38284e360a2651a2d54a23f2",
+  "frame_bytes": 3587,
+  "frame_sha256": "24a256b1023b6416d155459f6ecd3811ead61e2176256d59495deb327cebf8ae",
+  "restored_sha256": "1a754f78af4e33178068e105c6fe4410b2d3571a38284e360a2651a2d54a23f2",
+  "commit": "d79eb59c4ce12414c06a7a3c10a00234cba01d71",
+  "method": 1,
+  "restored_bytes": 66313,
+  "source_bytes": 66313,
+  "verified": true
+}

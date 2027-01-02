@@ -1,0 +1,94 @@
+{
+ "case": "photo.jpg",
+ "backend": "cpu",
+ "kind": "gsa",
+ "opts": [],
+ "limit": 0,
+ "exe": "6cb014ab39beaa157782819944113f9109ad149c25debcb5aa3e2c9a1d59e942",
+ "src": {
+  "name": "photo.jpg",
+  "size": 10513249,
+  "sha256": "6aa684899d86136e3b228301eaf42941fb4f87618338860d3cfbf498b39b1c92",
+  "channels": 3,
+  "rows": 99537120,
+  "pixelSHA": null,
+  "zlibLevel": null
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 39.36,
+  "peak": 19574784,
+  "rc": 0,
+  "stats": {
+   "wall_us": 26370,
+   "verify_us": 2238,
+   "readback_us": 7492,
+   "cpu_tasks": 6,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 10513249,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "packed": 10513418,
+ "archiveSha": "4be580be30c4f8032947bfb0d6ee37508c4fbb05c533f3a08b070f883fabb99d",
+ "ratio": 100.002,
+ "method": "CPU-STORE",
+ "stages": [
+  "扫描目录",
+  "已读取",
+  "CPU STORE",
+  "读取数据",
+  "校验",
+  "SHA-256 校验",
+  "保存文件",
+  "打包并校验完成"
+ ],
+ "verify": {
+  "ms": 21.5,
+  "peak": 19857408,
+  "rc": 0,
+  "stats": {
+   "wall_us": 9106,
+   "verify_us": 2607,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 10513249,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 28.54,
+  "peak": 19890176,
+  "rc": 0,
+  "stats": {
+   "wall_us": 14720,
+   "verify_us": 2829,
+   "readback_us": 0,
+   "cpu_tasks": 4,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 10513249,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "6aa684899d86136e3b228301eaf42941fb4f87618338860d3cfbf498b39b1c92",
+ "originalExact": true
+}

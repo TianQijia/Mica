@@ -1,0 +1,108 @@
+{
+  "main": "c6c856cda95c55f4b47c9db18624b7661254d775",
+  "candidate": "17458f832daa33e8c98e3d02af2efa6babb04429",
+  "source_tree": "d639c5493e642fb16354b7b69a536a1a10b9bac0",
+  "version": "2.0.0",
+  "notes_unchanged": true,
+  "description": "Only the main packages are part of this rehearsal. ZIP entries are paths, TAR entries are basenames, PKG entries are installer metadata fields.",
+  "assets": {
+    "Mica-2.0.0-macOS-arm64.pkg": {
+      "main_sha256": "9f2b41b0bd829ef366546f89408944baedc7a700de62f1a71ab0a365d9ee7917",
+      "main_bytes": 7815459,
+      "rc_sha256": "25c99a1f541bedec4f33d57969f1772f8512dc69944a29459596a7988aedd0be",
+      "rc_bytes": 7815438,
+      "identical": false,
+      "detail_fields": 3,
+      "different_fields": []
+    },
+    "Mica-2.0.0-macOS-arm64.zip": {
+      "main_sha256": "971d4f1bb36d34465e8b08fdcc8f95150982d1d16ca463a8ed467d35d258a3ea",
+      "main_bytes": 7801838,
+      "rc_sha256": "ed9e27daefc1cdb2673579fc4e99f7877509b021838a5a9764b1eb10ffd3cbcf",
+      "rc_bytes": 7801838,
+      "identical": false,
+      "detail_fields": 8,
+      "different_fields": []
+    },
+    "Mica-CLI-2.0.0-macOS-arm64.zip": {
+      "main_sha256": "d6f07115a4eeead80f51b29d54d928540b37604d2de9ec81fd586d310df1ddc7",
+      "main_bytes": 9118216,
+      "rc_sha256": "2dab79f97c09f45ff9170226390646aa7e2fd2cef4f6deb3dbe40f3a1038ae85",
+      "rc_bytes": 9118216,
+      "identical": false,
+      "detail_fields": 9,
+      "different_fields": []
+    },
+    "Mica-2.0.0-Windows-x64.zip": {
+      "main_sha256": "6f4544ab89103a96e62b1440313bf23b01fe00b64dded9ada1da654ceb266fc8",
+      "main_bytes": 20928041,
+      "rc_sha256": "038148c1893b7bc1ffe214524eb20a1087b997dbad4821a5993f40f8473dfa7c",
+      "rc_bytes": 20928038,
+      "identical": false,
+      "detail_fields": 21,
+      "different_fields": [
+        "Mica-2.0.0-Windows-x64/Mica Studio.exe",
+        "Mica-2.0.0-Windows-x64/decoder/shc.dll",
+        "Mica-2.0.0-Windows-x64/mica.exe",
+        "Mica-2.0.0-Windows-x64/shc.exe",
+        "Mica-2.0.0-Windows-x64/shpack.exe"
+      ]
+    },
+    "Mica-2.0.0-Windows-x86.zip": {
+      "main_sha256": "d0615be17dd119fa6d2d22e9e6914d2229a2975dfe57a53cda7c604d82f5e91d",
+      "main_bytes": 19951099,
+      "rc_sha256": "1a8979e14d06083cf7ac3ad279a96e2dc82644397cb8534e9ae589655a040bcb",
+      "rc_bytes": 19951101,
+      "identical": false,
+      "detail_fields": 21,
+      "different_fields": [
+        "Mica-2.0.0-Windows-x86/Mica Studio.exe",
+        "Mica-2.0.0-Windows-x86/decoder/shc.dll",
+        "Mica-2.0.0-Windows-x86/mica.exe",
+        "Mica-2.0.0-Windows-x86/shc.exe",
+        "Mica-2.0.0-Windows-x86/shpack.exe"
+      ]
+    },
+    "Mica-2.0.0-Windows-x64-CUDA.zip": {
+      "main_sha256": "0364b4afc80621dc2dd9c8a049a95c1b26337ae6c37302e5dc39c6bd52ba34ba",
+      "main_bytes": 29598994,
+      "rc_sha256": "e3163145708ce914e27e1e9b5d89160fcd73a9240e918de8bd0fcaebd59abb1b",
+      "rc_bytes": 29598992,
+      "identical": false,
+      "detail_fields": 21,
+      "different_fields": [
+        "Mica-2.0.0-Windows-x64-CUDA/Mica Studio.exe",
+        "Mica-2.0.0-Windows-x64-CUDA/decoder/shc.dll",
+        "Mica-2.0.0-Windows-x64-CUDA/mica.exe",
+        "Mica-2.0.0-Windows-x64-CUDA/shc.exe",
+        "Mica-2.0.0-Windows-x64-CUDA/shpack.exe"
+      ]
+    },
+    "Mica-2.0.0-Linux-x64-CPU-CLI.tar.gz": {
+      "main_sha256": "c1816210307e8ed5ba23877a8b7f783abd4df4cf12b6ab8ef380294c71f49296",
+      "main_bytes": 13116444,
+      "rc_sha256": "bfc6af1e9918e56b4fdcc9c0d6f40cd6ce10212006ffcd04285b86d3ee7a7d6a",
+      "rc_bytes": 13116459,
+      "identical": false,
+      "detail_fields": 15,
+      "different_fields": [
+        "mica",
+        "shc",
+        "shpack"
+      ]
+    },
+    "Mica-2.0.0-Linux-x64-CUDA-CLI.tar.gz": {
+      "main_sha256": "366b43a0c6df4312afe62101041d010957ee1cb3194e108496193d963e142ba5",
+      "main_bytes": 19949060,
+      "rc_sha256": "5c1e6ff773e8719baadf1ab5d37cf2c66082f38592f9abbb86a4ee1f52def026",
+      "rc_bytes": 19949057,
+      "identical": false,
+      "detail_fields": 15,
+      "different_fields": [
+        "mica",
+        "shc",
+        "shpack"
+      ]
+    }
+  }
+}

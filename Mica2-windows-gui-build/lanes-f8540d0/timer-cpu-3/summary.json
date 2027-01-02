@@ -1,0 +1,168 @@
+{
+ "backend": "cpu",
+ "guiSha": "3293deabec2ac31c02726a4c27a1e4c56e6b9459f123e5441e74e7f2772b8536",
+ "scriptSha": "0f051ddeeaabc73427c85907a09e4199fb2c56adc85562131ccaf25fa94bb067",
+ "probeSha": "2be8a48792de70f9abbfe6f87376e2ae4071dff80b8ee5c9c53f829a84daf83a",
+ "devices": [
+  {
+   "schema": 1,
+   "requested": "cpu",
+   "selected": "cpu",
+   "devices": [
+    {
+     "backend": "metal",
+     "name": "Metal",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cuda",
+     "name": "CUDA",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cpu",
+     "name": "SPD2 CPU",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "schema": 1,
+   "requested": "cpu",
+   "selected": "cpu",
+   "devices": [
+    {
+     "backend": "metal",
+     "name": "Metal",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cuda",
+     "name": "CUDA",
+     "compiled": false,
+     "available": false,
+     "reason": "not compiled"
+    },
+    {
+     "backend": "cpu",
+     "name": "SPD2 CPU",
+     "compiled": true,
+     "available": true,
+     "reason": ""
+    }
+   ]
+  }
+ ],
+ "operations": [
+  {
+   "name": "timer-batch",
+   "independentTicks": 13,
+   "counters": {
+    "cpu": [
+     20,
+     21
+    ]
+   },
+   "categories": {
+    "cpu": 199
+   },
+   "visiblePercents": [
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26
+   ],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\timer-qygicafl\\gsc  ·  耗时 1.4 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": true,
+    "elapsedMs": 1454
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 0
+  },
+  {
+   "name": "gsc-narrow-C4",
+   "independentTicks": 0,
+   "counters": {
+    "cpu": [
+     4,
+     5
+    ]
+   },
+   "categories": {
+    "cpu": 12
+   },
+   "visiblePercents": [],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\timer-qygicafl\\padded.gsc  ·  耗时 0.1 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": true,
+    "elapsedMs": 125
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 0
+  },
+  {
+   "name": "gsc-narrow-B2",
+   "independentTicks": 0,
+   "counters": {
+    "cpu": [
+     1,
+     2
+    ]
+   },
+   "categories": {
+    "cpu": 1
+   },
+   "visiblePercents": [],
+   "marquee": true,
+   "terminal": {
+    "activity": "任务进度",
+    "status": "完成 · WORKSPACE/Mica2-windows-gui\\build\\lanes-f8540d0\\timer-qygicafl\\padded.bmp  ·  耗时 0.1 秒",
+    "percent": 100,
+    "barPosition": 100,
+    "visible": false,
+    "marquee": false,
+    "published": true,
+    "elapsedMs": 109
+   },
+   "cancelledAt": null,
+   "peakDeviceBytes": 0
+  }
+ ],
+ "exactQueue": 4,
+ "exactNarrowBmpSha256": "2965acd82eb7f8a441f0cfb9649f462e1c75e204fe069da4eb34b117ea29fcae",
+ "result": "pass",
+ "ticks": 13,
+ "fixedPercent": 26
+}

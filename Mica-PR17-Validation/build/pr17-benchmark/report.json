@@ -1,0 +1,50 @@
+{
+  "commit": "df7b45dad634cfaf8cee4498d31466563956b15d",
+  "n": 64,
+  "source_bytes": 21320568,
+  "sample_manifest_sha256": "5b90659d26da8981285f4fb1137401d0bd42036980ee87c4a4a688d4f0cfeb65",
+  "categories": {
+    "icon_512": 5,
+    "icon_64": 5,
+    "photo_kodak": 1,
+    "photo_tecnick": 2,
+    "photo_wikipedia": 1,
+    "pngimg": 4,
+    "screenshot_game": 14,
+    "textures_photo": 1,
+    "textures_pk": 22,
+    "textures_pk01": 3,
+    "textures_pk02": 5,
+    "textures_plants": 1
+  },
+  "results": {
+    "default": {
+      "batch_pack_s": 0.8032271999400109,
+      "single_pack_s": 8.501952299964614,
+      "pack_speedup": 10.584741528423818,
+      "batch_unpack_s": 0.2497044000774622,
+      "single_unpack_s": 7.856931600021198,
+      "unpack_speedup": 31.46493052418722,
+      "batch_gsc_bytes": 14402813,
+      "single_gsc_bytes": 14402813,
+      "matching_gsc_sha256": 64,
+      "matching_restored_sha256": 64,
+      "rgba_verified": 64,
+      "unpack_comparison_same_batch_frames": true
+    },
+    "fast": {
+      "batch_pack_s": 0.788357499986887,
+      "single_pack_s": 8.350480199907906,
+      "pack_speedup": 10.592250597028382,
+      "batch_unpack_s": 0.22531649994198233,
+      "single_unpack_s": 7.887297200039029,
+      "unpack_speedup": 35.0054132834034,
+      "batch_gsc_bytes": 14749531,
+      "single_gsc_bytes": 14749531,
+      "matching_gsc_sha256": 64,
+      "matching_restored_sha256": 64,
+      "rgba_verified": 64,
+      "unpack_comparison_same_batch_frames": true
+    }
+  }
+}

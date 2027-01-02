@@ -1,0 +1,204 @@
+{
+  "backend": "cpu",
+  "executable": "WORKSPACE/Mica2-windows-gui\\build\\cpu\\bin\\Mica Viewer.exe",
+  "sha256": "b6c693306382abfd5f7dacf35a7dbbe9ecd827926b0f7d751ce2a07f731fd376",
+  "imageSha256": "fcf54ff7931bb421149846a9886ea996ee19d019352294ca5cbd9a601c7414d3",
+  "frameCount": 240,
+  "original4KSha256": "58b6b23ce4b150de422e1b5701ee192103ef41a22a5486f6c14959e04cd91e7b",
+  "devices": [
+    {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "requested": "cpu",
+      "selected": "cpu",
+      "devices": [
+        {
+          "backend": "metal",
+          "name": "Metal",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cuda",
+          "name": "CUDA",
+          "compiled": false,
+          "available": false,
+          "reason": "not compiled"
+        },
+        {
+          "backend": "cpu",
+          "name": "SPD2 CPU",
+          "compiled": true,
+          "available": true,
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "gsa-pack",
+      "visiblePercents": [
+        1,
+        16,
+        39,
+        55,
+        74,
+        91,
+        91
+      ],
+      "marquee": true,
+      "terminal": {
+        "status": "完成 · WORKSPACE/Mica-进度-p0xoev7w\\240.gsa",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 343
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 0
+    },
+    {
+      "name": "gsa-verify",
+      "visiblePercents": [
+        17,
+        63
+      ],
+      "marquee": true,
+      "terminal": {
+        "status": "校验通过",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 109
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 0
+    },
+    {
+      "name": "gsa-unpack",
+      "visiblePercents": [
+        3,
+        26,
+        53,
+        78,
+        78
+      ],
+      "marquee": false,
+      "terminal": {
+        "status": "完成 · WORKSPACE/Mica-进度-p0xoev7w\\提取",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 203
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 0
+    },
+    {
+      "name": "gsa-cancel",
+      "visiblePercents": [
+        9,
+        9
+      ],
+      "marquee": true,
+      "terminal": {
+        "status": "已取消",
+        "percent": 0,
+        "barPosition": 0,
+        "visible": false,
+        "marquee": false,
+        "published": false,
+        "elapsedMs": 94
+      },
+      "cancelledAt": 9,
+      "peakDeviceBytes": 0
+    },
+    {
+      "name": "gsc-pack",
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "status": "完成 · WORKSPACE/Mica-进度-p0xoev7w\\4K.gsc",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 125
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 0
+    },
+    {
+      "name": "gsc-verify",
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "status": "校验通过",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": null,
+        "elapsedMs": 93
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 0
+    },
+    {
+      "name": "gsc-export",
+      "visiblePercents": [],
+      "marquee": true,
+      "terminal": {
+        "status": "完成 · WORKSPACE/Mica-进度-p0xoev7w\\4K-原件.bmp",
+        "percent": 100,
+        "barPosition": 100,
+        "visible": false,
+        "marquee": false,
+        "published": true,
+        "elapsedMs": 78
+      },
+      "cancelledAt": null,
+      "peakDeviceBytes": 0
+    }
+  ],
+  "exactExtracted": 240,
+  "cancelRollback": true,
+  "exact4K": true,
+  "result": "pass"
+}

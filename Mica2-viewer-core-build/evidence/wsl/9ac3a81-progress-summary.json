@@ -1,0 +1,85 @@
+{
+  "commit": "9ac3a81f265e4822e2cc8929ad1ed6c1c588c651",
+  "baseline": "e45723c431322a70723463776fc9f6157d77ebd9",
+  "inputDigest": "ef7c939fcd5c15054cb3c44487643720f7516f7cd0ab4aa291b5b035da44c310",
+  "testOS": "WSL2 Ubuntu 24.04.4 ext4, CPU-only and NVIDIA GeForce RTX 5060 sm_120",
+  "cpu": {
+    "passed": [
+      "mica_cli_cpu"
+    ],
+    "before": {
+      "packUnpackRecords": [
+        20,
+        20
+      ],
+      "packUnpackMalformed": [
+        10,
+        10
+      ],
+      "duplicateProgressPackVerifyUnpackExitCodes": [
+        0,
+        0,
+        0
+      ],
+      "nameCount": 9,
+      "exactRestoredNamesAndBytes": true
+    },
+    "after": {
+      "packUnpackRecords": [
+        12,
+        12
+      ],
+      "packUnpackMalformed": [
+        0,
+        0
+      ],
+      "duplicateProgressPackVerifyUnpackExitCodes": [
+        1,
+        1,
+        1
+      ],
+      "nameCount": 9,
+      "exactRestoredNamesAndBytes": true
+    }
+  },
+  "cuda": {
+    "passed": [
+      "mica_cli_cpu",
+      "mica_cli_cuda"
+    ],
+    "before": {
+      "packUnpackRecords": [
+        20,
+        20
+      ],
+      "packUnpackMalformed": [
+        10,
+        10
+      ],
+      "duplicateProgressPackVerifyUnpackExitCodes": [
+        0,
+        0,
+        0
+      ],
+      "nameCount": 9,
+      "exactRestoredNamesAndBytes": true
+    },
+    "after": {
+      "packUnpackRecords": [
+        12,
+        12
+      ],
+      "packUnpackMalformed": [
+        0,
+        0
+      ],
+      "duplicateProgressPackVerifyUnpackExitCodes": [
+        1,
+        1,
+        1
+      ],
+      "nameCount": 9,
+      "exactRestoredNamesAndBytes": true
+    }
+  }
+}

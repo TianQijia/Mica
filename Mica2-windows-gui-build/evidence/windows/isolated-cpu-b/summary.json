@@ -1,0 +1,118 @@
+{
+  "backend": "cpu",
+  "binary": "WORKSPACE/Mica2-windows-gui\\build\\cpu\\bin\\Mica Viewer.exe",
+  "sha256": "adc2ccdfc559ccf330e9c26522cda0e5231f096381efc702eefc425ddc5ecc0a",
+  "windows": 10,
+  "screenshots": [
+    "A1-root.png",
+    "A1-narrow.png",
+    "A1-gallery.png",
+    "A1-compact.png",
+    "A1-filter.png",
+    "B2-archive-a.png",
+    "B2-archive-b.png",
+    "B2-latest-a.png",
+    "B2-tiff.png",
+    "A1-multiple.png",
+    "A1-extracted.png",
+    "GSC-inspect.png",
+    "B2-gsc.png",
+    "GSC-corrupt.png",
+    "A-home.png",
+    "A3-create.png",
+    "A3-saved.png",
+    "A4-queue.png",
+    "A4-saved.png",
+    "C4-single.png",
+    "A4-progress.png",
+    "A4-cancelled.png"
+  ],
+  "previewWorkingSetBytes": [
+    48738304,
+    48955392,
+    48984064,
+    48541696,
+    48807936,
+    48451584
+  ],
+  "previewBytes": [
+    132612,
+    132612,
+    132612,
+    132612,
+    132612,
+    132612
+  ],
+  "peakDeviceBytes": 0,
+  "releaseSamples": [
+    {
+      "pid": 71888,
+      "checkpoint": "exit-preview",
+      "workingSetBytes": 49774592,
+      "previewBytes": 0
+    },
+    {
+      "pid": 71888,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 50343936,
+      "previewBytes": 0
+    },
+    {
+      "pid": 41872,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 45764608,
+      "previewBytes": 0
+    },
+    {
+      "pid": 55792,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 45436928,
+      "previewBytes": 0
+    },
+    {
+      "pid": 69764,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 45027328,
+      "previewBytes": 0
+    },
+    {
+      "pid": 21104,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 44109824,
+      "previewBytes": 0
+    },
+    {
+      "pid": 54228,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 43429888,
+      "previewBytes": 0
+    },
+    {
+      "pid": 23092,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 46497792,
+      "previewBytes": 0
+    },
+    {
+      "pid": 70708,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 47480832,
+      "previewBytes": 0
+    },
+    {
+      "pid": 46132,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 45043712,
+      "previewBytes": 0
+    },
+    {
+      "pid": 71108,
+      "checkpoint": "closed-document",
+      "workingSetBytes": 53059584,
+      "previewBytes": 0
+    }
+  ],
+  "peakWorkingSetBytes": 56238080,
+  "cancelAtPercent": 13,
+  "result": "pass"
+}

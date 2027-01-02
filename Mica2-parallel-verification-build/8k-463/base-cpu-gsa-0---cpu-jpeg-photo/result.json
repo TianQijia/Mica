@@ -1,0 +1,96 @@
+{
+ "case": "photo.jpg",
+ "backend": "cpu",
+ "kind": "gsa",
+ "opts": [
+  "--cpu-jpeg"
+ ],
+ "limit": 0,
+ "exe": "6cb014ab39beaa157782819944113f9109ad149c25debcb5aa3e2c9a1d59e942",
+ "src": {
+  "name": "photo.jpg",
+  "size": 10513249,
+  "sha256": "6aa684899d86136e3b228301eaf42941fb4f87618338860d3cfbf498b39b1c92",
+  "channels": 3,
+  "rows": 99537120,
+  "pixelSHA": null,
+  "zlibLevel": null
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 1759.96,
+  "peak": 38113280,
+  "rc": 0,
+  "stats": {
+   "wall_us": 1740859,
+   "verify_us": 358373,
+   "readback_us": 363905,
+   "cpu_tasks": 6,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 18022325,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "packed": 7509245,
+ "archiveSha": "a4b3bc8d351e8e528b0a80eabfd001111914d5a6b25fb2cc4e5f7cdf635256d1",
+ "ratio": 71.426,
+ "method": "JER1-CPU",
+ "stages": [
+  "扫描目录",
+  "已读取",
+  "CPU JPEG 编码",
+  "读取数据",
+  "校验",
+  "SHA-256 校验",
+  "保存文件",
+  "打包并校验完成"
+ ],
+ "verify": {
+  "ms": 377.3,
+  "peak": 34959360,
+  "rc": 0,
+  "stats": {
+   "wall_us": 361126,
+   "verify_us": 355020,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 18022325,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 383.11,
+  "peak": 34521088,
+  "rc": 0,
+  "stats": {
+   "wall_us": 367634,
+   "verify_us": 356729,
+   "readback_us": 0,
+   "cpu_tasks": 4,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 18022325,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "6aa684899d86136e3b228301eaf42941fb4f87618338860d3cfbf498b39b1c92",
+ "originalExact": true
+}

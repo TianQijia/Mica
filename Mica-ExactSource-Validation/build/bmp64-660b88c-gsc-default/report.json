@@ -1,0 +1,31 @@
+{
+  "commit": "660b88c8ee91d7540ec60906c3ac8766e93ec99a",
+  "suite": "gsc",
+  "preset": "default",
+  "n": 64,
+  "source_bytes": 148083224,
+  "bmp64_manifest_sha256": "f7484a5c29364e3e4212bddb01d7bc01da241a0c3f0eb05058dbc3ec44d33ec7",
+  "pixels": 42008240,
+  "pack": {
+    "seconds": 0.4947060999693349,
+    "peak_working_set_B": 320405504,
+    "memory_observations": 48
+  },
+  "unpack": {
+    "seconds": 0.41965329996310174,
+    "peak_working_set_B": 294641664,
+    "memory_observations": 41
+  },
+  "packed_bytes": 30460926,
+  "method_counts": {
+    "3": 64
+  },
+  "method_packed_bytes": {
+    "3": 30460926
+  },
+  "header_hashes_match_expected": 64,
+  "saved_pct": 79.42986033313268,
+  "verified_files": 64,
+  "errors": [],
+  "byte_exact_verification_s": 0.14280150004196912
+}

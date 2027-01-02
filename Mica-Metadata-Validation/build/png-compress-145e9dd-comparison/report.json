@@ -1,0 +1,21 @@
+{
+  "commit": "145e9dd1d8d28c9045b9896741b01bbb3e823971",
+  "previous_commit": "0bcdd0b7ae28b65278efb18bcde5eb90bb6ea565",
+  "sample_manifest_sha256": "5b90659d26da8981285f4fb1137401d0bd42036980ee87c4a4a688d4f0cfeb65",
+  "source_n": 64,
+  "eligible_n": 64,
+  "rejected": [],
+  "old_unpacked_seconds": 7.508566599804908,
+  "new_unpacked_seconds": 8.043260799837299,
+  "source_bytes": 21320568,
+  "gsc_bytes": 14423374,
+  "old_png_bytes": 80390059,
+  "new_png_bytes": 24072396,
+  "size_reduction_pct": 70.05550648992558,
+  "new_over_input_ratio": 1.1290691692641583,
+  "exact_rgba": 64,
+  "exact_metadata_vs_old": 64,
+  "smaller_than_original": 5,
+  "equal_to_original": 0,
+  "larger_than_original": 59
+}

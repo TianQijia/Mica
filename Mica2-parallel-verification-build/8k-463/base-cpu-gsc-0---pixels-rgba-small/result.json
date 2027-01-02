@@ -1,0 +1,96 @@
+{
+ "case": "rgba-small.png",
+ "backend": "cpu",
+ "kind": "gsc",
+ "opts": [
+  "--pixels"
+ ],
+ "limit": 0,
+ "exe": "6cb014ab39beaa157782819944113f9109ad149c25debcb5aa3e2c9a1d59e942",
+ "src": {
+  "name": "rgba-small.png",
+  "size": 18428364,
+  "sha256": "bc4fa948934b48efd53cf56e03c38bc764c9d0f1d62874d184bea18129ca0f76",
+  "channels": 4,
+  "rows": 132714720,
+  "pixelSHA": "732e5618fa9f62bca51823bffbdb28c5ddc4fb179ccb88eaf7adae49f949cbe1",
+  "zlibLevel": 6
+ },
+ "expected": "pixels",
+ "pack": {
+  "ms": 1437.74,
+  "peak": 427147264,
+  "rc": 0,
+  "stats": {
+   "wall_us": 1419965,
+   "verify_us": 0,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 0,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "packed": 1251243,
+ "archiveSha": "58c84ab07478d3b628080d1bd61b9de1a102010c6e83e67a42989d9d6c1aec94",
+ "ratio": 6.79,
+ "method": 5,
+ "stages": [
+  "读取目录或文件头",
+  "读取数据",
+  "编码",
+  "校验",
+  "写入文件",
+  "保存文件",
+  "编码完成"
+ ],
+ "verify": {
+  "ms": 608.92,
+  "peak": 143974400,
+  "rc": 0,
+  "stats": {
+   "wall_us": 591163,
+   "verify_us": 584493,
+   "readback_us": 0,
+   "cpu_tasks": 2,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 1251243,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 1576.14,
+  "peak": 278831104,
+  "rc": 0,
+  "stats": {
+   "wall_us": 1557972,
+   "verify_us": 0,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 0,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "9fbd847278cb0e2e7c2ab9e78870cd5ebd2ffb92172ec84f580c3b2c629d9692",
+ "originalExact": false,
+ "pixelExact": true
+}

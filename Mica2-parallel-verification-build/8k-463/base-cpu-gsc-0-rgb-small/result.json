@@ -1,0 +1,93 @@
+{
+ "case": "rgb-small.png",
+ "backend": "cpu",
+ "kind": "gsc",
+ "opts": [],
+ "limit": 0,
+ "exe": "6cb014ab39beaa157782819944113f9109ad149c25debcb5aa3e2c9a1d59e942",
+ "src": {
+  "name": "rgb-small.png",
+  "size": 17525243,
+  "sha256": "a9cb919c125a9dc18bd13c7422413cfb8af0140c1c627c1edf158bba8fc6f669",
+  "channels": 3,
+  "rows": 99537120,
+  "pixelSHA": "8db5923704c5e5d3b81b62e75da8cafb84bf72d196b18f160e9e9f657451f3f3",
+  "zlibLevel": 6
+ },
+ "expected": "original",
+ "pack": {
+  "ms": 2843.56,
+  "peak": 527986688,
+  "rc": 0,
+  "stats": {
+   "wall_us": 2828070,
+   "verify_us": 10565,
+   "readback_us": 0,
+   "cpu_tasks": 7,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 52575729,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "packed": 1313054,
+ "archiveSha": "e5994d22d2e7b41d56a0171e7b88474d3353337dd409842fdee6a68434fafaaf",
+ "ratio": 7.492,
+ "method": 1,
+ "stages": [
+  "读取目录或文件头",
+  "读取数据",
+  "编码",
+  "校验",
+  "写入文件",
+  "保存文件",
+  "编码完成"
+ ],
+ "verify": {
+  "ms": 1341.27,
+  "peak": 327868416,
+  "rc": 0,
+  "stats": {
+   "wall_us": 1325115,
+   "verify_us": 8377,
+   "readback_us": 0,
+   "cpu_tasks": 3,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 17525243,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "unpack": {
+  "ms": 1349.02,
+  "peak": 327860224,
+  "rc": 0,
+  "stats": {
+   "wall_us": 1331106,
+   "verify_us": 7752,
+   "readback_us": 0,
+   "cpu_tasks": 4,
+   "gpu_tasks": 0,
+   "cpu_verify_bytes": 17525243,
+   "gpu_verify_bytes": 0,
+   "overlap_starts": 0,
+   "sha_gpu_batches": 0,
+   "sha_gpu_messages": 0,
+   "sha_gpu_bytes": 0,
+   "sha_resident_bytes": 0,
+   "device_peak": 0
+  }
+ },
+ "restoredSha": "a9cb919c125a9dc18bd13c7422413cfb8af0140c1c627c1edf158bba8fc6f669",
+ "originalExact": true
+}
